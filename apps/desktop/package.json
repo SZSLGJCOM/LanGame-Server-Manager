@@ -58,7 +58,7 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.12.6",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/three": "0.187.0",
     "@typescript/typescript6": "6.0.2",
