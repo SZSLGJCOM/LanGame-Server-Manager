@@ -150,7 +150,7 @@ $mergeConfig = @{
     }
     plugins = @{ updater = @{ endpoints = $updateFeeds } }
     build = @{
-        beforeBuildCommand = 'cmd /c "set VITE_LANGAME_DESKTOP_UPDATES_ENABLED=' + $updatesValue + '&& npm run build"'
+        beforeBuildCommand = 'set VITE_LANGAME_DESKTOP_UPDATES_ENABLED=' + $updatesValue + '&& npm run build'
         windows = @{ staticVCRuntime = $config.build.windows.staticVCRuntime }
     }
 }

@@ -239,7 +239,12 @@ test("GitHub update configuration requires an explicit opt-in and leaves source 
   expectSuccess(runPreparation(fixture, ["-DryRun", "-EnableGitHubUpdates"]));
   const config = readJson(path.join(fixture.outputRoot, "tauri.release.conf.json"));
   assert.deepEqual(config.plugins.updater.endpoints, [feedUrl]);
-  assert.match(config.build.beforeBuildCommand, /VITE_LANGAME_DESKTOP_UPDATES_ENABLED=true/);
+  fs.writeFileSync(path.join(fixture.tempRoot, "npm.cmd"), "@echo %VITE_LANGAME_DESKTOP_UPDATES_ENABLED% %1 %2\r\n");
+  const hook = spawnSync("cmd.exe", ["/d", "/s", "/c", config.build.beforeBuildCommand], {
+    cwd: fixture.tempRoot, encoding: "utf8", windowsHide: true,
+  });
+  assert.equal(hook.status, 0, hook.stderr);
+  assert.equal(hook.stdout.trim(), "true run build");
   assert.equal(fs.readFileSync(fixture.configPath, "utf8"), sourceBefore);
   assert.equal(readJson(path.join(fixture.outputRoot, "desktop-release-plan.json")).published, false);
 });
