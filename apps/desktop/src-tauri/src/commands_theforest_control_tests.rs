@@ -116,6 +116,7 @@ fn theforest_control_unknown_game_deactivates_only_an_unchanged_owned_bridge() {
     let fixture = Fixture::new();
     fixture.install(b"owned bridge").unwrap();
     let original_owner = fs::read(fixture.owner()).unwrap();
+    fs::remove_file(fixture.root.join(GAME_ASSEMBLY)).unwrap();
     assert_eq!(
         install_files(&fixture.root, b"next bridge", &digest(b"other game")),
         Ok(false)
@@ -126,6 +127,7 @@ fn theforest_control_unknown_game_deactivates_only_an_unchanged_owned_bridge() {
         install_files(&fixture.root, b"next bridge", &digest(b"other game")),
         Ok(false)
     );
+    fs::write(fixture.root.join(GAME_ASSEMBLY), b"fixture game assembly").unwrap();
     fixture.install(b"next bridge").unwrap();
     fs::write(fixture.plugin(), b"operator replacement").unwrap();
     assert!(install_files(&fixture.root, b"next bridge", &digest(b"other game")).is_err());

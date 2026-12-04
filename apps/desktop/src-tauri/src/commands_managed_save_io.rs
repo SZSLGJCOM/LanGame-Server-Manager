@@ -94,6 +94,30 @@ pub(crate) fn pin_directories(path: &Path) -> Result<Vec<File>, String> {
     ancestors.into_iter().rev().map(pin_directory).collect()
 }
 
+/// Pin existing descendants of a pinned root. A missing component ends the walk.
+pub(in crate::commands) fn pin_existing_directories(
+    root: &Path,
+    parent: &Path,
+    pins: &mut Vec<File>,
+) -> Result<bool, String> {
+    let relative = parent
+        .strip_prefix(root)
+        .map_err(|_| "Save extension destination escaped the instance program directory.")?;
+    let mut path = root.to_owned();
+    for component in relative.components() {
+        if !matches!(component, Component::Normal(_)) {
+            return Err("Invalid save extension destination.".into());
+        }
+        path.push(component);
+        match fs::symlink_metadata(&path) {
+            Ok(_) => pins.push(pin_directory(&path)?),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    Ok(true)
+}
+
 fn open_regular(path: &Path, pinned: bool) -> Result<Option<File>, String> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if !metadata.is_file() || reparse(&metadata) => {

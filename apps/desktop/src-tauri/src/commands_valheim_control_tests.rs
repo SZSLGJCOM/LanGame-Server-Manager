@@ -38,7 +38,8 @@ fn native_profiles_require_complete_reviewed_assembly_tuples() {
             "35b2d7ea0238bab597723ec0876ed26d6a6af262f5486cfd2e9ca53d48d0f45b",
         ],
     ];
-    let accepted = |profile: [&str; 3]| supported_profile(profile[0], profile[1], profile[2]);
+    let accepted =
+        |[main, utils, platform]: [&str; 3]| profile_dependencies(main) == Some([utils, platform]);
     for profile in profiles {
         assert!(accepted(profile), "Reviewed native profile rejected");
         for other in profiles {
@@ -73,6 +74,7 @@ async fn unsupported_valheim_start_retires_owned_plugin_without_a_new_session() 
         let fixture = Fixture::new();
         let (storage, details) = fixture.unsupported_instance("valheim");
         let runtime = fixture.0.join("runtime");
+        std::fs::remove_file(runtime.join(NATIVE_PREPARATION_FILES[2])).unwrap();
         let session = runtime.join(io::DIRECTORY).join(io::SESSION);
         let mut previous_receipt = None;
         if installed {
@@ -123,7 +125,7 @@ async fn unsupported_valheim_start_retires_owned_plugin_without_a_new_session() 
 #[tokio::test]
 async fn unsupported_valheim_start_preserves_foreign_modified_and_invalid_files() {
     use super::super::commands_managed_save_control::tests::Fixture;
-    for problem in ["foreign", "modified", "invalid_owner", "missing_native"] {
+    for problem in ["foreign", "modified", "invalid_owner", "invalid_native"] {
         let fixture = Fixture::new();
         let (storage, details) = fixture.unsupported_instance("valheim");
         let runtime = fixture.0.join("runtime");
@@ -137,7 +139,11 @@ async fn unsupported_valheim_start_preserves_foreign_modified_and_invalid_files(
                 "invalid_owner" => {
                     std::fs::write(runtime.join(io::OWNER), b"invalid receipt").unwrap()
                 }
-                _ => std::fs::remove_file(runtime.join(NATIVE_PREPARATION_FILES[2])).unwrap(),
+                _ => {
+                    let primary = runtime.join(NATIVE_PREPARATION_FILES[0]);
+                    std::fs::remove_file(&primary).unwrap();
+                    std::fs::create_dir(primary).unwrap();
+                }
             }
         }
         let before = [io::PLUGIN, io::OWNER].map(|path| std::fs::read(runtime.join(path)).ok());

@@ -43,11 +43,11 @@ AUDITED_SOURCES = {
 # Custom license-file declarations require review of the exact packaged text;
 # they must never be reduced to an SPDX license that omits an extra restriction.
 LICENSE_FILE_RULES = {
-    "unrar-rs@0.16.8": {
+    "unrar-rs@0.16.9": {
         "license_file": "LICENSE",
         "sha256": "97dfd1950dfb0901afbf6e51cae496e12281e97f670fdb2a2aab3252d2561086",
         "repository": "https://github.com/scryer-media/rarpar",
-        "vcs_sha1": "b4b01e355470881dfc76dcaad3f5c70a3b6123a2",
+        "vcs_sha1": "2c45d3c4347490fa4a215316bb8273aef295f9ca",
         "selected_license": "Apache-2.0 with the additional UnRAR restriction (custom license)",
     },
 }

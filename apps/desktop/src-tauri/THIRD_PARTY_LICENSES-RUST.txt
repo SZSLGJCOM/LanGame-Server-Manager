@@ -4055,15 +4055,15 @@ VCS commit / 版本提交: 1620d169aad09b02ef02a97b272470152e100bd6
 Authors metadata / 作者元数据: Steven Fackler <sfackler@gmail.com>
 Legal text / 法律文本: 0ab4d106b6faac07fb6a051815fd1b4d862d730895e2d7d7358c2f13565e7a38 — checksum-verified crate file phf_shared-0.14.0/LICENSE
 --------------------------------------------------------------------------------
-Package / 软件包: pin-project-lite@0.2.17
+Package / 软件包: pin-project-lite@0.2.19
 Declared license / 声明许可证: Apache-2.0 OR MIT
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd
-Source archive / 源码归档: https://static.crates.io/crates/pin-project-lite/pin-project-lite-0.2.17.crate
+Archive SHA-256: f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe
+Source archive / 源码归档: https://static.crates.io/crates/pin-project-lite/pin-project-lite-0.2.19.crate
 Repository / 仓库: https://github.com/taiki-e/pin-project-lite
-VCS commit / 版本提交: 3bdf763446aa78f90e3bdac1ef583e014832ab4c
-Legal text / 法律文本: 0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594 — checksum-verified crate file pin-project-lite-0.2.17/LICENSE-APACHE
-Legal text / 法律文本: 23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3 — checksum-verified crate file pin-project-lite-0.2.17/LICENSE-MIT
+VCS commit / 版本提交: 84b4841c36fc562b54b8c4be8f31d741cf20dc83
+Legal text / 法律文本: 0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594 — checksum-verified crate file pin-project-lite-0.2.19/LICENSE-APACHE
+Legal text / 法律文本: 23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3 — checksum-verified crate file pin-project-lite-0.2.19/LICENSE-MIT
 --------------------------------------------------------------------------------
 Package / 软件包: piper@0.2.5
 Declared license / 声明许可证: MIT OR Apache-2.0
@@ -6231,14 +6231,14 @@ Authors metadata / 作者元数据: Sean Gillespie <sean@swgillespie.me>
 Legal text / 法律文本: 98a817e7b85e5fe4e79d165c656a4a139793b8b643d0f3d9cbcc3538ef82ec82 — checksum-verified crate file unicode_categories-0.1.1/LICENSE-MIT
 Legal text / 法律文本: c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08 — checksum-verified crate file unicode_categories-0.1.1/LICENSE-APACHE
 --------------------------------------------------------------------------------
-Package / 软件包: unrar-rs@0.16.8
+Package / 软件包: unrar-rs@0.16.9
 Declared license / 声明许可证: license-file: LICENSE (custom terms)
 Selected reviewed terms / 选用审计条款: Apache-2.0 with the additional UnRAR restriction (custom license)
-Archive SHA-256: 6baf20fd1d5ca100a72e822e105df57a005eb7327a216dd2a81d5663a8a5839b
-Source archive / 源码归档: https://static.crates.io/crates/unrar-rs/unrar-rs-0.16.8.crate
+Archive SHA-256: 436d9eea5ddce42bba3eb37f6d7d7103e42703a75e133a48d7d9d9686fa5afb7
+Source archive / 源码归档: https://static.crates.io/crates/unrar-rs/unrar-rs-0.16.9.crate
 Repository / 仓库: https://github.com/scryer-media/rarpar
-VCS commit / 版本提交: b4b01e355470881dfc76dcaad3f5c70a3b6123a2
-Legal text / 法律文本: 97dfd1950dfb0901afbf6e51cae496e12281e97f670fdb2a2aab3252d2561086 — checksum-verified crate file unrar-rs-0.16.8/LICENSE
+VCS commit / 版本提交: 2c45d3c4347490fa4a215316bb8273aef295f9ca
+Legal text / 法律文本: 97dfd1950dfb0901afbf6e51cae496e12281e97f670fdb2a2aab3252d2561086 — checksum-verified crate file unrar-rs-0.16.9/LICENSE
 --------------------------------------------------------------------------------
 Package / 软件包: untrusted@0.9.0
 Declared license / 声明许可证: ISC
@@ -9125,7 +9125,7 @@ Source / 来源: checksum-verified crate file image-0.25.10/LICENSE-APACHE
 Source / 来源: checksum-verified crate file miniz_oxide-0.8.9/LICENSE-APACHE.md
 Source / 来源: checksum-verified crate file miniz_oxide-0.9.1/LICENSE-APACHE.md
 Source / 来源: checksum-verified crate file num-conv-0.2.2/LICENSE-Apache
-Source / 来源: checksum-verified crate file pin-project-lite-0.2.17/LICENSE-APACHE
+Source / 来源: checksum-verified crate file pin-project-lite-0.2.19/LICENSE-APACHE
 Source / 来源: checksum-verified crate file portable-atomic-1.15.0/LICENSE-APACHE
 Source / 来源: checksum-verified crate file portable-atomic-util-0.2.8/LICENSE-APACHE
 Source / 来源: checksum-verified crate file raw-window-handle-0.6.2/LICENSE-APACHE.md
@@ -10951,7 +10951,7 @@ Source / 来源: checksum-verified crate file ordered-stream-0.2.0/LICENSE-MIT
 Source / 来源: checksum-verified crate file parking-2.2.1/LICENSE-MIT
 Source / 来源: checksum-verified crate file paste-1.0.15/LICENSE-MIT
 Source / 来源: checksum-verified crate file pastey-0.2.3/LICENSE-MIT
-Source / 来源: checksum-verified crate file pin-project-lite-0.2.17/LICENSE-MIT
+Source / 来源: checksum-verified crate file pin-project-lite-0.2.19/LICENSE-MIT
 Source / 来源: checksum-verified crate file piper-0.2.5/LICENSE-MIT
 Source / 来源: checksum-verified crate file polling-3.11.0/LICENSE-MIT
 Source / 来源: checksum-verified crate file portable-atomic-1.15.0/LICENSE-MIT
@@ -24203,7 +24203,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 97dfd1950dfb0901afbf6e51cae496e12281e97f670fdb2a2aab3252d2561086
-Source / 来源: checksum-verified crate file unrar-rs-0.16.8/LICENSE
+Source / 来源: checksum-verified crate file unrar-rs-0.16.9/LICENSE
 --------------------------------------------------------------------------------
 unrar-rs license
 

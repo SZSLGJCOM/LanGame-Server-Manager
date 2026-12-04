@@ -370,10 +370,8 @@ async function run() {
       check(fixture.querySelector('[data-configuration-section-id="room"] > button')?.getAttribute("aria-current") === "page",
         "Selecting a password search result must open Room Settings");
     }
-    check(Object.keys(JSON.parse(descriptor.schema_json!).properties).length === 75 && schema.fields.length === 74,
-      "Enshrouded must retain all 75 modeled fields and 74 configuration editors");
-    check(schema.fields.filter((field) => field.sourceKey?.startsWith("gameSettings.")).length === 38,
-      "All 38 native gameplay settings must remain configurable");
+    check(!schema.fields.some((field) => field.key === "fishing_difficulty"),
+      "The server removed fishingDifficulty in 1.0.2.0");
     check(schema.presentationFields?.find((field) => field.key === "banned_player_ids")?.presentation.owner === "player_access",
       "Concrete bans belong to Player Access");
     check(!model.actionableSectionIds.includes("moderation") && !schema.fields.some((field) => field.key === "banned_player_ids"),
@@ -389,7 +387,7 @@ async function run() {
           `${sectionId}: permission groups must not duplicate room password editors`);
       }
     }
-    check(configurationFields === 74, "Every configuration editor must appear once");
+    check(configurationFields === schema.fields.length, "Every configuration editor must appear once");
     const gameplaySections = ["players", "survival", "world", "progression", "combat"];
     for (const sectionId of gameplaySections) {
       await selectSection(sectionId);
@@ -433,7 +431,8 @@ async function run() {
     fixture.querySelector('[data-field-key="admin_password"]')?.scrollIntoView({ block: "center" });
     await act(async () => { await frame(); });
     check(errors.length === 0, "Browser and React must report no errors");
-    return { status: "passed", configuration_fields: configurationFields, gameplay_fields: 38,
+    return { status: "passed", configuration_fields: schema.fields.map((field) => field.key).sort(),
+      gameplay_fields: schema.fields.filter((field) => field.sourceKey?.startsWith("gameSettings.")).map((field) => field.sourceKey).sort(),
       custom_requirement_sections: gameplaySections, preset_requires_explicit_edit: true,
       minute_value_readbacks: { hunger: 15, day: 45, night: 18 }, role_password_save_readback: true,
       room_password_editors: rolePasswords, password_search_queries: ["房间密码", "服务器密码", "加入密码"],

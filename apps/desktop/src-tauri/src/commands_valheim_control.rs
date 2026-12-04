@@ -172,25 +172,32 @@ fn verify_supported_game(root: &Path) -> Result<(), String> {
 }
 
 fn supported_game(root: &Path) -> Result<bool, String> {
-    let _root = io::pin_directories(root)?;
+    let mut pins = io::pin_directories(root)?;
     let managed = root.join("valheim_server_Data/Managed");
-    let _managed = io::pin_directory(&managed)?;
-    let main = io::digest(&io::read_regular(
-        &root.join(NATIVE_PREPARATION_FILES[0]),
-        64 * 1024 * 1024,
-    )?);
-    let utils = io::digest(&io::read_regular(
-        &root.join(NATIVE_PREPARATION_FILES[1]),
-        16 * 1024 * 1024,
-    )?);
-    let platform = io::digest(&io::read_regular(
-        &root.join(NATIVE_PREPARATION_FILES[2]),
-        16 * 1024 * 1024,
-    )?);
-    Ok(supported_profile(&main, &utils, &platform))
+    if !super::commands_managed_save_control::io::pin_existing_directories(
+        root, &managed, &mut pins,
+    )? {
+        return Ok(false);
+    }
+    let Some(main) = io::read_optional(&root.join(NATIVE_PREPARATION_FILES[0]), 64 * 1024 * 1024)?
+    else {
+        return Ok(false);
+    };
+    let Some(dependencies) = profile_dependencies(&io::digest(&main)) else {
+        return Ok(false);
+    };
+    for (file, expected) in NATIVE_PREPARATION_FILES[1..].iter().zip(dependencies) {
+        let Some(bytes) = io::read_optional(&root.join(file), 16 * 1024 * 1024)? else {
+            return Ok(false);
+        };
+        if io::digest(&bytes) != expected {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
-fn supported_profile(main: &str, utils: &str, platform: &str) -> bool {
+fn profile_dependencies(main: &str) -> Option<[&'static str; 2]> {
     // Each profile binds the three assemblies from the same reviewed build.
     let known = [
         (
@@ -225,10 +232,9 @@ fn supported_profile(main: &str, utils: &str, platform: &str) -> bool {
         ),
     ];
     known
-        .iter()
-        .any(|(expected_main, expected_utils, expected_platform)| {
-            main == *expected_main && utils == *expected_utils && platform == *expected_platform
-        })
+        .into_iter()
+        .find(|(expected, _, _)| *expected == main)
+        .map(|(_, utils, platform)| [utils, platform])
 }
 
 fn read_owner(root: &Path) -> Result<Option<Ownership>, String> {

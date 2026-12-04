@@ -76,30 +76,8 @@ fn owned_paths(game: Profile) -> Vec<&'static str> {
 }
 pub(super) fn inspect_ancestors(root: &Path, parent: &Path) -> Result<Vec<File>, String> {
     let mut pins = io::pin_directories(root)?;
-    pin_existing_directories(root, parent, &mut pins)?;
+    io::pin_existing_directories(root, parent, &mut pins)?;
     Ok(pins)
-}
-fn pin_existing_directories(
-    root: &Path,
-    parent: &Path,
-    pins: &mut Vec<File>,
-) -> Result<bool, String> {
-    let relative = parent
-        .strip_prefix(root)
-        .map_err(|_| "Save extension destination escaped the instance program directory.")?;
-    let mut path = root.to_owned();
-    for component in relative.components() {
-        if !matches!(component, std::path::Component::Normal(_)) {
-            return Err("Invalid save extension destination.".into());
-        }
-        path.push(component);
-        match std::fs::symlink_metadata(&path) {
-            Ok(_) => pins.push(io::pin_directory(&path)?),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-            Err(e) => return Err(e.to_string()),
-        }
-    }
-    Ok(true)
 }
 pub(super) fn create_directories(root: &Path, parent: &Path) -> Result<Vec<File>, String> {
     let mut pins = io::pin_directories(root)?;
@@ -199,8 +177,11 @@ pub(super) fn pin_supported_native(
     let mut index = 0;
     while index < files.len() {
         let path = root.join(files[index].0);
-        if !pin_existing_directories(root, path.parent().ok_or("Invalid native path")?, &mut pins)?
-        {
+        if !io::pin_existing_directories(
+            root,
+            path.parent().ok_or("Invalid native path")?,
+            &mut pins,
+        )? {
             return Ok(None);
         }
         let Some((file, bytes)) = io::pin_optional_regular(&path, 512 * 1024 * 1024)? else {

@@ -70,13 +70,20 @@ fn inspect_game_image(root: &Path, profile: Profile) -> Result<(Vec<std::fs::Fil
     pins.extend(pin(&profile.win64(root), false)?);
     let mut binaries = vec![profile.executable];
     let mut provider_hash = None;
-    let mut supported = true;
     if profile.id == "conanexiles" {
         binaries.push("Dreamworld.dll");
     }
     for name in binaries {
         let path = profile.win64(root).join(name);
-        let metadata = std::fs::symlink_metadata(&path).map_err(|error| error.to_string())?;
+        let metadata = match std::fs::symlink_metadata(&path) {
+            Ok(metadata) => metadata,
+            Err(error)
+                if name != profile.executable && error.kind() == std::io::ErrorKind::NotFound =>
+            {
+                return Ok((pins, false));
+            }
+            Err(error) => return Err(error.to_string()),
+        };
         let mut unsafe_file = !metadata.is_file()
             || metadata.file_type().is_symlink()
             || metadata.len() > 320 * 1024 * 1024;
@@ -117,19 +124,17 @@ fn inspect_game_image(root: &Path, profile: Profile) -> Result<(Vec<std::fs::Fil
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect::<String>();
+        pins.push(file);
         if name == profile.executable {
-            // This pure profile lookup only reports an unsupported image.
-            // File, permission and path failures above remain hard errors.
             match profile.verify_game_image(&actual) {
                 Ok(provider) => provider_hash = provider,
-                Err(_) => supported = false,
+                Err(_) => return Ok((pins, false)),
             }
         } else if provider_hash != Some(actual.as_str()) {
-            supported = false;
+            return Ok((pins, false));
         }
-        pins.push(file);
     }
-    Ok((pins, supported))
+    Ok((pins, true))
 }
 
 fn verified_root(root: &Path, profile: Profile) -> Result<Vec<std::fs::File>, String> {

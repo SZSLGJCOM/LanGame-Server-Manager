@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const { runBrowserFixture } = require("./helpers/runtime-browser-process.cjs");
+const { properties } = require("../../../modules/enshrouded/schema.json");
 
 for (const viewport of [{ width: 1560, height: 900 }, { width: 960, height: 600 }]) {
   test(`Enshrouded categories, explicit preset and role settings work at ${viewport.width}×${viewport.height}`, { timeout: 90000 }, async () => {
@@ -17,8 +18,10 @@ for (const viewport of [{ width: 1560, height: 900 }, { width: 960, height: 600 
         : undefined
     });
     assert.equal(report.status, "passed", report.error);
-    assert.equal(report.configuration_fields, 74);
-    assert.equal(report.gameplay_fields, 38);
+    assert.deepEqual(report.configuration_fields, Object.keys(properties).filter((key) => key !== "banned_player_ids").sort());
+    const gameplayKeys = Object.values(properties).map((field) => field["x-lsgm-source-key"])
+      .filter((key) => key?.startsWith("gameSettings.")).sort();
+    assert.deepEqual(report.gameplay_fields, gameplayKeys);
     assert.deepEqual(report.custom_requirement_sections, ["players", "survival", "world", "progression", "combat"]);
     assert.equal(report.preset_requires_explicit_edit, true);
     assert.deepEqual(report.minute_value_readbacks, { hunger: 15, day: 45, night: 18 });

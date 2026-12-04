@@ -21,9 +21,6 @@ impl Fixture {
             b"unknown game; never executed",
         )
         .unwrap();
-        if module == "conanexiles" {
-            fs::write(win64.join("Dreamworld.dll"), b"unknown provider").unwrap();
-        }
         let files = archive::expected(profile)
             .keys()
             .map(|name| (name.clone(), format!("owned fixture: {name}").into_bytes()))

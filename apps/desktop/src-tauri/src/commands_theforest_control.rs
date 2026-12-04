@@ -219,15 +219,12 @@ fn install_files(root: &Path, payload: &[u8], expected_game_hash: &str) -> Resul
             pins.push(pin_directory(&current)?);
         }
     }
-    for directory in [
-        root.join("TheForestDedicatedServer_Data"),
-        root.join("TheForestDedicatedServer_Data/Managed"),
-    ] {
-        pins.push(pin_directory(&directory)?);
-    }
-    let game = read_regular(&root.join(GAME_ASSEMBLY), 16 * 1024 * 1024)?
-        .ok_or("The Forest native control assembly is missing")?;
-    if digest(&game) != expected_game_hash {
+    let managed = root.join("TheForestDedicatedServer_Data/Managed");
+    if !super::commands_managed_save_control::io::pin_existing_directories(
+        root, &managed, &mut pins,
+    )? || read_regular(&root.join(GAME_ASSEMBLY), 16 * 1024 * 1024)?
+        .is_none_or(|game| digest(&game) != expected_game_hash)
+    {
         deactivate_owned(root)?;
         return Ok(false);
     }
