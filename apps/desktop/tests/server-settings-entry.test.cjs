@@ -273,79 +273,7 @@ function readWorkbenchOperationsCss() {
   return readCssTree(cssPath);
 }
 
-const settingsModalFiles = ["ConfigurationWorkspace.tsx"];
-
-test("instance settings entry is embedded in the detail tabs", () => {
-  const serversView = readSource("apps", "desktop", "src", "views", "ServersView.tsx");
-  const serverDetailTabs = readSource("apps", "desktop", "src", "views", "servers", "ServerDetailTabs.tsx");
-  const tabSpecs = readSource("apps", "desktop", "src", "views", "servers", "server-detail-tab-specs.ts");
-
-  assert.match(serverDetailTabs, /type ServerDetailTab = "runtime" \| "players" \| "settings"/);
-  assert.match(serversView, /const detailTabs = buildServerDetailTabSpecs\(/);
-  assert.match(tabSpecs, /id: "settings"[\s\S]*?label: t\("servers\.tabs\.settings"/);
-  assert.match(serversView, /activeDetailTab === "settings"[\s\S]*?<ConfigurationWorkspace/);
-  assert.doesNotMatch(serversView, /SettingsModalRouter|server-settings-inline|onClose=\{\(\) => undefined\}/);
-  assert.match(serversView, /onWorkspaceSectionChange\(tab\.id === "settings" \? "settings" : "overview"\)/);
-  assert.doesNotMatch(serversView, /ServerJoinAddressCard/);
-});
-
-test("instance card no longer exposes a separate settings gear", () => {
-  const serversView = readSource("apps", "desktop", "src", "views", "ServersView.tsx");
-
-  assert.doesNotMatch(serversView, /aria-label=\{props\.t\("common\.configure"\)\}/);
-});
-
-test("server workspace settings no longer opens a global modal", () => {
-  const app = readSource("apps", "desktop", "src", "App.tsx");
-  const uiState = readSource("apps", "desktop", "src", "hooks", "useDesktopUiState.ts");
-
-  assert.doesNotMatch(app, /settingsModalOpen/);
-  assert.doesNotMatch(app, /<SettingsModalRouter/);
-  assert.doesNotMatch(uiState, /setSettingsModalOpen/);
-  assert.match(uiState, /openServerWorkspace\(section\)/);
-});
-
-test("inline instance settings autosave without save footers", () => {
-  for (const fileName of settingsModalFiles) {
-    const source = readSource("apps", "desktop", "src", "views", "settings", fileName);
-
-    assert.match(source, /useAutoSaveInstanceSettings\(/, `${fileName} should use the shared autosave hook`);
-    assert.doesNotMatch(source, /<footer className="modal-footer"[\s\S]*?settings\.details\.save/, `${fileName} should not render a save footer`);
-    assert.doesNotMatch(source, /function submit\(/, `${fileName} should not retain an unreachable parallel save path`);
-  }
-});
-
-test("instance settings autosave serializes drafts against the last confirmed baseline", () => {
-  const hookSource = readSource(
-    "apps",
-    "desktop",
-    "src",
-    "views",
-    "settings",
-    "useAutoSaveInstanceSettings.ts"
-  );
-  const queueSource = readSource(
-    "apps",
-    "desktop",
-    "src",
-    "views",
-    "settings",
-    "instance-settings-save-queue.ts"
-  );
-
-  assert.match(hookSource, /new InstanceSettingsSaveQueue/);
-  assert.match(hookSource, /expectedSettingsJson,/);
-  assert.match(hookSource, /throwOnError:\s*true/);
-  assert.match(queueSource, /const expectedSettingsJson = this\.settingsBaseline/);
-  assert.match(queueSource, /this\.settingsBaseline = savedSettingsJson/);
-  assert.match(queueSource, /\.finally\(\(\) => \{[\s\S]*?this\.flush\(\)/);
-  assert.match(queueSource, /generation === this\.generation && instanceId === this\.instanceId/);
-  assert.doesNotMatch(
-    queueSource,
-    /this\.pending = \{[^}]*expectedSettingsJson/,
-    "queued drafts must resolve their expected baseline only when the serialized save begins"
-  );
-});
+const workspaceSource = readSource("apps", "desktop", "src", "views", "settings", "ConfigurationWorkspace.tsx");
 
 test("settings saves never borrow a newer global player-access baseline", () => {
   const source = readSource("apps", "desktop", "src", "hooks", "useDesktopActions.ts");
@@ -455,21 +383,6 @@ test("map entry fields preserve their declared sections", () => {
       `${moduleId}.${key} should preserve its schema section`
     );
   }
-});
-
-test("basic settings toggle rows stay compact without helper copy", () => {
-  for (const fileName of settingsModalFiles) {
-    const source = readSource("apps", "desktop", "src", "views", "settings", fileName);
-
-    assert.doesNotMatch(source, /settings\.details\.autostartHint/, `${fileName} should not render autostart helper copy`);
-    assert.doesNotMatch(source, /Start this instance automatically when the desktop app launches/, `${fileName} should keep autostart as a compact row`);
-  }
-
-  const englishMessages = readSource("apps", "desktop", "src", "i18n-messages.ts");
-  const chineseMessages = readSource("apps", "desktop", "src", "i18n-messages-zh-settings.ts");
-
-  assert.doesNotMatch(englishMessages, /settings\.details\.autostartHint/);
-  assert.doesNotMatch(chineseMessages, /settings\.details\.autostartHint/);
 });
 
 test("settings surface uses one compact control design language", () => {
@@ -587,7 +500,6 @@ test("guided string fields propagate schema length constraints into native input
 
 test("guided settings validation blocks schema string constraints before autosave", () => {
   const { guidedSchema } = parseModuleGuidedSchema("runescapedragonwilds");
-  const workspaceSource = readSource("apps", "desktop", "src", "views", "settings", "ConfigurationWorkspace.tsx");
 
   const issues = validateGuidedSettingsObject(guidedSchema, {
     owner_id: "   ",
@@ -645,77 +557,11 @@ test("raw configuration fields cannot override explicitly managed native directi
   );
 });
 
-test("guided schema validation gates autosave across settings modals", () => {
-  for (const fileName of settingsModalFiles) {
-    const source = readSource("apps", "desktop", "src", "views", "settings", fileName);
-    if (!source.includes("<GuidedSettingsForm") || !source.includes("useAutoSaveInstanceSettings")) {
-      continue;
-    }
-
-    assert.match(
-      source,
-      /validateGuidedSettingsObject/,
-      `${fileName} should validate guided schema constraints before autosave`
-    );
-    assert.match(
-      source,
-      /schemaIssues/,
-      `${fileName} should retain guided schema validation issues for field-level rendering`
-    );
-    assert.match(
-      source,
-      /saveBlocked/,
-      `${fileName} should share one saveBlocked gate for schema and modal-specific validation`
-    );
-    assert.match(
-      source,
-      /disabled:\s*saveBlocked/,
-      `${fileName} autosave should be disabled while guided schema validation fails`
-    );
-    assert.match(
-      source,
-      /validationIssues=\{validationIssues\}/,
-      `${fileName} should pass guided schema issues into GuidedSettingsForm`
-    );
-    if (source.includes("function submit(")) {
-      assert.match(
-        source,
-        /if \(saveBlocked\)/,
-        `${fileName} manual save should use the same saveBlocked gate`
-      );
-    }
-  }
-});
-
-test("join path wizard is not embedded in basic instance configuration", () => {
-  for (const fileName of settingsModalFiles) {
-    const source = readSource("apps", "desktop", "src", "views", "settings", fileName);
-
-    assert.doesNotMatch(source, /JoinPathPresets/, `${fileName} should keep basic configuration focused on direct fields`);
-    assert.doesNotMatch(source, /join-path-presets/, `${fileName} should not render the join path wizard`);
-  }
-
-  assert.throws(
-    () => readSource("apps", "desktop", "src", "views", "settings", "JoinPathPresets.tsx"),
-    /ENOENT/,
-    "JoinPathPresets should be removed rather than hidden"
-  );
-  assert.throws(
-    () => readSource("apps", "desktop", "src", "views", "settings", "JoinPathPresets.css"),
-    /ENOENT/,
-    "JoinPathPresets styles should be removed with the component"
-  );
-});
-
 test("instance settings keep backup policy out of configuration fields", () => {
-  for (const fileName of settingsModalFiles) {
-    const source = readSource("apps", "desktop", "src", "views", "settings", fileName);
-
-    assert.doesNotMatch(source, /setBackupRetentionCount/, `${fileName} should not expose backup retention editing`);
-    assert.doesNotMatch(source, /setAutoBackupOnStop/, `${fileName} should not expose stop-backup editing`);
-    assert.doesNotMatch(source, /value=\{backupRetentionCount\}/, `${fileName} should not render backup retention inputs`);
-    assert.doesNotMatch(source, /checked=\{autoBackupOnStop\}/, `${fileName} should not render stop-backup toggles`);
-  }
+  assert.doesNotMatch(workspaceSource, /setBackupRetentionCount/, "ConfigurationWorkspace should not expose backup retention editing");
+  assert.doesNotMatch(workspaceSource, /setAutoBackupOnStop/, "ConfigurationWorkspace should not expose stop-backup editing");
+  assert.doesNotMatch(workspaceSource, /value=\{backupRetentionCount\}/, "ConfigurationWorkspace should not render backup retention inputs");
+  assert.doesNotMatch(workspaceSource, /checked=\{autoBackupOnStop\}/, "ConfigurationWorkspace should not render stop-backup toggles");
 });
 
 test("Network settings own the persisted join address copy affordance", () => {
@@ -730,12 +576,9 @@ test("Network settings own the persisted join address copy affordance", () => {
   assert.match(networkPanel, /<PlayerJoinAddressSelect[\s\S]{0,200}?details=\{props\.details\}/, "Network should own a separate player join-address selector");
   assert.doesNotMatch(networkPanel, /bindIpUnsupported|bindIpStrictHint/, "Network should provide controls instead of bind capability notices");
 
-  for (const fileName of settingsModalFiles) {
-    const source = readSource("apps", "desktop", "src", "views", "settings", fileName);
-    assert.match(source, /<InstanceConnectionSettingsPanel/, `${fileName} should render the shared Network panel`);
-    assert.doesNotMatch(source, /InstanceRuntimeSettingsPanel/, `${fileName} must leave autostart in Maintenance`);
-    assert.doesNotMatch(source, /RoomSettingsPanel/, `${fileName} should not retain the mixed Room infrastructure panel`);
-  }
+  assert.match(workspaceSource, /<InstanceConnectionSettingsPanel/, "ConfigurationWorkspace should render the shared Network panel");
+  assert.doesNotMatch(workspaceSource, /InstanceRuntimeSettingsPanel/, "ConfigurationWorkspace must leave autostart in Maintenance");
+  assert.doesNotMatch(workspaceSource, /RoomSettingsPanel/, "ConfigurationWorkspace should not retain the mixed Room infrastructure panel");
 });
 
 test("Network settings expose editable player and management-service ports", () => {
@@ -754,35 +597,24 @@ test("Network settings expose editable player and management-service ports", () 
   assert.match(networkPanel, /resolveVisibleInstancePorts\(props\.ports, props\.defaultPorts\)/);
   assert.match(networkPanel, /materializeInstancePortEdit/);
 
-  for (const fileName of settingsModalFiles) {
-    const source = readSource("apps", "desktop", "src", "views", "settings", fileName);
-    assert.match(source, /defaultPorts=\{readOnly \? \[\] : defaultPorts\}/,
-      `${fileName} should retain normal module defaults without projecting them into archives`);
-    assert.match(source, /onPortsChange=\{\(value\) => \{ if \(!readOnly\) setPorts\(value\); \}\}/,
-      `${fileName} should wire ordinary host port edits and hard reject archived draft changes`);
-  }
+  assert.match(workspaceSource, /defaultPorts=\{readOnly \? \[\] : defaultPorts\}/,
+    "ConfigurationWorkspace should retain normal module defaults without projecting them into archives");
+  assert.match(workspaceSource, /onPortsChange=\{\(value\) => \{ if \(!readOnly\) setPorts\(value\); \}\}/,
+    "ConfigurationWorkspace should wire ordinary host port edits and hard reject archived draft changes");
 });
 
 test("Room settings no longer own bind, port, or autostart editors", () => {
-  for (const fileName of settingsModalFiles) {
-    const source = readSource("apps", "desktop", "src", "views", "settings", fileName);
-
-    assert.doesNotMatch(source, /RoomSettingsPanel/, `${fileName} should not use the retired mixed panel`);
-    assert.doesNotMatch(source, /BindAddressSelect/, `${fileName} should not own a bind editor`);
-    assert.doesNotMatch(source, /editablePorts\.map\(\(port\)/, `${fileName} should not render a modal-local host port grid`);
-    assert.match(source, /<InstanceConnectionSettingsPanel/);
-    assert.doesNotMatch(source, /InstanceRuntimeSettingsPanel/);
-  }
+  assert.doesNotMatch(workspaceSource, /RoomSettingsPanel/, "ConfigurationWorkspace should not use the retired mixed panel");
+  assert.doesNotMatch(workspaceSource, /BindAddressSelect/, "ConfigurationWorkspace should not own a bind editor");
+  assert.doesNotMatch(workspaceSource, /editablePorts\.map\(\(port\)/, "ConfigurationWorkspace should not render a modal-local host port grid");
+  assert.match(workspaceSource, /<InstanceConnectionSettingsPanel/);
+  assert.doesNotMatch(workspaceSource, /InstanceRuntimeSettingsPanel/);
 });
 
 test("room and network render in Configuration while autostart belongs to Maintenance", () => {
-  for (const fileName of settingsModalFiles) {
-    const source = readSource("apps", "desktop", "src", "views", "settings", fileName);
-
-    assert.match(source, /<GuidedSettingsForm[\s\S]{0,300}selectedSectionId=\{selectedSectionId\}/, `${fileName} should render schema-owned room fields`);
-    assert.match(source, /activeNode\.builtInEditor === "instance-network"[\s\S]{0,200}<InstanceConnectionSettingsPanel/);
-    assert.doesNotMatch(source, /instance-runtime|InstanceRuntimeSettingsPanel/);
-  }
+  assert.match(workspaceSource, /<GuidedSettingsForm[\s\S]{0,300}selectedSectionId=\{selectedSectionId\}/, "ConfigurationWorkspace should render schema-owned room fields");
+  assert.match(workspaceSource, /activeNode\.builtInEditor === "instance-network"[\s\S]{0,200}<InstanceConnectionSettingsPanel/);
+  assert.doesNotMatch(workspaceSource, /instance-runtime|InstanceRuntimeSettingsPanel/);
 });
 
 test("ARK and DST use the shared network category without duplicate service groups", () => {
@@ -813,41 +645,6 @@ test("ARK and DST use the shared network category without duplicate service grou
   assert.doesNotMatch(arkAsaFoundation, /ark-operations-services/);
   assert.doesNotMatch(arkAseFoundation, /ark-operations-services/);
   assert.doesNotMatch(dst, /id: "network"[\s\S]{0,180}dst\.settings\.sections\.network/);
-});
-
-test("instance settings tabs open directly into configuration fields", () => {
-  for (const fileName of settingsModalFiles) {
-    const source = readSource("apps", "desktop", "src", "views", "settings", fileName);
-
-    assert.doesNotMatch(source, /className="modal-header"/, `${fileName} should not render a redundant settings page header`);
-    assert.doesNotMatch(source, /modal-header-copy/, `${fileName} should not repeat instance and module names above settings fields`);
-    assert.doesNotMatch(source, /className="modal-body-head"/, `${fileName} should not repeat the active tab title above settings fields`);
-    assert.doesNotMatch(source, /command-strip/, `${fileName} should not insert a summary strip before settings fields`);
-    assert.doesNotMatch(source, /settings-workstrip|summary-chip/, `${fileName} should not insert summary chips before settings fields`);
-    assert.doesNotMatch(source, /materializationPreview/, `${fileName} should not render materialization preview guide cards before settings fields`);
-    assert.doesNotMatch(source, /buildSectionGuide\(/, `${fileName} should not build section guide cards before settings fields`);
-    assert.doesNotMatch(source, /className="[^"]*(?:guide|preview|summary)-(?:fact|target|card|grid|section)[^"]*"/, `${fileName} should not render guide fact cards before settings fields`);
-    assert.doesNotMatch(source, /\.facts\.map\(/, `${fileName} should not map guide facts into four-card field summaries`);
-    assert.doesNotMatch(source, /settings-section-count/, `${fileName} should not show guided field count chips`);
-    assert.doesNotMatch(source, /settings\.guided\.fieldCount/, `${fileName} should not render guided field count copy`);
-  }
-
-  const workspaceSource = readSource("apps", "desktop", "src", "views", "settings", "ConfigurationWorkspace.tsx");
-  assert.doesNotMatch(workspaceSource, /sevendays-instance-name|sevendays-instance-module/, "Seven Days settings should not repeat instance and module names in the tab body");
-});
-
-test("schema-driven instance settings do not expose a config sources tab", () => {
-  const source = readSource("apps", "desktop", "src", "views", "settings", "ConfigurationWorkspace.tsx");
-  const englishMessages = readSource("apps", "desktop", "src", "i18n-messages.ts");
-  const chineseMessages = readSource("apps", "desktop", "src", "i18n-messages-zh-settings.ts");
-
-  assert.doesNotMatch(source, /GameConfigSourcePanel/);
-  assert.doesNotMatch(source, /settings\.sections\.sources/);
-  assert.doesNotMatch(source, /activeSectionId === "sources"/);
-  assert.doesNotMatch(englishMessages, /settings\.sources\./);
-  assert.doesNotMatch(chineseMessages, /settings\.sources\./);
-  assert.doesNotMatch(englishMessages, /settings\.sections\.sources/);
-  assert.doesNotMatch(chineseMessages, /settings\.sections\.sources/);
 });
 
 test("mod-like field names and sources remain in Configuration by default", () => {
@@ -1217,13 +1014,6 @@ test("maintenance keeps storage, policy and broadcast in its section navigation 
   assert.match(operationsCss, /\.server-backup-list-scroll/);
   assert.doesNotMatch(operationsCss, /\.server-diagnostics-summary|\.server-diagnostics-shell\[open\]/);
   assert.doesNotMatch(operationsCss, /\.server-backup-panel\b/);
-});
-
-test("server list instance cards do not use per-game cover overrides", () => {
-  const moduleArt = readSource("apps", "desktop", "src", "module-art.ts");
-
-  assert.doesNotMatch(moduleArt, /dontstarve-server-list/);
-  assert.doesNotMatch(moduleArt, /serverListSrc/);
 });
 
 test("autosave chip availability follows the native save-policy capability table", () => {

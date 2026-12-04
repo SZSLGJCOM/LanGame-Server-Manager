@@ -314,9 +314,9 @@ SHA-256: c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383
     SOFTWARE
 
 ================================================================================
-Package / 软件包: @types/react@19.3.0
+Package / 软件包: @types/react@19.3.3
 Declared license / 声明许可证: MIT
-Locked source / 锁定来源: https://registry.npmjs.org/@types/react/-/react-19.3.0.tgz
+Locked source / 锁定来源: https://registry.npmjs.org/@types/react/-/react-19.3.3.tgz
 License source / 许可证来源: npm package file: LICENSE
 SHA-256: c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383
 --------------------------------------------------------------------------------

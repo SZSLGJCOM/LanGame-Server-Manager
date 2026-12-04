@@ -43,11 +43,11 @@ AUDITED_SOURCES = {
 # Custom license-file declarations require review of the exact packaged text;
 # they must never be reduced to an SPDX license that omits an extra restriction.
 LICENSE_FILE_RULES = {
-    "unrar-rs@0.16.6": {
+    "unrar-rs@0.16.8": {
         "license_file": "LICENSE",
         "sha256": "97dfd1950dfb0901afbf6e51cae496e12281e97f670fdb2a2aab3252d2561086",
         "repository": "https://github.com/scryer-media/rarpar",
-        "vcs_sha1": "3a754fada8b4855ff076f8da349e64b1034d7fc6",
+        "vcs_sha1": "b4b01e355470881dfc76dcaad3f5c70a3b6123a2",
         "selected_license": "Apache-2.0 with the additional UnRAR restriction (custom license)",
     },
 }
@@ -190,12 +190,12 @@ add_rule(
     sources=[sibling("libappindicator@0.9.0", "LICENSE-APACHE")],
 )
 add_rule(
-    "mlua-sys@0.13.0",
+    "mlua-sys@0.14.0",
     declared_license="MIT",
     selected_license="MIT",
     repository="https://github.com/mlua-rs/mlua",
-    vcs_sha1="a186d461c7772aed4cb0a9fa1d1899121c6450e7",
-    sources=[sibling("mlua@0.12.2", "LICENSE")],
+    vcs_sha1="cbd45a79ffdcf424314eaf43b51dcb6807ef5297",
+    sources=[sibling("mlua@0.12.3", "LICENSE")],
 )
 add_rule(
     "ndk-context@0.1.1",

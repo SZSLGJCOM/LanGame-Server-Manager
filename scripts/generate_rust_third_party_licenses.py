@@ -10,7 +10,6 @@ from pathlib import Path, PurePosixPath
 import re
 import sys
 import tarfile
-import tempfile
 import time
 import tomllib
 from typing import Callable
@@ -599,17 +598,13 @@ def generate(
     cargo_home = cargo_home or cargo_home_from_environment()
     records = []
     downloaded = []
-    with tempfile.TemporaryDirectory(prefix="langame-rust-license-") as temporary_directory:
-        temporary_root = Path(temporary_directory)
-        for package in load_locked_registry_packages(lock_path):
-            payload, was_downloaded = archive_payload(
-                package, cargo_home=cargo_home, offline=offline, download=download
-            )
-            if was_downloaded:
-                downloaded.append(package_id(str(package["name"]), str(package["version"])))
-                temporary_path = temporary_root / f"{package['name']}-{package['version']}.crate"
-                temporary_path.write_bytes(payload)
-            records.append(parse_crate(package, payload))
+    for package in load_locked_registry_packages(lock_path):
+        payload, was_downloaded = archive_payload(
+            package, cargo_home=cargo_home, offline=offline, download=download
+        )
+        if was_downloaded:
+            downloaded.append(package_id(str(package["name"]), str(package["version"])))
+        records.append(parse_crate(package, payload))
     apply_missing_license_rules(records)
     stale_license_files = set(LICENSE_FILE_RULES) - {record.package_id for record in records}
     if stale_license_files:
@@ -652,7 +647,7 @@ def main(arguments: list[str] | None = None) -> int:
             action = "generated"
         print(
             f"{action} {OUTPUT_PATH.relative_to(REPOSITORY_ROOT)} "
-            f"({len(result.records)} crates, {len(result.downloaded_packages)} temporary downloads)"
+            f"({len(result.records)} crates, {len(result.downloaded_packages)} downloads)"
         )
         return 0
     except (LicenseGenerationError, OSError) as error:

@@ -38,9 +38,9 @@ Archive SHA-256 后按 gzip tar 归档解压，即可取得上游源码及其声
 LanGame 项目许可不限制接收者依 MPL 获得的源码权利。
 条款见 Mozilla Public License 2.0 第 3.1-3.3 节：https://www.mozilla.org/MPL/2.0/
 
-Locked external crates / 锁定外部 crate: 686
+Locked external crates / 锁定外部 crate: 687
 Reviewed missing-file rules / 缺失文件审计规则: 50
-Unique legal texts / 唯一法律文本: 402
+Unique legal texts / 唯一法律文本: 405
 
 PACKAGE INVENTORY / 软件包清单
 ================================================================================
@@ -3087,15 +3087,15 @@ Legal text / 法律文本: 09785877275ffada6c371b652a30e95c26b435126fc0fc62f1bc2
 Legal text / 法律文本: 1466d9b4f3a59bb8997fc8d5fa977ce3f6a24bb2358793c09bfdf007039f6486 — checksum-verified crate file lru-slab-0.1.3/LICENSE-MIT
 Legal text / 法律文本: cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30 — checksum-verified crate file lru-slab-0.1.3/LICENSE-APACHE
 --------------------------------------------------------------------------------
-Package / 软件包: lua-src@551.0.2
+Package / 软件包: lua-src@551.1.1
 Declared license / 声明许可证: MIT
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: d400ffef0e3d4d29287092bdc5a276d0bf468b2c69709d5bab0d469312d9f947
-Source archive / 源码归档: https://static.crates.io/crates/lua-src/lua-src-551.0.2.crate
+Archive SHA-256: fc850974ab58b3b4bb65ac2415a077861a1c16b087629ee01cd04ccb9c82be61
+Source archive / 源码归档: https://static.crates.io/crates/lua-src/lua-src-551.1.1.crate
 Repository / 仓库: https://github.com/mlua-rs/lua-src-rs
-VCS commit / 版本提交: 3c65a4674fd25a89fb924538ce7fe1c89c64a71b
+VCS commit / 版本提交: b4d4c5d41c369595583fbf755c4aa30f4aad58aa
 Authors metadata / 作者元数据: Aleksandr Orlenko <zxteam@protonmail.com>
-Legal text / 法律文本: bb53bb4136a0ac250ba54c3baf6fb0ee22f33879a696848dc0d0aa64dfa9412d — checksum-verified crate file lua-src-551.0.2/LICENSE
+Legal text / 法律文本: bb53bb4136a0ac250ba54c3baf6fb0ee22f33879a696848dc0d0aa64dfa9412d — checksum-verified crate file lua-src-551.1.1/LICENSE
 --------------------------------------------------------------------------------
 Package / 软件包: luajit-src@210.7.4+c6ffc14
 Declared license / 声明许可证: MIT
@@ -3118,14 +3118,14 @@ VCS commit / 版本提交: 1bffdcbbf906a234b913937cb2f57c0245915038
 Authors metadata / 作者元数据: Pascal Seitz <pascal.seitz@gmail.com>; Arthur Silva <arthurprs@gmail.com>; ticki <Ticki@users.noreply.github.com>
 Legal text / 法律文本: 0982c33390159842ecce8e9d6ce2e5e39961fe0e0ffbb2eec39c9ba46db6db10 — checksum-verified crate file lz4_flex-0.14.0/LICENSE
 --------------------------------------------------------------------------------
-Package / 软件包: lzma-rust2@0.25.0
+Package / 软件包: lzma-rust2@0.26.0
 Declared license / 声明许可证: Apache-2.0
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: ef1d73c59a56771343712b22ea5615092c612c16ba291c0979e3105dfeec4890
-Source archive / 源码归档: https://static.crates.io/crates/lzma-rust2/lzma-rust2-0.25.0.crate
+Archive SHA-256: 4c7861572250348d13073a9035c6a83f3e583ec9a76a65ce92f338fe1107d8f5
+Source archive / 源码归档: https://static.crates.io/crates/lzma-rust2/lzma-rust2-0.26.0.crate
 Repository / 仓库: https://github.com/hasenbanck/lzma-rust2/
-VCS commit / 版本提交: bb2fff61f7d9a9eec5cbd88393a817401824e809
-Legal text / 法律文本: 43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1 — checksum-verified crate file lzma-rust2-0.25.0/LICENSE
+VCS commit / 版本提交: 3913b2421ca9f933eb7550ee802375e55dbd05ff
+Legal text / 法律文本: 43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1 — checksum-verified crate file lzma-rust2-0.26.0/LICENSE
 --------------------------------------------------------------------------------
 Package / 软件包: macro_rules_attribute-proc_macro@0.2.3
 Declared license / 声明许可证: Apache-2.0 OR MIT OR Zlib
@@ -3183,6 +3183,18 @@ VCS commit / 版本提交: 07f968c20e0df41e3fd694e9c47ef5368ec9eee1
 Authors metadata / 作者元数据: bluss; R. Janis Goldschmidt
 Legal text / 法律文本: 792d075c7bad6dac258a44e799eb64cbf465e24d9932d27669be08c5ec957e27 — checksum-verified crate file matrixmultiply-0.3.11/LICENSE-MIT
 Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file matrixmultiply-0.3.11/LICENSE-APACHE
+--------------------------------------------------------------------------------
+Package / 软件包: maybe-dangling@0.1.2
+Declared license / 声明许可证: Zlib OR MIT OR Apache-2.0
+Selected reviewed terms / 选用审计条款: packaged upstream texts
+Archive SHA-256: 59dbb09ed53f8e4f314e353dc6c1853ae5b4c480a668a422657804a544ea9f65
+Source archive / 源码归档: https://static.crates.io/crates/maybe-dangling/maybe-dangling-0.1.2.crate
+Repository / 仓库: https://github.com/danielhenrymantilla/maybe-dangling.rs
+VCS commit / 版本提交: 94eb7f50884e96af9110367ab51ec1684ba7ff67
+Authors metadata / 作者元数据: Daniel Henry-Mantilla <daniel.henry.mantilla@gmail.com>
+Legal text / 法律文本: 3c638385e6deedebff9a9bb15111cb0855159873c8981bd7e71d2b9dfdccf535 — checksum-verified crate file maybe-dangling-0.1.2/LICENSE-ZLIB
+Legal text / 法律文本: 8927279141619056b903290bbd478e49bc98e337640bb9e75eb4ed329bff81de — checksum-verified crate file maybe-dangling-0.1.2/LICENSE-APACHE
+Legal text / 法律文本: f0bae5fa40b0f188fbcfdf3e7fd1ffdefb2f9770c97f10c8e552c072ee41b279 — checksum-verified crate file maybe-dangling-0.1.2/LICENSE-MIT
 --------------------------------------------------------------------------------
 Package / 软件包: md-5@0.10.6
 Declared license / 声明许可证: MIT OR Apache-2.0
@@ -3308,25 +3320,25 @@ VCS commit / 版本提交: 79d1417c94e3a45c8bdd796e5422e22e8c488086
 Authors metadata / 作者元数据: Carl Lerche <me@carllerche.com>; Thomas de Zeeuw <thomasdezeeuw@gmail.com>; Tokio Contributors <team@tokio.rs>
 Legal text / 法律文本: 07919255c7e04793d8ea760d6c2ce32d19f9ff02bdbdde3ce90b1e1880929a9b — checksum-verified crate file mio-1.2.4/LICENSE
 --------------------------------------------------------------------------------
-Package / 软件包: mlua-sys@0.13.0
+Package / 软件包: mlua-sys@0.14.0
 Declared license / 声明许可证: MIT
 Selected reviewed terms / 选用审计条款: MIT
-Archive SHA-256: 1631cda17bd6486410ab751d91f5fd4484f441589278cdad879eb3afc721a285
-Source archive / 源码归档: https://static.crates.io/crates/mlua-sys/mlua-sys-0.13.0.crate
+Archive SHA-256: 8db86de232224cf3909104dd1a2b46eaf94f0f31e137dd15f1ff185a1e54a31f
+Source archive / 源码归档: https://static.crates.io/crates/mlua-sys/mlua-sys-0.14.0.crate
 Repository / 仓库: https://github.com/mlua-rs/mlua
-VCS commit / 版本提交: a186d461c7772aed4cb0a9fa1d1899121c6450e7
+VCS commit / 版本提交: cbd45a79ffdcf424314eaf43b51dcb6807ef5297
 Authors metadata / 作者元数据: Aleksandr Orlenko <zxteam@pm.me>
-Legal text / 法律文本: 63b61a30d3e3abcfcb1bda4b99f4eea9fdb7d6ab05fbc513461fef6cf89baf29 — repository-shared license from checksum-verified mlua@0.12.2/LICENSE
+Legal text / 法律文本: 63b61a30d3e3abcfcb1bda4b99f4eea9fdb7d6ab05fbc513461fef6cf89baf29 — repository-shared license from checksum-verified mlua@0.12.3/LICENSE
 --------------------------------------------------------------------------------
-Package / 软件包: mlua@0.12.2
+Package / 软件包: mlua@0.12.3
 Declared license / 声明许可证: MIT
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: 7a7ae6b65bf54b7fdd4cf5b6f44f60862350ebf3fe3779b3a9cc005e7fa14f81
-Source archive / 源码归档: https://static.crates.io/crates/mlua/mlua-0.12.2.crate
+Archive SHA-256: b9d9ed6deb2d17dbd89b71140f7fb8c6a3e5d897cd1bbc82ffaec1658bed6983
+Source archive / 源码归档: https://static.crates.io/crates/mlua/mlua-0.12.3.crate
 Repository / 仓库: https://github.com/mlua-rs/mlua
-VCS commit / 版本提交: a186d461c7772aed4cb0a9fa1d1899121c6450e7
+VCS commit / 版本提交: cbd45a79ffdcf424314eaf43b51dcb6807ef5297
 Authors metadata / 作者元数据: Aleksandr Orlenko <zxteam@pm.me>; kyren <catherine@kyju.org>
-Legal text / 法律文本: 63b61a30d3e3abcfcb1bda4b99f4eea9fdb7d6ab05fbc513461fef6cf89baf29 — checksum-verified crate file mlua-0.12.2/LICENSE
+Legal text / 法律文本: 63b61a30d3e3abcfcb1bda4b99f4eea9fdb7d6ab05fbc513461fef6cf89baf29 — checksum-verified crate file mlua-0.12.3/LICENSE
 --------------------------------------------------------------------------------
 Package / 软件包: monostate-impl@0.1.18
 Declared license / 声明许可证: MIT OR Apache-2.0
@@ -4511,14 +4523,14 @@ VCS commit / 版本提交: de8f9f9c87411871903b778519c8b264afe1df5b
 Authors metadata / 作者元数据: Jose Narvaez <goyox86@gmail.com>; Wesley Hershberger <mggmugginsmc@gmail.com>
 Legal text / 法律文本: e6a8ae2d796083783efc94b1e66271aa2929dc4dfb231d34239aa9c7db8396db — checksum-verified crate file redox_users-0.5.3/LICENSE
 --------------------------------------------------------------------------------
-Package / 软件包: reedsolomon-rs@0.4.11
+Package / 软件包: reedsolomon-rs@0.4.12
 Declared license / 声明许可证: Apache-2.0
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: 81f4afa0094e231cfcb6b23f9f6f568db67097fa7a2a9bae0992d339e7555fc3
-Source archive / 源码归档: https://static.crates.io/crates/reedsolomon-rs/reedsolomon-rs-0.4.11.crate
+Archive SHA-256: cf1e4e028b1a313a24f4fb7155a7ce374a53fb2d2d0ab7b4de38cb2d2c6ab12a
+Source archive / 源码归档: https://static.crates.io/crates/reedsolomon-rs/reedsolomon-rs-0.4.12.crate
 Repository / 仓库: https://github.com/scryer-media/rarpar
-VCS commit / 版本提交: 13153f153de9ac41d15189507ad01a438dbec11b
-Legal text / 法律文本: 43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1 — checksum-verified crate file reedsolomon-rs-0.4.11/LICENSE
+VCS commit / 版本提交: 7f76af2587a759336d505cbf1bb263c6a156069d
+Legal text / 法律文本: 43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1 — checksum-verified crate file reedsolomon-rs-0.4.12/LICENSE
 --------------------------------------------------------------------------------
 Package / 软件包: ref-cast-impl@1.0.27
 Declared license / 声明许可证: MIT OR Apache-2.0
@@ -5048,14 +5060,14 @@ Authors metadata / 作者元数据: The Servo Project Developers
 Legal text / 法律文本: 23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3 — checksum-verified crate file servo_arc-0.5.0/LICENSE-MIT
 Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file servo_arc-0.5.0/LICENSE-APACHE
 --------------------------------------------------------------------------------
-Package / 软件包: sevenz-rust2@0.25.0
+Package / 软件包: sevenz-rust2@0.27.0
 Declared license / 声明许可证: Apache-2.0
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: e5e465701779cbc6d0d10cf907f175035cfdd50b8d3cb628d7f1f435ef02972f
-Source archive / 源码归档: https://static.crates.io/crates/sevenz-rust2/sevenz-rust2-0.25.0.crate
+Archive SHA-256: 2e668242e054ba8b7360918104c30c6685bdedf847909a784cf267d002f40a6a
+Source archive / 源码归档: https://static.crates.io/crates/sevenz-rust2/sevenz-rust2-0.27.0.crate
 Repository / 仓库: https://github.com/hasenbanck/sevenz-rust
-VCS commit / 版本提交: 3a56b95ed8bd60a18acb20b9793be43e3320d728
-Legal text / 法律文本: 43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1 — checksum-verified crate file sevenz-rust2-0.25.0/LICENSE
+VCS commit / 版本提交: f4f532cc68d720235f2399a70af17e6ff704a682
+Legal text / 法律文本: 43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1 — checksum-verified crate file sevenz-rust2-0.27.0/LICENSE
 --------------------------------------------------------------------------------
 Package / 软件包: sha1@0.11.0
 Declared license / 声明许可证: MIT OR Apache-2.0
@@ -5596,16 +5608,16 @@ Authors metadata / 作者元数据: Tauri Programme within The Commons Conservan
 Legal text / 法律文本: 0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594 — checksum-verified crate file tauri-codegen-2.7.6/LICENSE-APACHE-2.0
 Legal text / 法律文本: 9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d — checksum-verified crate file tauri-codegen-2.7.6/LICENSE-MIT
 --------------------------------------------------------------------------------
-Package / 软件包: tauri-macros@2.7.4
+Package / 软件包: tauri-macros@2.7.6
 Declared license / 声明许可证: Apache-2.0 OR MIT
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: 0cc38db58854c10fb5f91a887ed8bf82d3239bb92b5d8db86eda09e96d9963d1
-Source archive / 源码归档: https://static.crates.io/crates/tauri-macros/tauri-macros-2.7.4.crate
+Archive SHA-256: 2831c5da8603a96b1efc0b650c2cb6decc69b6cda257d815fe70c7f5be53818e
+Source archive / 源码归档: https://static.crates.io/crates/tauri-macros/tauri-macros-2.7.6.crate
 Repository / 仓库: https://github.com/tauri-apps/tauri
-VCS commit / 版本提交: 993038c49185307dfc895ab7657d77ca0d5ed7c7
+VCS commit / 版本提交: 9319e539f34237035cb4693bed9246660bc0a926
 Authors metadata / 作者元数据: Tauri Programme within The Commons Conservancy
-Legal text / 法律文本: 0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594 — checksum-verified crate file tauri-macros-2.7.4/LICENSE-APACHE-2.0
-Legal text / 法律文本: 9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d — checksum-verified crate file tauri-macros-2.7.4/LICENSE-MIT
+Legal text / 法律文本: 0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594 — checksum-verified crate file tauri-macros-2.7.6/LICENSE-APACHE-2.0
+Legal text / 法律文本: 9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d — checksum-verified crate file tauri-macros-2.7.6/LICENSE-MIT
 --------------------------------------------------------------------------------
 Package / 软件包: tauri-plugin-single-instance@2.5.5
 Declared license / 声明许可证: Apache-2.0 OR MIT
@@ -5641,27 +5653,27 @@ VCS commit / 版本提交: 30da1fd6e17de6107ecc850c95dfb16b5729f2dd
 Authors metadata / 作者元数据: Tauri Programme within The Commons Conservancy
 Legal text / 法律文本: 0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594 — repository-shared license from checksum-verified tauri-build@2.7.6/LICENSE-APACHE-2.0
 --------------------------------------------------------------------------------
-Package / 软件包: tauri-runtime-wry@2.12.3
+Package / 软件包: tauri-runtime-wry@2.12.5
 Declared license / 声明许可证: Apache-2.0 OR MIT
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: e1aa9d8b7a120f879f44fdc1053f7b7dbf416bf0bbc6a72b714dec46b782b52f
-Source archive / 源码归档: https://static.crates.io/crates/tauri-runtime-wry/tauri-runtime-wry-2.12.3.crate
+Archive SHA-256: b8c14a025255cc9816d401635035075b09b6cc9973b7b8fd7b8fcb8753f30f92
+Source archive / 源码归档: https://static.crates.io/crates/tauri-runtime-wry/tauri-runtime-wry-2.12.5.crate
 Repository / 仓库: https://github.com/tauri-apps/tauri
-VCS commit / 版本提交: 993038c49185307dfc895ab7657d77ca0d5ed7c7
+VCS commit / 版本提交: 9319e539f34237035cb4693bed9246660bc0a926
 Authors metadata / 作者元数据: Tauri Programme within The Commons Conservancy
-Legal text / 法律文本: 0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594 — checksum-verified crate file tauri-runtime-wry-2.12.3/LICENSE-APACHE-2.0
-Legal text / 法律文本: 9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d — checksum-verified crate file tauri-runtime-wry-2.12.3/LICENSE-MIT
+Legal text / 法律文本: 0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594 — checksum-verified crate file tauri-runtime-wry-2.12.5/LICENSE-APACHE-2.0
+Legal text / 法律文本: 9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d — checksum-verified crate file tauri-runtime-wry-2.12.5/LICENSE-MIT
 --------------------------------------------------------------------------------
-Package / 软件包: tauri-runtime@2.12.2
+Package / 软件包: tauri-runtime@2.12.4
 Declared license / 声明许可证: Apache-2.0 OR MIT
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: 7c55766d99cea69055904d1735b93c2049302b2e09effd462120deb5581d78e9
-Source archive / 源码归档: https://static.crates.io/crates/tauri-runtime/tauri-runtime-2.12.2.crate
+Archive SHA-256: 60c2b14bd5265b63993cdc34ad526fb836e0fd0cf64a4634a895db0784844d5e
+Source archive / 源码归档: https://static.crates.io/crates/tauri-runtime/tauri-runtime-2.12.4.crate
 Repository / 仓库: https://github.com/tauri-apps/tauri
-VCS commit / 版本提交: 59b63ab500da9859f12d8888c3298bc29bba0b92
+VCS commit / 版本提交: 9319e539f34237035cb4693bed9246660bc0a926
 Authors metadata / 作者元数据: Tauri Programme within The Commons Conservancy
-Legal text / 法律文本: 0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594 — checksum-verified crate file tauri-runtime-2.12.2/LICENSE-APACHE-2.0
-Legal text / 法律文本: 9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d — checksum-verified crate file tauri-runtime-2.12.2/LICENSE-MIT
+Legal text / 法律文本: 0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594 — checksum-verified crate file tauri-runtime-2.12.4/LICENSE-APACHE-2.0
+Legal text / 法律文本: 9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d — checksum-verified crate file tauri-runtime-2.12.4/LICENSE-MIT
 --------------------------------------------------------------------------------
 Package / 软件包: tauri-utils@2.10.4
 Declared license / 声明许可证: Apache-2.0 OR MIT
@@ -5684,16 +5696,16 @@ VCS commit / 版本提交: 9c2f320daf968f12669a48cefe57639bb79c50b7
 Authors metadata / 作者元数据: Tauri Programme within The Commons Conservancy; Max Resch <resch.max@gmail.com>
 Legal text / 法律文本: d9fa6b0e6fed50d4961b9c931587af6bd127df13e9473418d3e324f427db4f06 — checksum-verified crate file tauri-winres-0.3.6/LICENSE
 --------------------------------------------------------------------------------
-Package / 软件包: tauri@2.12.5
+Package / 软件包: tauri@2.12.7
 Declared license / 声明许可证: Apache-2.0 OR MIT
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: 5fb0244332cfb9cee7e2a568bf5da29a36ed8fdbd717f6f47a66b6b7b358c072
-Source archive / 源码归档: https://static.crates.io/crates/tauri/tauri-2.12.5.crate
+Archive SHA-256: 30fbfbb9dc9a2697b0e96d909ddc295fb18d2d82a58ed542ab8d9eba2edbe6da
+Source archive / 源码归档: https://static.crates.io/crates/tauri/tauri-2.12.7.crate
 Repository / 仓库: https://github.com/tauri-apps/tauri
-VCS commit / 版本提交: 993038c49185307dfc895ab7657d77ca0d5ed7c7
+VCS commit / 版本提交: 9319e539f34237035cb4693bed9246660bc0a926
 Authors metadata / 作者元数据: Tauri Programme within The Commons Conservancy
-Legal text / 法律文本: 0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594 — checksum-verified crate file tauri-2.12.5/LICENSE-APACHE-2.0
-Legal text / 法律文本: 9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d — checksum-verified crate file tauri-2.12.5/LICENSE-MIT
+Legal text / 法律文本: 0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594 — checksum-verified crate file tauri-2.12.7/LICENSE-APACHE-2.0
+Legal text / 法律文本: 9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d — checksum-verified crate file tauri-2.12.7/LICENSE-MIT
 --------------------------------------------------------------------------------
 Package / 软件包: tempfile@3.27.0
 Declared license / 声明许可证: MIT OR Apache-2.0
@@ -6219,14 +6231,14 @@ Authors metadata / 作者元数据: Sean Gillespie <sean@swgillespie.me>
 Legal text / 法律文本: 98a817e7b85e5fe4e79d165c656a4a139793b8b643d0f3d9cbcc3538ef82ec82 — checksum-verified crate file unicode_categories-0.1.1/LICENSE-MIT
 Legal text / 法律文本: c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08 — checksum-verified crate file unicode_categories-0.1.1/LICENSE-APACHE
 --------------------------------------------------------------------------------
-Package / 软件包: unrar-rs@0.16.6
+Package / 软件包: unrar-rs@0.16.8
 Declared license / 声明许可证: license-file: LICENSE (custom terms)
 Selected reviewed terms / 选用审计条款: Apache-2.0 with the additional UnRAR restriction (custom license)
-Archive SHA-256: 2d1365e0b3826ea05fad47252964b45443471e33ab5a38fe10eacd9b008c1165
-Source archive / 源码归档: https://static.crates.io/crates/unrar-rs/unrar-rs-0.16.6.crate
+Archive SHA-256: 6baf20fd1d5ca100a72e822e105df57a005eb7327a216dd2a81d5663a8a5839b
+Source archive / 源码归档: https://static.crates.io/crates/unrar-rs/unrar-rs-0.16.8.crate
 Repository / 仓库: https://github.com/scryer-media/rarpar
-VCS commit / 版本提交: 3a754fada8b4855ff076f8da349e64b1034d7fc6
-Legal text / 法律文本: 97dfd1950dfb0901afbf6e51cae496e12281e97f670fdb2a2aab3252d2561086 — checksum-verified crate file unrar-rs-0.16.6/LICENSE
+VCS commit / 版本提交: b4b01e355470881dfc76dcaad3f5c70a3b6123a2
+Legal text / 法律文本: 97dfd1950dfb0901afbf6e51cae496e12281e97f670fdb2a2aab3252d2561086 — checksum-verified crate file unrar-rs-0.16.8/LICENSE
 --------------------------------------------------------------------------------
 Package / 软件包: untrusted@0.9.0
 Declared license / 声明许可证: ISC
@@ -6271,15 +6283,15 @@ Legal text / 法律文本: 3fa4ca83dcc9237839b1bdeb2e6d16bdfb5ec0c5ce42b24694d8b
 Legal text / 法律文本: c30152c94a6d75e021adbc52b3a52470366a46edb917e17deae3259251af244c — checksum-verified crate file utf8_iter-1.0.4/COPYRIGHT
 Legal text / 法律文本: cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30 — checksum-verified crate file utf8_iter-1.0.4/LICENSE-APACHE
 --------------------------------------------------------------------------------
-Package / 软件包: uuid@1.29.2
+Package / 软件包: uuid@1.29.3
 Declared license / 声明许可证: Apache-2.0 OR MIT
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: bed99139f7dac9b5cfe5f17be4d66dc7079a34dee1d74bcc77217119240e267c
-Source archive / 源码归档: https://static.crates.io/crates/uuid/uuid-1.29.2.crate
+Archive SHA-256: 3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64
+Source archive / 源码归档: https://static.crates.io/crates/uuid/uuid-1.29.3.crate
 Repository / 仓库: https://github.com/uuid-rs/uuid
-VCS commit / 版本提交: 5205a6ea18425e6781f2ac09e896d88153d9cd2d
-Legal text / 法律文本: 436bc5a105d8e57dcd8778730f3754f7bf39c14d2f530e4cde4bd2d17a83ec3d — checksum-verified crate file uuid-1.29.2/LICENSE-MIT
-Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file uuid-1.29.2/LICENSE-APACHE
+VCS commit / 版本提交: 266c044a9cd9845de011251525f45a6bee341774
+Legal text / 法律文本: 436bc5a105d8e57dcd8778730f3754f7bf39c14d2f530e4cde4bd2d17a83ec3d — checksum-verified crate file uuid-1.29.3/LICENSE-MIT
+Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file uuid-1.29.3/LICENSE-APACHE
 --------------------------------------------------------------------------------
 Package / 软件包: vcpkg@0.2.15
 Declared license / 声明许可证: MIT/Apache-2.0
@@ -9118,12 +9130,12 @@ Source / 来源: checksum-verified crate file portable-atomic-1.15.0/LICENSE-APA
 Source / 来源: checksum-verified crate file portable-atomic-util-0.2.8/LICENSE-APACHE
 Source / 来源: checksum-verified crate file raw-window-handle-0.6.2/LICENSE-APACHE.md
 Source / 来源: checksum-verified crate file sync_wrapper-1.0.2/LICENSE
-Source / 来源: checksum-verified crate file tauri-2.12.5/LICENSE-APACHE-2.0
+Source / 来源: checksum-verified crate file tauri-2.12.7/LICENSE-APACHE-2.0
 Source / 来源: checksum-verified crate file tauri-build-2.7.6/LICENSE-APACHE-2.0
 Source / 来源: checksum-verified crate file tauri-codegen-2.7.6/LICENSE-APACHE-2.0
-Source / 来源: checksum-verified crate file tauri-macros-2.7.4/LICENSE-APACHE-2.0
-Source / 来源: checksum-verified crate file tauri-runtime-2.12.2/LICENSE-APACHE-2.0
-Source / 来源: checksum-verified crate file tauri-runtime-wry-2.12.3/LICENSE-APACHE-2.0
+Source / 来源: checksum-verified crate file tauri-macros-2.7.6/LICENSE-APACHE-2.0
+Source / 来源: checksum-verified crate file tauri-runtime-2.12.4/LICENSE-APACHE-2.0
+Source / 来源: checksum-verified crate file tauri-runtime-wry-2.12.5/LICENSE-APACHE-2.0
 Source / 来源: checksum-verified crate file tauri-utils-2.10.4/LICENSE-APACHE-2.0
 Source / 来源: checksum-verified crate file time-0.3.55/LICENSE-Apache
 Source / 来源: checksum-verified crate file time-core-0.1.9/LICENSE-Apache
@@ -13506,6 +13518,29 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
+Text SHA-256 / 文本 SHA-256: 3c638385e6deedebff9a9bb15111cb0855159873c8981bd7e71d2b9dfdccf535
+Source / 来源: checksum-verified crate file maybe-dangling-0.1.2/LICENSE-ZLIB
+--------------------------------------------------------------------------------
+zlib License
+
+(C) 2023 Daniel Henry-Mantilla <daniel.henry.mantilla@gmail.com>
+
+This software is provided 'as-is', without any express or implied
+warranty.  In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
+
 Text SHA-256 / 文本 SHA-256: 3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94
 Source / 来源: checksum-verified crate file brotli-9.0.0/LICENSE.MIT
 --------------------------------------------------------------------------------
@@ -13885,9 +13920,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1
-Source / 来源: checksum-verified crate file lzma-rust2-0.25.0/LICENSE
-Source / 来源: checksum-verified crate file reedsolomon-rs-0.4.11/LICENSE
-Source / 来源: checksum-verified crate file sevenz-rust2-0.25.0/LICENSE
+Source / 来源: checksum-verified crate file lzma-rust2-0.26.0/LICENSE
+Source / 来源: checksum-verified crate file reedsolomon-rs-0.4.12/LICENSE
+Source / 来源: checksum-verified crate file sevenz-rust2-0.27.0/LICENSE
 --------------------------------------------------------------------------------
                                  Apache License
                            Version 2.0, January 2004
@@ -14092,7 +14127,7 @@ Source / 来源: checksum-verified crate file sevenz-rust2-0.25.0/LICENSE
    limitations under the License.
 
 Text SHA-256 / 文本 SHA-256: 436bc5a105d8e57dcd8778730f3754f7bf39c14d2f530e4cde4bd2d17a83ec3d
-Source / 来源: checksum-verified crate file uuid-1.29.2/LICENSE-MIT
+Source / 来源: checksum-verified crate file uuid-1.29.3/LICENSE-MIT
 --------------------------------------------------------------------------------
 Copyright (c) 2014 The Rust Project Developers
 Copyright (c) 2018 Ashley Mannix, Christopher Armstrong, Dylan DPC, Hunar Roop Kahlon
@@ -17834,8 +17869,8 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 63b61a30d3e3abcfcb1bda4b99f4eea9fdb7d6ab05fbc513461fef6cf89baf29
-Source / 来源: checksum-verified crate file mlua-0.12.2/LICENSE
-Source / 来源: repository-shared license from checksum-verified mlua@0.12.2/LICENSE
+Source / 来源: checksum-verified crate file mlua-0.12.3/LICENSE
+Source / 来源: repository-shared license from checksum-verified mlua@0.12.3/LICENSE
 --------------------------------------------------------------------------------
 Both mlua and rlua are distributed under the MIT license, which is reproduced
 below:
@@ -21796,6 +21831,211 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+Text SHA-256 / 文本 SHA-256: 8927279141619056b903290bbd478e49bc98e337640bb9e75eb4ed329bff81de
+Source / 来源: checksum-verified crate file maybe-dangling-0.1.2/LICENSE-APACHE
+--------------------------------------------------------------------------------
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright 2023 Daniel Henry-Mantilla <daniel.henry.mantilla@gmail.com>
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
 Text SHA-256 / 文本 SHA-256: 898b1ae9821e98daf8964c8d6c7f61641f5f5aa78ad500020771c0939ee0dea1
 Source / 来源: checksum-verified crate file tracing-0.1.44/LICENSE
 Source / 来源: checksum-verified crate file tracing-attributes-0.1.31/LICENSE
@@ -23963,7 +24203,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 97dfd1950dfb0901afbf6e51cae496e12281e97f670fdb2a2aab3252d2561086
-Source / 来源: checksum-verified crate file unrar-rs-0.16.6/LICENSE
+Source / 来源: checksum-verified crate file unrar-rs-0.16.8/LICENSE
 --------------------------------------------------------------------------------
 unrar-rs license
 
@@ -24532,12 +24772,12 @@ Source / 来源: checksum-verified crate file zerocopy-derive-0.8.62/LICENSE-APA
    limitations under the License.
 
 Text SHA-256 / 文本 SHA-256: 9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d
-Source / 来源: checksum-verified crate file tauri-2.12.5/LICENSE-MIT
+Source / 来源: checksum-verified crate file tauri-2.12.7/LICENSE-MIT
 Source / 来源: checksum-verified crate file tauri-build-2.7.6/LICENSE-MIT
 Source / 来源: checksum-verified crate file tauri-codegen-2.7.6/LICENSE-MIT
-Source / 来源: checksum-verified crate file tauri-macros-2.7.4/LICENSE-MIT
-Source / 来源: checksum-verified crate file tauri-runtime-2.12.2/LICENSE-MIT
-Source / 来源: checksum-verified crate file tauri-runtime-wry-2.12.3/LICENSE-MIT
+Source / 来源: checksum-verified crate file tauri-macros-2.7.6/LICENSE-MIT
+Source / 来源: checksum-verified crate file tauri-runtime-2.12.4/LICENSE-MIT
+Source / 来源: checksum-verified crate file tauri-runtime-wry-2.12.5/LICENSE-MIT
 Source / 来源: checksum-verified crate file tauri-utils-2.10.4/LICENSE-MIT
 --------------------------------------------------------------------------------
 MIT License
@@ -25258,7 +25498,7 @@ Source / 来源: checksum-verified crate file unicode-normalization-alignments-0
 Source / 来源: checksum-verified crate file unicode-properties-0.1.4/LICENSE-APACHE
 Source / 来源: checksum-verified crate file unicode-segmentation-1.13.3/LICENSE-APACHE
 Source / 来源: checksum-verified crate file url-2.5.9/LICENSE-APACHE
-Source / 来源: checksum-verified crate file uuid-1.29.2/LICENSE-APACHE
+Source / 来源: checksum-verified crate file uuid-1.29.3/LICENSE-APACHE
 Source / 来源: checksum-verified crate file version_check-0.9.5/LICENSE-APACHE
 Source / 来源: checksum-verified crate file wasi-0.11.1+wasi-snapshot-preview1/LICENSE-APACHE
 Source / 来源: checksum-verified crate file wasip2-1.0.4+wasi-0.2.12/LICENSE-APACHE
@@ -27999,7 +28239,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: bb53bb4136a0ac250ba54c3baf6fb0ee22f33879a696848dc0d0aa64dfa9412d
-Source / 来源: checksum-verified crate file lua-src-551.0.2/LICENSE
+Source / 来源: checksum-verified crate file lua-src-551.1.1/LICENSE
 --------------------------------------------------------------------------------
 MIT License
 
@@ -33131,6 +33371,31 @@ SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
 WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION
 OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+Text SHA-256 / 文本 SHA-256: f0bae5fa40b0f188fbcfdf3e7fd1ffdefb2f9770c97f10c8e552c072ee41b279
+Source / 来源: checksum-verified crate file maybe-dangling-0.1.2/LICENSE-MIT
+--------------------------------------------------------------------------------
+MIT License
+
+Copyright (c) 2023 Daniel Henry-Mantilla <daniel.henry.mantilla@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: f0cf9b1c62bbe3bd3a69f5f79c7158f513f612b4940a0a812d1db39d605318bc
 Source / 来源: checksum-verified crate file quick-xml-0.42.0/LICENSE-MIT.md
