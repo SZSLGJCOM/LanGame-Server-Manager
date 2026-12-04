@@ -40,8 +40,8 @@ impl NativeLayout {
                 Some(Self::Build26593814)
             }
             "458f03d40a2a87b013c1354e3643d5f59d28deb48a966978e9f0c1c49765ab97"
-            | "6ce24c054b3321f09de6bfe8e032dac6b10a40e5d1f2e38d37eb3af547a82ca7" => {
-                // Both official images generate schema 79 with the same zone tables and defaults.
+            | "6ce24c054b3321f09de6bfe8e032dac6b10a40e5d1f2e38d37eb3af547a82ca7"
+            | "2da9fee42fd30d6fe61eeba293c3f50f16d21879fd42b9d80059cc75d0452f94" => {
                 Some(Self::Build26790009)
             }
             _ => None,

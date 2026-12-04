@@ -2043,47 +2043,21 @@ fn build_launch_plan_expands_unturned_advanced_launch_tokens() {
         modules_root: temp_root.join("modules").to_string_lossy().into_owned(),
         steamcmd_root: temp_root.join("steamcmd").to_string_lossy().into_owned(),
     };
+    let descriptor = app_modules::discover_module(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../modules"),
+        "unturned",
+    )
+    .unwrap()
+    .unwrap();
     let module = ModuleDetails {
-        summary: ModuleSummary {
-            id: String::from("unturned"),
-            name: String::from("Unturned"),
-            version: String::from("0.1.0"),
-            description: None,
-            steam_app_id: Some(1110390),
-            install_state: app_core::InstallState::NotInstalled,
-            instance_program_count: 0,
-            archived_program_count: 0,
-            supported_platforms: vec![String::from("windows")],
-        },
-        schema_json: None,
-        default_ports: vec![],
-        install: Some(InstallSpec {
-            shared_game_dir: String::from("unturned"),
-            download_url_windows: None,
-            download_integrity_windows: None,
-            source: None,
-            verification_path: None,
-            minecraft: None,
-        }),
-        process: Some(ProcessSpec {
-            environment_template: Default::default(),
-            executable: String::from("Unturned.exe"),
-            args_template: vec![
-                String::from("{{unturned.server_launch_mode}}"),
-                String::from("{{unturned.no_level_config_overrides_flag}}"),
-                String::from("{{unturned.log_gameplay_config_flag}}"),
-                String::from("{{unturned.gameplay_config_no_generated_comments_flag}}"),
-                String::from("{{unturned.gameplay_config_no_empty_values_flag}}"),
-                String::from("{{unturned.custom_launch_flags}}"),
-            ],
-            working_directory_template: Some(String::from("{{paths.install_root}}")),
-            window_policy: ProcessWindowPolicy::Background,
-            host_surface: ProcessHostSurface::ManagedTerminal,
-            host_notes: None,
-        }),
-        workshop: None,
+        summary: descriptor.summary,
+        schema_json: descriptor.schema_json,
+        default_ports: descriptor.default_ports,
+        install: descriptor.install,
+        process: descriptor.process,
+        workshop: descriptor.workshop,
         mods: None,
-        runtime: app_core::ModuleRuntimeSpec::default(),
+        runtime: descriptor.runtime,
     };
     let instance = InstanceDetails {
         summary: InstanceSummary {
@@ -2109,7 +2083,7 @@ fn build_launch_plan_expands_unturned_advanced_launch_tokens() {
         settings_json: String::from(
             r#"{"internet_server":false,"no_level_config_overrides":true,"log_gameplay_config":true,"gameplay_config_no_generated_comments":true,"gameplay_config_no_empty_values":true,"custom_launch_flags":"-NetTransport=SteamNetworkingSockets -SomeFlag=1"}"#,
         ),
-        ports: vec![],
+        ports: module.default_ports.clone(),
         active_run: None,
     };
 
@@ -2118,16 +2092,31 @@ fn build_launch_plan_expands_unturned_advanced_launch_tokens() {
     assert_eq!(
         launch_plan.args,
         vec![
-            String::from("+LanServer/unturned-1"),
+            String::from("-batchmode"),
+            String::from("-nographics"),
+            String::from("-Port/27015"),
             String::from("-NoLevelConfigOverrides"),
             String::from("-LogGameplayConfig"),
             String::from("-GameplayConfigNoGeneratedComments"),
             String::from("-GameplayConfigNoEmptyValues"),
             String::from("-NetTransport=SteamNetworkingSockets"),
             String::from("-SomeFlag=1"),
+            String::from("+LanServer/unturned-1"),
         ]
     );
 
+    for raw in [
+        "+InternetServer/other",
+        "-Note=+LANServer/other",
+        "-Port/27019",
+    ] {
+        let issues = collect_module_launch_setting_issues(
+            "unturned",
+            &serde_json::json!({ "custom_launch_flags": raw }),
+            &[],
+        );
+        assert_eq!(issues[0].code, "managed_launch_option_conflict", "{raw}");
+    }
     let _ = std::fs::remove_dir_all(temp_root);
 }
 

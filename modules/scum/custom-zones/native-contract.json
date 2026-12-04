@@ -203,9 +203,24 @@
         "source_identity_sha256": "a74a3af76f9b3b311fface095f783cbb472a35ee0018443f83647e80da9bd3be",
         "test_log_sha256": "7c6f3c130876a1128e4f99a233f4d5a19d083fe09122837c31b8494f1caaacd2"
       }
+    },
+    {
+      "verified_on": "2026-12-03",
+      "build_id": "27056127",
+      "game_version": "1.3.6.4.182282",
+      "executable_sha256": "2da9fee42fd30d6fe61eeba293c3f50f16d21879fd42b9d80059cc75d0452f94",
+      "database_user_version": 79,
+      "native_roundtrip": {
+        "zone_schema_objects_unchanged": 8,
+        "backup_sha256": "55c547093965914ef1d92338cdee728530dcae915351afd447f10d092749717d",
+        "outposts_original": 682,
+        "outposts_after_native_restart": 586,
+        "other_damage_rules_preserved": 31,
+        "database_integrity": "ok"
+      }
     }
   ],
-  "layout_admission": "Each executable hash selects exactly its verified database schema: build 25803875 with 73, build 26320224 with 75, builds 26593814 and 26621903 with 77, and builds 26790009 and 26864403 with 79. Crossed pairs, unrecognized executables and unverified database versions remain rejected. Database migration remains owned by the game.",
+  "layout_admission": "Each executable hash selects the database schema recorded for that build. The game performs database migration.",
   "tests_scope": "On 2026-11-25 all nine SQLite regressions passed across schemas 73/75/77/79, including rejection of mismatched versions. The public stopped-instance read/write, executable identity check, committed values and pre-change backup readback passed on the build 26864403 schema-79 snapshot. The vanilla server reread the edited area on restart. On 2026-11-26 it retained the marker through another restart and clean shutdown. Client combat was outside this check. Previous builds retain their separately dated evidence.",
   "validation": {
     "verified_on": "2026-11-26",

@@ -36,6 +36,7 @@ namespace LanGame.CoreKeeper
                     sdkHash = "6f1bd3ea3c46c7e6392c42f27bca6baf1bfb13a4eaa89756941eb51e193e7664";
                     break;
                 case "255071580fed4d6ff31c713a6b6e57e3ee4da4f39b0aedea30ba75af719ccf70":
+                case "b687127873be72230e586dcdd0822950b6eab0471d4e55c263d0c09ef1cba713":
                     entitiesHash = "bcd59ce2bc10f1269fcbabe8787e1a50dc7ad55b32def09e2a36710433921698";
                     componentsHash = "de19cd1a4e2ca3e3b1de6fced68d7293a0b6ab992899202bbe1d587b5f2b8554";
                     sdkHash = "9bfd90a44be0deee7611447d956a4a20c2d788f9cd5415240198efbf7898dbc1";

@@ -22,25 +22,13 @@ ordinary-file `SaveFiles.cs` from Core Keeper control.
 The Windows extension checks both native assemblies against one release
 before initialization. The admitted versions are 1.13.4.0 (Steam build
 `23799137`, revision `6029cd01d7`), 1.13.5.0 (Steam build `26144270`,
-revision `0a9af9a7f0efeef46d63a4fe80103b4446a21dee`) and 1.15.33.2
-(Steam build `26920110`, revision `9a0a459131613b4285fe9f2ea829a4311826bd7e`).
-See the [security patch](https://steamcommunity.com/games/602960/announcements/detail/685268529568554108)
-and [Companion Update](https://store.steampowered.com/news/app/602960/view/719048701512778979).
-
-1.13.4.0:
-
-- `DedicatedServer.dll`: `18278624996b543a2595a0ea9c0c4c14881d511ac307e1a69028d6579e67ad3c`
-- `BarotraumaCore.dll`: `72acd77784b83a0e09584262ab1eea9ee40395b95f3a2e3ec3974da0bc0151b3`
-
-1.13.5.0:
-
-- `DedicatedServer.dll`: `d058bbde56286699aa3ffcdd95e87d4d1e430b184ecc3c4007ea442ee9518a46`
-- `BarotraumaCore.dll`: `48d637d505a2af5136feaafa871e5057e1f280a56f502d08e52f372816efe606`
-
-1.15.33.2:
-
-- `DedicatedServer.dll`: `8b39b613abc8de1f53248f085d36b9646af79e6a1f7028e3491354d6d7a82a02`
-- `BarotraumaCore.dll`: `e04362c36714bb5e64d610eb05d94b29168829a5f52da600b09b303836ce53cb`
+revision `0a9af9a7f0efeef46d63a4fe80103b4446a21dee`), 1.15.33.2 (Steam build
+`26920110`) and 1.15.34.1 (Steam build `27058213`). Both 1.15 builds require
+the primary campaign file to be rewritten before acknowledging the checkpoint.
+Package fingerprints and native readback are recorded for the
+[1.13 releases](../runtime-fixtures/2026-10-28-security-patch-native-save.json),
+[Companion Update](../runtime-fixtures/2026-11-27-companion-update-native-save.json)
+and [1.15.34.1 hotfix](../runtime-fixtures/2026-12-03-companion-hotfix-native-save.json).
 
 The reviewed public [CrossThread implementation](https://github.com/FakeFishGames/Barotrauma/blob/ca7f5976fe16de7b153585ac4f6a12bdccbbbf8e/Barotrauma/BarotraumaShared/SharedSource/Utils/CrossThread.cs)
 and [native save implementation](https://github.com/FakeFishGames/Barotrauma/blob/ca7f5976fe16de7b153585ac4f6a12bdccbbbf8e/Barotrauma/BarotraumaShared/SharedSource/Utils/SaveUtil.cs)

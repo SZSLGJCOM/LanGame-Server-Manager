@@ -926,6 +926,7 @@ fn collect_module_launch_setting_issues(
             ],
         ),
         "runescapedragonwilds" => ("extra_launch_args", &["-port", "-queryport"]),
+        "unturned" => ("custom_launch_flags", &["-GameplayConfigFile"]),
         "satisfactory" => (
             "custom_launch_flags",
             &[
@@ -977,7 +978,23 @@ fn collect_module_launch_setting_issues(
     let Some(raw) = settings.get(field).and_then(Value::as_str) else {
         return Vec::new();
     };
-    if !custom_launch_flags_contain_managed_option(raw, managed_options) {
+    // Unturned finds its ServerID by substring, including inside other values.
+    // Its native Port command uses a slash separator.
+    let unturned_conflict = module_id == "unturned" && {
+        let lower = raw.to_ascii_lowercase();
+        [
+            "+secureserver",
+            "+insecureserver",
+            "+internetserver",
+            "+lanserver",
+        ]
+        .iter()
+        .any(|selector| lower.contains(selector))
+            || parse_custom_launch_flags(&lower)
+                .iter()
+                .any(|arg| arg == "-port" || arg.starts_with("-port/"))
+    };
+    if !unturned_conflict && !custom_launch_flags_contain_managed_option(raw, managed_options) {
         return Vec::new();
     }
     vec![LaunchValidationIssue {

@@ -12,6 +12,9 @@ fn corekeeper_patches_select_the_complete_verified_dependency_tuple() {
         include_str!(
             "../../../../modules/corekeeper/reference-fixtures/2026-12-02-native_save_build_26596989.json"
         ),
+        include_str!(
+            "../../../../modules/corekeeper/reference-fixtures/2026-12-03-native-save-27087006.json"
+        ),
     ] {
         let evidence: serde_json::Value = serde_json::from_str(fixture).unwrap();
         let actual = evidence["native_files"].as_object().unwrap();
@@ -134,6 +137,9 @@ async fn unsupported_managed_start_without_an_extension_needs_no_session() {
     for module in ["corekeeper", "vrising", "sonsoftheforest", "barotrauma"] {
         let fixture = Fixture::new();
         let (storage, details) = fixture.unsupported_instance(module);
+        let runtime = fixture.0.join("runtime");
+        let game = profile(module).unwrap();
+        std::fs::remove_file(runtime.join(native_files(game).unwrap()[0].0)).unwrap();
         let state = crate::state::DesktopState::default();
         let operation = state
             .begin_storage_context_operation("optional save test")
@@ -147,7 +153,6 @@ async fn unsupported_managed_start_without_an_extension_needs_no_session() {
             serde_json::to_value(environment).unwrap(),
             serde_json::Value::Null
         );
-        let runtime = fixture.0.join("runtime");
         assert!(!runtime.join(OWNER).exists());
         assert!(!runtime.join(DIRECTORY).exists());
     }
@@ -160,6 +165,7 @@ async fn unsupported_managed_start_retires_owned_scan_files_and_can_prepare_agai
         let (storage, details) = fixture.unsupported_instance(module);
         let game = profile(module).unwrap();
         let runtime = fixture.0.join("runtime");
+        std::fs::remove_file(runtime.join(native_files(game).unwrap().last().unwrap().0)).unwrap();
         publish_payload(&runtime, game, b"previous plugin".to_vec()).unwrap();
         let mut owner = decode(
             &io::read_regular(&runtime.join(OWNER), 65536).unwrap(),
@@ -207,7 +213,7 @@ async fn unsupported_managed_start_retires_owned_scan_files_and_can_prepare_agai
 #[tokio::test]
 async fn unsupported_managed_start_preserves_conflicts_before_retiring_any_file() {
     for module in ["corekeeper", "vrising", "sonsoftheforest", "barotrauma"] {
-        for problem in ["foreign", "modified", "invalid_owner", "missing_native"] {
+        for problem in ["foreign", "modified", "invalid_owner", "invalid_native"] {
             let fixture = Fixture::new();
             let (storage, details) = fixture.unsupported_instance(module);
             let game = profile(module).unwrap();
@@ -227,10 +233,11 @@ async fn unsupported_managed_start_preserves_conflicts_before_retiring_any_file(
                     "invalid_owner" => {
                         std::fs::write(runtime.join(OWNER), b"invalid receipt").unwrap()
                     }
-                    _ => std::fs::remove_file(
-                        runtime.join(native_files(game).unwrap().last().unwrap().0),
-                    )
-                    .unwrap(),
+                    _ => {
+                        let primary = runtime.join(native_files(game).unwrap()[0].0);
+                        std::fs::remove_file(&primary).unwrap();
+                        std::fs::create_dir(primary).unwrap();
+                    }
                 }
             }
             let tracked = paths(game).into_iter().chain([OWNER]).collect::<Vec<_>>();

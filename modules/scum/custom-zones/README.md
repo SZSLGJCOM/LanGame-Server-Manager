@@ -7,7 +7,7 @@ player damage remain owned by the game.
 
 The editor binds each inspected executable to its verified database schema:
 build 25803875 to schema 73, build 26320224 to schema 75, builds 26593814 and
-26621903 to schema 77, and builds 26790009 and 26864403 to schema 79. Crossed pairs and
+26621903 to schema 77, and builds 26790009, 26864403 and 27056127 to schema 79. Crossed pairs and
 unknown versions are rejected. Let the game perform its database migration
 before stopping it to edit zones. Paths come from the stored instance.
 Writes retain the instance mutation and storage leases, acquire
@@ -97,3 +97,7 @@ read back the edited Outposts value 586 and preserved the Global value 341.
 Both values survived a normal shutdown, and SQLite's integrity check passed.
 Client combat effects were outside these tests.
 [Database and shutdown evidence](../reference-fixtures/2026-11-25-vanilla_zone_reload_build_26864403.json).
+
+Build 27056127 (`1.3.6.4.182282`) preserves the zone tables and indexes.
+The vanilla server reloaded an edited Outposts rule and all 31 other damage
+rules from a disposable world. [Verified layouts](native-contract.json)

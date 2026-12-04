@@ -125,6 +125,56 @@ fn resolve_declared_instance_saves_dir(
     Ok(Some(path))
 }
 
+pub(crate) fn ensure_unturned_world_selected(
+    instance_id: &str,
+    saves: &Path,
+) -> Result<(), StorageError> {
+    let Some(servers) = saves.parent() else {
+        return Ok(());
+    };
+    if saves.file_name().and_then(|name| name.to_str()) != Some(instance_id)
+        || !servers
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case("Servers"))
+    {
+        return Ok(());
+    }
+    let read_error = |source| StorageError::ReadPath {
+        path: servers.into(),
+        source,
+    };
+    let siblings = match fs::read_dir(servers) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(read_error(error)),
+    };
+    for entry in siblings {
+        let entry = entry.map_err(read_error)?;
+        let name = entry.file_name();
+        let Some((prefix, _)) = name.to_str().and_then(|name| name.split_once(' ')) else {
+            continue;
+        };
+        if !prefix.eq_ignore_ascii_case(instance_id)
+            || !entry.file_type().map_err(read_error)?.is_dir()
+        {
+            continue;
+        }
+        let legacy = entry.path();
+        for marker in ["Level", "Players", "Config.txt", "Server/Commands.dat"] {
+            if legacy.join(marker).try_exists().map_err(read_error)? {
+                return Err(StorageError::InvalidInstancePath {
+                    path: legacy,
+                    message: format!(
+                        "An older Unturned launch used a ServerID containing launch options. Stop the server, keep copies of its ServerID folders outside Servers, and place the chosen world at {}. Move the old suffixed folders outside Servers before continuing.",
+                        saves.display()
+                    ),
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
 fn declared_saves_path_points_to_dynamic_leaf(descriptor: Option<&ModuleDescriptor>) -> bool {
     let Some(template) =
         descriptor.and_then(|descriptor| descriptor.storage.saves_path_template.as_deref())
@@ -240,6 +290,30 @@ fn lookup_settings_path(settings: Option<&Map<String, Value>>, path: &str) -> Op
 mod tests {
     use super::*;
     use app_core::{InstallSpec, InstallState, ModuleSummary};
+
+    #[test]
+    fn unturned_legacy_world_stays_intact_until_the_operator_selects_it() {
+        let root = std::env::temp_dir().join(format!("lgsm-unturned-{}", Uuid::new_v4()));
+        let servers = root.join("Servers");
+        let selected = servers.join("room");
+        let legacy = servers.join("room -LogGameplayConfig");
+        fs::create_dir_all(selected.join("Server")).unwrap();
+        fs::create_dir_all(servers.join("room-two -LogGameplayConfig/Level")).unwrap();
+        ensure_unturned_world_selected("room", &selected).unwrap();
+        fs::create_dir_all(legacy.join("Level")).unwrap();
+        fs::write(legacy.join("Level/world.dat"), b"existing world").unwrap();
+        assert!(
+            matches!(ensure_unturned_world_selected("room", &selected), Err(StorageError::InvalidInstancePath { path, .. }) if path == legacy)
+        );
+        assert_eq!(
+            fs::read(legacy.join("Level/world.dat")).unwrap(),
+            b"existing world"
+        );
+        assert!(!selected.join("Level").exists());
+        fs::rename(&legacy, root.join("retained")).unwrap();
+        ensure_unturned_world_selected("room", &selected).unwrap();
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn missing_module_preserves_the_recorded_dontstarve_save_directory() {

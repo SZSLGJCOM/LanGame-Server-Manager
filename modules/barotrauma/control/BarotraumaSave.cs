@@ -22,7 +22,9 @@ public static class StartupHook
     private static int stopped;
     private static bool requirePrimaryWrite;
     private const string CompanionServer = "8b39b613abc8de1f53248f085d36b9646af79e6a1f7028e3491354d6d7a82a02";
+    private const string CompanionHotfix = "856615129b76a6e8435e658b27cb972ba9133201c5b4ca4232c302c063568efe";
     private static readonly string[,] SupportedBuilds = {
+        { CompanionHotfix, "10d211d41b371ceed9f4645fabd544a8458bd436e83983b7233cfd5ec8462aa0" },
         { CompanionServer, "e04362c36714bb5e64d610eb05d94b29168829a5f52da600b09b303836ce53cb" },
         { "d058bbde56286699aa3ffcdd95e87d4d1e430b184ecc3c4007ea442ee9518a46",
           "48d637d505a2af5136feaafa871e5057e1f280a56f502d08e52f372816efe606" },
@@ -38,7 +40,8 @@ public static class StartupHook
         {
             string root = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
             string runtime = Path.GetDirectoryName(root);
-            requirePrimaryWrite = VerifyNativeBuild(runtime) == CompanionServer;
+            string server = VerifyNativeBuild(runtime);
+            requirePrimaryWrite = server == CompanionServer || server == CompanionHotfix;
             main = NativeBinding.Type("DedicatedServer", "Barotrauma.GameMain");
             Type crossThread = NativeBinding.Type("DedicatedServer", "Barotrauma.CrossThread");
             taskType = crossThread.GetNestedType("Task", BindingFlags.NonPublic);

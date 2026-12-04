@@ -32,7 +32,7 @@
       "description": "Visible player capacity. 0 is used only for hidden/whitelist operations.",
       "default": 100,
       "minimum": 0,
-      "maximum": 500,
+      "maximum": 32767,
       "x-lsgm-section": "room",
       "x-lsgm-order": 20,
       "x-lsgm-source": "facepunch_creating_server",

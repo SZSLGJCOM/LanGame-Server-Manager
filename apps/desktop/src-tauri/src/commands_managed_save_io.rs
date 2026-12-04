@@ -161,9 +161,19 @@ pub(in crate::commands) fn pin_regular(
     path: &Path,
     limit: usize,
 ) -> Result<(File, Vec<u8>), String> {
-    let mut file = open_regular(path, true)?.ok_or("The native save control file is missing.")?;
+    pin_optional_regular(path, limit)?
+        .ok_or_else(|| "The native save control file is missing.".into())
+}
+
+pub(in crate::commands) fn pin_optional_regular(
+    path: &Path,
+    limit: usize,
+) -> Result<Option<(File, Vec<u8>)>, String> {
+    let Some(mut file) = open_regular(path, true)? else {
+        return Ok(None);
+    };
     let bytes = read_bounded(&mut file, limit)?;
-    Ok((file, bytes))
+    Ok(Some((file, bytes)))
 }
 
 pub(crate) fn publish(path: &Path, bytes: &[u8]) -> Result<(), String> {

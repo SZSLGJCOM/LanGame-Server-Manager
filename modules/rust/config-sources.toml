@@ -3,6 +3,13 @@ last_verified = "2026-11-07"
 notes = "The November review identifies isolated app 258550 build 26498655 and verifies the current navigation flag plus four optional performance controls. After correcting WebRCON connection admission, the production lifecycle passed four start/save/quit cycles with same-run native value readback, backup restore and interrupted archive recovery; detailed scope and exit-code evidence are recorded below. The formal manual-save receipt remains Requested. The lifecycle does not test a fresh download, client join or performance. Earlier July public build 24090743/cached build 23476634 and September local build 25129933 observations remain historical evidence. LanGame-owned server/<instance-id>/cfg materialization remains the config boundary."
 
 [[sources]]
+id = "facepunch_skin_deep_player_capacity"
+kind = "documentation"
+path = "https://rust.facepunch.com/news/skin-deep#Increaseddefaultmaxplayers"
+authority = "official_release_notes"
+description = "The December 2026 update removes the hard-coded 1024-player ceiling. The server reads server.maxplayers up to 32767."
+
+[[sources]]
 id = "native_webrcon_build_26921919_20261126"
 kind = "documentation"
 path = "reference-fixtures/2026-11-26-native-build-26921919.json"

@@ -1,0 +1,25 @@
+{
+  "module_id": "corekeeper",
+  "steam_app_id": 1963720,
+  "steam_build_id": "27087006",
+  "game_version": "1.3.1.1",
+  "verified_on": "2026-12-03",
+  "official_release_url": "https://store.steampowered.com/news/app/1621690/view/689775938650505290",
+  "native_files": {
+    "Pug.Other.dll": "b687127873be72230e586dcdd0822950b6eab0471d4e55c263d0c09ef1cba713",
+    "PugMod.SDK.Runtime.dll": "9bfd90a44be0deee7611447d956a4a20c2d788f9cd5415240198efbf7898dbc1",
+    "UnityEngine.CoreModule.dll": "d184eb633e67cd97d5a0eb0faf3a8f05bdfe17e56c3cef5595cf15c685030aa6",
+    "netstandard.dll": "6ae62e082dc494a2433984177f60ca4db5fae69b1f360a8b33754172b310b8c5",
+    "Unity.Entities.dll": "bcd59ce2bc10f1269fcbabe8787e1a50dc7ad55b32def09e2a36710433921698",
+    "Pug.ECS.Components.dll": "de19cd1a4e2ca3e3b1de6fced68d7293a0b6ab992899202bbe1d587b5f2b8554",
+    "Pug.ECS.SystemGroups.dll": "3bb28694146109d84eedda2c2304e48bf34cad8c03f252dead8ef1ea50a5582f"
+  },
+  "native_checkpoint": {
+    "mode": "initialized world with zero connected players",
+    "receipt": "dispatched",
+    "saved_before_shutdown_bytes": 44538,
+    "reloaded_checkpoint_sha256": "96f1f73e14eece0412589daece461dd72f4ca0f248165bbcc7c83229a69c4d2b",
+    "independent_server_loaded_same_checkpoint": true,
+    "exit_codes": [0, 0]
+  }
+}

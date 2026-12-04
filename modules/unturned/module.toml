@@ -14,12 +14,13 @@ args_template = [
   "-batchmode",
   "-nographics",
   "-Port/{{ports.query.port}}",
-  "{{unturned.server_launch_mode}}",
   "{{unturned.no_level_config_overrides_flag}}",
   "{{unturned.log_gameplay_config_flag}}",
   "{{unturned.gameplay_config_no_generated_comments_flag}}",
   "{{unturned.gameplay_config_no_empty_values_flag}}",
-  "{{unturned.custom_launch_flags}}"
+  "{{unturned.custom_launch_flags}}",
+  # The native parser takes the rest of the command line as the ServerID.
+  "{{unturned.server_launch_mode}}"
 ]
 working_directory_template = "{{paths.install_root}}"
 window_policy = "background"

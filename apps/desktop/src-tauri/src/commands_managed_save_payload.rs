@@ -76,6 +76,14 @@ fn owned_paths(game: Profile) -> Vec<&'static str> {
 }
 pub(super) fn inspect_ancestors(root: &Path, parent: &Path) -> Result<Vec<File>, String> {
     let mut pins = io::pin_directories(root)?;
+    pin_existing_directories(root, parent, &mut pins)?;
+    Ok(pins)
+}
+fn pin_existing_directories(
+    root: &Path,
+    parent: &Path,
+    pins: &mut Vec<File>,
+) -> Result<bool, String> {
     let relative = parent
         .strip_prefix(root)
         .map_err(|_| "Save extension destination escaped the instance program directory.")?;
@@ -87,11 +95,11 @@ pub(super) fn inspect_ancestors(root: &Path, parent: &Path) -> Result<Vec<File>,
         path.push(component);
         match std::fs::symlink_metadata(&path) {
             Ok(_) => pins.push(io::pin_directory(&path)?),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => break,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
             Err(e) => return Err(e.to_string()),
         }
     }
-    Ok(pins)
+    Ok(true)
 }
 pub(super) fn create_directories(root: &Path, parent: &Path) -> Result<Vec<File>, String> {
     let mut pins = io::pin_directories(root)?;
@@ -181,42 +189,54 @@ pub(super) fn pin_native(root: &Path, game: Profile) -> Result<Vec<File>, String
     ))
 }
 
-/// An ordinary, readable but unknown dependency tuple is optional at startup.
-/// Missing, inaccessible or replaced files remain errors at every caller.
+/// A game update can replace or remove assemblies used by the optional save extension.
 pub(super) fn pin_supported_native(
     root: &Path,
     game: Profile,
 ) -> Result<Option<Vec<File>>, String> {
     let mut pins = io::pin_directories(root)?;
     let mut files = native_files(game)?;
-    let mut hashes = Vec::with_capacity(files.len());
-    let mut supported = true;
-    while hashes.len() < files.len() {
-        let path = root.join(files[hashes.len()].0);
-        pins.extend(io::pin_directories(
-            path.parent().ok_or("Invalid native path")?,
-        )?);
-        let (file, bytes) = io::pin_regular(&path, 512 * 1024 * 1024)?;
-        let digest = io::digest(&bytes);
-        if hashes.is_empty() && game.module == "corekeeper" {
-            // The primary selects the complete dependency set, including the
-            // separate assembly containing SerializationSystemGroup in 1.3.1.
-            supported = select_corekeeper_files(&digest, &mut files);
+    let mut index = 0;
+    while index < files.len() {
+        let path = root.join(files[index].0);
+        if !pin_existing_directories(root, path.parent().ok_or("Invalid native path")?, &mut pins)?
+        {
+            return Ok(None);
         }
-        hashes.push(digest);
+        let Some((file, bytes)) = io::pin_optional_regular(&path, 512 * 1024 * 1024)? else {
+            return Ok(None);
+        };
+        if !matches_native_file(game, index, &io::digest(&bytes), &mut files) {
+            return Ok(None);
+        }
         pins.push(file);
+        index += 1;
     }
-    if !supported {
-        return Ok(None);
+    Ok(Some(pins))
+}
+
+fn matches_native_file(
+    game: Profile,
+    index: usize,
+    digest: &str,
+    files: &mut Vec<(&'static str, &'static str)>,
+) -> bool {
+    if index == 0 {
+        match game.module {
+            "corekeeper" => return select_corekeeper_files(digest, files),
+            "barotrauma" => {
+                let Some(&(server, core)) =
+                    BAROTRAUMA_PACKAGES.iter().find(|pair| pair.0 == digest)
+                else {
+                    return false;
+                };
+                files[0].1 = server;
+                files[1].1 = core;
+            }
+            _ => {}
+        }
     }
-    if game.module == "barotrauma" && !select_barotrauma_files(&hashes[0], &hashes[1], &mut files) {
-        return Ok(None);
-    }
-    Ok(files
-        .iter()
-        .zip(hashes)
-        .all(|((_, expected), actual)| *expected == actual)
-        .then_some(pins))
+    files[index].1 == digest
 }
 
 pub(super) fn corekeeper_native_files(
@@ -232,6 +252,10 @@ pub(super) fn corekeeper_native_files(
 }
 
 fn select_corekeeper_files(primary: &str, files: &mut Vec<(&'static str, &'static str)>) -> bool {
+    const SERIES_1_3_1: [&str; 2] = [
+        "255071580fed4d6ff31c713a6b6e57e3ee4da4f39b0aedea30ba75af719ccf70",
+        "b687127873be72230e586dcdd0822950b6eab0471d4e55c263d0c09ef1cba713",
+    ];
     match primary {
         "631b58cfb806e838bc0c770963b3ec13edeba368007e2ad91e280bd7bf8ad2b0" => {}
         "74836f1660d8e3dd9f7893fecf7a10827dff7c92a73d76139ff6cb5c93544c23" => {
@@ -246,8 +270,11 @@ fn select_corekeeper_files(primary: &str, files: &mut Vec<(&'static str, &'stati
             files[4].1 = "d73687d44b81ceccb1f0416cd373d75e2dc58d8d998ed26310e31f48650a6c1d";
             files[5].1 = "564660969f1c3630fbe6e133e118ced32906682bc8b53839a139211cc4fd177f";
         }
-        "255071580fed4d6ff31c713a6b6e57e3ee4da4f39b0aedea30ba75af719ccf70" => {
-            files[0].1 = "255071580fed4d6ff31c713a6b6e57e3ee4da4f39b0aedea30ba75af719ccf70";
+        _ => {
+            let Some(digest) = SERIES_1_3_1.into_iter().find(|&digest| digest == primary) else {
+                return false;
+            };
+            files[0].1 = digest;
             files[1].1 = "9bfd90a44be0deee7611447d956a4a20c2d788f9cd5415240198efbf7898dbc1";
             files[4].1 = "bcd59ce2bc10f1269fcbabe8787e1a50dc7ad55b32def09e2a36710433921698";
             files[5].1 = "de19cd1a4e2ca3e3b1de6fced68d7293a0b6ab992899202bbe1d587b5f2b8554";
@@ -256,7 +283,6 @@ fn select_corekeeper_files(primary: &str, files: &mut Vec<(&'static str, &'stati
                 "3bb28694146109d84eedda2c2304e48bf34cad8c03f252dead8ef1ea50a5582f",
             ));
         }
-        _ => return false,
     }
     true
 }
@@ -274,23 +300,11 @@ const BAROTRAUMA_PACKAGES: &[(&str, &str)] = &[
         "8b39b613abc8de1f53248f085d36b9646af79e6a1f7028e3491354d6d7a82a02",
         "e04362c36714bb5e64d610eb05d94b29168829a5f52da600b09b303836ce53cb",
     ),
+    (
+        "856615129b76a6e8435e658b27cb972ba9133201c5b4ca4232c302c063568efe",
+        "10d211d41b371ceed9f4645fabd544a8458bd436e83983b7233cfd5ec8462aa0",
+    ),
 ];
-
-fn select_barotrauma_files(
-    primary: &str,
-    core: &str,
-    files: &mut [(&'static str, &'static str)],
-) -> bool {
-    let Some(pair) = BAROTRAUMA_PACKAGES
-        .iter()
-        .find(|&&pair| pair == (primary, core))
-    else {
-        return false;
-    };
-    files[0].1 = pair.0;
-    files[1].1 = pair.1;
-    true
-}
 
 #[cfg(test)]
 #[path = "commands_barotrauma_save_build_tests.rs"]

@@ -70,6 +70,9 @@ pub(super) fn ensure_record_ready(
     record: &StoredInstanceRecord,
     saves: &Path,
 ) -> Result<(), StorageError> {
+    if record.summary.module_id == "unturned" {
+        crate::save_paths::ensure_unturned_world_selected(&record.summary.id, saves)?;
+    }
     for scope in scopes(record, saves) {
         ensure_ready(&scope)?;
     }
