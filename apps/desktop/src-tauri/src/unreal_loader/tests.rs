@@ -179,8 +179,12 @@ fn conan_provider_mismatch_prevents_loader_publication() {
     let win64 = profile.win64(&fixture.0);
     fs::create_dir_all(&win64).unwrap();
     fs::write(win64.join(profile.executable), b"").unwrap();
-    fs::write(win64.join("Dreamworld.dll"), b"unreviewed provider").unwrap();
     assert!(profile.verify_game_image(&hash(b"")).unwrap().is_some());
+    assert!(matches!(
+        installation::prepare_startup(&fixture.0, profile).unwrap(),
+        StartupState::Unavailable
+    ));
+    fs::write(win64.join("Dreamworld.dll"), b"unreviewed provider").unwrap();
     let error = installation::install(&fixture.0, profile, &payload(1)).unwrap_err();
     assert!(error.contains("outside the verified automatic UE4SS save contract"));
     assert_eq!(fs::read(win64.join(profile.executable)).unwrap(), b"");

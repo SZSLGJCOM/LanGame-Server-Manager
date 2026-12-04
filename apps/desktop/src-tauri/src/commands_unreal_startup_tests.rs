@@ -73,26 +73,19 @@ async fn unsupported_unreal_start_keeps_clean_games_native_without_downloading()
 }
 
 #[tokio::test]
-async fn unsupported_unreal_start_still_requires_native_program_files() {
+async fn conan_native_start_skips_missing_save_provider_and_requires_the_server_executable() {
     let state = DesktopState::default();
     let operation = state
         .begin_storage_context_operation("invalid Unreal program")
         .unwrap();
-    let (fixture, moria) = Fixture::new("returntomoria", "Moria", "MoriaServer-Win64-Shipping.exe");
-    fs::remove_file(
-        fixture
-            .0
-            .join("runtime/Moria/Binaries/Win64/MoriaServer-Win64-Shipping.exe"),
-    )
-    .unwrap();
-    assert!(ensure_unreal(&moria, &operation).await.is_err());
-    let (fixture, details) = Fixture::new(
-        "conanexiles",
-        "ConanSandbox",
-        "ConanSandboxServer-Win64-Shipping.exe",
-    );
-    let runtime = fixture.0.join("runtime");
-    fs::remove_file(runtime.join("ConanSandbox/Binaries/Win64/Dreamworld.dll")).unwrap();
+    let executable = "ConanSandboxServer-Win64-Shipping.exe";
+    let (fixture, details) = Fixture::new("conanexiles", "ConanSandbox", executable);
+    let binaries = fixture.0.join("runtime/ConanSandbox/Binaries/Win64");
+    fs::remove_file(binaries.join("Dreamworld.dll")).unwrap();
+    let preparation = ensure_unreal(&details, &operation).await;
+    assert!(matches!(preparation, Ok(None)), "{preparation:?}");
+    assert!(!binaries.join("ue4ss").exists());
+
+    fs::remove_file(binaries.join(executable)).unwrap();
     assert!(ensure_unreal(&details, &operation).await.is_err());
-    assert!(!runtime.join("ConanSandbox/Binaries/Win64/ue4ss").exists());
 }

@@ -53,10 +53,10 @@
       "-batchmode",
       "-nographics",
       "-Port/27015",
-      "+InternetServer/acceptance-unturned",
       "-NoLevelConfigOverrides",
       "-LogGameplayConfig",
-      "-GameplayConfigNoGeneratedComments"
+      "-GameplayConfigNoGeneratedComments",
+      "+InternetServer/acceptance-unturned"
     ],
     "executable_suffix": "Unturned.exe"
   }

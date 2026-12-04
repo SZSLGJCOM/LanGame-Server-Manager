@@ -440,7 +440,7 @@ async function run() {
       save_boundary: "synthetic onSave; no server files written", browser_errors: errors };
   }
   if (mode === "enshrouded-1-0") {
-    const { schema } = await mount("enshrouded", { game_settings_preset: "Custom" });
+    const { schema } = await mount("enshrouded", { game_settings_preset: "Custom", random_spawner_amount: "Normal" });
     const flame = schema.fields.find((field) => field.key === "flame_level_fog_removal");
     const amount = schema.fields.find((field) => field.key === "random_spawner_amount");
     check(flame && amount, "Enshrouded 1.0 controls must be present");
@@ -450,9 +450,11 @@ async function run() {
     check(input && !input.disabled && input.inputMode === "numeric", "Flame level must have an editable integer control");
     check(input.value === "11" && flame.minimum === 1 && flame.maximum === 11,
       "Flame level must initially display 11 with the native 1–11 bounds");
-    check(amount.defaultValue === "Normal", "Adding Automatic must preserve the existing enemy amount default");
+    check(amount.defaultValue === "Automatic", "New configurations must use the server's Automatic enemy amount");
     await verifySaveReadback("enshrouded", "flame_level_fog_removal", 1);
     await verifySaveReadback("enshrouded", "flame_level_fog_removal", 11);
+    check(JSON.parse(persisted.get("enshrouded")!.settings_json).random_spawner_amount === "Normal",
+      "Saving a different setting must preserve an existing Normal enemy amount");
     await verifySaveReadback("enshrouded", "random_spawner_amount", "Automatic");
     verifySection("enshrouded", amount.sectionId, schema);
     const savedSettings = JSON.parse(persisted.get("enshrouded")!.settings_json);

@@ -38,9 +38,13 @@ Valheim startup automatically prepares an independent server program, the review
 
 After starting a supported native build, each online character is bound to the full, case-sensitive Platform User ID from the same native peer. Selected-player administrator and allowlist changes retain other settings, save the roster, reload native authority and verify the resulting list and online administrator state. A failed live check reports the saved change separately from its unconfirmed effect. Without the extension, character-name collection remains read-only account evidence; names cannot fill administrator or allowlist IDs. Ban-list writes do not claim confirmed live moderation: the native game may periodically reread them, and restarting guarantees their application. Enabling BepInEx changes the instance's runtime and marks Valheim as modded; removing the management plugin does not automatically remove the loader.
 
-Enshrouded 1.0.0.1 build 25967645 supports **Flame Level for Shroud Removal** under Progression (default 11, effective range 1–11) and **Automatic** enemy amount under Combat. The packaged Version 1.0.0.0 README lists 0–20; the earlier 1.0 build 25936466 clamped 0 to 1 and 20 to 11, and the hotfix directly accepted 1 and 11. LanGame validates the effective range and retains the existing enemy-amount defaults. Before upgrading a world, stop its server and keep a verified copy of the entire old save directory outside the runtime. Version 1.0 converts the save format; retain the pre-upgrade copy independently of the native rotating backups and test recovery on another copy.
+Enshrouded’s **Flame Level for Shroud Removal** under Progression ranges from 1 to 11 and defaults to 11. Starting with server 1.0.2.0, **Enemy Amount** under Combat defaults to **Automatic** for new configurations. Existing selections such as **Normal** are preserved. The same update removed **Fishing Difficulty**. When upgrading a pre-1.0 world, stop the server, copy its entire save directory outside the runtime and test restoration on a separate copy. Version 1.0 converts the save format, so keep that copy independently of the game’s rotating backups.
 
-Enshrouded has 74 Configuration fields and one ban-roster field in Player Access. Role passwords, permissions and reserved slots remain under Administration & Permissions, with four preset roles and custom groups; health, survival, world, progression and combat rules stay in Configuration. Select Custom for the five gameplay sections to take effect. Individual bans use exact native accountId hashes in enshrouded_server.json's bannedAccounts array. Stop the server before changing bans; normal configuration saves preserve the existing roster, while an explicit Player Access removal unbans only its target. Native and old managed records are merged without discarding names or dates; managed JSON retains unknown metadata stripped by native serialization, and exact pre-change JSON is retained under config/native-ban-recovery/<content-hash>/. Decimal spellings such as 00123 identify the same uint64 account as 123; Steam IDs are not converted. Mods owns source links and local DLL/folder/ZIP import into the private runtime's mods directory; install a compatible community loader separately. Production staging verified three exact synthetic payloads and removed them before server launch; this does not establish loader or third-party Mod compatibility.
+Use **Administration & Permissions** to set passwords, permissions and reserved slots for the four preset roles or your own groups. To change health, survival, world, progression or combat rules, select the **Custom** preset in Configuration.
+
+Stop the server before editing bans in **Player Access**. Use the game's numeric `accountId` from `bannedAccounts` in `enshrouded_server.json`. Leading zeros are optional. Saving other settings preserves the roster, and removing a player unbans only that account. LanGame retains names, dates and extra metadata from existing records and saves a copy of the original JSON in `config/native-ban-recovery/<content-hash>/`.
+
+Use **Mods** to keep source links or import a DLL, folder or ZIP into the instance's private `mods` directory. Install a compatible community loader separately.
 
 Native validation on 1.0.0.1 build 25967645 covered empty-world format upgrade, manual and native backup restoration, and synthetic ban-roster preservation; complex populated worlds, live-client ban enforcement, and community Mod loaders require separate verification.
 
@@ -371,9 +375,13 @@ Valheim 启动时自动准备独立服务端程序、已审核的 BepInEx 加载
 
 启动受支持的原生版本后，在线角色会绑定同一原生会话提供的完整 Platform User ID，保留大小写。选中玩家后的管理员、白名单修改保留其他设置，保存名单后重载原生权限，并核对原生名单及在线管理员状态。即时核验失败会区分已保存的配置和未确认的效果。未启用扩展时，角色名不能替代管理员或白名单的账号 ID。封禁名单保存不代表即时封禁已核验：游戏可能定期自动重读，重启是保证使用新名单的时点。BepInEx 会改变该实例的运行环境并将 Valheim 标记为 modded；移除管理插件不会自动移除加载器。
 
-雾锁王国 1.0.0.1 build 25967645 支持进度中的**驱散瘴气所需灵火等级**（默认 11，实际生效范围 1–11）及战斗中敌人数量的**自动**选项。随包 Version 1.0.0.0 说明写 0–20；此前 1.0 build 25936466 会将 0 调整为 1、20 调整为 11，本次热修包直接接受 1 和 11。LanGame 按实际范围校验，保留现有敌人数量默认值。升级世界前应停服，将完整旧存档目录复制到运行目录之外并核验；1.0 会转换存档格式，迁移前副本应独立于原生轮转备份保留，并另用副本试恢复。
+雾锁王国的**驱散瘴气所需灵火等级**位于「进度」，范围为 1–11，默认 11。从专服 1.0.2.0 起，新配置在「战斗」中的**敌人数量**默认为**自动**，已有世界保留「普通」等已选值。这个版本也移除了**钓鱼难度**。从 1.0 之前的版本升级会转换存档格式。请先停服，把完整存档复制到运行目录之外，用另一份副本试恢复，并独立于游戏的轮转备份保留升级前副本。
 
-雾锁王国共有 74 项配置及 1 项归玩家管理的封禁名单。角色密码、权限和预留名额归管理权限，提供四种预设角色及自定义组；生命、生存、世界、进度及战斗规则归配置，五个玩法分区需选择 Custom 预设才生效。个人封禁使用 enshrouded_server.json 的 bannedAccounts 数组及精确的原生 accountId 哈希。更改封禁前需停服；普通配置保存保留已有名单，只有玩家管理中明确移除目标才会解封。原生与旧托管记录合并时保留姓名和日期，托管 JSON 继续保留被原生序列化移除的未知元数据，更改前的完整 JSON 留在 config/native-ban-recovery/<内容哈希>/。00123 与 123 表示同一个 uint64 账户，不转换 Steam ID。模组区负责来源链接及 DLL／文件夹／ZIP 导入到独立运行目录的 mods；兼容的社区加载器仍需另行安装。生产暂存入口已验证三个合成载荷逐字节一致，并在服务器启动前移除；这不代表加载器或第三方模组兼容性已通过。
+在「管理权限」中可设置四种预设角色和自定义组的密码、权限及预留名额。要调整生命、生存、世界、进度或战斗规则，请先在配置中选择「自定义」预设。
+
+请先停服，再到「玩家管理」编辑封禁名单。填写游戏服务器 `enshrouded_server.json` 的 `bannedAccounts` 中记录的数字 `accountId`，可省略前导零。保存其他配置会保留名单，移除一个玩家只会解封该账户。LanGame 会保留已有记录的姓名、日期和额外字段，并把更改前的完整 JSON 备份到 `config/native-ban-recovery/<内容哈希>/`。
+
+在「模组」中可保存来源链接，也可将 DLL、文件夹或 ZIP 导入该实例独立的 `mods` 目录。请另行安装与游戏版本兼容的社区加载器。
 
 1.0.0.1 build 25967645 的隔离原生验证覆盖空世界格式升级、手动及原生备份恢复与合成封禁名单保留；复杂存档、真实客户端玩法与封禁执行、社区加载器仍需分别验证。
 

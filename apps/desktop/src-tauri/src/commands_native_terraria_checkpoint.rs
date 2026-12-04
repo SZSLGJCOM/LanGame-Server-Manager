@@ -508,6 +508,7 @@ impl Observation {
     }
 
     fn wait_owned(mut self) -> Result<(), String> {
+        let mut saw_save_progress = false;
         loop {
             if Instant::now() >= self.deadline {
                 return Err("Terraria did not close exactly one changed primary world after the formal save".into());
@@ -517,9 +518,9 @@ impl Observation {
             if fresh.contains("Saving before exit") {
                 return Err("Terraria shutdown save cannot prove manual persistence".into());
             }
-            if fresh.contains("Saving world data:")
-                && let Some(after) = self.target.world()?
-            {
+            // The final progress line can arrive before the native writer closes the file.
+            saw_save_progress |= fresh.contains("Saving world data:");
+            if saw_save_progress && let Some(after) = self.target.world()? {
                 if after.revision
                     == self
                         .before
