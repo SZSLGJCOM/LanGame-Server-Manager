@@ -97,7 +97,7 @@ fn read_name(path: &Path) -> Result<Option<String>, String> {
     Ok(header_name(&prefix[..length], metadata.len()).map(str::to_owned))
 }
 
-// tModLoader v2026.09.3.1, Core/TmodFile.cs Read(): BinaryReader strings,
+// tModLoader v2026.10.3.1, Core/TmodFile.cs Read(): BinaryReader strings,
 // SHA-1, 256-byte signature, signed little-endian remaining length, then Name.
 // Pre-0.11 files use a compressed layout and cannot supply this modern header.
 fn header_name(prefix: &[u8], file_size: u64) -> Option<&str> {

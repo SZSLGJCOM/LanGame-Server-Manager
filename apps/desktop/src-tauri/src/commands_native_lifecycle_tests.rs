@@ -733,11 +733,19 @@ async fn run_native_package(
         &mut settings,
         std::env::var("LANGAME_NATIVE_ARK_MAPS").ok().as_deref(),
     )?;
+    let bind_ip = if module_id == "arksurvivalascended"
+        && std::env::var("LANGAME_NATIVE_GM_TOOLS").as_deref() == Ok("true")
+        && std::env::var("LANGAME_NATIVE_ARK_LOOPBACK").as_deref() == Ok("true")
+    {
+        "127.0.0.1"
+    } else {
+        "0.0.0.0"
+    };
     let details = app_storage::update_instance(
         &storage.paths,
         UpdateInstanceInput {
             id: id.clone(),
-            bind_ip: "0.0.0.0".into(),
+            bind_ip: bind_ip.into(),
             auto_backup_on_stop: false,
             backup_retention_count: 2,
             settings_json: serde_json::to_string(&settings)?,

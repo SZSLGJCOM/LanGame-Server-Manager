@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-02",
+  "steam_app_id": 2278520,
+  "build_id": 27054986,
+  "windows_depot": 2278521,
+  "manifest_id": "1217049223522564718",
+  "package_readme_version": "1.0.2.0",
+  "readme_sha256": "c9b9ea7b35babf34f98521c4b9d2c5eae06bda3b41b92cc1d38cb625742bad9f",
+  "executable_sha256": "d6037fd60049a7f4a596f8d5015441e27ffa8d607893ed57231d8cb1c08a3605",
+  "official_changelog": "https://enshrouded.com/en-US/news/changelog-for-patch-2",
+  "native_default_probe": {
+    "supplied_game_settings": false,
+    "observed_gameplay_keys": 37,
+    "randomSpawnerAmount": "Automatic",
+    "fishingDifficulty_present": false,
+    "matched_official_defaults": true,
+    "loopback_a2s": true,
+    "exit_code": 0
+  },
+  "custom_world": {
+    "applied": {
+      "playerHealthFactor": 2,
+      "flameLevelFogRemoval": 9
+    },
+    "matched_effective_settings_per_run": 37,
+    "first_stopped_world_sha256": "8914ae87eb92635a61cd770448754c0d94e4001b712d8b1eec1939d2b9ef5729",
+    "same_world_loaded_by_fresh_process": true,
+    "exit_codes": [
+      0,
+      0
+    ]
+  },
+  "scope": "Three stock gameplay configuration runs and one managed lifecycle, all without connected clients.",
+  "physical_plap": {
+    "test": "native_start_stop",
+    "receipt_sha256": "6843ad66dde17ca85ffe7a43722bec09bf73373e17f4bb865baba0e30a8a34cf",
+    "extension": "unsupported_game_build",
+    "a2s_ready": true,
+    "flameLevelFogRemoval": 9,
+    "playerHealthFactor": 2,
+    "server_exit_code": 0
+  },
+  "managed_start_stop": {
+    "selector": "commands::tests::manual_runtime_tests::native_lifecycle_tests::native_start_stop",
+    "test_binary_sha256": "95771a4146786b06680e60a4cbfc2ab9fc3a2b8b31e007c4041eeb6b19f0ba6e",
+    "player_management_extension": "unsupported",
+    "control_proxy_present": false,
+    "protected_roles": 4,
+    "startup_ms": 53502,
+    "query_probe": "passed",
+    "normal_server_exit_code": 0,
+    "test_exit_code": 0,
+    "cleanup_passed": true
+  },
+  "control_extension": {
+    "last_bundled_build": 26430253,
+    "previous_moderation_code_digest_matches": false,
+    "signed_manifest_http_status": 404
+  }
+}

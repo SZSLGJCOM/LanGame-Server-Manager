@@ -344,31 +344,6 @@
       "x-lsgm-source-key": "gameSettings.weatherFrequency",
       "x-lsgm-source-surface": "config_file"
     },
-    "fishing_difficulty": {
-      "type": "string",
-      "title": "Fishing Difficulty",
-      "description": "Controls how strong fish are in the fishing minigame.",
-      "default": "Normal",
-      "enum": [
-        "VeryEasy",
-        "Easy",
-        "Normal",
-        "Hard",
-        "VeryHard"
-      ],
-      "enum_labels": [
-        "Very Easy",
-        "Easy",
-        "Normal",
-        "Hard",
-        "Very Hard"
-      ],
-      "x-lsgm-section": "world",
-      "x-lsgm-order": 301,
-      "x-lsgm-source": "gameplay_settings",
-      "x-lsgm-source-key": "gameSettings.fishingDifficulty",
-      "x-lsgm-source-surface": "config_file"
-    },
     "day_time_minutes": {
       "type": "integer",
       "title": "Daytime Minutes",
@@ -559,7 +534,7 @@
       "type": "string",
       "title": "Enemy Amount",
       "description": "Controls how many enemies appear in the world. Automatic scales encounters to the number of nearby active players.",
-      "default": "Normal",
+      "default": "Automatic",
       "enum": [
         "Few",
         "Normal",
@@ -576,7 +551,7 @@
       ],
       "x-lsgm-section": "combat",
       "x-lsgm-order": 500,
-      "x-lsgm-source": "gameplay_settings",
+      "x-lsgm-source": "patch_2_server_readme",
       "x-lsgm-source-key": "gameSettings.randomSpawnerAmount",
       "x-lsgm-source-surface": "config_file"
     },

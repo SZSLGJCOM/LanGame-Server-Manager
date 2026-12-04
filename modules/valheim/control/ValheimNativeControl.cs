@@ -26,6 +26,9 @@ namespace Lgsm.Valheim.Control
         private const string Build26949048GameSha256 = "f60248f9f2570739b38d33264c017bbea1da038ef670512cfa3402df59205a02";
         private const string Build26949048UtilitiesSha256 = "31e35f53fe3b383ecb6f5e6d6e16ef56d58d9cfd1f55650db70989c40e1882ae";
         private const string Build26949048PlatformSha256 = "5fa4fda2b7a16420b95d00e4a39811d0c920c5180b68152512babf2ea96428f7";
+        private const string Build27032955GameSha256 = "acac158e958e25d0e214b267197a956ee53f896d28d436c1fbab3f26d01bfc1d";
+        private const string Build27032955UtilitiesSha256 = "2359cddbe50d3b1df12e417ebc6be970d8c36b119230dbff5175e9e51433c394";
+        private const string Build27032955PlatformSha256 = "35b2d7ea0238bab597723ec0876ed26d6a6af262f5486cfd2e9ca53d48d0f45b";
         private const BindingFlags PublicInstance = BindingFlags.Public | BindingFlags.Instance;
         private const BindingFlags PrivateInstance = BindingFlags.NonPublic | BindingFlags.Instance;
         private sealed class ReferenceIdentity : IEqualityComparer<object>
@@ -89,7 +92,9 @@ namespace Lgsm.Valheim.Control
                 (game == Build26870897GameSha256 && utilities == Build26870897UtilitiesSha256 &&
                     platform == Build26870897PlatformSha256) ||
                 (game == Build26949048GameSha256 && utilities == Build26949048UtilitiesSha256 &&
-                    platform == Build26949048PlatformSha256);
+                    platform == Build26949048PlatformSha256) ||
+                (game == Build27032955GameSha256 && utilities == Build27032955UtilitiesSha256 &&
+                    platform == Build27032955PlatformSha256);
         }
 
         private static string Digest(Assembly assembly)

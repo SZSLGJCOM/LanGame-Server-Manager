@@ -19,8 +19,8 @@ This local extension requires `skipSafetyChecks` and
 These permissions apply only to this Mod. Harmony patching is disabled; no
 native method body, writer thread, filesystem call or other Mod is changed.
 
-Verified packages: Steam app 1963720, builds 25537714, 25825323 and 26331994. Each build
-has a complete fingerprint tuple for `Pug.Other.dll`, `Pug.ECS.Components.dll`,
+Steam app 1963720 builds 25537714, 25825323, 26331994 and 26596989 each
+have a complete fingerprint tuple for `Pug.Other.dll`, `Pug.ECS.Components.dll`,
 `Unity.Entities.dll`, the SDK, Unity CoreModule and netstandard. Mixed tuples are
 rejected. The native save APIs and their IL were compared across builds 25537714 and 25825323;
 metadata tokens are not an integration dependency.
@@ -30,6 +30,12 @@ production Mod rejected an empty world and dispatched a save after the game
 initialized the world. A third process decompressed and loaded the exact
 44,233-byte snapshot observed before shutdown.
 [Native save evidence](../reference-fixtures/2026-11-04-native_save_build_26331994.json)
+
+Build 26596989 (1.3.1) moves `SerializationSystemGroup` into
+`Pug.ECS.SystemGroups.dll`. The manager and Mod verify this seventh dependency
+for that build. The initialized server dispatched the save, and a separate
+server decompressed and loaded the same 44,532-byte file copied before shutdown.
+[1.3.1 native save evidence](../reference-fixtures/2026-12-02-native_save_build_26596989.json)
 
 On the game's `IMod.Update` thread, the extension validates the current ECS
 manager, loaded server world, shutdown state and `SaveSystem.SaveIsPending`.

@@ -96,6 +96,12 @@ const FIELD_COPY: Record<
     descriptionKey: "settings.schema.corekeeper.allowed_platform_code.description",
     fallbackDescription: "Optional storefront restriction applied only to direct IP joins."
   },
+  guest_mode: {
+    titleKey: "settings.schema.corekeeper.guest_mode.title",
+    fallbackTitle: "Guest Mode",
+    descriptionKey: "settings.schema.corekeeper.guest_mode.description",
+    fallbackDescription: "Only administrators can interact with the world when guest mode is enabled. The server defaults to off."
+  },
   admin_list: {
     titleKey: "settings.schema.corekeeper.admin_list.title",
     fallbackTitle: "Admin Steam64 IDs",
@@ -257,13 +263,13 @@ function buildCoreKeeperFieldGroups(
     access: [
       {
         id: "access",
-        title: t("corekeeper.settings.groups.access", undefined, "Platform admission"),
+        title: t("corekeeper.settings.groups.access", undefined, "Player access"),
         description: t(
           "corekeeper.settings.groups.accessDescription",
           undefined,
-          "Direct-connection credentials. Administrator and ban lists are managed in Player Access."
+          "Set guest permissions and the storefronts allowed to join over a direct connection."
         ),
-        keys: ["admin_list", "ban_list", "allowed_platform_code"]
+        keys: ["admin_list", "ban_list", "guest_mode", "allowed_platform_code"]
       }
     ]
   };

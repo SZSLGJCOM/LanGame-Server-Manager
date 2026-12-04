@@ -33,8 +33,8 @@ port_names = ["query"]
 [player_management]
 status = "runtime_actions"
 planned_surface = "instance-owned enshrouded_native file_ipc identity and moderation; persistent enshrouded_server.json roster"
-reason = "Enshrouded 1.0.1.2 (build 26430253) supports native player observation, immediate world saving and player management. Kick and ban target a current, non-immune session. Unban uses the selected native account ID from the ban list, including when that player is offline."
-verification = "Build 26430253 was inspected directly from the official Steam server executable. Its kick, ban, offline unban, identity-copy and save paths were checked against the bridge contract; inert PE admission, capability rejection and native control tests passed. Player disconnects, ban enforcement and reconnection after unban were not exercised on this build."
+reason = "Online identities, moderation and immediate saving require a control extension matched to the installed server executable. Stock build 27054986 supports player counts through its query port. The configuration file retains the ban roster."
+verification = "Public build 27054986 loaded an empty world, applied all 37 gameplay settings, answered loopback A2S queries and reopened its saved world. The latest bundled control profile covers build 26430253. Its separate observer, synthetic offline-unban and confirmed save checks are recorded in the configuration sources."
 
 [runtime.shutdown]
 grace_period_ms = 15000

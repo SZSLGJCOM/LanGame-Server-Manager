@@ -5,10 +5,10 @@
 use super::*;
 use std::time::{Duration, Instant};
 
-// Both official servers wait 600000 ms before the first periodic world save.
+// These official servers wait 600000 ms before the first periodic world save.
 // midnight sets dayTime=false/time=16200. The v329 addition in SaveWorldFlags
 // follows the clock. Each executable is paired with the file format it writes.
-const VANILLA_BUILDS: [(&str, &str, i32); 2] = [
+const VANILLA_BUILDS: [(&str, &str, i32); 3] = [
     (
         "1458",
         "d87e3faf08637f6be8882c63e7f11fb7e792b0230006309618473ece0f863e1e",
@@ -17,6 +17,11 @@ const VANILLA_BUILDS: [(&str, &str, i32); 2] = [
     (
         "1461",
         "e6d7db36e8ababc465490743e03f46f3c76d2fcdb757239e60a2b139a92f03a1",
+        329,
+    ),
+    (
+        "1462",
+        "f3da969a654e96c44dbc2dfce4c1409e903a0cdf2eae68b6ed5dba357a0e061c",
         329,
     ),
 ];

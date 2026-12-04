@@ -138,3 +138,94 @@
   }
 }
 ```
+
+## `2026-12-02-official_windows_1462.json`
+
+- Evidence: `best_effort_verified` at `2026-12-02` (build `Official Windows 1.4.6.2, native world format 329 and preserved 1.4.6.1 world.`)
+- Sources: `official_windows_1462`
+- Coverage: editable `0`, specialized `0`, derived `0`, generated `0`, excluded `0`
+
+### Settings
+
+```json
+{
+  "server_runtime": "vanilla",
+  "world_name": "ConfigAudit1462"
+}
+```
+
+### Expected outputs
+
+```json
+{
+  "files": [
+    {
+      "format": "text",
+      "fragments": [
+        "worldname=ConfigAudit1462",
+        "upnp=0"
+      ],
+      "path": "serverconfig.txt",
+      "root": "config"
+    }
+  ],
+  "launch": {
+    "arguments": [
+      "-config",
+      "{{paths.config_dir}}\\serverconfig.txt",
+      "-ip",
+      "0.0.0.0"
+    ],
+    "executable_suffix": "1462/Windows/TerrariaServer.exe"
+  }
+}
+```
+
+## `2026-12-02-tmodloader_stable_2026_10_3_1.json`
+
+- Evidence: `best_effort_verified` at `2026-12-02` (build `Managed tModLoader v2026.10.3.1, official ExampleMod, private .NET 8.0.0 and world format 279.`)
+- Sources: `tmodloader_stable_2026_10_3_1`
+- Coverage: editable `0`, specialized `0`, derived `0`, generated `0`, excluded `0`
+
+### Settings
+
+```json
+{
+  "server_runtime": "vanilla",
+  "tmodloader_enabled_mod_names": "ExampleMod",
+  "tmodloader_workshop_item_ids": "2615761271"
+}
+```
+
+### Expected outputs
+
+```json
+{
+  "files": [
+    {
+      "format": "json",
+      "fragments": [
+        "\"ExampleMod\""
+      ],
+      "path": "tmodloader/Mods/enabled.json",
+      "root": "instance"
+    }
+  ],
+  "launch": {
+    "arguments": [
+      "bash",
+      "./LaunchUtils/ScriptCaller.sh",
+      "-server",
+      "-config",
+      "{{paths.config_dir}}\\serverconfig.txt",
+      "-tmlsavedirectory",
+      "{{paths.instance_root}}\\tmodloader",
+      "-steamworkshopfolder",
+      "{{paths.instance_root}}\\tmodloader\\steamapps\\workshop",
+      "-ip",
+      "0.0.0.0"
+    ],
+    "executable_suffix": "tmodloader/runtimes/v2026.10.3.1/LaunchUtils/busybox64.exe"
+  }
+}
+```

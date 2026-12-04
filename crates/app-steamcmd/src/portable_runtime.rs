@@ -248,7 +248,9 @@ async fn extract_archive(
     deadline: InstallDeadline,
 ) -> Result<(), SteamCmdError> {
     let script = bounded_extraction_script(archive, stage);
-    let output = run_powershell(&script, stage.parent(), deadline).await?;
+    // Both paths are absolute. Windows still limits the length of a process
+    // working directory when the archive files themselves support long paths.
+    let output = run_powershell(&script, None, deadline).await?;
     if !output.status.success() {
         return Err(preparation_error(format!(
             "Runtime archive extraction failed: {}",
@@ -258,54 +260,14 @@ async fn extract_archive(
     deadline.check_cancelled()
 }
 
-fn bounded_extraction_script(archive: &Path, stage: &Path) -> String {
-    let script = r#"$ErrorActionPreference='Stop'
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$archive=__ARCHIVE__
-$stage=__STAGE__
-if ([IO.Directory]::Exists($stage)) { throw 'Runtime staging directory already exists.' }
-[IO.Directory]::CreateDirectory($stage) | Out-Null
-$prefix=[IO.Path]::GetFullPath($stage).TrimEnd('\')+'\'
-$zip=[IO.Compression.ZipFile]::OpenRead($archive)
-try {
-  if ($zip.Entries.Count -gt 50000) { throw 'Runtime archive has too many entries.' }
-  $seen=New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-  [long]$total=0
-  foreach ($entry in $zip.Entries) {
-    $name=$entry.FullName.Replace('/','\')
-    $parts=$name.TrimEnd('\').Split('\')
-    if ([IO.Path]::IsPathRooted($name) -or $parts.Count -eq 0) { throw 'Absolute archive entry.' }
-    foreach ($part in $parts) {
-      if ($part -eq '' -or $part -eq '.' -or $part -eq '..' -or $part.EndsWith('.') -or $part.EndsWith(' ') -or $part.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0 -or $part -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)') { throw 'Unsafe archive path.' }
-    }
-    $target=[IO.Path]::GetFullPath([IO.Path]::Combine($stage,$name))
-    if (-not $target.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase) -or -not $seen.Add($target.TrimEnd('\'))) { throw 'Duplicate or escaping archive entry.' }
-    $unixType=($entry.ExternalAttributes -shr 16) -band 61440
-    if ($unixType -eq 40960 -or ($entry.ExternalAttributes -band 1024) -ne 0) { throw 'Archive links are not supported.' }
-    $total+=$entry.Length
-    if ($entry.Length -lt 0 -or $total -gt 2147483648) { throw 'Runtime archive exceeds the 2 GiB expanded limit.' }
-    if ($name.EndsWith('\')) { [IO.Directory]::CreateDirectory($target) | Out-Null; continue }
-    [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target)) | Out-Null
-    $input=$entry.Open()
-    try {
-      $output=[IO.File]::Open($target,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
-      try {
-        $buffer=New-Object byte[] 65536
-        [long]$copied=0
-        while (($count=$input.Read($buffer,0,$buffer.Length)) -gt 0) {
-          $copied+=$count
-          if ($copied -gt $entry.Length) { throw 'Archive entry exceeds its declared length.' }
-          $output.Write($buffer,0,$count)
-        }
-        if ($copied -ne $entry.Length) { throw 'Archive entry is incomplete.' }
-      } finally { $output.Dispose() }
-    } finally { $input.Dispose() }
-  }
-} finally { $zip.Dispose() }
-"#;
-    script
-        .replace("__ARCHIVE__", &ps_literal(archive))
-        .replace("__STAGE__", &ps_literal(stage))
+pub(super) fn bounded_extraction_script(archive: &Path, stage: &Path) -> String {
+    format!(
+        "$ErrorActionPreference='Stop'\nAdd-Type -TypeDefinition @'\n{}\n'@\n{}\nExpand-BoundedRuntimeArchive {} {}\n",
+        include_str!("install_files.cs"),
+        include_str!("runtime_archive_extract.ps1"),
+        ps_literal(archive),
+        ps_literal(stage),
+    )
 }
 
 #[cfg(test)]

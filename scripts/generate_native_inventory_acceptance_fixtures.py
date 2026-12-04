@@ -44,8 +44,9 @@ def expected_file(
 
 SPECS: dict[str, dict[str, Any]] = {
     "corekeeper": {
-        "filename": "2026-07-13-steamcmd_anonymous_probe.json",
-        "build": "SteamCMD app 1963720 public build 23543502",
+        "filename": "2026-12-02-native_server_build_26596989.json",
+        "verified_at": "2026-12-02",
+        "build": "Steam app 1963720 Windows build 26596989 (1.3.1.0), with guest mode from the current package and historical sources for the original settings",
         "settings": {
             "server_name": "地心工坊 Δ",
             "world_index": 29,
@@ -59,6 +60,7 @@ SPECS: dict[str, dict[str, Any]] = {
             "direct_connection_enabled": True,
             "join_password": "acceptance-corekeeper",
             "allowed_platform_code": 2,
+            "guest_mode": True,
             "admin_list": "76561198000000001\n76561198000000002",
             "ban_list": "76561198000000003",
         },
@@ -76,11 +78,12 @@ SPECS: dict[str, dict[str, Any]] = {
                 "worldSeed": "seed-α",
                 "hashedWorldSeed": 4294967295,
                 "maxNumberPlayers": 100,
+                "guestMode": True,
                 "futurePackageOption.keep": True,
             }),
             expected_file("instance", "data/Admins.json", "json", keys={
-                "/0/steamId": 76561198000000001,
-                "/1/steamId": 76561198000000002,
+                "/adminList/0/steamId": 76561198000000001,
+                "/adminList/1/steamId": 76561198000000002,
             }),
             expected_file("instance", "data/PlayerBans.json", "json", keys={
                 "/banList/0/steamId": 76561198000000003,
@@ -97,6 +100,14 @@ SPECS: dict[str, dict[str, Any]] = {
     "enshrouded": {
         "filename": "2026-07-13-steamcmd_anonymous_probe_2278520.json",
         "build": "SteamCMD anonymous probe for app 2278520",
+        "source_ids": [
+            "steamcmd_anonymous_probe_2278520", "installed_server_readme",
+            "installed_config_mutability_boundary", "server_config", "gameplay_settings",
+            "role_groups", "ban_records", "enshrouded_steam_settings",
+            "enshrouded_steam_settings_examples", "enshrouded_steam_settings_txt_recursive",
+            "enshrouded_steam_settings_json_recursive", "enshrouded_steam_settings_ini_recursive",
+            "enshrouded_server_readme",
+        ],
         "settings": {
             "server_name": "余烬国度 Δ",
             "max_players": 16,
@@ -412,7 +423,12 @@ def build_fixture(module_id: str, spec: dict[str, Any]) -> dict[str, Any]:
     ledger = tomllib.loads(
         (module_root / "config-sources.toml").read_text(encoding="utf-8-sig")
     )
-    classifications = build_classifications(module_id, ledger)
+    source_ids = spec.get("source_ids", [source["id"] for source in ledger["sources"]])
+    # Keep historical probes scoped to the sources available at their verification date.
+    classifications = build_classifications(module_id, {
+        table: [row for row in ledger.get(table, []) if row["source"] in source_ids]
+        for table in ("items", "exclusions")
+    })
     fixture: dict[str, Any] = {
         "fixture_version": 1,
         "module_id": module_id,
@@ -420,7 +436,7 @@ def build_fixture(module_id: str, spec: dict[str, Any]) -> dict[str, Any]:
             "status": ledger["status"],
             "verified_at": spec.get("verified_at", "2026-07-13"),
             "build": spec["build"],
-            "source_ids": [source["id"] for source in ledger.get("sources", [])],
+            "source_ids": source_ids,
         },
         "coverage": {key: len(value) for key, value in classifications.items()},
         "classifications": classifications,

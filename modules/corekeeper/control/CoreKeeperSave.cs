@@ -8,6 +8,7 @@ namespace LanGame.CoreKeeper
         private SaveLoop control;
         private CoreSaveTarget active;
         private string entitiesHash, componentsHash;
+        private Type serializationGroupType;
         public void EarlyInit() { }
         public void Init()
         {
@@ -15,6 +16,8 @@ namespace LanGame.CoreKeeper
             if (String.IsNullOrEmpty(root)) return;
             Type manager = NativeBinding.Type("Pug.Other", "Manager");
             string sdkHash;
+            string groupAssembly = "Pug.Other";
+            string groupHash = null;
             string primary;
             using (var file = SaveFiles.OpenPinnedFile(manager.Assembly.Location, 512L * 1024 * 1024))
             using (var sha = System.Security.Cryptography.SHA256.Create())
@@ -32,15 +35,24 @@ namespace LanGame.CoreKeeper
                     componentsHash = "564660969f1c3630fbe6e133e118ced32906682bc8b53839a139211cc4fd177f";
                     sdkHash = "6f1bd3ea3c46c7e6392c42f27bca6baf1bfb13a4eaa89756941eb51e193e7664";
                     break;
+                case "255071580fed4d6ff31c713a6b6e57e3ee4da4f39b0aedea30ba75af719ccf70":
+                    entitiesHash = "bcd59ce2bc10f1269fcbabe8787e1a50dc7ad55b32def09e2a36710433921698";
+                    componentsHash = "de19cd1a4e2ca3e3b1de6fced68d7293a0b6ab992899202bbe1d587b5f2b8554";
+                    sdkHash = "9bfd90a44be0deee7611447d956a4a20c2d788f9cd5415240198efbf7898dbc1";
+                    groupAssembly = "Pug.ECS.SystemGroups";
+                    groupHash = "3bb28694146109d84eedda2c2304e48bf34cad8c03f252dead8ef1ea50a5582f";
+                    break;
                 default:
                     throw new SaveFailure("unsupported_native_build");
             }
             NativeBinding.VerifyFile(typeof(PugMod.IMod).Assembly.Location, sdkHash);
+            serializationGroupType = NativeBinding.Type(groupAssembly, "SerializationSystemGroup");
+            NativeBinding.VerifyFile(serializationGroupType.Assembly.Location, groupHash ?? primary);
             control = new SaveLoop(root, "corekeeper", new SaveAdapter(Prepare, Observe, Abandon));
         }
         private Func<SaveReceipt> Prepare()
         {
-            CoreSaveTarget target = new CoreSaveTarget(entitiesHash, componentsHash);
+            CoreSaveTarget target = new CoreSaveTarget(entitiesHash, componentsHash, serializationGroupType);
             return delegate {
                 if (!target.Submit()) return SaveReceipt.Rejected;
                 active = target;

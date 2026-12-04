@@ -1,0 +1,59 @@
+{
+  "fixture_version": 1,
+  "module_id": "terraria",
+  "evidence": {
+    "status": "best_effort_verified",
+    "verified_at": "2026-12-02",
+    "build": "Managed tModLoader v2026.10.3.1, official ExampleMod, private .NET 8.0.0 and world format 279.",
+    "source_ids": [
+      "tmodloader_stable_2026_10_3_1"
+    ]
+  },
+  "coverage": {
+    "editable": 0,
+    "specialized": 0,
+    "derived": 0,
+    "generated": 0,
+    "excluded": 0
+  },
+  "classifications": {
+    "editable": [],
+    "specialized": [],
+    "derived": [],
+    "generated": [],
+    "excluded": []
+  },
+  "settings": {
+    "server_runtime": "vanilla",
+    "tmodloader_workshop_item_ids": "2615761271",
+    "tmodloader_enabled_mod_names": "ExampleMod"
+  },
+  "expected": {
+    "files": [
+      {
+        "root": "instance",
+        "path": "tmodloader/Mods/enabled.json",
+        "format": "json",
+        "fragments": [
+          "\"ExampleMod\""
+        ]
+      }
+    ],
+    "launch": {
+      "executable_suffix": "tmodloader/runtimes/v2026.10.3.1/LaunchUtils/busybox64.exe",
+      "arguments": [
+        "bash",
+        "./LaunchUtils/ScriptCaller.sh",
+        "-server",
+        "-config",
+        "{{paths.config_dir}}\\serverconfig.txt",
+        "-tmlsavedirectory",
+        "{{paths.instance_root}}\\tmodloader",
+        "-steamworkshopfolder",
+        "{{paths.instance_root}}\\tmodloader\\steamapps\\workshop",
+        "-ip",
+        "0.0.0.0"
+      ]
+    }
+  }
+}

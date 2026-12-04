@@ -9,6 +9,61 @@ const SOULMASK_GAME: &str = "logStoreGamemode: Display: [ GAME STARTED. ]";
 const ENGINE_READY: &str = "LogInit: Display: Engine is initialized. Leaving FEngineLoop::Init()";
 const WINDROSE_READY: &str = "R5LogCoopProxy: [42] UR5CoopProxy::SetIsReadyForHostOwnerConnect Host server is ready for owner to connect. Semaphore 1";
 
+#[test]
+fn necesse_recognizes_native_stdout_without_accepting_embedded_messages() {
+    const RECORD: &str = "Started server using port 62395 with 8 slots on world \"CompatAudit.zip\", game version 1.4.0.";
+    let protected = RECORD.replace(
+        "\", game version",
+        "\" with password \"example\", game version",
+    );
+    let old = RECORD.replace("1.4.0", "1.3.3");
+    for native in [
+        RECORD.to_owned(),
+        format!("[2026-11-27 09:08:07] {old}"),
+        format!("\x1b[39m[2026-12-02 13:22:36] {RECORD}"),
+        protected.clone(),
+        "Started server using port 14159 with 8 slots".into(),
+    ] {
+        let mut observer = StartupLogReadiness::new("necesse").unwrap();
+        observer.observe(&native);
+        assert!(observer.is_ready(), "{native:?}");
+    }
+    for invalid in [
+        format!("[LanGame] {RECORD}"),
+        format!("[2026-13-02 13:22:36] {RECORD}"),
+        "[2026-12-02 13:22:36] Started server using port 62395 with 8 slots".into(),
+        format!("[2026-12-02 13:22:36] [Chat] Player: {RECORD}"),
+        format!("Player: {RECORD}"),
+        format!("{{\"name\":{RECORD:?}}}"),
+        format!("{RECORD} pending"),
+        RECORD.replace("62395", "65536"),
+        RECORD.replace("8 slots", "0 slots"),
+        RECORD.replace("CompatAudit.zip", ""),
+        RECORD.replace("1.4.0", "1..4"),
+        RECORD.replace("1.4.0.", "1.4.0"),
+        RECORD.replace("game version", "client version"),
+    ] {
+        let mut observer = StartupLogReadiness::new("necesse").unwrap();
+        observer.observe(&invalid);
+        assert!(!observer.is_ready(), "{invalid:?}");
+    }
+    let health = super::super::analyze_runtime_health(
+        "necesse",
+        &app_core::InstanceStatus::Starting,
+        &app_core::LogTailSnapshot {
+            source_path: None,
+            lines: vec![protected],
+            total_lines: 1,
+            truncated: false,
+            read_error: None,
+        },
+        None,
+        &[],
+    );
+    assert_eq!(health.status, "ready");
+    assert!(health.matched_line.is_none());
+}
+
 // These messages come from the existing health/native-signal regressions and
 // module smoke contracts; they are parser fixtures, not a new native run.
 const READY_LINES: [(&str, &[&str]); 29] = [

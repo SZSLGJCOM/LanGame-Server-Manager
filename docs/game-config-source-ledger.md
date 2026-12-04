@@ -5,17 +5,17 @@
 | module | status | schema fields | ledger items | exclusions | sources |
 | --- | --- | ---: | ---: | ---: | ---: |
 | `abioticfactor` | best_effort_verified | 67 | 67 | 12 | 20 |
-| `arksurvivalascended` | best_effort_verified | 283 | 295 | 315 | 55 |
+| `arksurvivalascended` | best_effort_verified | 283 | 295 | 315 | 56 |
 | `arksurvivalevolved` | exhaustive_verified | 375 | 414 | 137 | 36 |
 | `astroneer` | best_effort_verified | 20 | 20 | 6 | 21 |
 | `barotrauma` | best_effort_verified | 125 | 125 | 7 | 41 |
-| `conanexiles` | best_effort_verified | 305 | 305 | 47 | 35 |
-| `corekeeper` | verified_with_direct_connection | 15 | 24 | 19 | 27 |
+| `conanexiles` | best_effort_verified | 305 | 305 | 47 | 36 |
+| `corekeeper` | verified_with_direct_connection | 16 | 26 | 19 | 28 |
 | `dontstarve` | best_effort_verified | 335 | 335 | 32 | 35 |
-| `enshrouded` | best_effort_verified | 75 | 75 | 9 | 29 |
+| `enshrouded` | best_effort_verified | 74 | 74 | 10 | 30 |
 | `humanitz` | best_effort_verified | 98 | 98 | 27 | 34 |
 | `minecraft` | exhaustive_verified | 73 | 73 | 5 | 22 |
-| `necesse` | best_effort_verified | 19 | 19 | 41 | 14 |
+| `necesse` | best_effort_verified | 19 | 19 | 41 | 15 |
 | `nightingale` | best_effort_verified | 8 | 8 | 5 | 10 |
 | `palworld` | best_effort_verified | 121 | 121 | 9 | 23 |
 | `projectzomboid` | best_effort_verified | 145 | 145 | 79 | 39 |
@@ -30,9 +30,9 @@
 | `sonsoftheforest` | exhaustive_verified | 44 | 44 | 4 | 19 |
 | `soulmask` | best_effort_verified | 292 | 293 | 6 | 20 |
 | `squad` | best_effort_verified | 62 | 62 | 5 | 37 |
-| `terraria` | best_effort_verified | 40 | 40 | 10 | 18 |
+| `terraria` | best_effort_verified | 40 | 40 | 10 | 20 |
 | `theforest` | exhaustive_verified | 22 | 22 | 6 | 17 |
 | `unturned` | best_effort_verified | 301 | 301 | 13 | 64 |
-| `valheim` | best_effort_verified | 18 | 18 | 7 | 50 |
+| `valheim` | best_effort_verified | 18 | 18 | 7 | 51 |
 | `vrising` | best_effort_verified | 194 | 197 | 8 | 29 |
 | `windrose` | best_effort_verified | 23 | 23 | 13 | 11 |

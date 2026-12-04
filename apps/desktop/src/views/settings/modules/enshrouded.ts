@@ -108,7 +108,7 @@ function buildEnshroudedFieldGroups(
           undefined,
           "Weather and day-night cadence for the Enshrouded world."
         ),
-        keys: ["weather_frequency", "fishing_difficulty", "day_time_minutes", "night_time_minutes", "game_settings_preset"]
+        keys: ["weather_frequency", "day_time_minutes", "night_time_minutes", "game_settings_preset"]
       }
     ],
     progression: [
@@ -256,7 +256,7 @@ function buildEnshroudedSections(t: TranslateFn): GuidedSettingsSection[] {
       description: t(
         "enshrouded.settings.sections.worldDescription",
         undefined,
-        "Weather cadence, fishing friction, and the day-night loop that shape the feel of the world."
+        "Difficulty preset, weather frequency, and day and night duration."
       )
     },
     {

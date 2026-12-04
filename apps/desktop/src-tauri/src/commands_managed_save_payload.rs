@@ -190,16 +190,23 @@ pub(super) fn pin_supported_native(
     let mut pins = io::pin_directories(root)?;
     let mut files = native_files(game)?;
     let mut hashes = Vec::with_capacity(files.len());
-    for (relative, _) in &files {
-        let path = root.join(relative);
+    let mut supported = true;
+    while hashes.len() < files.len() {
+        let path = root.join(files[hashes.len()].0);
         pins.extend(io::pin_directories(
             path.parent().ok_or("Invalid native path")?,
         )?);
         let (file, bytes) = io::pin_regular(&path, 512 * 1024 * 1024)?;
-        hashes.push(io::digest(&bytes));
+        let digest = io::digest(&bytes);
+        if hashes.is_empty() && game.module == "corekeeper" {
+            // The primary selects the complete dependency set, including the
+            // separate assembly containing SerializationSystemGroup in 1.3.1.
+            supported = select_corekeeper_files(&digest, &mut files);
+        }
+        hashes.push(digest);
         pins.push(file);
     }
-    if game.module == "corekeeper" && !select_corekeeper_files(&hashes[0], &mut files) {
+    if !supported {
         return Ok(None);
     }
     if game.module == "barotrauma" && !select_barotrauma_files(&hashes[0], &hashes[1], &mut files) {
@@ -212,7 +219,7 @@ pub(super) fn pin_supported_native(
         .then_some(pins))
 }
 
-fn corekeeper_native_files(
+pub(super) fn corekeeper_native_files(
     root: &Path,
     game: Profile,
 ) -> Result<Vec<(&'static str, &'static str)>, String> {
@@ -224,7 +231,7 @@ fn corekeeper_native_files(
     Ok(files)
 }
 
-fn select_corekeeper_files(primary: &str, files: &mut [(&'static str, &'static str)]) -> bool {
+fn select_corekeeper_files(primary: &str, files: &mut Vec<(&'static str, &'static str)>) -> bool {
     match primary {
         "631b58cfb806e838bc0c770963b3ec13edeba368007e2ad91e280bd7bf8ad2b0" => {}
         "74836f1660d8e3dd9f7893fecf7a10827dff7c92a73d76139ff6cb5c93544c23" => {
@@ -238,6 +245,16 @@ fn select_corekeeper_files(primary: &str, files: &mut [(&'static str, &'static s
             files[1].1 = "6f1bd3ea3c46c7e6392c42f27bca6baf1bfb13a4eaa89756941eb51e193e7664";
             files[4].1 = "d73687d44b81ceccb1f0416cd373d75e2dc58d8d998ed26310e31f48650a6c1d";
             files[5].1 = "564660969f1c3630fbe6e133e118ced32906682bc8b53839a139211cc4fd177f";
+        }
+        "255071580fed4d6ff31c713a6b6e57e3ee4da4f39b0aedea30ba75af719ccf70" => {
+            files[0].1 = "255071580fed4d6ff31c713a6b6e57e3ee4da4f39b0aedea30ba75af719ccf70";
+            files[1].1 = "9bfd90a44be0deee7611447d956a4a20c2d788f9cd5415240198efbf7898dbc1";
+            files[4].1 = "bcd59ce2bc10f1269fcbabe8787e1a50dc7ad55b32def09e2a36710433921698";
+            files[5].1 = "de19cd1a4e2ca3e3b1de6fced68d7293a0b6ab992899202bbe1d587b5f2b8554";
+            files.push((
+                "CoreKeeperServer_Data/Managed/Pug.ECS.SystemGroups.dll",
+                "3bb28694146109d84eedda2c2304e48bf34cad8c03f252dead8ef1ea50a5582f",
+            ));
         }
         _ => return false,
     }

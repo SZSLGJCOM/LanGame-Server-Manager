@@ -1250,7 +1250,7 @@ fn build_launch_plan_prefers_platform_specific_executable_directory() {
     #[cfg(windows)]
     {
         let mut module = module;
-        let current_relative = "1461/Windows/TerrariaServer.exe";
+        let current_relative = "1462/Windows/TerrariaServer.exe";
         module.install.as_mut().unwrap().verification_path = Some(current_relative.into());
         let process = module.process.as_mut().expect("Terraria process");
         process.executable = String::from("{{terraria.server_executable}}");

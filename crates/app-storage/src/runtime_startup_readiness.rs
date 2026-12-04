@@ -236,16 +236,7 @@ pub(super) fn simple_ready_signal(module_id: &str, line: &str) -> bool {
             .and_then(|message| message.strip_suffix("s)! For help, type \"help\""))
             .and_then(|elapsed| elapsed.parse::<f64>().ok())
             .is_some_and(|elapsed| elapsed.is_finite() && elapsed >= 0.0),
-        "necesse" => line
-            .strip_prefix("Started server using port ")
-            .and_then(|message| message.split_once(" with "))
-            .is_some_and(|(port, slots)| {
-                valid_port(port)
-                    && slots
-                        .strip_suffix(" slots")
-                        .and_then(|slots| slots.parse::<u32>().ok())
-                        .is_some_and(|slots| slots > 0)
-            }),
+        "necesse" => necesse_ready(line),
         "humanitz" => unreal_message(line)
             == Some("LogHZSuccess: Display: Success => Session created!"),
         // Palworld build 25247047 (runtime-fixtures/2026-10-01-stdout-device.json)
@@ -279,6 +270,61 @@ fn valid_port(port: &str) -> bool {
     !port.is_empty()
         && port.bytes().all(|byte| byte.is_ascii_digit())
         && port.parse::<u16>().is_ok_and(|port| port != 0)
+}
+
+fn necesse_ready(line: &str) -> bool {
+    let original = line;
+    let line = line.strip_prefix("\x1b[39m").unwrap_or(line);
+    let message = if let Some(timestamped) = line.strip_prefix('[') {
+        let Some((stamp, message)) = timestamped.split_once("] ") else {
+            return false;
+        };
+        if stamp.len() != 19 || !crate::settings_value_formats::is_date_or_local_datetime(stamp) {
+            return false;
+        }
+        message
+    } else {
+        line
+    };
+    let Some((port, rest)) = message
+        .strip_prefix("Started server using port ")
+        .and_then(|rest| rest.split_once(" with "))
+    else {
+        return false;
+    };
+    let Some((slots, detail)) = rest.split_once(" slots") else {
+        return false;
+    };
+    if !valid_port(port)
+        || !slots.bytes().all(|byte| byte.is_ascii_digit())
+        || !slots.parse::<u32>().is_ok_and(|count| count > 0)
+    {
+        return false;
+    }
+    if detail.is_empty() {
+        // Retain the legacy short row. A timestamped native row is complete
+        // only when its world and game version are also present.
+        return original == message;
+    }
+    // DesktopNetworkManager.startServer prints the world name and, for
+    // protected worlds, a quoted password before the release version.
+    let Some((world_and_password, version)) = detail
+        .strip_prefix(" on world \"")
+        .and_then(|rest| rest.strip_suffix('.'))
+        .and_then(|rest| rest.rsplit_once("\", game version "))
+    else {
+        return false;
+    };
+    let world = world_and_password
+        .split_once("\" with password \"")
+        .map_or(world_and_password, |(world, _)| world);
+    !world.is_empty()
+        && !world.contains('"')
+        && !detail.chars().any(char::is_control)
+        && version.contains('.')
+        && version
+            .split('.')
+            .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
 }
 
 fn ase_full_startup(message: &str) -> bool {

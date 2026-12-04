@@ -1019,11 +1019,13 @@ fn analyze_runtime_health(
         .find(|line| matches_native_ready_signal(&module_id, line))
         .cloned()
     {
+        // Necesse includes the configured join password in its own ready row.
+        let show_line = module_id != "necesse" || !line.contains("\" with password \"");
         return app_core::RuntimeHealth {
             status: String::from("ready"),
             summary: String::from("The server reported its native startup completion signal."),
             reason: runtime_health_reason("ready_signal", &[]),
-            matched_line: Some(line),
+            matched_line: show_line.then_some(line),
         };
     }
 

@@ -1,0 +1,76 @@
+{
+  "verified_on": "2026-12-02",
+  "version": "3.2.0",
+  "steam_app": 443030,
+  "build": 27042000,
+  "windows_depot": 443031,
+  "manifest": "3432856281032741604",
+  "release_notes": "https://forums.funcom.com/t/conan-exiles-enhanced-patch-3-2-0/304237",
+  "sha256": {
+    "ConanSandboxServer-Win64-Shipping.exe": "ee85fae84aa764060e185b670710f912bd007855759df878d49f85e3e6a15c11",
+    "Dreamworld.dll": "21f51168135333644ab8f09c84b5d78416999a17974d3e3b9acecdcbdfbf4cd1"
+  },
+  "stock_rcon": {
+    "commands_observed": [
+      "help",
+      "help save",
+      "listplayers",
+      "listbans",
+      "shutdown"
+    ],
+    "help_count": 25,
+    "help_save_matches": 0,
+    "game_and_rcon_bindings": [
+      "127.0.0.1"
+    ],
+    "connected_clients": 0
+  },
+  "world_reopen": {
+    "file": "ConanSandbox/Saved/game_0.db",
+    "first_clean_stop_sha256": "7cc3326ae6a1c01bf132e5492079d6e09563f3f8be92e4f13ac02e8c2695efff",
+    "second_prestart_sha256": "7cc3326ae6a1c01bf132e5492079d6e09563f3f8be92e4f13ac02e8c2695efff",
+    "sqlite_quick_check": [
+      "ok",
+      "ok"
+    ],
+    "table_counts": [
+      29,
+      29
+    ],
+    "exit_codes": [
+      0,
+      0
+    ]
+  },
+  "manual_save": {
+    "bundled_profile_through_build": 26672347,
+    "shipping_text_identical_to_previous": false,
+    "provider_sections_identical_to_previous": true,
+    "available_on_this_build": false,
+    "previous_profile_code_regions": 8,
+    "matching_regions_at_the_reviewed_locations": 0
+  },
+  "physical_plap": {
+    "receipt_sha256": "6616d7b6711bea11ad819ab7df5dab21bf7c7e04bea4d467560f624f2d661dc0",
+    "stock_a2s_ready_runs": 2,
+    "authenticated_rcon": ["listplayers", "listbans", "help save"],
+    "same_instance_database_reopened": true,
+    "sqlite_quick_checks": ["ok", "ok"],
+    "server_exit_codes": [0, 0],
+    "immediate_save": "unavailable"
+  },
+  "managed_start_stop": {
+    "selector": "commands::tests::manual_runtime_tests::native_lifecycle_tests::native_start_stop",
+    "test_binary_sha256": "ce6e25c0c391976e9f14c13cce0e7a080537f8a9fad5265a9766e2e32edf0b6f",
+    "test_log_sha256": "a8e8252829d65935f53ac83ba292ec521df069ad5957c1f99f8e12d2712cb8ea",
+    "save_extension_status": "The manager reported that manual save was unavailable and started the stock executable without a loader or save mod.",
+    "server_public": false,
+    "game_query_and_rcon_addresses": ["127.0.0.1"],
+    "readiness_probe": "a2s-query",
+    "rcon_commands_observed": ["listplayers", "listbans", "help save"],
+    "normal_server_exit_code": 0,
+    "test_exit_code": 0,
+    "cleanup_passed": true
+  },
+  "scope": "Stock empty world. Player moderation with a connected client and immediate whole-world save were not exercised."
+}

@@ -24,8 +24,12 @@ fn copy_native_files(source: &Path, target: &Path, module: &str) -> BTreeMap<Str
         files
     } else {
         let game = profile(module).unwrap();
-        let mut files = payload::native_files(game)
-            .unwrap()
+        let native = if module == "corekeeper" {
+            payload::corekeeper_native_files(source, game).unwrap()
+        } else {
+            payload::native_files(game).unwrap()
+        };
+        let mut files = native
             .into_iter()
             .map(|(relative, _)| relative.to_owned())
             .collect::<BTreeSet<_>>();

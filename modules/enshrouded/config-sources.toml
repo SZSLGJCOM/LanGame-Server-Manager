@@ -1,6 +1,14 @@
 status = "best_effort_verified"
-last_verified = "2026-11-05"
-notes = "2026-11-05: public build 26430253 (1.0.1.2) passed isolated managed save, exact checkpoint reload and normal stops. A separately hash-pinned native DLL passed observer, synthetic offline-unban, completed save and retained-ban restart checks. Real clients and complex worlds remain outside these runs; see runtime_control_build_26430253. Earlier evidence: Official Enshrouded 1.0.0.1 app 2278520 build 25967645, depot 2278521 manifest 3715394091293008757 and native SVN 1267041 were verified in isolation on 2026-10-16. LanGame models 75 fields: 74 in Configuration and one ban roster owned by Player Access. The packaged Version 1.0.0.0 README covers all 38 modeled gameSettings. Flame Level for Shroud Removal is validated at effective integer 1-11 (default 11), and Automatic belongs only to randomSpawnerAmount; build 25936466 previously clamped README inputs 0 and 20 to 1 and 11, while the final hotfix probe directly accepted 1 and 11. Updraft charge duration has no verified dedicated-server key. Five native cycles passed old-world upgrade, restart, post-migration manual restore, pre-migration manual restore and re-upgrade, and native rotating-backup restore; every fresh log reached world deserialization and Run, matched all 38 requested gameplay values, and retained all four role groups. Production saves preserve synthetic nonempty bannedAccounts records and unknown metadata in managed JSON through native typed rewrite; only an explicit target removal unbans that account. Production DLL/folder/ZIP staging retained exact payloads and removed them before native launch. Original saves, configurations, executable and verified recovery copies remained unchanged; owned processes and the disposable fixture were released. The old-world sample is three files totaling 3634 bytes with no persisted entities. Complex worlds, real clients, native ban enforcement, Steam64 conversion, community loader execution and the full 1.0.0.1 Tauri/AutoStop lifecycle remain outside this evidence; historical sources retain their original build and scope."
+last_verified = "2026-12-02"
+notes = "2026-12-02: Steam build 27054986 moves fishing difficulty to each player. Three native launches verified all 37 current gameplay settings, the Automatic enemy amount default, normal exits and reopening the same empty world. See patch_2_server_readme. Historical runtime results follow. 2026-11-05: public build 26430253 (1.0.1.2) passed isolated managed save, exact checkpoint reload and normal stops. A separately hash-pinned native DLL passed observer, synthetic offline-unban, completed save and retained-ban restart checks. Real clients and complex worlds remain outside these runs; see runtime_control_build_26430253. Earlier evidence: Official Enshrouded 1.0.0.1 app 2278520 build 25967645, depot 2278521 manifest 3715394091293008757 and native SVN 1267041 were verified in isolation on 2026-10-16. LanGame models 75 fields: 74 in Configuration and one ban roster owned by Player Access. The packaged Version 1.0.0.0 README covers all 38 modeled gameSettings. Flame Level for Shroud Removal is validated at effective integer 1-11 (default 11), and Automatic belongs only to randomSpawnerAmount; build 25936466 previously clamped README inputs 0 and 20 to 1 and 11, while the final hotfix probe directly accepted 1 and 11. Updraft charge duration has no verified dedicated-server key. Five native cycles passed old-world upgrade, restart, post-migration manual restore, pre-migration manual restore and re-upgrade, and native rotating-backup restore; every fresh log reached world deserialization and Run, matched all 38 requested gameplay values, and retained all four role groups. Production saves preserve synthetic nonempty bannedAccounts records and unknown metadata in managed JSON through native typed rewrite; only an explicit target removal unbans that account. Production DLL/folder/ZIP staging retained exact payloads and removed them before native launch. Original saves, configurations, executable and verified recovery copies remained unchanged; owned processes and the disposable fixture were released. The old-world sample is three files totaling 3634 bytes with no persisted entities. Complex worlds, real clients, native ban enforcement, Steam64 conversion, community loader execution and the full 1.0.0.1 Tauri/AutoStop lifecycle remain outside this evidence; historical sources retain their original build and scope."
+
+[[sources]]
+id = "patch_2_server_readme"
+kind = "documentation"
+path = "reference-fixtures/2026-12-02-patch_2_server_readme.json"
+url = "https://enshrouded.com/en-US/news/changelog-for-patch-2"
+authority = "official_windows_dedicated_server_package"
+description = "The 1.0.2.0 README in Steam build 27054986, Windows depot 2278521 manifest 1217049223522564718, explicitly removes gameSettings.fishingDifficulty from the dedicated server and its default JSON. The default JSON and a fresh native run with no gameSettings override both select Automatic for randomSpawnerAmount."
 
 [[sources]]
 id = "runtime_control_build_26430253"
@@ -336,11 +344,10 @@ key = "gameSettings.weatherFrequency"
 schema_key = "weather_frequency"
 surface = "config_file"
 
-[[items]]
-source = "gameplay_settings"
+[[exclusions]]
+source = "patch_2_server_readme"
 key = "gameSettings.fishingDifficulty"
-schema_key = "fishing_difficulty"
-surface = "config_file"
+reason = "Since 1.0.2.0 each player sets fishing difficulty in their accessibility settings."
 
 [[items]]
 source = "gameplay_settings"
@@ -415,7 +422,7 @@ schema_key = "taming_startle_repercussion"
 surface = "config_file"
 
 [[items]]
-source = "gameplay_settings"
+source = "patch_2_server_readme"
 key = "gameSettings.randomSpawnerAmount"
 schema_key = "random_spawner_amount"
 surface = "config_file"

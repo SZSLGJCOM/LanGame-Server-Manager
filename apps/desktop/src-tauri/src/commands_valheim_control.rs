@@ -218,6 +218,11 @@ fn supported_profile(main: &str, utils: &str, platform: &str) -> bool {
             "31e35f53fe3b383ecb6f5e6d6e16ef56d58d9cfd1f55650db70989c40e1882ae",
             "5fa4fda2b7a16420b95d00e4a39811d0c920c5180b68152512babf2ea96428f7",
         ),
+        (
+            "acac158e958e25d0e214b267197a956ee53f896d28d436c1fbab3f26d01bfc1d",
+            "2359cddbe50d3b1df12e417ebc6be970d8c36b119230dbff5175e9e51433c394",
+            "35b2d7ea0238bab597723ec0876ed26d6a6af262f5486cfd2e9ca53d48d0f45b",
+        ),
     ];
     known
         .iter()

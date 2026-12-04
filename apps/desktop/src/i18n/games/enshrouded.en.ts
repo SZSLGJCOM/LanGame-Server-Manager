@@ -25,7 +25,7 @@ export const EN_US_ENSHROUDED_MESSAGES: MessageCatalog = {
   "enshrouded.settings.sections.visitor_role": "Visitor Role",
   "enshrouded.settings.sections.visitor_roleDescription": "Sightseeing or event access with the smallest edit surface.",
   "enshrouded.settings.sections.world": "World Pace",
-  "enshrouded.settings.sections.worldDescription": "Difficulty preset, weather, fishing, and day-night cadence.",
+  "enshrouded.settings.sections.worldDescription": "Difficulty preset, weather, and day and night duration.",
   "enshrouded.settings.tags.BaseBuilding": "Base Building",
   "enshrouded.settings.tags.Chinese": "Chinese",
   "enshrouded.settings.tags.English": "English",
@@ -160,13 +160,6 @@ export const EN_US_ENSHROUDED_MESSAGES: MessageCatalog = {
   "settings.schema.enshrouded.experience_mining_factor.title": "Mining Experience",
   "settings.schema.enshrouded.factory_production_speed_factor.description": "Scales how long workstation production takes; 1 keeps the original duration.",
   "settings.schema.enshrouded.factory_production_speed_factor.title": "Workstation Production Time Multiplier",
-  "settings.schema.enshrouded.fishing_difficulty.description": "Controls how strong fish are in the fishing minigame.",
-  "settings.schema.enshrouded.fishing_difficulty.option.easy": "Easy",
-  "settings.schema.enshrouded.fishing_difficulty.option.hard": "Hard",
-  "settings.schema.enshrouded.fishing_difficulty.option.normal": "Normal",
-  "settings.schema.enshrouded.fishing_difficulty.option.veryeasy": "Very Easy",
-  "settings.schema.enshrouded.fishing_difficulty.option.veryhard": "Very Hard",
-  "settings.schema.enshrouded.fishing_difficulty.title": "Fishing Difficulty",
   "settings.schema.enshrouded.flame_level_fog_removal.description": "Minimum Flame level required for Flame Altars to push back the Shroud. The default is 11; the server accepts levels from 1 to 11.",
   "settings.schema.enshrouded.flame_level_fog_removal.title": "Flame Level for Shroud Removal",
   "settings.schema.enshrouded.food_buff_duration_factor.description": "Scales the duration of food buffs.",
@@ -325,5 +318,5 @@ export const EN_US_ENSHROUDED_MESSAGES: MessageCatalog = {
   "enshrouded.settings.groups.visitorRole": "Visitor role",
   "enshrouded.settings.groups.visitorRoleDescription": "One-lane access for short event attendance.",
   "enshrouded.settings.groups.world": "World",
-  "enshrouded.settings.groups.worldDescription": "Difficulty preset, weather, fishing, and day-night cadence."
+  "enshrouded.settings.groups.worldDescription": "Difficulty preset, weather, and day and night duration."
 };

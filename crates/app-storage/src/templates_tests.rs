@@ -1323,6 +1323,78 @@ fn corekeeper_admin_and_ban_documents_render_structured_json() {
 }
 
 #[test]
+fn corekeeper_guest_mode_preserves_native_settings_until_explicitly_changed() {
+    let root = unique_test_root();
+    let paths = test_storage_paths(&root);
+    let instance = paths.instances_root.join("srv-corekeeper");
+    let config = instance.join("config");
+    let data = instance.join("data");
+    let install = paths.games_root.join("corekeeper");
+    let saves = instance.join("saves");
+    let native = data.join("ServerConfig.json");
+    fs::create_dir_all(&config).unwrap();
+    fs::create_dir_all(&data).unwrap();
+    let templates =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../modules/corekeeper/templates");
+    let mut settings = collect_schema_defaults_from_schema_json(
+        Some(include_str!("../../../modules/corekeeper/schema.json")),
+        SchemaDefaultContext {
+            instance_id: Some("srv-corekeeper"),
+            instance_name: Some("Guest test"),
+        },
+    )
+    .unwrap();
+    assert!(!settings.contains_key("guest_mode"));
+    for (previous, managed, expected) in [
+        (None, None, None),
+        (Some(true), None, Some(true)),
+        (Some(true), Some(false), Some(false)),
+        (Some(false), Some(true), Some(true)),
+    ] {
+        let mut existing = json!({"customSetting": "kept"});
+        if let Some(value) = previous {
+            existing["guestMode"] = Value::Bool(value);
+        }
+        fs::write(&native, existing.to_string()).unwrap();
+        if let Some(value) = managed {
+            settings.insert("guest_mode".into(), Value::Bool(value));
+        }
+        render_module_templates(
+            &templates,
+            &ModuleTemplateRenderInput {
+                config_dir: &config,
+                install_root: &install,
+                saves_dir: &saves,
+                instance_id: "srv-corekeeper",
+                instance_name: "Guest test",
+                module_id: "corekeeper",
+                bind_ip: "127.0.0.1",
+                autostart: false,
+                settings: &settings,
+                ports: &[],
+            },
+        )
+        .unwrap();
+        materialize_module_support_files(&ModuleSupportMaterializationContext {
+            storage_paths: &paths,
+            module_id: "corekeeper",
+            install_root: &install,
+            shared_install_root: &install,
+            config_dir: &config,
+            saves_dir: &saves,
+            instance_id: "srv-corekeeper",
+            instance_running: false,
+            settings: &settings,
+        })
+        .unwrap();
+        let actual: Value = serde_json::from_slice(&fs::read(&native).unwrap()).unwrap();
+        assert_eq!(actual.get("guestMode").and_then(Value::as_bool), expected);
+        assert_eq!(actual["customSetting"], "kept");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn rust_user_and_ban_lines_filter_invalid_steam64_entries() {
     let mut settings = Map::new();
     settings.insert(

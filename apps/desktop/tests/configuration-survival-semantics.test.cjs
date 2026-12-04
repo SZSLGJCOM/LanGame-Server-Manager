@@ -14,6 +14,7 @@ require.extensions[".png"] = (module, filename) => module._compile(`module.expor
 const { parseGuidedSettingsSchema } = require("../src/views/settings/guided-settings.ts");
 const { summarizeConfigurationFieldHelp } = require("../src/views/settings/ConfigurationFieldHelp.tsx");
 const { coreKeeperSettingsDefinition } = require("../src/views/settings/modules/corekeeper.ts");
+const { isOptionalBooleanOverride } = require("../src/views/settings/guided-setting-values.ts");
 const { EN_US_MESSAGES } = require("../src/i18n-messages.ts");
 const { ZH_CN_MESSAGES } = require("../src/i18n-messages-zh-cn.ts");
 const modulesRoot = path.resolve(__dirname, "../../../modules");
@@ -24,7 +25,7 @@ function readFields(id, locale = "en-US") {
   const t = (key, _params, fallback) => catalog[key] ?? fallback ?? key;
   const schema = parseGuidedSettingsSchema({ summary: { id, name: id }, schema_json: fs.readFileSync(path.join(modulesRoot, id, "schema.json"), "utf8") }, locale, t);
   assert.equal(schema.parseError, null);
-  return { fields: schema.presentationFields ?? schema.fields, t };
+  return { fields: schema.presentationFields ?? schema.fields, editableFields: schema.fields, t };
 }
 
 test("reviewed Chinese configuration labels distinguish controls without generated word fragments", () => {
@@ -61,6 +62,17 @@ test("Core Keeper warns that text seeds take precedence over numeric hashes", ()
     const warning = coreKeeperSettingsDefinition.getFieldValidationMessage({ field, value: 123, settings: { world_seed: "world" }, t });
     assert.match(warning, locale === "zh-CN" ? /忽略哈希/ : /ignores the hashed seed/);
     assert.equal(coreKeeperSettingsDefinition.getFieldValidationMessage({ field, value: 123, settings: { world_seed: "" }, t }), undefined);
+  }
+});
+
+test("Core Keeper exposes guest mode as an optional native override in both languages", () => {
+  for (const locale of ["en-US", "zh-CN"]) {
+    const guest = readFields("corekeeper", locale).editableFields.find((field) => field.key === "guest_mode");
+    assert.equal(guest.type, "boolean");
+    assert.equal(guest.defaultValue, undefined);
+    assert.equal(isOptionalBooleanOverride(guest), true);
+    assert.equal(guest.title, locale === "zh-CN" ? "访客模式" : "Guest Mode");
+    assert.match(guest.description, locale === "zh-CN" ? /只有管理员/ : /Only administrators/);
   }
 });
 

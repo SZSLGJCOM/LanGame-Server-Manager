@@ -1,0 +1,107 @@
+{
+  "fixture_version": 1,
+  "module_id": "enshrouded",
+  "evidence": {
+    "status": "best_effort_verified",
+    "verified_at": "2026-12-02",
+    "build": "Steam build 27054986, Windows depot 2278521. Default gameplay settings in the packaged 1.0.2.0 README.",
+    "source_ids": [
+      "patch_2_server_readme"
+    ]
+  },
+  "coverage": {
+    "editable": 1,
+    "specialized": 0,
+    "derived": 0,
+    "generated": 0,
+    "excluded": 1
+  },
+  "classifications": {
+    "editable": [
+      "patch_2_server_readme.gameSettings.randomSpawnerAmount"
+    ],
+    "specialized": [],
+    "derived": [],
+    "generated": [],
+    "excluded": [
+      "patch_2_server_readme.gameSettings.fishingDifficulty"
+    ]
+  },
+  "settings": {
+    "game_settings_preset": "Custom"
+  },
+  "initial": {
+    "files": [
+      {
+        "root": "install",
+        "path": "enshrouded_server_readme.txt",
+        "content": "Version: 1.0.2.0\r\n"
+      },
+      {
+        "root": "install",
+        "path": "enshrouded_server.json",
+        "content": {
+          "gameSettings": {
+            "fishingDifficulty": "Hard"
+          },
+          "preserved": true
+        }
+      }
+    ]
+  },
+  "expected": {
+    "files": [
+      {
+        "root": "install",
+        "path": "enshrouded_server.json",
+        "format": "json",
+        "keys": {
+          "gameSettings": {
+            "playerHealthFactor": 1,
+            "playerManaFactor": 1,
+            "playerStaminaFactor": 1,
+            "playerBodyHeatFactor": 1,
+            "playerDivingTimeFactor": 1,
+            "enableDurability": true,
+            "enableStarvingDebuff": false,
+            "foodBuffDurationFactor": 1,
+            "fromHungerToStarving": 600000000000,
+            "shroudTimeFactor": 1,
+            "tombstoneMode": "AddBackpackMaterials",
+            "enableGliderTurbulences": true,
+            "weatherFrequency": "Normal",
+            "miningDamageFactor": 1,
+            "plantGrowthSpeedFactor": 1,
+            "resourceDropStackAmountFactor": 1,
+            "factoryProductionSpeedFactor": 1,
+            "perkUpgradeRecyclingFactor": 0.5,
+            "perkCostFactor": 1,
+            "experienceCombatFactor": 1,
+            "experienceMiningFactor": 1,
+            "experienceExplorationQuestsFactor": 1,
+            "randomSpawnerAmount": "Automatic",
+            "aggroPoolAmount": "Normal",
+            "enemyDamageFactor": 1,
+            "enemyHealthFactor": 1,
+            "enemyStaminaFactor": 1,
+            "enemyPerceptionRangeFactor": 1,
+            "bossDamageFactor": 1,
+            "bossHealthFactor": 1,
+            "threatBonus": 1,
+            "pacifyAllEnemies": false,
+            "tamingStartleRepercussion": "LoseSomeProgress",
+            "dayTimeDuration": 1800000000000,
+            "nightTimeDuration": 720000000000,
+            "curseModifier": "Normal",
+            "flameLevelFogRemoval": 11
+          },
+          "preserved": true
+        }
+      }
+    ],
+    "launch": {
+      "executable_suffix": "enshrouded_server.exe",
+      "arguments": []
+    }
+  }
+}

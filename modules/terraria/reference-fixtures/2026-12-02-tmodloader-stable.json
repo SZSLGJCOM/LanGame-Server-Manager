@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "physical_plap": {
+    "test": "native_manual_save",
+    "receipt_sha256": "f82a1a5509bd143d372d99ac87a1de140403aa86c7f2cf2efb0c5360fff787cb",
+    "world_readback": "The old .wld and .twld matched on first load. The current ExampleMod was active in both processes, and world revisions progressed from 2 to 5.",
+    "workshop_files_verified": 5,
+    "server_exit_codes": [
+      0,
+      0
+    ]
+  },
+  "module_id": "terraria",
+  "reviewed_on": "2026-12-02",
+  "source": {
+    "release": "https://github.com/tModLoader/tModLoader/releases/tag/v2026.10.3.1",
+    "url": "https://github.com/tModLoader/tModLoader/releases/download/v2026.10.3.1/tModLoader.zip",
+    "sha256": "dea9c28d015997e2f6f4222f29112cf62d456d3be183b088421ef00bf30fd7d4",
+    "bytes": 61168136,
+    "verified_sources": [
+      "GitHub Releases",
+      "gh-proxy.org"
+    ],
+    "dotnet_runtime": "Microsoft.NETCore.App 8.0.0 win-x64",
+    "dotnet_zip_sha512": "b786869739c87ea286ee494fbf72cc92cf0cd91c1f22ede0133a523aa150740dd89cdca6a1530bd1f39d24db4f34939e17e2b0dce3d7efd06e4eced30b530643",
+    "title_assembly_version": "1.4.4.9",
+    "world_version": 279
+  },
+  "example_mod": {
+    "url": "https://github.com/tModLoader/tModLoader/releases/download/v2026.10.3.1/ExampleMod.zip",
+    "archive_sha256": "4bfc52b085696cde6aadd06abea64c057e7c5d3cb80f2b3a97dbf9b44e6e7f4f",
+    "workshop_id": "2615761271",
+    "internal_name": "ExampleMod"
+  },
+  "native_upgrade": {
+    "host": "Isolated Windows ConPTY, packaged LaunchUtils/busybox64.exe bash ./LaunchUtils/ScriptCaller.sh -server, versioned private .NET, operator paths with spaces",
+    "previous": "v2026.09.3.1",
+    "current": "v2026.10.3.1",
+    "mod_versions_loaded": [
+      "2026.9.3.1",
+      "2026.10.3.1"
+    ],
+    "scope": "The old release created and saved an empty modded world at midnight. The new server loaded the exact pre-stop .wld and .twld with the same user configuration, enabled.json and multi-generation Workshop content. Both responded to playing and save.",
+    "checkpoints": [
+      {
+        "version": 279,
+        "revision": 2,
+        "world": "56bc8e4a084b9bde8a7ceb61adaa4d8b1baf215dcd7d576f7f6e84e0d9e5ea8d",
+        "sidecar": "cd18ee2cda0384001a3ee8323bf692219820b10f0c5d211798a17a56fabf93d4",
+        "bytes": 2921453
+      },
+      {
+        "version": 279,
+        "revision": 3,
+        "world": "6af6e128dd86c93adc497fd20f130a092885bea4d723a42a63f5b937fc62720a",
+        "sidecar": "86ef7c05b0de694690dee3e9bfd257491de8519b438217cc8bf8ba6fd2a0e35b",
+        "bytes": 2921453
+      }
+    ],
+    "new_server_clock": "12:00 AM",
+    "settings_and_workshop_files_hash_identical": true,
+    "normal_exit_codes": [
+      0,
+      0
+    ],
+    "console_sha256": [
+      "52af066c7bf42eb54d05c064dafad6254b3c303a388001b5abb05ee45310c47e",
+      "d684e9cf5e5acd25e4e0c430f8b5c7bd5b92b5229d39fc0615cabb189848f279"
+    ]
+  },
+  "additional_scope": "The native and managed runs used empty password-protected worlds without a network player or game client.",
+  "managed_windows_acceptance": {
+    "selector": "commands::tests::manual_runtime_tests::native_lifecycle_tests::native_manual_save",
+    "desktop_test_binary_sha256": "95771a4146786b06680e60a4cbfc2ab9fc3a2b8b31e007c4041eeb6b19f0ba6e",
+    "log_sha256": "d8933f02bd694280f6128b3953f3607d53cddfdd685670d0cc55e26c4020fe47",
+    "start_utc": "2026-12-02T06:34:44.305257+00:00",
+    "finish_utc": "2026-12-02T06:37:01.915620+00:00",
+    "test_exit_code": 0,
+    "scope": "Production startup prepared the new pinned runtime in an isolated instance containing an exact v2026.09.3.1 empty world and local multi-generation ExampleMod Workshop files. The saved runtime choice was vanilla and the enabled Mod list selected tModLoader.",
+    "first_install": {
+      "source": "gh-proxy.org",
+      "runtime": "Microsoft.NETCore.App 8.0.0 win-x64",
+      "release_receipt": [
+        "v2026.10.3.1",
+        "dea9c28d015997e2f6f4222f29112cf62d456d3be183b088421ef00bf30fd7d4",
+        "b786869739c87ea286ee494fbf72cc92cf0cd91c1f22ede0133a523aa150740dd89cdca6a1530bd1f39d24db4f34939e17e2b0dce3d7efd06e4eced30b530643"
+      ]
+    },
+    "world_name_in_save": "Cycle",
+    "enabled_mod_names": [
+      "ExampleMod"
+    ],
+    "loaded_mod_version": "2026.10.3.1",
+    "world_format": 279,
+    "first_start_matched_previous_wld_and_twld": true,
+    "worlds_at_readiness": [
+      {
+        "revision": 2,
+        "wld_sha256": "05088014601daaf07b4375108e41d8061afabeaa9994a0ff7a07409d1bcf1731",
+        "twld_sha256": "2e5bd24a873394a05c5857185d80ba093ed399c076e5a12ad5f70f118d91ddc9"
+      },
+      {
+        "revision": 5,
+        "wld_sha256": "bac64c48c75e8571c20f3a5bb5f8e0917d4b7d30330a5a963e6c0c59539cb08b",
+        "twld_sha256": "da3de843c84d4fcee00650e55d0a9a9f74f276451705a2290d8ca00091e6aec8"
+      }
+    ],
+    "workshop_files_verified_unchanged": 5,
+    "generation_exit_codes": [
+      0,
+      0
+    ],
+    "all_observed_native_pids_exited": true,
+    "fixture_cleanup": "passed"
+  },
+  "windows_long_path_extraction": {
+    "loader": {
+      "entries": 941,
+      "longest_full_path_chars": 323,
+      "all_file_bytes_verified": true,
+      "combined_fingerprint": "2b31eef5b4f1a8846ad5f7bc50af99cc3c4740c531f331ad64fcbb217d24d431"
+    },
+    "dotnet": {
+      "entries": 188,
+      "longest_full_path_chars": 271,
+      "all_file_bytes_verified": true,
+      "combined_fingerprint": "0a91845fe7f5e1ae22d96f925a4db090971da1ce496712f5385f8084e0bdd22e"
+    }
+  }
+}

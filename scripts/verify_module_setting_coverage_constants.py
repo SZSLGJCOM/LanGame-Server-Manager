@@ -196,6 +196,7 @@ DERIVED_TOKEN_SETTING_COVERAGE: dict[tuple[str, str], set[str]] = {
     ("conanexiles", "custom_launch_flags"): {"custom_launch_flags"},
     ("conanexiles", "multihome_flag"): set(),
     ("corekeeper", "admins_document_json"): {"admin_list"},
+    ("corekeeper", "guest_mode_member"): {"guest_mode"},
     ("corekeeper", "bans_document_json"): {"ban_list"},
     ("corekeeper", "direct_allowed_platform_flag"): {"direct_connection_enabled"},
     ("corekeeper", "direct_allowed_platform_value"): {

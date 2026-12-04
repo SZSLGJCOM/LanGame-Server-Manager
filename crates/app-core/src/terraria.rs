@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 
-pub const TML_RELEASE: &str = "v2026.09.3.1";
+pub const TML_RELEASE: &str = "v2026.10.3.1";
 /// Terraria.Main.curRelease in this stable build (Terraria 1.4.4.9).
 /// https://docs.tmodloader.net/docs/stable/class_main.html
 pub const TML_MAX_WORLD_VERSION: i32 = 279;
@@ -26,7 +26,7 @@ pub fn installed_vanilla_executable(install_root: &Path, catalog_path: PathBuf) 
     if catalog_path.is_file() {
         return catalog_path;
     }
-    ["1458", "1456"]
+    ["1461", "1458", "1456"]
         .iter()
         .map(|version| {
             install_root

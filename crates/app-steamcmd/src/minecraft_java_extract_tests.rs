@@ -71,7 +71,7 @@ async fn minecraft_java_extracts_beyond_legacy_windows_path_limits_without_overw
     let stage = fixture.deep.join("stage");
     assert!(archive.as_os_str().encode_wide().count() > 260);
     assert!(stage.as_os_str().encode_wide().count() > 248);
-    let script = minecraft_jre_extraction_script(&archive, &stage);
+    let script = bounded_extraction_script(&archive, &stage);
     assert!(
         script.encode_utf16().count() < 30_000,
         "extraction script must fit CreateProcess command line"
@@ -107,7 +107,7 @@ async fn minecraft_java_long_path_extraction_rejects_escape_before_writing_packa
     fs::write(&outside, b"operator-owned bytes").unwrap();
     let stage = fixture.deep.join("stage");
     let output = run_powershell(
-        &minecraft_jre_extraction_script(&archive, &stage),
+        &bounded_extraction_script(&archive, &stage),
         None,
         deadline(),
     )

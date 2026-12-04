@@ -1,6 +1,14 @@
 status = "verified_with_direct_connection"
-last_verified = "2026-08-30"
+last_verified = "2026-12-02"
 notes = "Core Keeper Dedicated Server app 1963720 public build 23543502 was installed and verified on 2026-07-13. A clean-data-path probe generated ServerConfig.json with maxNumberPlayers 100, networkSendRate 20, and seasonOverride -1; ARGUMENTS.txt defines world slots 0 through 29 and season value 0 as disabled. Community roster docs still cover Admins.json and PlayerBans.json. The direct-connection runtime probe remains applicable: anonymous Steam relay login can fail, while -port, -ip, and -password kept the server listening, so LanGame defaults new instances to direct mode. A sanitized 2026-08-30 A2S_INFO probe verified that LGSM allocated game port 27018 after UDP 27017 was occupied, the server answered on UDP query port 27019, and EDF advertised game port 27018."
+
+[[sources]]
+id = "native_server_build_26596989"
+kind = "runtime_probe"
+path = "reference-fixtures/2026-12-02-native_save_build_26596989.json"
+authority = "official_steam_package_and_isolated_native_extension"
+url = "https://store.steampowered.com/news/app/1621690/view/689772763384119711"
+description = "Build 26596989 documents the guestMode boolean and its command-line override in ARGUMENTS.txt. SerializationSystemGroup moved to Pug.ECS.SystemGroups.dll. The production extension checks the seven native dependencies and compiles against the bundled PugMod SDK."
 
 [[sources]]
 id = "native_save_26331994_20261104"
@@ -232,6 +240,12 @@ schema_key = "season_override"
 surface = "config_file"
 
 [[items]]
+source = "native_server_build_26596989"
+key = "guestMode"
+schema_key = "guest_mode"
+surface = "config_file"
+
+[[items]]
 source = "server_config"
 key = "maxNumberPacketsSentPerFrame"
 schema_key = "max_packets_per_frame"
@@ -308,6 +322,12 @@ source = "launch_args"
 key = "-allowonlyplatform"
 schema_key = "allowed_platform_code"
 surface = "launch_arg"
+
+[[items]]
+source = "native_server_build_26596989"
+key = "-guestmode"
+schema_key = "guest_mode"
+surface = "config_file"
 
 [[items]]
 source = "admins_file"

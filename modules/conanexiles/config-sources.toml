@@ -3,6 +3,14 @@ last_verified = "2026-09-28"
 notes = "The Engine.ini, Game.ini, and 229-key ServerSettings.ini inventory from Enhanced build 24080934 is crosswalked to typed settings or precise generated/derived exclusions. RCON startup and command responses were rechecked against installed build 24922388: Game.ini owns enablement, while the true command-line override disables the listener. The official Enhanced settings reference is explicitly non-exhaustive, so status remains best_effort_verified. Official Enhanced INI documentation was rechecked on 2026-09-28. Thirty-five documented settings absent from the generated-file inventory now cover Maelstrom, siege creatures, Siptah events, player needs and persistence load policy. Their types, defaults and native output are covered by fixtures; gameplay effects have not been exercised on a newly updated server. Semantic review on 2026-09-30 checked all 292 fields against the official Enhanced settings page and the emitted INI inventory. Corrected duplicate weekday labels, damage direction, access/follower/survival classification and twelve documented float types. Fractional fixture values cover every corrected type through schema validation and native INI readback. The follow-up current-executable analysis below resolves the previously ambiguous decay/PvP/prediction units, corrects the new-instance knockout default while preserving explicit values, and adds two verified decay controls. The official settings page remains non-exhaustive."
 
 [[sources]]
+id = "stock_rcon_build_27042000"
+kind = "runtime_probe"
+path = "reference-fixtures/2026-12-02-stock_rcon_build_27042000.json"
+url = "https://forums.funcom.com/t/conan-exiles-enhanced-patch-3-2-0/304237"
+authority = "official_windows_dedicated_server_and_authenticated_local_rcon"
+description = "Public build 27042000 (3.2.0) passed two stock server launches. RCON help, listplayers, listbans and shutdown succeeded. The second process reopened the exact database left by the first clean stop. Both databases passed SQLite quick_check. The stock RCON help listed 25 commands and no immediate save command. The new Shipping executable has a changed code section and no verified bundled manual-save profile. A separate managed start reported this limitation, passed A2S readiness and authenticated RCON queries, and shut down normally."
+
+[[sources]]
 id = "native_contract_build_26672347"
 kind = "runtime_probe"
 path = "reference-fixtures/2026-11-16-native_contract_build_26672347.json"

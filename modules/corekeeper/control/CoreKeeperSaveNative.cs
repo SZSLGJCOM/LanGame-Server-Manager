@@ -18,7 +18,7 @@ namespace LanGame.CoreKeeper
         private readonly DateTime previousWrite;
         private readonly int ownerThread = Thread.CurrentThread.ManagedThreadId;
 
-        internal CoreSaveTarget(string entitiesHash, string componentsHash)
+        internal CoreSaveTarget(string entitiesHash, string componentsHash, Type serializationGroupType)
         {
             Type manager = NativeBinding.Type("Pug.Other", "Manager");
             nativeEcs = Property(manager, "ecs", BindingFlags.Public | BindingFlags.Static);
@@ -43,7 +43,7 @@ namespace LanGame.CoreKeeper
             lastWrite = serializer.GetType().GetField("LastWorldWrite", Instance);
             if (lastWrite == null || lastWrite.FieldType != typeof(DateTime)) throw new SaveFailure("api_unavailable");
             previousWrite = (DateTime)lastWrite.GetValue(serializer);
-            serializationGroup = System(world, NativeBinding.Type("Pug.Other", "SerializationSystemGroup"));
+            serializationGroup = System(world, serializationGroupType);
             beginCommands = System(world, NativeBinding.Type("Unity.Entities", "Unity.Entities.BeginSimulationEntityCommandBufferSystem"));
             if (serializationGroup == null || beginCommands == null) throw new SaveFailure("world_not_ready");
             updateSerialization = NativeBinding.Method(serializationGroup.GetType(), "Update", Instance, typeof(void));

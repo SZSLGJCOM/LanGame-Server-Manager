@@ -8,7 +8,7 @@ mod sources;
 
 // GitHub's stable release asset and Microsoft's release-metadata/8.0/releases.json.
 // ScriptCaller forces DOTNET_ROLL_FORWARD=Disable for its own dotnet/ directory.
-const TML_SHA256: &str = "5aaed81b245044286c3ade200f8bac9162ef932ee8ff11a31e05da49a186c07b";
+const TML_SHA256: &str = "dea9c28d015997e2f6f4222f29112cf62d456d3be183b088421ef00bf30fd7d4";
 const DOTNET_URL: &str =
     "https://builds.dotnet.microsoft.com/dotnet/Runtime/8.0.0/dotnet-runtime-8.0.0-win-x64.zip";
 const DOTNET_SHA512: &str = "b786869739c87ea286ee494fbf72cc92cf0cd91c1f22ede0133a523aa150740dd89cdca6a1530bd1f39d24db4f34939e17e2b0dce3d7efd06e4eced30b530643";

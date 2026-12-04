@@ -50,6 +50,60 @@ impl Drop for Fixture {
 }
 
 #[test]
+fn fishing_difficulty_follows_the_installed_server_on_settings_save() {
+    let cases = [
+        (Some("1.0.2.0"), Some("Hard"), None),
+        (Some("1.0.10.0"), Some("Hard"), None),
+        (Some("1.0.1.2"), Some("Hard"), Some("Hard")),
+        (Some("1.0.1.2"), None, Some("Normal")),
+        (None, Some("Hard"), Some("Hard")),
+        (None, None, None),
+        (Some("unknown"), Some("Hard"), Some("Hard")),
+    ];
+    for (version, previous, expected) in cases {
+        let mut config = json!({"bannedAccounts":[{"accountId":42}], "gameSettings":{"other":7}});
+        if let Some(value) = previous {
+            config["gameSettings"]["fishingDifficulty"] = json!(value);
+        }
+        let fixture = Fixture::new(&serde_json::to_vec(&config).unwrap(), b"{}");
+        if let Some(version) = version {
+            fs::write(
+                fixture
+                    .native
+                    .with_file_name("enshrouded_server_readme.txt"),
+                format!("Dedicated Server\r\nVersion: {version}\r\n"),
+            )
+            .unwrap();
+        }
+        let snapshot = fixture.snapshot().unwrap();
+        let mut settings = Map::new();
+        snapshot.project(&mut settings).unwrap();
+        let mut files = ManagedConfigMutation::new("enshrouded");
+        files
+            .write(
+                &fixture.managed,
+                br#"{"gameSettings":{"weatherFrequency":"Normal"}}"#,
+            )
+            .unwrap();
+        snapshot
+            .materialize(&fixture.managed, &settings, &mut files)
+            .unwrap();
+        files.commit();
+        for path in [&fixture.native, &fixture.managed] {
+            let written: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+            assert_eq!(
+                written["gameSettings"].get("fishingDifficulty"),
+                expected.map(Value::from).as_ref(),
+                "{version:?}"
+            );
+            assert_eq!(written["gameSettings"]["other"], 7);
+            assert_eq!(written["gameSettings"]["weatherFrequency"], "Normal");
+            assert_eq!(written["bannedAccounts"], config["bannedAccounts"]);
+        }
+    }
+}
+
+#[test]
 fn alias_migration_has_one_canonical_key_and_exact_recoverable_originals() {
     let native = br#"{"bans":[],"futureRoot":{"native":true},"gameSettings":{"futureNative":7}}"#;
     let managed = br#"{"bans":[],"futureManaged":true}"#;

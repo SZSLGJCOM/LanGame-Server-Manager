@@ -11,12 +11,12 @@ supports_collections = true
 
 [install]
 shared_game_dir = "terraria"
-download_url_windows = "https://terraria.org/api/download/pc-dedicated-server/terraria-server-1461.zip"
-verification_path = "1461/Windows/TerrariaServer.exe"
+download_url_windows = "https://terraria.org/api/download/pc-dedicated-server/terraria-server-1462.zip"
+verification_path = "1462/Windows/TerrariaServer.exe"
 
 [install.download_integrity_windows]
-sha256 = "0fb586dfbf2bcee448612c90768648d89532eed6ab345aadbbb0829f9d447476"
-size = 57392309
+sha256 = "51a1f96c9f2c781cfaa28bd2467d4d11427fad3da90c3e6d21984ba6278deb80"
+size = 57392259
 
 [process]
 executable = "{{terraria.server_executable}}"

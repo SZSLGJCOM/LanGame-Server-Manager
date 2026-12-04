@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory = $true)][string]$FixtureRoot,
     [string]$SessionManifest,
     [int]$ExpectedPid,
-    [ValidateSet('25730807', '26870897', '26949048')][string]$BuildId = '25730807'
+    [ValidateSet('25730807', '26870897', '26949048', '27032955')][string]$BuildId = '25730807'
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -51,6 +51,7 @@ $managed = Join-Path $fixture 'valheim_server_Data/Managed'
 $evidenceFile = switch ($BuildId) {
     '26870897' { '2026-11-25-native_build_26870897.json' }
     '26949048' { '2026-11-27-native_build_26949048.json' }
+    '27032955' { '2026-12-02-native_build_27032955.json' }
 }
 $expected = if ($evidenceFile) {
     $path = Join-Path $PSScriptRoot "../reference-fixtures/$evidenceFile"

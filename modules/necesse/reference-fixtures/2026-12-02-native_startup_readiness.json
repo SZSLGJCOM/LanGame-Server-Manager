@@ -1,0 +1,47 @@
+{
+  "module_id": "necesse",
+  "steam_app_id": 1169370,
+  "verified_on": "2026-12-02",
+  "physical_plap": {
+    "test": "native_manual_save",
+    "receipt_sha256": "f4787145d26d9bed07c68d4952fe60cb076fccd5864f0f27b60be153dbd2eaa5",
+    "runtime": "Official 1.4.0 bundled Java",
+    "ready_cycles": 2,
+    "save_requests": 2,
+    "pre_stop_native_save_completions_observed": 1,
+    "server_exit_codes": [
+      0,
+      0
+    ]
+  },
+  "managed_start_stop": {
+    "build": "27036142",
+    "selector": "commands::tests::manual_runtime_tests::native_lifecycle_tests::native_start_stop",
+    "test_binary_sha256": "7963a224d93428df30b88aefb6a1395bb8d264588f32704c20753f2819c9e74f",
+    "test_log_sha256": "8278025e83ef8063af35037093acb4e18799ceec6493689f3bcfd17e8d92f422",
+    "startup_ms": 75132,
+    "readiness_passed": true,
+    "normal_server_exit_code": 0,
+    "test_exit_code": 0
+  },
+  "releases": [
+    {
+      "version": "1.3.3",
+      "windows_steam_build": "24926481",
+      "official_download_build": "24926468",
+      "jar_sha256": "83e08ad78ceb5f6f24b5ed9bee96ce63160e4f72a7bff8dafd8b99cb649952ef",
+      "evidence": "The official Windows archive's JAR matches the prior Steam fixture. DesktopNetworkManager.startServer prints port, slots, quoted world filename, optional quoted password and game version."
+    },
+    {
+      "version": "1.4.0",
+      "windows_steam_build": "27036142",
+      "jar_sha256": "fb95ded4859edb128a9c50c9c0c6bae4f61e0338143df6c7448258ea392b5415",
+      "stdout_sha256": "94c82382f0fc7e556a7e0bf4d1f2e5721f3619005344022835ed06307244574a",
+      "terminal_record": "\u001b[39m[2026-12-02 13:22:36] Started server using port 62395 with 8 slots on world \"CompatAudit.zip\", game version 1.4.0.",
+      "players": "Players online: 0/8",
+      "save": "Completed world save",
+      "normal_stop_exit": 0,
+      "scope": "Empty, loopback-only world, English locale, official JAR and libraries on Temurin 17.0.20.1+1. The publisher's bundled Java is 17.0.21.1+2. No client or third-party Mod was exercised."
+    }
+  ]
+}

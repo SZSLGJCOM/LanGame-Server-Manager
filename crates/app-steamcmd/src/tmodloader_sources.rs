@@ -6,7 +6,7 @@ use crate::http_download::{
 use app_network::SourcePreference;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-const PACKAGE_BYTES: u64 = 61_159_864;
+const PACKAGE_BYTES: u64 = 61_168_136;
 const MIRROR_ORIGIN: &str = "https://gh-proxy.org";
 const FIRST_WINDOW: Duration = Duration::from_secs(30);
 const FIRST_WINDOW_BYTES: u64 = 1024 * 1024;

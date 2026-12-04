@@ -1,13 +1,20 @@
 # Terraria native manual save
 
-The official Windows 1.4.6.1 package writes v329 worlds. A managed desktop
-run set the clock to midnight, issued one save and captured revision 2 before
-normal shutdown. A fresh managed process loaded that checkpoint and returned
-midnight on `time`. Both processes exited normally. The managed save receipt
-reports a request.
-See the [1.4.6.1 evidence](../reference-fixtures/2026-11-25-vanilla-1461.json).
+The official Windows 1.4.6.2 server uses world format 329. LanGame sent one
+save request and captured the primary world at midnight before shutdown. A
+fresh process loaded the same file and returned midnight on `time`. Both
+processes exited normally. Separate upgrade runs loaded the previous saves
+from 1.4.6.1 and from the 1.4.5.6 to 1.4.5.8 chain.
+See the [1.4.6.2 managed checkpoint and upgrade evidence](../reference-fixtures/2026-12-02-vanilla-1462.json).
 
-On this version the GNS UDP socket shares the game TCP port and listens on all
+Managed tModLoader v2026.10.3.1 runs Terraria 1.4.4.9 and uses world format
+279. LanGame installed the new release and private .NET 8.0.0 into a fresh
+runtime directory with the existing v2026.09.3.1 world and Workshop files.
+With ExampleMod enabled, two managed processes loaded the same world and
+selected the matching Mod version. Both shut down normally.
+See the [tModLoader upgrade evidence](../reference-fixtures/2026-12-02-tmodloader-stable.json).
+
+On vanilla 1.4.6 the GNS UDP socket shares the game TCP port and listens on all
 interfaces. LanGame disables GNS for a specific bind address or a TCP-only
 instance. The native TCP listener continues to use the configured address.
 LanGame writes `upnp=0` when automatic port forwarding is off and `upnp=1`

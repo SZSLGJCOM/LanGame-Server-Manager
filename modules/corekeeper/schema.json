@@ -203,6 +203,17 @@
       "x-lsgm-source-key": "-allowonlyplatform",
       "x-lsgm-source-surface": "launch_arg"
     },
+    "guest_mode": {
+      "type": "boolean",
+      "title": "Guest Mode",
+      "description": "Only administrators can interact with the world when guest mode is enabled. The server defaults to off.",
+      "x-lsgm-default-source": "existing_native_configuration",
+      "x-lsgm-section": "access",
+      "x-lsgm-order": 205,
+      "x-lsgm-source": "native_server_build_26596989",
+      "x-lsgm-source-key": "guestMode",
+      "x-lsgm-source-surface": "config_file"
+    },
     "admin_list": {
       "type": "string",
       "title": "Admin Steam64 IDs",

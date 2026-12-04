@@ -22,7 +22,7 @@
     ]
   },
   "coverage": {
-    "editable": 73,
+    "editable": 71,
     "specialized": 1,
     "derived": 0,
     "generated": 0,
@@ -51,7 +51,6 @@
       "gameplay_settings.gameSettings.enableGliderTurbulences",
       "gameplay_settings.gameSettings.curseModifier",
       "gameplay_settings.gameSettings.weatherFrequency",
-      "gameplay_settings.gameSettings.fishingDifficulty",
       "gameplay_settings.gameSettings.dayTimeDuration",
       "gameplay_settings.gameSettings.nightTimeDuration",
       "gameplay_settings.gameSettings.miningDamageFactor",
@@ -64,7 +63,6 @@
       "gameplay_settings.gameSettings.experienceMiningFactor",
       "gameplay_settings.gameSettings.experienceExplorationQuestsFactor",
       "gameplay_settings.gameSettings.tamingStartleRepercussion",
-      "gameplay_settings.gameSettings.randomSpawnerAmount",
       "gameplay_settings.gameSettings.aggroPoolAmount",
       "gameplay_settings.gameSettings.enemyDamageFactor",
       "gameplay_settings.gameSettings.enemyHealthFactor",

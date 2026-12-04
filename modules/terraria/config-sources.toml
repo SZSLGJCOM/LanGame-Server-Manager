@@ -1,6 +1,22 @@
 status = "best_effort_verified"
-last_verified = "2026-11-25"
-notes = "The official 1.4.6.1 Windows package writes world format 329. The packaged serverconfig.txt matches the 1.4.5.8 sample, while the server adds gns=0 to disable its default UDP listener. Native Windows ConPTY runs cover TCP/GNS endpoint ownership, console commands, a manual midnight save restored into a fresh process, and normal shutdown. The earlier 1.4.5.8 vanilla and stable tModLoader probes retain their original scope. Client and console-device joins were not exercised."
+last_verified = "2026-12-02"
+notes = "The official Windows 1.4.6.2 server loaded a 1.4.6.1 midnight checkpoint and saved the next revision in world format 329. The configuration sample and native configuration reader match the previous package. Stable tModLoader v2026.10.3.1 uses Terraria 1.4.4.9 and world format 279. LanGame reopened the pre-shutdown 1.4.6.2 checkpoint at midnight. Its Windows tModLoader installer also prepared the new release and private .NET, then reopened the existing modded world with the matching ExampleMod and the same Workshop files."
+
+[[sources]]
+id = "official_windows_1462"
+kind = "install_probe"
+path = "reference-fixtures/2026-12-02-vanilla-1462.json"
+url = "https://terraria.org/api/download/pc-dedicated-server/terraria-server-1462.zip"
+authority = "Re-Logic"
+description = "The public index and downloaded Windows package identify 1.4.6.2. The ZIP is 57392259 bytes and its SHA256 is 51a1f96c9f2c781cfaa28bd2467d4d11427fad3da90c3e6d21984ba6278deb80. The Windows configuration sample and the inspected loader, autosave and world-header methods match 1.4.6.1. An isolated native server loaded the previous manual checkpoint at midnight, answered playing, persisted revision 3 and exited normally. The managed manual-save test captured a 1.4.6.2 pre-shutdown checkpoint and reloaded it at midnight in a fresh process."
+
+[[sources]]
+id = "tmodloader_stable_2026_10_3_1"
+kind = "runtime_probe"
+path = "reference-fixtures/2026-12-02-tmodloader-stable.json"
+url = "https://github.com/tModLoader/tModLoader/releases/tag/v2026.10.3.1"
+authority = "official_tmodloader_archive_and_isolated_windows_conpty_probe"
+description = "Both configured release sources returned the official archive. The foreground BusyBox launcher ran with private .NET 8.0.0. Stable tModLoader loaded an exact .wld and .twld pair created by v2026.09.3.1 and selected its compatible ExampleMod from the same Workshop installation. The console reported midnight and an empty roster. A new save advanced the world revision and the server exited normally. The desktop manager also installed the release from scratch into an instance with old modded save data and reopened the same world in two processes."
 
 [[sources]]
 id = "official_dedicated_zip_1461"

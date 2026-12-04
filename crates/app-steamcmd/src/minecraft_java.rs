@@ -1,5 +1,6 @@
 use super::http_download::download_file_with_progress;
 use super::*;
+use crate::portable_runtime::bounded_extraction_script;
 use app_core::InstallPhase;
 
 #[path = "minecraft_java_metadata.rs"]
@@ -83,7 +84,7 @@ where
     )
     .await?;
     let archive_path = archive.path().to_path_buf();
-    let script = minecraft_jre_extraction_script(&archive_path, &staging_root);
+    let script = bounded_extraction_script(&archive_path, &staging_root);
     on_progress(InstallProgressUpdate::stage(
         InstallPhase::Extracting,
         format!("Extracting Temurin Java {required_major} runtime..."),
@@ -233,16 +234,6 @@ fn find_file_named(root: &Path, name: &str) -> Option<PathBuf> {
         }
     }
     None
-}
-
-fn minecraft_jre_extraction_script(archive: &Path, stage: &Path) -> String {
-    format!(
-        "$ErrorActionPreference='Stop'\nAdd-Type -TypeDefinition @'\n{}\n'@\n{}\nExpand-MinecraftJavaArchive {} {}\n",
-        include_str!("install_files.cs"),
-        include_str!("minecraft_java_extract.ps1"),
-        ps_literal(archive),
-        ps_literal(stage),
-    )
 }
 
 #[cfg(all(test, windows))]

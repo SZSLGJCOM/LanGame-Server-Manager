@@ -9,7 +9,7 @@
 
 - Evidence: `best_effort_verified` at `2026-07-13` (build `SteamCMD anonymous probe for app 2278520`)
 - Sources: `steamcmd_anonymous_probe_2278520`, `installed_server_readme`, `installed_config_mutability_boundary`, `server_config`, `gameplay_settings`, `role_groups`, `ban_records`, `enshrouded_steam_settings`, `enshrouded_steam_settings_examples`, `enshrouded_steam_settings_txt_recursive`, `enshrouded_steam_settings_json_recursive`, `enshrouded_steam_settings_ini_recursive`, `enshrouded_server_readme`
-- Coverage: editable `73`, specialized `1`, derived `0`, generated `0`, excluded `9`
+- Coverage: editable `71`, specialized `1`, derived `0`, generated `0`, excluded `9`
 
 ### Initial native files
 
@@ -286,6 +286,104 @@
           "displayName": "Existing B"
         },
         "futureRoot.keep": true
+      },
+      "path": "enshrouded_server.json",
+      "root": "install"
+    }
+  ],
+  "launch": {
+    "arguments": [],
+    "executable_suffix": "enshrouded_server.exe"
+  }
+}
+```
+
+## `2026-12-02-patch_2_server_readme.json`
+
+- Evidence: `best_effort_verified` at `2026-12-02` (build `Steam build 27054986, Windows depot 2278521. Default gameplay settings in the packaged 1.0.2.0 README.`)
+- Sources: `patch_2_server_readme`
+- Coverage: editable `1`, specialized `0`, derived `0`, generated `0`, excluded `1`
+
+### Initial native files
+
+```json
+{
+  "files": [
+    {
+      "content": "Version: 1.0.2.0\r\n",
+      "path": "enshrouded_server_readme.txt",
+      "root": "install"
+    },
+    {
+      "content": {
+        "gameSettings": {
+          "fishingDifficulty": "Hard"
+        },
+        "preserved": true
+      },
+      "path": "enshrouded_server.json",
+      "root": "install"
+    }
+  ]
+}
+```
+
+### Settings
+
+```json
+{
+  "game_settings_preset": "Custom"
+}
+```
+
+### Expected outputs
+
+```json
+{
+  "files": [
+    {
+      "format": "json",
+      "keys": {
+        "gameSettings": {
+          "aggroPoolAmount": "Normal",
+          "bossDamageFactor": 1,
+          "bossHealthFactor": 1,
+          "curseModifier": "Normal",
+          "dayTimeDuration": 1800000000000,
+          "enableDurability": true,
+          "enableGliderTurbulences": true,
+          "enableStarvingDebuff": false,
+          "enemyDamageFactor": 1,
+          "enemyHealthFactor": 1,
+          "enemyPerceptionRangeFactor": 1,
+          "enemyStaminaFactor": 1,
+          "experienceCombatFactor": 1,
+          "experienceExplorationQuestsFactor": 1,
+          "experienceMiningFactor": 1,
+          "factoryProductionSpeedFactor": 1,
+          "flameLevelFogRemoval": 11,
+          "foodBuffDurationFactor": 1,
+          "fromHungerToStarving": 600000000000,
+          "miningDamageFactor": 1,
+          "nightTimeDuration": 720000000000,
+          "pacifyAllEnemies": false,
+          "perkCostFactor": 1,
+          "perkUpgradeRecyclingFactor": 0.5,
+          "plantGrowthSpeedFactor": 1,
+          "playerBodyHeatFactor": 1,
+          "playerDivingTimeFactor": 1,
+          "playerHealthFactor": 1,
+          "playerManaFactor": 1,
+          "playerStaminaFactor": 1,
+          "randomSpawnerAmount": "Automatic",
+          "resourceDropStackAmountFactor": 1,
+          "shroudTimeFactor": 1,
+          "tamingStartleRepercussion": "LoseSomeProgress",
+          "threatBonus": 1,
+          "tombstoneMode": "AddBackpackMaterials",
+          "weatherFrequency": "Normal"
+        },
+        "preserved": true
       },
       "path": "enshrouded_server.json",
       "root": "install"

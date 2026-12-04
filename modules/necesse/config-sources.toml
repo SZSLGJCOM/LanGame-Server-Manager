@@ -1,6 +1,14 @@
 status = "best_effort_verified"
-last_verified = "2026-07-13"
+last_verified = "2026-12-02"
 notes = "Historical 2026-07-13 verification: Steam public build 23522725 (updated 2026-06-02 UTC) matched the package obtained by anonymous app_update 1169370 validate. The current official Necesse Wiki multiplayer parameter table still matches the launch parameters and managed console surfaces exposed by this module. StartServer-nogui.bat retains the bundled JVM wrapper flags LanGame preserves before -jar. No standalone server settings file is shipped; the runtime generates server.cfg and current native read-only evidence below adds independent optional overrides; LanGame-owned path, bind, port, and headless wrapper flags remain explicit exclusions."
+
+[[sources]]
+id = "native_ready_record_20261202"
+kind = "runtime_probe"
+path = "reference-fixtures/2026-12-02-native_startup_readiness.json"
+authority = "official_windows_server_packages_and_isolated_native_stdout"
+description = "The 1.4.0 server emitted a timestamped ready record with port, slots, world and game version. The hash-matched 1.3.3 JAR already constructs this record, including the optional password suffix. The isolated 1.4.0 server also processed players, save and stop."
+url = "https://www.necessegame.com/server"
 
 [[sources]]
 id = "managed_native_manual_save_20261031"

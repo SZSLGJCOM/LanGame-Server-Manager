@@ -21,6 +21,7 @@ if ($Module -eq 'corekeeper') {
     $primary='CoreKeeperServer_Data/Managed/Pug.Other.dll'
     $entities='CoreKeeperServer_Data/Managed/Unity.Entities.dll'
     $components='CoreKeeperServer_Data/Managed/Pug.ECS.Components.dll'
+    $groups='CoreKeeperServer_Data/Managed/Pug.ECS.SystemGroups.dll'
     $primaryDigest=(Get-FileHash -LiteralPath (Join-Path $runtime $primary) -Algorithm SHA256).Hash.ToLowerInvariant()
     switch ($primaryDigest) {
         { $_ -in @('631b58cfb806e838bc0c770963b3ec13edeba368007e2ad91e280bd7bf8ad2b0','74836f1660d8e3dd9f7893fecf7a10827dff7c92a73d76139ff6cb5c93544c23') } {
@@ -33,6 +34,13 @@ if ($Module -eq 'corekeeper') {
             $expected[$entities]='d73687d44b81ceccb1f0416cd373d75e2dc58d8d998ed26310e31f48650a6c1d'
             $expected[$components]='564660969f1c3630fbe6e133e118ced32906682bc8b53839a139211cc4fd177f'
             $expected['CoreKeeperServer_Data/Managed/PugMod.SDK.Runtime.dll']='6f1bd3ea3c46c7e6392c42f27bca6baf1bfb13a4eaa89756941eb51e193e7664'
+        }
+        '255071580fed4d6ff31c713a6b6e57e3ee4da4f39b0aedea30ba75af719ccf70' {
+            $expected[$primary]=$primaryDigest
+            $expected[$entities]='bcd59ce2bc10f1269fcbabe8787e1a50dc7ad55b32def09e2a36710433921698'
+            $expected[$components]='de19cd1a4e2ca3e3b1de6fced68d7293a0b6ab992899202bbe1d587b5f2b8554'
+            $expected['CoreKeeperServer_Data/Managed/PugMod.SDK.Runtime.dll']='9bfd90a44be0deee7611447d956a4a20c2d788f9cd5415240198efbf7898dbc1'
+            $expected[$groups]='3bb28694146109d84eedda2c2304e48bf34cad8c03f252dead8ef1ea50a5582f'
         }
         default {throw 'Unsupported Core Keeper native package.'}
     }
@@ -59,7 +67,7 @@ if ($Module -eq 'corekeeper') {
 foreach($path in ($expected.Keys | Sort-Object)) {
     $file=Join-Path $runtime $path
     if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected[$path]) {throw "SDK identity mismatch: $path"}
-    if ($Module -ne 'corekeeper' -or $path -notin @($primary,$entities,$components)) {$references.Add('/reference:'+$file)}
+    if ($Module -ne 'corekeeper' -or $path -notin @($primary,$entities,$components,$groups)) {$references.Add('/reference:'+$file)}
 }
 $arguments=@('/nologo','/noconfig','/target:library','/langversion:5','/warnaserror+')
 if ($Module -eq 'corekeeper') {foreach($name in @('System.dll','System.Core.dll')) {$arguments+='/reference:'+(Join-Path (Split-Path $compiler) $name)}}

@@ -1134,6 +1134,15 @@ fn lookup_corekeeper_template_token(
             settings,
             instance_id,
         )),
+        // Older instances may already set guestMode in the native file.
+        // Only replace that member when the managed setting is explicit.
+        "guest_mode_member" => Some(
+            settings
+                .get("guest_mode")
+                .and_then(Value::as_bool)
+                .map(|enabled| format!(",\n  \"guestMode\": {enabled}"))
+                .unwrap_or_default(),
+        ),
         "admins_document_json" => Some(render_corekeeper_admins_document_json(settings)),
         "bans_document_json" => Some(render_corekeeper_bans_document_json(settings)),
         _ => None,

@@ -106,3 +106,107 @@
   }
 }
 ```
+
+## `2026-12-02-native_server_build_26596989.json`
+
+- Evidence: `verified_with_direct_connection` at `2026-12-02` (build `Steam app 1963720 Windows build 26596989 (1.3.1.0), with guest mode from the current package and historical sources for the original settings`)
+- Sources: `native_server_build_26596989`, `native_save_26331994_20261104`, `managed_native_start_stop_20261031`, `package_identity_review_20261031`, `empty_world_readiness_2026_09_20`, `official_package_window_shutdown`, `steamcmd_anonymous_probe`, `clean_server_config_probe`, `direct_connection_runtime_probe`, `direct_connection_a2s_info_probe`, `official_package_readme`, `official_package_arguments_txt`, `server_config`, `launch_args`, `admins_file`, `bans_file`, `corekeeper_steam_settings`, `corekeeper_steam_settings_examples`, `corekeeper_runtime_bundle_json`, `corekeeper_runtime_bundle_ini`, `corekeeper_runtime_bundle_xml`, `corekeeper_runtime_initialize_on_loads_json`, `corekeeper_scripting_assemblies_json`, `corekeeper_mono_mconfig_xml`, `corekeeper_mono_browscap_ini`, `packaged_content_activation_arguments`, `semantic_review_2026_09_30`, `native_semantic_resolution_20260930`
+- Coverage: editable `24`, specialized `2`, derived `0`, generated `0`, excluded `19`
+
+### Initial native files
+
+```json
+{
+  "files": [
+    {
+      "content": {
+        "futurePackageOption": {
+          "keep": true
+        }
+      },
+      "path": "data/ServerConfig.json",
+      "root": "instance"
+    }
+  ]
+}
+```
+
+### Settings
+
+```json
+{
+  "admin_list": "76561198000000001\n76561198000000002",
+  "allowed_platform_code": 2,
+  "ban_list": "76561198000000003",
+  "direct_connection_enabled": true,
+  "guest_mode": true,
+  "hashed_world_seed": 4294967295,
+  "join_password": "acceptance-corekeeper",
+  "max_packets_per_frame": 8,
+  "max_players": 100,
+  "network_send_rate": 64,
+  "season_override": 7,
+  "server_name": "地心工坊 Δ",
+  "world_index": 29,
+  "world_mode": 4,
+  "world_seed": "seed-α"
+}
+```
+
+### Expected outputs
+
+```json
+{
+  "files": [
+    {
+      "format": "json",
+      "keys": {
+        "futurePackageOption.keep": true,
+        "guestMode": true,
+        "hashedWorldSeed": 4294967295,
+        "maxNumberPlayers": 100,
+        "world": 29,
+        "worldName": "地心工坊 Δ",
+        "worldSeed": "seed-α"
+      },
+      "path": "data/ServerConfig.json",
+      "root": "instance"
+    },
+    {
+      "format": "json",
+      "keys": {
+        "/adminList/0/steamId": 76561198000000001,
+        "/adminList/1/steamId": 76561198000000002
+      },
+      "path": "data/Admins.json",
+      "root": "instance"
+    },
+    {
+      "format": "json",
+      "keys": {
+        "/banList/0/steamId": 76561198000000003
+      },
+      "path": "data/PlayerBans.json",
+      "root": "instance"
+    }
+  ],
+  "launch": {
+    "arguments": [
+      "-batchmode",
+      "-logfile",
+      "{{paths.logs_dir}}/CoreKeeperServer.log",
+      "-datapath",
+      "{{paths.data_dir}}",
+      "-ip",
+      "0.0.0.0",
+      "-port",
+      "27015",
+      "-password",
+      "acceptance-corekeeper",
+      "-allowonlyplatform",
+      "Epic"
+    ],
+    "executable_suffix": "CoreKeeperServer.exe"
+  }
+}
+```

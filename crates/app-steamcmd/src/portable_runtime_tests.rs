@@ -120,12 +120,17 @@ try {{
             "{}",
             output_excerpt(&created.stdout, &created.stderr)
         );
-        let stage = root.join(name);
+        let mut stage_parent = root.clone();
+        while stage_parent.as_os_str().len() < 275 {
+            stage_parent.push("nested-instance-runtime-directory");
+        }
+        fs::create_dir_all(&stage_parent).unwrap();
+        let stage = stage_parent.join(name);
         assert_eq!(
             extract_archive(&archive, &stage, deadline).await.is_ok(),
             success
         );
-        assert!(!root.join("escaped.dll").exists());
+        assert!(!stage_parent.join("escaped.dll").exists());
         if success {
             assert_eq!(
                 fs::read(stage.join("bin/runtime.dll")).unwrap(),

@@ -139,6 +139,7 @@ impl EnshroudedBansSnapshot {
         rendered_configuration.remove(NATIVE_KEY);
         rendered_configuration.remove(RETIRED_KEY);
         merge_configuration(&mut merged, rendered_configuration);
+        self.reconcile_fishing_difficulty(&mut merged, settings)?;
         merged.remove(RETIRED_KEY);
         merged.insert(NATIVE_KEY.to_owned(), Value::Array(records));
         let mut replacement = serde_json::to_vec_pretty(&Value::Object(merged.clone()))?;
@@ -179,6 +180,48 @@ impl EnshroudedBansSnapshot {
             replacement,
         });
         files.apply(plans)
+    }
+
+    fn reconcile_fishing_difficulty(
+        &self,
+        merged: &mut Map<String, Value>,
+        settings: &Map<String, Value>,
+    ) -> Result<(), StorageError> {
+        const KEY: &str = "fishingDifficulty";
+        let Some(game) = merged
+            .get_mut("gameSettings")
+            .and_then(Value::as_object_mut)
+        else {
+            return Ok(());
+        };
+        // The README ships beside the server, including on instances pinned to an older build.
+        let readme = read_optional(
+            &self
+                .native
+                .path
+                .with_file_name("enshrouded_server_readme.txt"),
+        )?;
+        let text = String::from_utf8_lossy(readme.as_deref().unwrap_or_default());
+        let version = text.lines().find_map(|line| {
+            let mut parts = line.trim().strip_prefix("Version: ")?.split('.');
+            let mut version = [0_u32; 4];
+            for part in &mut version {
+                *part = parts.next()?.parse().ok()?;
+            }
+            parts.next().is_none().then_some(version)
+        });
+        if version.is_some_and(|v| v >= [1, 0, 2, 0]) {
+            game.remove(KEY);
+        } else if let Some(previous) = [&self.native, &self.managed]
+            .into_iter()
+            .find_map(|file| file.document.get("gameSettings")?.get(KEY))
+            .or_else(|| settings.get("fishing_difficulty"))
+        {
+            game.insert(KEY.to_owned(), previous.clone());
+        } else if version.is_some() {
+            game.insert(KEY.to_owned(), Value::from("Normal"));
+        }
+        Ok(())
     }
 
     fn recovery_plans(&self) -> Result<Vec<ManagedConfigMergePlan>, StorageError> {

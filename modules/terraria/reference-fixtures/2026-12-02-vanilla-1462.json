@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "physical_plap": {
+    "test": "native_manual_save",
+    "receipt_sha256": "705a7936bf6bf0f521a61db46e6a6a761cc7fee4e9f24bb4cf716d87935e0ea8",
+    "world_readback": "The second server restored the pre-stop checkpoint and reported midnight. An independent run loaded a 1.4.6.1 fixture world.",
+    "server_exit_codes": [
+      0,
+      0
+    ]
+  },
+  "module_id": "terraria",
+  "reviewed_on": "2026-12-02",
+  "source": {
+    "publisher": "Re-Logic",
+    "index": "https://terraria.org/api/get/dedicated-servers-names",
+    "url": "https://terraria.org/api/download/pc-dedicated-server/terraria-server-1462.zip",
+    "archive_bytes": 57392259,
+    "sha256": "51a1f96c9f2c781cfaa28bd2467d4d11427fad3da90c3e6d21984ba6278deb80",
+    "windows_entry": "1462/Windows/TerrariaServer.exe",
+    "windows_entry_sha256": "f3da969a654e96c44dbc2dfce4c1409e903a0cdf2eae68b6ed5dba357a0e061c",
+    "sample_config_sha256": "5675b49849b278d12da1909005b4a915ed921833d0e8eef4a51eabc75aae0ec4"
+  },
+  "world_version": 329,
+  "unchanged_from_1461": {
+    "windows_config_sample": true,
+    "native_methods_compared_by_Cecil_IL": [
+      "Terraria.Main.LoadDedConfig",
+      "Terraria.Main.DoUpdate_AutoSave",
+      "Terraria.IO.WorldFile.SaveFileFormatHeader",
+      "Terraria.IO.WorldFile.SaveWorldHeader",
+      "Terraria.IO.WorldFile.SaveWorldFlags",
+      "Terraria.Netplay..cctor"
+    ],
+    "native_autosave_interval_ms": 600000
+  },
+  "native_upgrade": {
+    "host": "Isolated Windows ConPTY with XNA Framework 4.0",
+    "scope": "One empty password-protected world bound to IPv4 loopback with gns=0 and upnp=0. The previous server saved at midnight. The new server loaded the exact pre-shutdown checkpoint. No remote clients participated.",
+    "old_world_sha256": "d4ee12e8f8f15cd28da53ee16f80cf3e8b5239ef2bc583046b0cb1473175a131",
+    "new_world_sha256": "8fca8a493cc874ddd891db1f6a863250472e6c0b5a8092d2c1a3df33b7b66142",
+    "revisions": [
+      2,
+      3
+    ],
+    "new_server_clock": "12:00 AM",
+    "checks": [
+      "same serverconfig.txt bytes",
+      "only the configured TCP socket on the game port in both processes",
+      "empty playing response and manual save in both runs"
+    ],
+    "normal_exit_codes": [
+      0,
+      0
+    ],
+    "console_sha256": [
+      "6152017c4d0b88ada63127fbe8134f068bf87da0af146f58c508e1e3e144289a",
+      "12e002cb6bed7de9c0d3e88e0fdcd309aac30b276e8e980b80f6f7c660f86d41"
+    ]
+  },
+  "earlier_world_upgrade": {
+    "scope": "The same password-protected, empty world and unmodified serverconfig.txt ran sequentially on three official Windows servers. Each successor loaded the preceding pre-stop .wld and returned its saved clock before a new save.",
+    "cycles": [
+      {
+        "server": "1.4.5.6",
+        "format": 319,
+        "revision": 2,
+        "checkpoint_sha256": "f8cae0de33b51bc02f76094b140d99bbc38f32c4430678338849af31a1b9fc6e",
+        "loaded_clock": "8:15 AM",
+        "normal_exit_code": 0
+      },
+      {
+        "server": "1.4.5.8",
+        "format": 326,
+        "revision": 3,
+        "checkpoint_sha256": "d464d3c51fc9d4b36922c0e557e8fc216176cdcc84cf547e290b00edda353d01",
+        "loaded_clock": "12:00 AM",
+        "normal_exit_code": 0
+      },
+      {
+        "server": "1.4.6.2",
+        "format": 329,
+        "revision": 4,
+        "checkpoint_sha256": "2782380f2853a17afa33bbca8b1e821da5bf301a69265168c25d4f84b0ceeca0",
+        "loaded_clock": "12:00 AM",
+        "normal_exit_code": 0
+      }
+    ],
+    "previous_packages": [
+      {
+        "url": "https://terraria.org/api/download/pc-dedicated-server/terraria-server-1456.zip",
+        "archive_sha256": "d75c455ac217fd3434448c8f8251c1347f0875a85c438589dc71b557777e9155",
+        "windows_entry_sha256": "182ab4cbee72ea8f34b47d51a4fda603ff15ac3e3faed46cf96e3a51989bceaf"
+      },
+      {
+        "url": "https://terraria.org/api/download/pc-dedicated-server/terraria-server-1458.zip",
+        "archive_sha256": "f513a4ac9789d34af766291ae217c9cd7d9472e13782a0e2b17512f70d7a8334",
+        "windows_entry_sha256": "d87e3faf08637f6be8882c63e7f11fb7e792b0230006309618473ece0f863e1e"
+      }
+    ]
+  },
+  "managed_windows_acceptance": {
+    "selector": "commands::tests::manual_runtime_tests::native_lifecycle_tests::native_manual_save",
+    "start_utc": "2026-12-02T06:12:30.680366+00:00",
+    "finish_utc": "2026-12-02T06:14:35.001120+00:00",
+    "desktop_test_binary_sha256": "7963a224d93428df30b88aefb6a1395bb8d264588f32704c20753f2819c9e74f",
+    "log_sha256": "33a57a56e352b316ce2e110b60b16a5a909b5acf80ee27f6e3b50f8ccdc842ee",
+    "test_exit_code": 0,
+    "scope": "Production startup of a local copy of the official 1.4.6.2 package. Both registered ports used the same available fixture port. The empty, password-protected instance disabled managed periodic saves and UPnP.",
+    "manual_save": {
+      "receipt": "requested",
+      "revision_before": 1,
+      "revision_observed": 2,
+      "minute": 0,
+      "writer_closed": true,
+      "native_periodic_save_excluded": true,
+      "world_bytes": 2946352,
+      "world_sha256": "37ed9e54b383b277cfdae9eae1ac8a30ecd5aa9e505e5e5d2cdf2a4d1123f92a"
+    },
+    "restart": {
+      "restored_before_shutdown_checkpoint": true,
+      "stored_revision": 2,
+      "fresh_time_query_minute": 0,
+      "clock_reset_sent": false,
+      "second_save_sent": false
+    },
+    "generation_exit_codes": [
+      0,
+      0
+    ],
+    "fresh_fixture_cleanup": "passed"
+  }
+}

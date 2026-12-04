@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "module_id": "arksurvivalascended",
+  "observed_on": "2026-12-02",
+  "package": {
+    "steam_app_id": 2430930,
+    "steam_build_id": "27074209",
+    "previous_build": "26918547",
+    "public_updated_shanghai": "2026-12-02T11:09:16+08:00",
+    "windows_depot_manifest": "8001107087881347183",
+    "shared_depot_1004_manifest": "7604377918839582995",
+    "appmanifest_sha256": "281a56700437fe3c7a8daa841e919b587ff07cfe5ec64ec55e46c86415ff6b58",
+    "executable_path": "ShooterGame/Binaries/Win64/ArkAscendedServer.exe",
+    "executable_sha256": "190035eb4844c9d223c41210d069b7823f175c2ee82d1065fb9e4b2efb3816a1",
+    "package_validation": "Anonymous SteamCMD validation completed with StateFlags 4 and UpdateResult 0. The Windows game depot contained 151 nonempty files matching Valve's SHA-1 and size, and one zero-length file. The package's two public Windows launch entries match the previous build.",
+    "native_version": "98.28",
+    "vanilla_smoke": "The isolated unmodified server reported ARK Version 98.28 and Full Startup in 43.40 seconds."
+  },
+  "extension": {
+    "framework": "AsaApi 2.11",
+    "upstream_release": "https://github.com/ArkServerApi/AsaApi/releases/tag/2.11",
+    "upstream_matching_archive_sha256": "e552e9bcb11a2f1eb2a6f51a5c589131338f3ed2b4728105038019517921fde2",
+    "asaapi_dll_sha256": "f7fed1b8e6921a5f63eda1f83369fc147c56c5bdd3c74b122242bc636a3e75a4"
+  },
+  "independent_native_runtime": {
+    "environment": "Windows Sandbox with a disposable server prepared by the manager. All administrator requests went to 127.0.0.1. The guest's four Windows Firewall rules limited the fixture ports to that address. The game RCON socket itself reported 0.0.0.0.",
+    "manager_loader_version_dll_sha256": "0a37e01af3d68a08e5389fa8e62e9fa71f6dbbf252162caf68359236104f5b86",
+    "manager_plugin_lgsm_ark_tools_sha256": "50943e40b6f774758f8f231b237a8448376e3dcadb4b651632cd18ca4d2ada58",
+    "completed_utc": "2026-12-02T06:55:31.5787421Z",
+    "handshake": "The existing plugin confirmed the request ID, protocol version 1 and asa edition in two distinct game processes.",
+    "map": "TheIsland_WP with a projection and zero connected players",
+    "frontend_rcon_commands": [
+      {"tool": "ark_set_time", "command": "SetTimeOfDay 12:30", "response": "Server received, But no response!!"},
+      {"tool": "ark_destroy_wild_dinos", "command": "DestroyWildDinos", "response": "All Wild Dinos Destroyed"}
+    ],
+    "save_response": "World Saved",
+    "world_file_captured_before_stop": {"name": "TheIsland_WP.ark", "bytes": 15646720, "sha256": "df893a023d72848fc3e47b7dba97f0638997cadd71a2dcd18a683878fef6c3fe"},
+    "duplicate_spawn_request_preserved_dodo_id": true,
+    "restart_inspect_without_respawn": [
+      {"class": "Dodo_Character_BP_C", "level": 37, "id1": 9193708, "id2": 394949340, "team": 1, "tamed": false},
+      {"class": "Rex_Character_BP_C", "level": 150, "id1": 29903202, "id2": 300827736, "team": 7, "tamed": false},
+      {"class": "Chameleon_Character_BP_C", "level": 73, "id1": 443041282, "id2": 284666987, "team": 5, "tamed": false}
+    ],
+    "doexit_exit_codes": [0, 0],
+    "receipt_sha256": "1e4a7d7527154cfe98355d60d59a3e9e5e5e3ce89008f5ed769c30e715b75fdc"
+  },
+  "managed_windows_host": {
+    "environment": "Physical Windows x64 host, non-elevated interactive desktop. The manager launched its default password-protected, single-map fixture from an independent copy of the validated public package.",
+    "test_binary_sha256": "ce6e25c0c391976e9f14c13cce0e7a080537f8a9fad5265a9766e2e32edf0b6f",
+    "file_identity": "An independent observer verified the game executable, manager loader, AsaApi 2.11 and LgsmArkTools against the final candidate in both owned game processes.",
+    "native_full_startup_seconds": [59.38, 36.88],
+    "advertised_utc": ["2026-12-02T09:23:43.032Z", "2026-12-02T09:26:56.713Z"],
+    "initialization_by_run": {"steam": ["Success", "Success"], "eos": ["Success", "Success"]},
+    "gm": ["Authenticated RCON endpoint ownership", "SetTimeOfDay 12:30", "DestroyWildDinos", "Plugin protocol handshake", "Native world map snapshot"],
+    "creature_checks": ["Duplicate request returned one entity", "Unknown creature class rejected", "Missing online owner rejected"],
+    "world_before_stop": {"bytes": 21798912, "sha256": "bc9c26335bc4eac1607de5d770ce43e8d7b41f1919531c49e928c7dabf7144f6"},
+    "restart_readback_without_respawn": [
+      {"class": "Dodo_Character_BP_C", "level": 37, "id1": 445090079, "id2": 354733207, "team": 1, "tamed": false},
+      {"class": "Rex_Character_BP_C", "level": 150, "id1": 50352391, "id2": 134484866, "team": 7, "tamed": false},
+      {"class": "Chameleon_Character_BP_C", "level": 73, "id1": 229142710, "id2": 475457000, "team": 5, "tamed": false}
+    ],
+    "normal_server_exit_codes": [0, 0],
+    "native_game_tools": {"passed": 1, "failed": 0, "exit_code": 0, "duration_seconds": 2112.68, "owned_fixture_cleanup": "passed"},
+    "native_log_sha256": "ed37ac35d2f21d204eccaae4e3b710919233885dfe34f80c9bce8dc028703e94",
+    "result_sha256": "b549a51fa4720d14b037913b4cf4b0441164631b5ed0d9cc8abeed84288c9986",
+    "selected_loopback": {
+      "environment": "A separate password-protected stock process. Its real command line included the production MultiHome URL option and bare -MULTIHOME flag. Windows Firewall configuration was preserved.",
+      "selected_address": "127.0.0.1",
+      "observed_game_udp_address": "0.0.0.0",
+      "game_udp_port": 33815,
+      "game_pid": 24820,
+      "socket_utc": "2026-12-02T09:33:03.355513Z",
+      "authenticated_rcon_doexit": true,
+      "native_exit_code": 0,
+      "receipt_sha256": "1ed06e65494307377a8d20e05826ab13bd39687670ff1a2665e201eafa8aa681"
+    }
+  },
+  "managed_native_game_tools": {
+    "environment": "Earlier Windows Sandbox and limited local-host diagnostics.",
+    "limited_host": "The non-elevated host stopped before game launch when it could not confirm the requested loopback firewall rules.",
+    "headless_sandbox_batch": "The disposable guest confirmed the four loopback rules and installed the extension. A non-interactive batch account received Windows startup status 0xc0000142 before a game banner. The native_game_tools test exited 101.",
+    "headless_sandbox_native_log_sha256": "63087b0f2e5b6ef1385f1fb885bc827fb63dd6a102a7dfac4f5a3da59d3db5bc",
+    "test_binary_sha256": "ce6e25c0c391976e9f14c13cce0e7a080537f8a9fad5265a9766e2e32edf0b6f",
+    "manager_loader_version_dll_sha256": "59069558962fdb58cbdf434ac56d51b2eac9c33580e0fb0db8969a26ad25dc77",
+    "manager_plugin_lgsm_ark_tools_sha256": "004324fe71cd0ffff92bd6a2ddc10b6e9b62430586198b89d11d3af78e2975ab",
+    "default_bind": {
+      "environment": "A non-elevated guest desktop used the default managed launch. A guest firewall blocked all four test ports at its network adapter. Administrator requests used 127.0.0.1.",
+      "game_full_startup_seconds": 43.5,
+      "steam_initialization": "FAILED",
+      "eos_ownership_validation": "Success",
+      "rcon_players": "No Players Connected",
+      "plugin_handshake": {"request_id_matched": true, "protocol": 1, "edition": "asa"},
+      "advertising_marker_observed": false,
+      "readiness_timeout_seconds": 1800,
+      "test_exit_code": 101,
+      "native_log_sha256": "b8a607589a4b0849f400c4c3f2bb8aacdbf4c32a2bf04952a88636440d877947"
+    },
+    "strict_loopback": {
+      "selected_address": "127.0.0.1",
+      "game_udp_port": 33615,
+      "game_udp_bind_with_bare_flag": "0.0.0.0",
+      "game_udp_bind_with_valued_flag": "0.0.0.0",
+      "test_exit_codes": [101, 101],
+      "observation": "Both invocations retained the MultiHome URL option. The second replaced the bare flag with -MULTIHOME=127.0.0.1. The manager rejected the owned game socket in both processes."
+    }
+  },
+  "steam_initialization_control": "In Windows Sandbox, a separate non-elevated process using the captured managed arguments and INIs with the optional loader disabled reported Steam and EOS initialization success. That series stopped before a matching extension run or a stock advertising result. Both managed processes on the physical Windows host reached the advertising marker.",
+  "scope_limits": ["external clients", "client-observed effects of changing time", "taming by a connected player", "populated-save migration", "cross-map transfers"]
+}

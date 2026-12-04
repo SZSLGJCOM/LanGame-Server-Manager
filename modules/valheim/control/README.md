@@ -60,6 +60,7 @@ ABI; it does not replace an isolated server/client integration test.
 Native reflection checks the required members and the complete three-assembly
 SHA-256 profile for each reviewed build.
 
+- Build 27032955 (1.0.32) uses `acac158e958e25d0e214b267197a956ee53f896d28d436c1fbab3f26d01bfc1d`
 - Build 26949048 (1.0.31) uses `f60248f9f2570739b38d33264c017bbea1da038ef670512cfa3402df59205a02`
 - Build 26870897 (1.0.30): `4299a2e2c22cbdbe52c1985e20319cb6f7c602945edcc703ac48e4c153ba2373`
 - Build 26266951 (1.0.21): `648f3f8ed7b44c3d3cd612acd782743d9e03af7e60b7fe72d5827523e95505fd`
@@ -143,6 +144,16 @@ The fresh process logged save generation 1 before any further manual save.
 Both managed processes used the reviewed DLL tuple and exited normally with
 code 0. The package and both sets of checkpoint hashes are recorded in the
 [1.0.31 native build fixture](../reference-fixtures/2026-11-27-native_build_26949048.json).
+
+Build 27032955 preserves all 41 controller bindings. The controller reloaded
+both access lists after adding and removing a synthetic Steam identity. The
+first private session confirmed save generation 1. A fresh process read all
+five pre-shutdown files with matching hashes and confirmed save generation 2.
+Both servers handled Ctrl+C and exited with code 0. The desktop manager also
+confirmed a single manual save and restored all five captured files after
+shutdown. Its second process loaded generation 1 before any further save
+request. Both managed processes used the reviewed DLLs and exited with code 0.
+[1.0.32 native build fixture](../reference-fixtures/2026-12-02-native_build_27032955.json)
 
 For direct Steam sockets, the native bare host is passed to
 `Splatform.PlatformUserID("Steam", host)`. PlayFab sockets already return a full
@@ -302,9 +313,10 @@ migration, multiplayer, crossplay or power-loss durability.
 
 ## Isolated smoke test
 
-`Invoke-SmokeTest.ps1 -Mode Prepare -FixtureRoot <private-work/vh> -BuildId 26949048`
-verifies the 1.0.31 assemblies and creates a fresh isolated IPC root, session
-file, save directory and manifest. Build `26870897` selects 1.0.30. Omitting `-BuildId` selects the original
+`Invoke-SmokeTest.ps1 -Mode Prepare -FixtureRoot <private-work/vh> -BuildId 27032955`
+verifies the 1.0.32 assemblies and creates a fresh isolated IPC root, session
+file, save directory and manifest. Builds `26949048` and `26870897` select
+1.0.31 and 1.0.30 respectively. Omitting `-BuildId` selects the original
 25730807 fixture. The command outputs the manifest path. The caller installs the reviewed
 loader and plugin separately, then starts that fixture executable with the
 manifest's `control_root` as `LGSM_VALHEIM_CONTROL_ROOT` and `savedir` as `-savedir`.

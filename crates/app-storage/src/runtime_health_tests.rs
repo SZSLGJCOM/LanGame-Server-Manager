@@ -630,6 +630,7 @@ fn asa_waits_for_join_advertising_after_early_startup_and_listener_signals() {
 fn module_startup_signals_end_starting_without_hiding_fatal_errors() {
     for (module_id, line) in [
         ("necesse", "Started server using port 14159 with 8 slots"),
+        ("necesse", "[2026-12-02 13:22:36] Started server using port 62395 with 8 slots on world \"CompatAudit.zip\", game version 1.4.0."),
         (
             "arksurvivalascended",
             "Server has completed startup and is now advertising for join.",
