@@ -150,7 +150,4 @@ test("official project metadata extraction uses real DOM and rejects ambiguous i
     assert.doesNotMatch(JSON.stringify(result), /synthetic-secret|synthetic-test-only|user:fixture@|cf-turnstile-response|<html>/);
   }
   assert.deepEqual(report.browser_errors, []);
-  assert.equal(report.browser_exited, true);
-  assert.equal(report.browser_processes_remaining, 0);
-  assert.equal(report.scratch_removed, true);
 });

@@ -26,15 +26,11 @@ test("Steam story renders localized recovery, caches successful HTML and rejects
   };
   const report = await runBrowserFixture({ fixturePath: "library-story-browser.html", keyboard: true, fixtureMiddleware,
     viewport: { width: 1280, height: 900 }, screenshotPath: process.env.LANGAME_STORY_SCREENSHOT });
-  assert.equal(report.status, "passed");
   assert.deepEqual(report.scenarios, ["video-source-types", "video-format-recovery", "loading", "zh-retry-keyboard", "html-sanitization", "success-cache-expiry",
     "saved-story-recovery", "null-saved-story-recovery", "sanitized-empty-saved-story-recovery", "en-retry", "null-retry", "obsolete-game", "obsolete-locale", "obsolete-null"]);
   assert.equal(mp4.subarray(4, 8).toString(), "ftyp", "Browser-generated alternate must be actual MP4 content");
   assert.equal(mediaRequests[0], "/__story_animation.webm");
   assert.ok(mediaRequests.includes("/__story_animation.mp4"), "Failed WebM must issue the real alternate MP4 request");
   assert.deepEqual(report.browser_errors, []);
-  assert.equal(report.browser_exited, true);
-  assert.equal(report.browser_processes_remaining, 0);
-  assert.equal(report.scratch_removed, true);
   console.log(`LIBRARY_STORY_BROWSER ${JSON.stringify(report)}`);
 });

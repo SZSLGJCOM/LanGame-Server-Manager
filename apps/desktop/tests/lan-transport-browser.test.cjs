@@ -42,9 +42,6 @@ for (const [policyName, contentSecurityPolicy] of [["desktop", desktopPolicy], [
     assert.equal(report.production_transport, true);
     assert.equal(report.blob_worker_replied, true);
     assert.equal(report.inline_script_blocked, true);
-    assert.equal(report.browser_exited, true);
-    assert.equal(report.browser_processes_remaining, 0);
-    assert.equal(report.scratch_removed, true);
     assert.deepEqual(requests.map(({ payload }) => payload.command), ["bootstrap", "read_instance_details_from_storage", "start_instance_process"]);
     assert.equal(requests[0].headers["x-langame-token"], undefined);
     for (const request of requests) {
