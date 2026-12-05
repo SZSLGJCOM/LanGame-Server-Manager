@@ -46,9 +46,7 @@ pub(crate) fn extension_status(
     creation_time: u64,
 ) -> Option<app_core::RuntimePlayerExtensionStatus> {
     use app_core::RuntimePlayerExtensionStatus as Status;
-    let executable = read_regular(&root.join("enshrouded_server.exe"), 32 * 1024 * 1024)
-        .map(|bytes| digest(&bytes))
-        .ok();
+    let executable = executable_digest(&root.join("enshrouded_server.exe")).ok();
     if let Some(status) = executable
         .as_deref()
         .and_then(|executable| manager_status_for_executable(root, executable))
@@ -149,7 +147,7 @@ pub(crate) fn pin_directory(path: &Path) -> Result<File, String> {
     Ok(file)
 }
 
-pub(crate) fn read_regular(path: &Path, limit: usize) -> Result<Vec<u8>, String> {
+fn open_regular(path: &Path) -> Result<(File, u64), String> {
     let mut options = OpenOptions::new();
     options.read(true);
     #[cfg(windows)]
@@ -163,8 +161,16 @@ pub(crate) fn read_regular(path: &Path, limit: usize) -> Result<Vec<u8>, String>
     let metadata = file
         .metadata()
         .map_err(|_| "Cannot inspect the native control file.")?;
-    if !metadata.is_file() || reparse(&metadata) || metadata.len() > limit as u64 {
-        return Err("Native control requires a bounded ordinary file.".into());
+    if !metadata.is_file() || reparse(&metadata) {
+        return Err("Native control requires an ordinary file.".into());
+    }
+    Ok((file, metadata.len()))
+}
+
+pub(crate) fn read_regular(path: &Path, limit: usize) -> Result<Vec<u8>, String> {
+    let (file, length) = open_regular(path)?;
+    if length > limit as u64 {
+        return Err("The native control file exceeded its read budget.".into());
     }
     let mut bytes = Vec::new();
     file.take(limit as u64 + 1)
@@ -176,11 +182,34 @@ pub(crate) fn read_regular(path: &Path, limit: usize) -> Result<Vec<u8>, String>
     Ok(bytes)
 }
 
+pub(crate) fn executable_digest(path: &Path) -> Result<String, String> {
+    let (file, length) = open_regular(path)?;
+    let mut reader = file.take(length.saturating_add(1));
+    let mut hash = Sha256::new();
+    let mut buffer = [0; 64 * 1024];
+    let mut total = 0;
+    loop {
+        let count = reader
+            .read(&mut buffer)
+            .map_err(|_| "Cannot read the Enshrouded server executable.")?;
+        if count == 0 {
+            break;
+        }
+        hash.update(&buffer[..count]);
+        total += count as u64;
+    }
+    if total != length {
+        return Err("The Enshrouded server executable changed during fingerprinting.".into());
+    }
+    Ok(hex(&hash.finalize()))
+}
+
 pub(crate) fn digest(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    hex(&Sha256::digest(bytes))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 pub(crate) fn publish(path: &Path, bytes: &[u8]) -> Result<(), String> {

@@ -420,7 +420,7 @@
     "unverified": "Real player online disconnect, banned connection rejection and reconnect after unban; no pre-1.0.2 save was available."
   },
   "scope_limits": [
-    "No pre-1.0.2 world save was available; the user confirmed none. Cross-version save migration is unverified. The anonymous historical depot request was rejected with No subscription; no access restriction was bypassed.",
+    "Cross-version save migration remains unverified because no pre-1.0.2 world save was available. Steam returned No subscription for the anonymous historical depot request.",
     "Moderation used one zero-privilege synthetic EOS identity imported by the game, with zero real clients. Actual player disconnect, denied reconnect after ban, unbanned reconnect, authentication and owner authorization remain unverified.",
     "The stored world-rule evidence covers one real empty native world, one edited rule, original backup and completed native saves; it does not validate every rule, arbitrary saves, character state or player progress.",
     "The production save action remains Requested. Separate test-only observation established durable file writes and native reload; it does not promote production receipt semantics to Confirmed.",

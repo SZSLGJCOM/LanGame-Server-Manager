@@ -50,10 +50,7 @@ pub(super) fn open_with_executable(
     let hash = io::digest(&payload);
     let executable = match executable {
         Some(executable) => executable.to_owned(),
-        None => io::digest(&io::read_regular(
-            Path::new(&context.identity.image_path),
-            32 * 1024 * 1024,
-        )?),
+        None => io::executable_digest(Path::new(&context.identity.image_path))?,
     };
     crate::enshrouded_extension::verify_installed(&context.root, &executable, &payload)?;
     if owner.get("schema").and_then(|v| v.as_u64()) != Some(1)

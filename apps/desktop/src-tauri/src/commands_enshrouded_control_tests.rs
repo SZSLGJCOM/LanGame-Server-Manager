@@ -230,9 +230,16 @@ async fn optional_enshrouded_save_start_preserves_native_start_without_save_read
     for loader in ["absent", "owned"] {
         let (_scratch, storage, details, binding) = startup_fixture();
         let runtime = binding.install.install_root.clone();
-        if loader == "owned" {
+        let expected_digest = if loader == "owned" {
             install_verified(&runtime, b"previous owned extension").unwrap();
-        }
+            fs::File::create(runtime.join("enshrouded_server.exe"))
+                .unwrap()
+                .set_len(32 * 1024 * 1024 + 1)
+                .unwrap();
+            "bdf7fbb54387c24608fd757a1b31c32cabcd7b6bee8ff3345c897139fffc072a".to_owned()
+        } else {
+            io::digest(b"unknown build")
+        };
         let (_, native_extension_prepared) =
             prepare_local(&storage, &details, Ok(Some(binding)), None)
                 .expect("an unsupported optional extension must preserve native startup");
@@ -241,7 +248,11 @@ async fn optional_enshrouded_save_start_preserves_native_start_without_save_read
         )
         .unwrap();
         assert_eq!(manager["extension_status"], "unsupported_game_build");
-        assert_eq!(manager["executable_sha256"], io::digest(b"unknown build"));
+        assert_eq!(manager["executable_sha256"], expected_digest);
+        assert_eq!(
+            io::extension_status(&runtime, 42, 0),
+            Some(RuntimePlayerExtensionStatus::UnsupportedGameBuild)
+        );
         assert!(!runtime.join(DLL).exists());
         let state = crate::state::DesktopState::default();
         let operation = state

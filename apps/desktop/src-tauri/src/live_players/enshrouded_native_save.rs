@@ -83,10 +83,7 @@ fn unsupported_build() -> String {
 }
 
 fn save_executable(root: &Path) -> Result<String, String> {
-    let executable = io::digest(&io::read_regular(
-        &root.join("enshrouded_server.exe"),
-        32 * 1024 * 1024,
-    )?);
+    let executable = io::executable_digest(&root.join("enshrouded_server.exe"))?;
     if io::manager_status_for_executable(root, &executable)
         == Some(app_core::RuntimePlayerExtensionStatus::UnsupportedGameBuild)
     {

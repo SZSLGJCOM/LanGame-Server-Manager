@@ -152,11 +152,9 @@ fn prepare_local(
         return Err("Enshrouded native control ownership does not match this instance.".into());
     }
     let _root_guard = io::pin_directory(&root)?;
-    let executable = match io::read_regular(&root.join("enshrouded_server.exe"), 32 * 1024 * 1024) {
-        Ok(bytes) => io::digest(&bytes),
+    let executable = match io::executable_digest(&root.join("enshrouded_server.exe")) {
+        Ok(digest) => digest,
         Err(error) => {
-            // No fingerprint means no known-safe ABI. Retire our own proxy even
-            // when a future executable exceeds the bounded inspection limit.
             return Err(match retire_owned_proxy(&root) {
                 Ok(()) => error,
                 Err(cleanup) => format!("{error} Extension cleanup also failed: {cleanup}"),
@@ -215,11 +213,7 @@ fn install_selected(
     selected: Option<&crate::enshrouded_extension::SignedPackage>,
 ) -> Result<bool, String> {
     let _root_guard = io::pin_directory(root)?;
-    if io::digest(&io::read_regular(
-        &root.join("enshrouded_server.exe"),
-        32 * 1024 * 1024,
-    )?) != executable
-    {
+    if io::executable_digest(&root.join("enshrouded_server.exe"))? != executable {
         return Err("The Enshrouded executable changed during extension preparation.".into());
     }
     let payload = selected.map(|package| package.payload()).or_else(|| {
@@ -253,8 +247,8 @@ fn install_selected(
 #[cfg(test)]
 fn install(root: &Path, payload: &[u8]) -> Result<(), String> {
     let _root_guard = io::pin_directory(root)?;
-    let executable = io::read_regular(&root.join("enshrouded_server.exe"), 32 * 1024 * 1024)?;
-    if !io::BUNDLED_EXE_SHA256.contains(&io::digest(&executable).as_str()) || payload.is_empty() {
+    let executable = io::executable_digest(&root.join("enshrouded_server.exe"))?;
+    if !io::BUNDLED_EXE_SHA256.contains(&executable.as_str()) || payload.is_empty() {
         // An updated executable may import additional dbghelp exports before
         // our fingerprint check can run. Retire only a verified owned proxy.
         retire_owned_proxy(root)?;
