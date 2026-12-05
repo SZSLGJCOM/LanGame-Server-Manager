@@ -1042,11 +1042,13 @@ fn copy_one(
         None,
         cancellation,
     )?;
-    let permissions = source
+    let metadata = source
         .reader()
         .metadata()
-        .map_err(|error| read_error(&entry.source, error))?
-        .permissions();
+        .map_err(|error| read_error(&entry.source, error))?;
+    let modified = metadata
+        .modified()
+        .map_err(|error| read_error(&entry.source, error))?;
     let temporary = parent.join(format!(".langame-migration-{}.part", uuid::Uuid::new_v4()));
     let output = File::options()
         .write(true)
@@ -1088,7 +1090,8 @@ fn copy_one(
             progress(*status);
         }
         output
-            .set_permissions(permissions)
+            .set_modified(modified)
+            .and_then(|()| output.set_permissions(metadata.permissions()))
             .map_err(|error| read_error(&temporary, error))?;
         output.sync_all().map_err(|source| StorageError::SyncFile {
             path: temporary.clone(),

@@ -272,3 +272,67 @@ async fn active_steam_retention_blocks_every_storage_role_without_moving_files()
         );
     }
 }
+
+#[tokio::test]
+async fn workshop_recovery_keeps_program_and_steamcmd_backup_paths_in_place() {
+    for role in [Role::Instances, Role::SteamCmd] {
+        let fixture = Fixture::new();
+        let (requested, source, target) = selection(&fixture, role);
+        fs::create_dir_all(&source).unwrap();
+        let program = match role {
+            Role::Instances => source.join("one/runtime"),
+            _ => fixture.root.join("adopted-program"),
+        };
+        let coordinator = program.join(".langame-workshop-recovery-41-1");
+        let stage = fixture
+            .paths
+            .steamcmd_root
+            .join(".langame-workshop-recovery-41-2");
+        fs::create_dir_all(&coordinator).unwrap();
+        fs::create_dir_all(&stage).unwrap();
+        let backup = stage.join("0");
+        fs::write(&backup, b"saved Workshop metadata").unwrap();
+        let index = coordinator.join("recovery.json");
+        write_json(
+            &index,
+            &json!([{"target":program.join("appworkshop.acf"),"backup":backup}]),
+        );
+        let preview = || {
+            migration::preview(
+                &fixture.paths,
+                requested.clone(),
+                uuid::Uuid::new_v4().to_string(),
+                Vec::new(),
+                Arc::new(AtomicBool::new(false)),
+                Arc::new(|_| {}),
+            )
+        };
+        let error = preview().await.unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("unfinished data or program recovery"),
+            "{error}"
+        );
+        assert_eq!(fs::read(&backup).unwrap(), b"saved Workshop metadata");
+        assert!(index.is_file());
+        assert!(!target.exists());
+
+        fs::remove_file(&backup).unwrap();
+        fs::remove_dir(&stage).unwrap();
+        fs::remove_file(&index).unwrap();
+        fs::write(
+            source.join(".langame-workshop-recovery-41-3"),
+            b"ordinary file",
+        )
+        .unwrap();
+        write_json(
+            &source.join(".langame-workshop-recovery-notes/recovery.json"),
+            &json!({}),
+        );
+        assert_eq!(
+            preview().await.unwrap().status().phase,
+            StorageMigrationPhase::Ready
+        );
+    }
+}

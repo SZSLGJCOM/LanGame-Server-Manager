@@ -16,6 +16,10 @@ pub(super) fn validate(
     next.games_root = remap_path(&paths.games_root, moves)?;
     next.steamcmd_root = remap_path(&paths.steamcmd_root, moves)?;
     crate::instance_archive_roots::validate_migration_archive_root(&next)?;
+    let steamcmd = normalize_resource_path(&paths.steamcmd_root)?;
+    let moving_steamcmd = (!contains(&steamcmd, &next.steamcmd_root)
+        || !contains(&next.steamcmd_root, &steamcmd))
+    .then_some(steamcmd.as_path());
     let mut roots = BTreeSet::new();
     for root in [
         &paths.instances_root,
@@ -33,7 +37,7 @@ pub(super) fn validate(
         {
             continue;
         }
-        scan_recovery(root, moves, copied, plan)?;
+        scan_recovery(root, moves, moving_steamcmd, copied, plan)?;
     }
     for row in &database.rows {
         if row.table != "instances" {
@@ -127,6 +131,7 @@ fn reject_archive_leaf_merges(
 fn scan_recovery(
     root: &Path,
     moves: &[RootMove],
+    moving_steamcmd: Option<&Path>,
     copied: bool,
     plan: &mut MetadataPlan,
 ) -> Result<(), StorageError> {
@@ -177,6 +182,7 @@ fn scan_recovery(
         ) || name.starts_with(".langame-backup-restore-")
             || name.starts_with(".langame-archive-rebuild-")
             || pending_steam_retention
+            || (metadata.is_dir() && pending_workshop_move(&path, name, moves, moving_steamcmd)?)
             || (name.starts_with('.')
                 && (name.ends_with(".publish.state")
                     || (name.contains(".publish-") && name.ends_with(".state"))));
@@ -232,6 +238,31 @@ fn scan_recovery(
         }
     }
     Ok(())
+}
+
+fn pending_workshop_move(
+    path: &Path,
+    name: &str,
+    moves: &[RootMove],
+    moving_steamcmd: Option<&Path>,
+) -> Result<bool, StorageError> {
+    let Some((pid, sequence)) = name
+        .strip_prefix(".langame-workshop-recovery-")
+        .and_then(|suffix| suffix.split_once('-'))
+    else {
+        return Ok(false);
+    };
+    if pid.parse::<u32>().is_err() || sequence.parse::<u64>().is_err() {
+        return Ok(false);
+    }
+    // A transaction keeps a second stage directly under SteamCMD. Only the
+    // program-side stage contains the index, and adopted programs can be external.
+    if let (Some(parent), Some(root)) = (path.parent(), moving_steamcmd)
+        && same_path(parent, root)?
+    {
+        return Ok(true);
+    }
+    Ok(exists(&path.join("recovery.json"))? && (moving_steamcmd.is_some() || moved(path, moves)?))
 }
 
 fn latest_revision_is_pending(directory: &Path) -> Result<bool, StorageError> {

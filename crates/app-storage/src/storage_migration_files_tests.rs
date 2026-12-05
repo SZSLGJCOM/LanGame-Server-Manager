@@ -65,6 +65,13 @@ fn digest(path: &Path) -> FileDigest {
 fn copies_independent_verified_files_preserving_source_until_explicit_cleanup() {
     let fixture = Fixture::new();
     fixture.write("source/world/save.bin", b"saved world");
+    let save_time = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+    File::options()
+        .write(true)
+        .open(fixture.path("source/world/save.bin"))
+        .unwrap()
+        .set_modified(save_time)
+        .unwrap();
     fixture.write("source/config.json", b"{}");
     fs::create_dir_all(fixture.path("source/empty")).unwrap();
     let plan = fixture.plan();
@@ -79,6 +86,13 @@ fn copies_independent_verified_files_preserving_source_until_explicit_cleanup() 
     assert_eq!(
         fs::read(fixture.path("target/world/save.bin")).unwrap(),
         b"saved world"
+    );
+    assert_eq!(
+        fs::metadata(fixture.path("target/world/save.bin"))
+            .unwrap()
+            .modified()
+            .unwrap(),
+        save_time
     );
     let source = checked_file(
         &fixture.path("source/world/save.bin"),
