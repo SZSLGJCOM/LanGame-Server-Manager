@@ -354,18 +354,8 @@ pub async fn execute(
     }
     prepared.status.phase = Phase::Verifying;
     prepared.status.can_cancel = true;
-    progress(prepared.status());
-    let original_plan = prepared.files.clone();
-    let checked_cancel = cancellation.clone();
     let reported = prepared.status();
-    let callback = progress.clone();
-    tokio::task::spawn_blocking(move || {
-        files::recheck(&original_plan, Some(&checked_cancel), &mut |update| {
-            report_files(&reported, update, &callback)
-        })
-    })
-    .await
-    .map_err(|error| invalid(&paths.app_data_root, error))??;
+    progress(reported.clone());
     capacity::check(&prepared.files)?;
     prepared.status.phase = Phase::Copying;
     let mut record = journal::Journal {
@@ -375,7 +365,6 @@ pub async fn execute(
     };
     journal::save(&paths, &record)?;
     let plan = record.prepared.files.clone();
-    let reported = record.prepared.status();
     let callback = progress.clone();
     let copying_cancel = cancellation.clone();
     let copied = tokio::task::spawn_blocking(move || {

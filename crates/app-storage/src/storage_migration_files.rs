@@ -1158,7 +1158,7 @@ fn copy_one(
 }
 
 /// Revalidate a persisted plan without allocating new recovery paths or writing.
-pub(crate) fn recheck(
+fn recheck(
     plan: &FilePlan,
     cancellation: Option<&AtomicBool>,
     progress: &mut dyn FnMut(FileProgress),
@@ -1203,7 +1203,7 @@ pub(crate) fn copy_verified(
     cancellation: Option<&AtomicBool>,
     progress: &mut dyn FnMut(FileProgress),
 ) -> Result<(), StorageError> {
-    recheck(plan, cancellation, &mut |_| {})?;
+    recheck(plan, cancellation, progress)?;
     let _destinations = takeover::acquire(plan, cancellation)?;
     verify_destination_layout(plan, false, cancellation)?;
     let conflicts = inspect_targets(plan, cancellation, true)?;

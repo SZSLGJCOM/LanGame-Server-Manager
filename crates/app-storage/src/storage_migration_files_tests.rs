@@ -600,6 +600,27 @@ fn cancellation_before_preflight_makes_no_filesystem_changes() {
 }
 
 #[test]
+fn a_source_edit_after_the_execution_recheck_is_never_published() {
+    let fixture = Fixture::new();
+    fixture.write("source/file", b"draft");
+    let plan = fixture.plan();
+    let mut checked = false;
+    let result = copy_verified(&plan, None, &mut |status| {
+        if status.phase == "checked" {
+            checked = true;
+            fixture.write("source/file", b"final");
+        }
+    });
+    assert!(checked);
+    assert!(matches!(
+        result,
+        Err(StorageError::InvalidStorageMigration { path, .. }) if path == fixture.path("source/file")
+    ));
+    assert_eq!(fs::read(fixture.path("source/file")).unwrap(), b"final");
+    assert!(!fixture.path("target/file").exists());
+}
+
+#[test]
 fn cancellation_during_stream_copy_removes_only_its_private_temporary_file() {
     let fixture = Fixture::new();
     let bytes = vec![17; BUFFER_BYTES * 2];
