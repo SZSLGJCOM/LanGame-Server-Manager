@@ -9,6 +9,8 @@ mod cache;
 mod missing;
 #[path = "commands_workshop_start_policy.rs"]
 mod policy;
+#[path = "commands_workshop_start_progress.rs"]
+mod progress;
 use policy::{UpdateFailure, cache_warning, download_failure};
 
 pub(in crate::commands) struct WorkshopStartOutcome {
@@ -190,7 +192,7 @@ pub(in crate::commands) async fn update_before_start(
             cancellable: true,
             cancel_requested: false,
             target_id: Some(request.instance.summary.id.clone()),
-            detail: Some(format!("正在向 Steam 确认 {} 个模组的最新版本…", ids.len())),
+            detail: Some(format!("正在检查 {} 个创意工坊模组的本地缓存…", ids.len())),
             output_excerpt: None,
             warnings: Vec::new(),
         },
@@ -256,6 +258,8 @@ pub(in crate::commands) async fn update_before_start(
             } else {
                 None
             };
+        let mut progress =
+            progress::Progress::open(&lease, storage, request.context.console_log_path)?;
         let protection = cache::prepare(
             operation,
             mutation.clone(),
@@ -268,13 +272,21 @@ pub(in crate::commands) async fn update_before_start(
                 manual_target,
             },
             cancellation.clone(),
+            &mut progress,
         )
-        .await?;
+        .await;
         let (transaction, preserved, mut baselines) = match protection {
-            cache::Protection::Transaction(transaction, preserved, baselines) => {
+            Ok(cache::Protection::Transaction(transaction, preserved, baselines)) => {
+                if let Err(error) = progress.finish_section(Ok(())) {
+                    // Steam has not written to the cache yet.
+                    cache::commit(operation, mutation.clone(), transaction, &mut progress).await?;
+                    return Err(error);
+                }
                 (transaction, preserved, baselines)
             }
-            cache::Protection::SkipUpdate(verified, preserved, baselines) => {
+            Err(error) => return progress.finish_section(Err(error)),
+            Ok(cache::Protection::SkipUpdate(verified, preserved, baselines)) => {
+                progress.finish_section(Ok(()))?;
                 if cancellation.is_cancelled() || request.reservation.is_cancelled() {
                     return Err("启动前模组更新已取消，实例未启动。".into());
                 }
@@ -289,6 +301,7 @@ pub(in crate::commands) async fn update_before_start(
                         baselines,
                     },
                     cancellation.clone(),
+                    &mut progress,
                 )
                 .await
                 .map_err(|error| error.message)?;
@@ -316,35 +329,6 @@ pub(in crate::commands) async fn update_before_start(
                 });
             }
         };
-        let mut console = match request.context.console_log_path
-            .map(|path| crate::commands::commands_runtime_prestart_update::PrestartConsole::open_for_startup(path, storage))
-            .transpose() {
-            Ok(console) => console,
-            Err(error) => {
-                cache::rollback(operation, mutation.clone(), transaction).await?;
-                return Err(format!("启动日志无法打开：{error}"));
-            }
-        };
-        let mut progress_error = None;
-        let mut progress = |update: InstallProgressUpdate| {
-            if progress_error.is_some() {
-                return;
-            }
-            if let Some(console) = &mut console
-                && let Err(error) = console.update(&update)
-            {
-                progress_error.get_or_insert_with(|| format!("启动日志写入失败：{error}"));
-                cancellation.cancel();
-                return;
-            }
-            if update.is_raw_output() {
-                return;
-            }
-            if let Err(error) = lease.update(|job| apply_install_progress(job, &update)) {
-                progress_error.get_or_insert(error);
-                cancellation.cancel();
-            }
-        };
         // Native SteamCMD checks the latest item manifest even for a complete
         // local cache. Only changed content needs transferring; never missing_only.
         let downloaded = loop {
@@ -360,7 +344,7 @@ pub(in crate::commands) async fn update_before_start(
                     mutation.install(),
                     mutation.steamcmd(),
                     cancellation,
-                    &mut progress,
+                    &mut |update| progress.update(update),
                 )
                 .await;
             match result {
@@ -391,12 +375,7 @@ pub(in crate::commands) async fn update_before_start(
                 Err(error) => break Err(download_failure(error)),
             }
         };
-        drop(progress);
-        if let Some(console) = console
-            && let Err(error) = console.finish()
-        {
-            progress_error.get_or_insert_with(|| format!("启动日志收尾失败：{error}"));
-        }
+        let progress_error = progress.finish_section(Ok(())).err();
         if let Err(failure) = &downloaded
             && !failure.recovery_safe
         {
@@ -408,11 +387,11 @@ pub(in crate::commands) async fn update_before_start(
             ));
         }
         if let Some(error) = progress_error {
-            cache::rollback(operation, mutation.clone(), transaction).await?;
+            cache::rollback(operation, mutation.clone(), transaction, &mut progress).await?;
             return Err(error);
         }
         if cancellation.is_cancelled() || request.reservation.is_cancelled() {
-            cache::rollback(operation, mutation.clone(), transaction).await?;
+            cache::rollback(operation, mutation.clone(), transaction, &mut progress).await?;
             return Err("启动前模组更新已取消，实例未启动。".into());
         }
         let attempt: Result<(), UpdateFailure> = async {
@@ -423,6 +402,7 @@ pub(in crate::commands) async fn update_before_start(
                 storage.settings.clone(),
                 downloaded.clone(),
                 cancellation.clone(),
+                &mut progress,
             )
             .await
             .map_err(policy::deployment_failure)?;
@@ -441,6 +421,7 @@ pub(in crate::commands) async fn update_before_start(
                     baselines: baselines.clone(),
                 },
                 cancellation.clone(),
+                &mut progress,
             )
             .await?;
             check_palworld_deployment(storage, operation, request.instance, &settings).await?;
@@ -448,16 +429,21 @@ pub(in crate::commands) async fn update_before_start(
         }
         .await;
         if cancellation.is_cancelled() || request.reservation.is_cancelled() {
-            cache::rollback(operation, mutation.clone(), transaction).await?;
+            cache::rollback(operation, mutation.clone(), transaction, &mut progress).await?;
             return Err("启动前模组更新已取消，实例未启动。".into());
         }
         let warnings = match attempt {
             Ok(()) => {
-                cache::commit(operation, mutation.clone(), transaction).await?;
+                cache::commit(operation, mutation.clone(), transaction, &mut progress).await?;
+                if cancellation.is_cancelled() || request.reservation.is_cancelled() {
+                    return Err("启动前模组更新已取消，实例未启动。".into());
+                }
                 Vec::new()
             }
             Err(failure) => {
-                let verified = cache::rollback(operation, mutation.clone(), transaction).await?;
+                let verified =
+                    cache::rollback(operation, mutation.clone(), transaction, &mut progress)
+                        .await?;
                 let Some(reason) = failure.fallback_reason else {
                     return Err(failure.message);
                 };
@@ -485,6 +471,7 @@ pub(in crate::commands) async fn update_before_start(
                         baselines: baselines.clone(),
                     },
                     cancellation.clone(),
+                    &mut progress,
                 )
                 .await
                 .map_err(|error| error.message)?;

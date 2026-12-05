@@ -1268,7 +1268,8 @@ export interface InstallProgress {
   percent: number | null;
   elapsed_seconds: number;
   verification?: {
-    stage: "steam_files" | "package_files" | "recording_baseline";
+    stage: "steam_files" | "package_files" | "recording_baseline" | "preserving_data" | "checking_recovery_data"
+      | "checking_source_data" | "restoring_data" | "checking_restored_data" | "cleaning_recovery_data" | "deploying_workshop_data";
     completed_bytes: number;
     total_bytes: number;
     completed_files: number;

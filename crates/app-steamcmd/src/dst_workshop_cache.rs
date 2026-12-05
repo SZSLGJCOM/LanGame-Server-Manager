@@ -1,16 +1,22 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, TryLockError};
+use std::time::Duration;
 
+use app_core::{InstallVerificationProgress, InstallVerificationStage as Stage};
 use thiserror::Error;
 
 use crate::dst_workshop_cache_fs::{
-    CopyStats, canonical_plain_directory, copy_tree, create_stage, ensure_plain_directory,
-    inspect_tree, require_plain_file,
+    CopyStats, canonical_plain_directory, copy_tree_with, create_stage, ensure_plain_directory,
+    inspect_tree_with, require_plain_file,
 };
 use crate::dst_workshop_cache_publish::PublishStage;
 use crate::dst_workshop_cache_vdf::{KvEntry, KvValue, parse_document, render_document};
+use crate::workshop_cache_integrity::check_cancel;
+use crate::workshop_cache_transaction_copy::copy;
+use crate::workshop_cache_transaction_progress::Progress;
+use crate::{InstallCancellation, VerifiedWorkshopCache};
 
 const MAX_MANIFEST_BYTES: u64 = 16 * 1024 * 1024;
 static DEPLOY_LOCK: Mutex<()> = Mutex::new(());
@@ -56,12 +62,87 @@ struct SourceItem {
     stats: CopyStats,
 }
 
+pub(super) struct DeploymentWork<'a> {
+    cancellation: &'a InstallCancellation,
+    progress: Progress<'a>,
+}
+
+impl<'a> DeploymentWork<'a> {
+    fn new(
+        cancellation: &'a InstallCancellation,
+        on_progress: &'a mut dyn FnMut(InstallVerificationProgress),
+    ) -> Self {
+        Self {
+            cancellation,
+            progress: Progress::new(on_progress),
+        }
+    }
+
+    pub(super) fn check(&self, path: &Path) -> Result<(), DstWorkshopCacheError> {
+        check_cancel(self.cancellation).map_err(|error| io("check cancellation", path, error))
+    }
+
+    pub(super) fn finish_checks(&mut self, path: &Path) -> Result<(), DstWorkshopCacheError> {
+        self.progress.flush();
+        self.check(path)
+    }
+
+    pub(super) fn inspect(&mut self, path: &Path) -> Result<CopyStats, DstWorkshopCacheError> {
+        inspect_tree_with(
+            path,
+            0,
+            &mut || check_cancel(self.cancellation),
+            &mut || self.progress.advance(0, 1),
+        )
+    }
+
+    fn verify_package(
+        &mut self,
+        verified: &VerifiedWorkshopCache,
+        id: &str,
+        path: &Path,
+        description: &'static str,
+    ) -> Result<(), DstWorkshopCacheError> {
+        verified
+            .verify_deployed_with_counter(id, path, self.cancellation, &mut self.progress)
+            .map_err(|error| {
+                if error.kind() == std::io::ErrorKind::Interrupted {
+                    io(description, path, error)
+                } else {
+                    incomplete(id, &format!("{description}: {error}"))
+                }
+            })
+    }
+}
+
 pub fn deploy_dst_workshop_cache(
     source_workshop_root: &Path,
     target_ugc_root: &Path,
     item_ids: &[String],
 ) -> Result<DstWorkshopCacheDeployment, DstWorkshopCacheError> {
-    deploy_cache(source_workshop_root, target_ugc_root, item_ids, None)
+    deploy_dst_workshop_cache_with_progress(
+        source_workshop_root,
+        target_ugc_root,
+        item_ids,
+        &InstallCancellation::new(),
+        &mut |_| {},
+    )
+}
+
+pub fn deploy_dst_workshop_cache_with_progress(
+    source_workshop_root: &Path,
+    target_ugc_root: &Path,
+    item_ids: &[String],
+    cancellation: &InstallCancellation,
+    on_progress: &mut impl FnMut(InstallVerificationProgress),
+) -> Result<DstWorkshopCacheDeployment, DstWorkshopCacheError> {
+    deploy_cache(
+        source_workshop_root,
+        target_ugc_root,
+        item_ids,
+        None,
+        &mut DeploymentWork::new(cancellation, on_progress),
+    )
 }
 
 /// Publish an older installed revision only with exact cached file-hash proof.
@@ -73,6 +154,24 @@ pub fn deploy_verified_dst_workshop_cache(
     item_ids: &[String],
     verified: &crate::VerifiedWorkshopCache,
 ) -> Result<DstWorkshopCacheDeployment, DstWorkshopCacheError> {
+    deploy_verified_dst_workshop_cache_with_progress(
+        source_workshop_root,
+        target_ugc_root,
+        item_ids,
+        verified,
+        &InstallCancellation::new(),
+        &mut |_| {},
+    )
+}
+
+pub fn deploy_verified_dst_workshop_cache_with_progress(
+    source_workshop_root: &Path,
+    target_ugc_root: &Path,
+    item_ids: &[String],
+    verified: &VerifiedWorkshopCache,
+    cancellation: &InstallCancellation,
+    on_progress: &mut impl FnMut(InstallVerificationProgress),
+) -> Result<DstWorkshopCacheDeployment, DstWorkshopCacheError> {
     if verified.download_result().consumer_app_id != 322_330 {
         return Err(incomplete("", "verified package belongs to another app"));
     }
@@ -81,6 +180,7 @@ pub fn deploy_verified_dst_workshop_cache(
         target_ugc_root,
         item_ids,
         Some(verified),
+        &mut DeploymentWork::new(cancellation, on_progress),
     )
 }
 
@@ -89,10 +189,16 @@ fn deploy_cache(
     target_ugc_root: &Path,
     item_ids: &[String],
     verified: Option<&crate::VerifiedWorkshopCache>,
+    work: &mut DeploymentWork<'_>,
 ) -> Result<DstWorkshopCacheDeployment, DstWorkshopCacheError> {
-    let _guard = DEPLOY_LOCK
-        .lock()
-        .map_err(|_| DstWorkshopCacheError::LockUnavailable)?;
+    let _guard = loop {
+        work.check(target_ugc_root)?;
+        match DEPLOY_LOCK.try_lock() {
+            Ok(guard) => break guard,
+            Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(50)),
+            Err(TryLockError::Poisoned(_)) => return Err(DstWorkshopCacheError::LockUnavailable),
+        }
+    };
     let sources = normalized_ids(item_ids)?
         .into_iter()
         .map(|id| (id, source_workshop_root.to_path_buf()))
@@ -104,6 +210,7 @@ fn deploy_cache(
         verified,
         verified.is_some(),
         false,
+        work,
     )
 }
 
@@ -143,6 +250,7 @@ pub(super) fn deploy_prefetched_cache(
         Some(verified),
         false,
         true,
+        &mut DeploymentWork::new(&InstallCancellation::new(), &mut |_| {}),
     )
 }
 
@@ -153,6 +261,7 @@ fn deploy_selected_cache(
     verified: Option<&crate::VerifiedWorkshopCache>,
     allow_verified_installed: bool,
     allow_missing_details: bool,
+    work: &mut DeploymentWork<'_>,
 ) -> Result<DstWorkshopCacheDeployment, DstWorkshopCacheError> {
     let item_ids = normalized_ids(&sources.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>())?;
     if item_ids.is_empty() {
@@ -168,7 +277,9 @@ fn deploy_selected_cache(
     let manifest_name = format!("appworkshop_{app_id}.acf");
     let mut source_items = Vec::with_capacity(item_ids.len());
     let mut source_documents = HashMap::new();
+    work.progress.begin(Stage::CheckingSourceData, (0, 0));
     for (id, source_root) in sources {
+        work.check(source_root)?;
         let source_root = canonical_plain_directory(source_root)?;
         let source_manifest_path = source_root.join(&manifest_name);
         let source_document = match source_documents.entry(source_root.clone()) {
@@ -186,26 +297,24 @@ fn deploy_selected_cache(
             &app_id,
             allow_verified_installed,
             allow_missing_details,
+            work,
         )?;
-        if let Some(verified) = verified {
-            verified
-                .verify_deployed_item(id, &item.source_path, &crate::InstallCancellation::new())
-                .map_err(|error| {
-                    incomplete(
-                        id,
-                        &format!("cached file integrity verification failed: {error}"),
-                    )
-                })?;
-        }
         source_items.push(item);
     }
-    let totals = source_items
-        .iter()
-        .fold(CopyStats::default(), |mut sum, item| {
-            sum.files += item.stats.files;
-            sum.bytes += item.stats.bytes;
-            sum
-        });
+    let totals = item_totals(source_items.iter());
+    if let Some(verified) = verified {
+        work.progress
+            .begin(Stage::CheckingSourceData, (totals.bytes, totals.files));
+        for item in &source_items {
+            work.verify_package(
+                verified,
+                &item.id,
+                &item.source_path,
+                "cached file integrity verification failed",
+            )?;
+        }
+    }
+    work.finish_checks(target_ugc_root)?;
 
     if target_ugc_root.exists() {
         let target = canonical_plain_directory(target_ugc_root)?
@@ -236,38 +345,49 @@ fn deploy_selected_cache(
     let mut unchanged_items = HashSet::new();
     if target_exists {
         let target_app = app_workshop(&target_document, &target_manifest_path)?;
+        work.progress.begin(Stage::CheckingRecoveryData, (0, 0));
+        let mut candidates = Vec::new();
         for item in &source_items {
-            if target_item_is_current(target_ugc_root, target_app, item, &app_id)?
-                && match verified {
-                    Some(verified) => match verified.verify_deployed_item(
-                        &item.id,
-                        &target_ugc_root.join("content").join(&app_id).join(&item.id),
-                        &crate::InstallCancellation::new(),
-                    ) {
-                        Ok(()) => true,
-                        Err(error)
-                            if matches!(
-                                error.kind(),
-                                std::io::ErrorKind::InvalidData | std::io::ErrorKind::NotFound
-                            ) =>
-                        {
-                            false
-                        }
-                        Err(error) => {
-                            return Err(io("verify cached deployment", target_ugc_root, error));
-                        }
-                    },
-                    None => true,
-                }
-            {
-                unchanged_items.insert(item.id.clone());
+            if target_item_is_current(target_ugc_root, target_app, item, &app_id, work)? {
+                candidates.push(item);
             }
+        }
+        if verified.is_some() && !candidates.is_empty() {
+            let expected = item_totals(candidates.iter().copied());
+            work.progress.begin(
+                Stage::CheckingRecoveryData,
+                (expected.bytes, expected.files),
+            );
+        }
+        for item in candidates {
+            if let Some(verified) = verified {
+                let target = target_ugc_root.join("content").join(&app_id).join(&item.id);
+                match verified.verify_deployed_with_counter(
+                    &item.id,
+                    &target,
+                    work.cancellation,
+                    &mut work.progress,
+                ) {
+                    Ok(()) => {}
+                    Err(error)
+                        if matches!(
+                            error.kind(),
+                            std::io::ErrorKind::InvalidData | std::io::ErrorKind::NotFound
+                        ) =>
+                    {
+                        continue;
+                    }
+                    Err(error) => return Err(io("verify cached deployment", &target, error)),
+                }
+            }
+            unchanged_items.insert(item.id.clone());
         }
     }
     merge_items(&mut target_document, &target_manifest_path, &source_items)?;
     let rendered_manifest = render_document(&target_document);
     let manifest_unchanged =
         target_exists && read_file(&target_manifest_path)? == rendered_manifest.as_bytes();
+    work.finish_checks(target_ugc_root)?;
     if unchanged_items.len() == source_items.len() && manifest_unchanged {
         return Ok(deployment(item_ids, totals, true));
     }
@@ -277,40 +397,55 @@ fn deploy_selected_cache(
     ensure_plain_directory(&content_root)?;
     let stage = create_stage(target_ugc_root)?;
     let staged_content = stage.join("content").join(&app_id);
-    fs::create_dir_all(&staged_content)
-        .map_err(|source| io("create staging directory", &staged_content, source))?;
-
     let staged_manifest = stage.join(&manifest_name);
+    let changed: Vec<_> = source_items
+        .iter()
+        .filter(|item| !unchanged_items.contains(&item.id))
+        .collect();
     let stage_result = (|| {
-        for item in &source_items {
-            if unchanged_items.contains(&item.id) {
-                continue;
-            }
+        fs::create_dir_all(&staged_content)
+            .map_err(|source| io("create staging directory", &staged_content, source))?;
+        let pending = item_totals(changed.iter().copied());
+        if !changed.is_empty() {
+            work.progress
+                .begin(Stage::DeployingWorkshopData, (pending.bytes, pending.files));
+        }
+        for item in &changed {
+            work.check(&staged_content)?;
             let destination = staged_content.join(&item.id);
             fs::create_dir(&destination)
                 .map_err(|source| io("create staged item", &destination, source))?;
-            let copied = copy_tree(&item.source_path, &destination, 0)?;
+            let copied = copy_tree_with(
+                &item.source_path,
+                &destination,
+                0,
+                &mut || check_cancel(work.cancellation),
+                &mut |source, target, size| {
+                    copy(source, target, size, work.cancellation, &mut work.progress)
+                },
+            )?;
             if copied.files != item.stats.files || copied.bytes != item.stats.bytes {
                 return Err(DstWorkshopCacheError::IncompleteSource {
                     item_id: item.id.clone(),
                     message: String::from("payload changed while it was copied"),
                 });
             }
-            if let Some(verified) = verified {
-                verified
-                    .verify_deployed_item(
-                        &item.id,
-                        &destination,
-                        &crate::InstallCancellation::new(),
-                    )
-                    .map_err(|error| {
-                        incomplete(
-                            &item.id,
-                            &format!("staged cached file integrity verification failed: {error}"),
-                        )
-                    })?;
+        }
+        if let Some(verified) = verified
+            && !changed.is_empty()
+        {
+            work.progress
+                .begin(Stage::CheckingRecoveryData, (pending.bytes, pending.files));
+            for item in &changed {
+                work.verify_package(
+                    verified,
+                    &item.id,
+                    &staged_content.join(&item.id),
+                    "staged cached file integrity verification failed",
+                )?;
             }
         }
+        work.finish_checks(&stage)?;
         fs::write(&staged_manifest, rendered_manifest.as_bytes())
             .map_err(|source| io("write staged manifest", &staged_manifest, source))?;
         Ok(())
@@ -320,20 +455,17 @@ fn deploy_selected_cache(
         return Err(error);
     }
 
+    work.progress.begin(Stage::CheckingRecoveryData, (0, 0));
     let publish_result = PublishStage {
         stage: &stage,
         staged_content: &staged_content,
         staged_manifest: &staged_manifest,
         content_root: &content_root,
         target_manifest: &target_manifest_path,
-        item_ids: source_items
-            .iter()
-            .filter(|item| !unchanged_items.contains(&item.id))
-            .map(|item| item.id.as_str())
-            .collect(),
+        item_ids: changed.iter().map(|item| item.id.as_str()).collect(),
         manifest_unchanged,
     }
-    .publish();
+    .publish(work);
     if let Err(error) = publish_result {
         if !matches!(error, DstWorkshopCacheError::RollbackFailed { .. }) {
             let _ = fs::remove_dir_all(&stage);
@@ -342,6 +474,14 @@ fn deploy_selected_cache(
     }
     fs::remove_dir_all(&stage).map_err(|source| io("remove staging directory", &stage, source))?;
     Ok(deployment(item_ids, totals, false))
+}
+
+fn item_totals<'a>(items: impl Iterator<Item = &'a SourceItem>) -> CopyStats {
+    items.fold(CopyStats::default(), |mut sum, item| {
+        sum.files += item.stats.files;
+        sum.bytes += item.stats.bytes;
+        sum
+    })
 }
 
 fn deployment(ids: Vec<String>, stats: CopyStats, unchanged: bool) -> DstWorkshopCacheDeployment {
@@ -377,6 +517,7 @@ fn load_source_item(
     app_id: &str,
     allow_verified_installed: bool,
     allow_missing_details: bool,
+    work: &mut DeploymentWork<'_>,
 ) -> Result<SourceItem, DstWorkshopCacheError> {
     let installed = section_entry(source_app, "WorkshopItemsInstalled", id)
         .cloned()
@@ -404,7 +545,7 @@ fn load_source_item(
         .filter(|value| *value > 0)
         .ok_or_else(|| incomplete(id, "missing or invalid installed size"))?;
     let source_path = source_root.join("content").join(app_id).join(id);
-    let stats = inspect_tree(&source_path, 0)?;
+    let stats = work.inspect(&source_path)?;
     if stats.files == 0 || stats.bytes != expected_size {
         return Err(incomplete(
             id,
@@ -429,6 +570,7 @@ fn target_item_is_current(
     target_app: &[KvEntry],
     source: &SourceItem,
     app_id: &str,
+    work: &mut DeploymentWork<'_>,
 ) -> Result<bool, DstWorkshopCacheError> {
     let Some(installed) =
         section_entry(target_app, "WorkshopItemsInstalled", &source.id).and_then(object_value)
@@ -442,7 +584,7 @@ fn target_item_is_current(
     if !target_path.exists() {
         return Ok(false);
     }
-    let stats = inspect_tree(&target_path, 0)?;
+    let stats = work.inspect(&target_path)?;
     Ok(stats.files == source.stats.files && stats.bytes == source.stats.bytes)
 }
 

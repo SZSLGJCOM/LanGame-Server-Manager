@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 use super::*;
+use app_core::{InstallVerificationProgress, InstallVerificationStage};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -162,6 +163,133 @@ fn dst_workshop_cache_validates_ids_and_same_root_is_a_verified_noop() {
     let error = deploy_dst_workshop_cache(&root, &root, &[String::from("111/222")])
         .expect_err("workshop ids must be decimal path components");
     assert!(matches!(error, DstWorkshopCacheError::InvalidItemId { .. }));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn dst_workshop_cache_counts_only_copied_items_and_checks_warm_files_without_writing() {
+    use InstallVerificationStage::{
+        CheckingRecoveryData, CheckingSourceData, DeployingWorkshopData,
+    };
+
+    let root = test_root("progress");
+    let source = root.join("source");
+    let target = root.join("target");
+    let ids = [String::from("111"), String::from("222")];
+    write_item(&source, &ids[0], b"one");
+    write_item(&source, &ids[1], b"four");
+    write_manifest(
+        &source,
+        &[
+            item_metadata("111", "101", 3),
+            item_metadata("222", "202", 4),
+        ],
+        &[item_details("111", "101"), item_details("222", "202")],
+    );
+    deploy_dst_workshop_cache(&source, &target, &ids[..1]).unwrap();
+    let first = target.join("content/322330/111/modinfo.lua");
+    let modified = fs::metadata(&first).unwrap().modified().unwrap();
+    let run = || {
+        let mut updates = Vec::new();
+        let deployment = deploy_dst_workshop_cache_with_progress(
+            &source,
+            &target,
+            &ids,
+            &InstallCancellation::new(),
+            &mut |update| updates.push(update),
+        )
+        .unwrap();
+        assert_eq!((deployment.byte_count, deployment.file_count), (7, 2));
+        (deployment, updates)
+    };
+    let (incremental, updates) = run();
+    assert!(!incremental.unchanged);
+    assert_eq!(
+        updates.iter().rfind(|p| p.stage == DeployingWorkshopData),
+        Some(&InstallVerificationProgress {
+            stage: DeployingWorkshopData,
+            completed_bytes: 4,
+            total_bytes: 4,
+            completed_files: 1,
+            total_files: 1
+        }),
+    );
+    assert_eq!(fs::metadata(&first).unwrap().modified().unwrap(), modified);
+    let (warm, updates) = run();
+    assert!(warm.unchanged);
+    assert!(
+        updates
+            .iter()
+            .all(|p| p.stage != DeployingWorkshopData && p.completed_bytes == 0)
+    );
+    for stage in [CheckingSourceData, CheckingRecoveryData] {
+        assert!(
+            updates
+                .iter()
+                .any(|p| p.stage == stage && p.completed_files == 2)
+        );
+    }
+    assert_eq!(fs::metadata(&first).unwrap().modified().unwrap(), modified);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn dst_workshop_cache_cancellation_preserves_live_items_and_manifest() {
+    use InstallVerificationStage::{CheckingSourceData, DeployingWorkshopData};
+
+    let root = test_root("cancel");
+    let source = root.join("source");
+    let target = root.join("target");
+    let ids = [String::from("111"), String::from("222")];
+    write_item(&source, &ids[0], b"new");
+    write_item(&source, &ids[1], b"more");
+    write_manifest(
+        &source,
+        &[
+            item_metadata("111", "101", 3),
+            item_metadata("222", "202", 4),
+        ],
+        &[item_details("111", "101"), item_details("222", "202")],
+    );
+    write_item(&target, &ids[0], b"old");
+    write_manifest(
+        &target,
+        &[item_metadata("111", "100", 3)],
+        &[item_details("111", "100")],
+    );
+    let manifest = target.join("appworkshop_322330.acf");
+    let original = fs::read(&manifest).unwrap();
+    for stage in [CheckingSourceData, DeployingWorkshopData] {
+        let cancellation = InstallCancellation::new();
+        let error = deploy_dst_workshop_cache_with_progress(
+            &source,
+            &target,
+            &ids,
+            &cancellation,
+            &mut |p| {
+                if p.stage == stage && p.completed_files > 0 {
+                    cancellation.cancel();
+                }
+            },
+        )
+        .expect_err("a cancellation before live publication must abort");
+        assert!(
+            matches!(error, DstWorkshopCacheError::Io {source, ..} if source.kind() == std::io::ErrorKind::Interrupted)
+        );
+        assert_eq!(
+            fs::read(target.join("content/322330/111/modinfo.lua")).unwrap(),
+            b"old"
+        );
+        assert!(!target.join("content/322330/222").exists());
+        assert_eq!(fs::read(&manifest).unwrap(), original);
+        assert!(!fs::read_dir(&target).unwrap().any(|entry| {
+            entry
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .starts_with(".lgsm-dst-workshop-")
+        }));
+    }
     fs::remove_dir_all(root).unwrap();
 }
 

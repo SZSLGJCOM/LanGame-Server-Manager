@@ -1,14 +1,19 @@
 //! Preserve both SteamCMD-managed cache locations before native in-place writes.
 //! Rollback is explicit and checked; uncertain recovery data remains on disk.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::steam_depot;
+use crate::workshop_cache::InstalledItem;
 use crate::workshop_cache_integrity::{self as integrity, Files};
 use crate::{InstallCancellation, SteamWorkshopDownloadItemResult, SteamWorkshopDownloadResult};
+use app_core::{InstallVerificationProgress, InstallVerificationStage};
+
+use crate::workshop_cache_transaction_copy as copy;
+use crate::workshop_cache_transaction_progress::Progress;
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
@@ -185,23 +190,47 @@ impl VerifiedWorkshopCache {
         path: &Path,
         cancellation: &InstallCancellation,
     ) -> io::Result<()> {
+        self.verify_deployed_item_with_progress(id, path, cancellation, &mut |_| {})
+    }
+
+    pub fn verify_deployed_item_with_progress(
+        &self,
+        id: &str,
+        path: &Path,
+        cancellation: &InstallCancellation,
+        on_progress: &mut impl FnMut(InstallVerificationProgress),
+    ) -> io::Result<()> {
+        let mut progress = Progress::new(on_progress);
+        progress.begin(InstallVerificationStage::CheckingRecoveryData, (0, 0));
+        self.verify_deployed_with_counter(id, path, cancellation, &mut progress)?;
+        drop(progress);
+        integrity::check_cancel(cancellation)
+    }
+
+    pub(super) fn verify_deployed_with_counter(
+        &self,
+        id: &str,
+        path: &Path,
+        cancellation: &InstallCancellation,
+        progress: &mut Progress<'_>,
+    ) -> io::Result<()> {
+        integrity::check_cancel(cancellation)?;
         let item = self
             .items
             .iter()
             .find(|item| item.id == id)
             .ok_or_else(|| steam_depot::invalid("unrequested Workshop deployment"))?;
-        if integrity::inventory(path, cancellation)? != item.files {
+        let (files, _) =
+            integrity::inventory_with_progress(path, cancellation, false, &mut |b, f| {
+                progress.advance(b, f)
+            })?;
+        if files.is_empty() {
+            return Err(steam_depot::invalid("Workshop package has no files"));
+        }
+        if files != item.files {
             return Err(steam_depot::invalid(
                 "deployed Workshop package is missing or differs from verified cache",
             ));
-        }
-        Ok(())
-    }
-
-    fn recheck(&self) -> io::Result<()> {
-        let cancellation = InstallCancellation::new();
-        for item in &self.items {
-            self.verify_deployed_item(&item.id, &item.path, &cancellation)?;
         }
         Ok(())
     }
@@ -210,7 +239,7 @@ impl VerifiedWorkshopCache {
 #[derive(Debug)]
 enum Saved {
     Directory(Files),
-    File(Vec<u8>),
+    File(Vec<u8>, fs::Permissions),
     Missing,
 }
 
@@ -219,6 +248,38 @@ struct Entry {
     path: PathBuf,
     backup: PathBuf,
     saved: Saved,
+}
+
+impl Entry {
+    fn verify(
+        &self,
+        path: &Path,
+        cancellation: &InstallCancellation,
+        progress: &mut Progress<'_>,
+    ) -> io::Result<()> {
+        integrity::check_cancel(cancellation)?;
+        let matches = match &self.saved {
+            Saved::Directory(expected) => {
+                let (actual, _) =
+                    integrity::inventory_with_progress(path, cancellation, false, &mut |b, f| {
+                        progress.advance(b, f)
+                    })?;
+                actual == *expected
+            }
+            Saved::File(expected, _) => {
+                let actual = steam_depot::bounded(path, 64 * 1024 * 1024)?;
+                progress.advance(actual.len() as u64, 1);
+                actual == *expected
+            }
+            Saved::Missing => !path.try_exists()?,
+        };
+        if !matches {
+            return Err(steam_depot::invalid(
+                "preserved Workshop data differs from its original inventory",
+            ));
+        }
+        Ok(())
+    }
 }
 
 /// Holds only requested cache packages and their per-app ACFs. Neither game
@@ -318,15 +379,31 @@ impl WorkshopCacheTransaction {
         steamcmd: &crate::SteamCmdLifecycleGuard,
         cancellation: &InstallCancellation,
     ) -> Result<Option<VerifiedWorkshopCache>, crate::SteamCmdError> {
+        Self::verify_scoped_with_progress(
+            settings,
+            scope,
+            guard,
+            steamcmd,
+            cancellation,
+            &mut |_| {},
+        )
+    }
+
+    pub fn verify_scoped_with_progress(
+        settings: &app_core::AppSettings,
+        scope: WorkshopCacheScope<'_>,
+        guard: &crate::GameInstallLifecycleGuard,
+        steamcmd: &crate::SteamCmdLifecycleGuard,
+        cancellation: &InstallCancellation,
+        on_progress: &mut impl FnMut(InstallVerificationProgress),
+    ) -> Result<Option<VerifiedWorkshopCache>, crate::SteamCmdError> {
         let (native, roots, ids) = scoped_context(settings, &scope, guard, steamcmd)?;
         verify_existing_cache(
-            scope.consumer_app_id,
-            scope.install_root,
+            WorkshopCacheScope { ids: &ids, ..scope },
             &native,
             &roots,
-            &ids,
             cancellation,
-            scope.fallback_sources,
+            &mut Progress::new(on_progress),
         )
         .map_err(|source| crate::SteamCmdError::WorkshopInventoryRead {
             path: scope.install_root.to_path_buf(),
@@ -380,12 +457,31 @@ impl WorkshopCacheTransaction {
         steamcmd: &crate::SteamCmdLifecycleGuard,
         cancellation: &InstallCancellation,
     ) -> Result<Self, crate::SteamCmdError> {
+        Self::prepare_scoped_with_progress(
+            settings,
+            scope,
+            guard,
+            steamcmd,
+            cancellation,
+            &mut |_| {},
+        )
+    }
+
+    pub fn prepare_scoped_with_progress(
+        settings: &app_core::AppSettings,
+        scope: WorkshopCacheScope<'_>,
+        guard: &crate::GameInstallLifecycleGuard,
+        steamcmd: &crate::SteamCmdLifecycleGuard,
+        cancellation: &InstallCancellation,
+        on_progress: &mut impl FnMut(InstallVerificationProgress),
+    ) -> Result<Self, crate::SteamCmdError> {
         let (native, roots, ids) = scoped_context(settings, &scope, guard, steamcmd)?;
-        Self::capture_scoped(
+        Self::capture_with_progress(
             WorkshopCacheScope { ids: &ids, ..scope },
             &native,
             &roots,
             cancellation,
+            &mut Progress::new(on_progress),
         )
         .map_err(|source| crate::SteamCmdError::WorkshopInventoryRead {
             path: scope.install_root.to_path_buf(),
@@ -415,18 +511,54 @@ impl WorkshopCacheTransaction {
         )
     }
 
+    #[cfg(test)]
     fn capture_scoped(
         scope: WorkshopCacheScope<'_>,
         steamcmd: &Path,
         roots: &[PathBuf],
         cancellation: &InstallCancellation,
     ) -> io::Result<Self> {
+        Self::capture_with_progress(
+            scope,
+            steamcmd,
+            roots,
+            cancellation,
+            &mut Progress::new(&mut |_| {}),
+        )
+    }
+
+    fn capture_with_progress(
+        scope: WorkshopCacheScope<'_>,
+        steamcmd: &Path,
+        roots: &[PathBuf],
+        cancellation: &InstallCancellation,
+        progress: &mut Progress<'_>,
+    ) -> io::Result<Self> {
+        Self::capture_using(scope, steamcmd, roots, cancellation, progress, copy::copy)
+    }
+
+    fn capture_using(
+        scope: WorkshopCacheScope<'_>,
+        steamcmd: &Path,
+        roots: &[PathBuf],
+        cancellation: &InstallCancellation,
+        progress: &mut Progress<'_>,
+        mut copy_file: impl FnMut(
+            &Path,
+            &Path,
+            u64,
+            &InstallCancellation,
+            &mut Progress<'_>,
+        ) -> io::Result<u64>,
+    ) -> io::Result<Self> {
         let app = scope.consumer_app_id;
         let install = scope.install_root;
         let ids = scope.ids;
         steam_depot::check_plain(install, true)?;
         require_no_unconfirmed_recovery(install)?;
-        let fallback = verify_existing_cache(
+        progress.begin(InstallVerificationStage::CheckingSourceData, (0, 0));
+        integrity::check_cancel(cancellation)?;
+        let mut evidence = fallback_evidence(
             app,
             install,
             steamcmd,
@@ -435,6 +567,7 @@ impl WorkshopCacheTransaction {
             cancellation,
             scope.fallback_sources,
         )?;
+        let mut certified = HashMap::new();
         let stage = install.join(format!(
             ".langame-workshop-recovery-{}-{}",
             std::process::id(),
@@ -459,10 +592,50 @@ impl WorkshopCacheTransaction {
             stages: vec![native_stage.clone(), stage.clone()],
             stage,
             entries: Vec::new(),
-            fallback,
+            fallback: None,
         };
         let capture_result: io::Result<()> = (|| {
             let mut paths = std::collections::HashSet::new();
+            let mut capture =
+                |result: &mut Self, path: PathBuf, local_stage: &Path| -> io::Result<()> {
+                    integrity::check_cancel(cancellation)?;
+                    let backup = local_stage.join(result.entries.len().to_string());
+                    let saved = match fs::symlink_metadata(&path) {
+                        Ok(metadata) if metadata.is_dir() => {
+                            let proof = evidence.take(&path);
+                            let (files, sha1s) = integrity::inventory_with_progress(
+                                &path,
+                                cancellation,
+                                proof
+                                    .as_ref()
+                                    .is_some_and(|(_, evidence)| evidence.needs_sha1()),
+                                &mut |b, f| progress.advance(b, f),
+                            )?;
+                            if let Some((installed, proof)) = proof
+                                && proof.verify(installed, &files, &sha1s).is_ok()
+                            {
+                                certified.insert(path.clone(), result.entries.len());
+                            }
+                            Saved::Directory(files)
+                        }
+                        Ok(metadata) => {
+                            let bytes = steam_depot::bounded(&path, 64 * 1024 * 1024)?;
+                            progress.advance(bytes.len() as u64, 1);
+                            Saved::File(bytes, metadata.permissions())
+                        }
+                        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                            plain_existing_ancestors(&path)?;
+                            Saved::Missing
+                        }
+                        Err(error) => return Err(error),
+                    };
+                    result.entries.push(Entry {
+                        path,
+                        backup,
+                        saved,
+                    });
+                    Ok(())
+                };
             for root in roots {
                 for path in ids
                     .iter()
@@ -487,16 +660,54 @@ impl WorkshopCacheTransaction {
                         } else {
                             return Err(steam_depot::invalid("unmanaged Workshop recovery target"));
                         };
-                        result.save(path, &local_stage, cancellation)?;
+                        capture(&mut result, path, &local_stage)?;
                     }
                 }
             }
             for id in ids {
                 let path = crate::workshop_instance_membership::membership_path(install, app, id)?;
                 if paths.insert(path.clone()) {
-                    result.save(path, &result.stage.clone(), cancellation)?;
+                    let stage = result.stage.clone();
+                    capture(&mut result, path, &stage)?;
                 }
             }
+            result.fallback = assemble_fallback(app, install, roots, ids, |path| {
+                Ok(certified
+                    .remove(path)
+                    .and_then(|index| match &result.entries[index].saved {
+                        Saved::Directory(files) => Some(files.clone()),
+                        _ => None,
+                    }))
+            })?;
+            let totals = result.totals();
+            progress.begin(InstallVerificationStage::PreservingData, totals);
+            for entry in &result.entries {
+                integrity::check_cancel(cancellation)?;
+                match &entry.saved {
+                    Saved::Directory(_) => {
+                        fs::create_dir(&entry.backup)?;
+                        crate::dst_workshop_cache_fs::copy_tree_with(
+                            &entry.path,
+                            &entry.backup,
+                            0,
+                            &mut || integrity::check_cancel(cancellation),
+                            &mut |from, to, size| copy_file(from, to, size, cancellation, progress),
+                        )
+                        .map_err(cache_fs_error)?;
+                    }
+                    Saved::File(bytes, permissions) => {
+                        fs::write(&entry.backup, bytes)?;
+                        fs::set_permissions(&entry.backup, permissions.clone())?;
+                        progress.advance(bytes.len() as u64, 1);
+                    }
+                    Saved::Missing => {}
+                }
+            }
+            progress.begin(InstallVerificationStage::CheckingRecoveryData, totals);
+            for entry in &result.entries {
+                entry.verify(&entry.backup, cancellation, progress)?;
+            }
+            integrity::check_cancel(cancellation)?;
             let index = result
                 .entries
                 .iter()
@@ -511,7 +722,7 @@ impl WorkshopCacheTransaction {
         if let Err(error) = capture_result {
             // Native mutation has not started, so failed preparation needs no
             // recovery copies. Do not strand the disk-full copies on every retry.
-            if let Err(cleanup) = result.cleanup() {
+            if let Err(cleanup) = result.cleanup(progress) {
                 return Err(io::Error::other(format!(
                     "Workshop backup preparation failed: {error}; cleanup failed at {}: {cleanup}",
                     result.stage.display()
@@ -522,68 +733,45 @@ impl WorkshopCacheTransaction {
         Ok(result)
     }
 
-    fn save(
-        &mut self,
-        path: PathBuf,
-        local_stage: &Path,
-        cancellation: &InstallCancellation,
-    ) -> io::Result<()> {
-        let backup = local_stage.join(self.entries.len().to_string());
-        let saved = match fs::symlink_metadata(&path) {
-            Ok(metadata) if metadata.is_dir() => {
-                let files = integrity::inventory_allow_empty(&path, cancellation)?;
-                fs::create_dir(&backup)?;
-                crate::dst_workshop_cache_fs::copy_tree(&path, &backup, 0)
-                    .map_err(cache_fs_error)?;
-                if integrity::inventory_allow_empty(&backup, cancellation)? != files {
-                    return Err(steam_depot::invalid(
-                        "Workshop backup copy differs from source",
-                    ));
-                }
-                Saved::Directory(files)
-            }
-            Ok(metadata) => {
-                let bytes = steam_depot::bounded(&path, 64 * 1024 * 1024)?;
-                fs::write(&backup, &bytes)?;
-                fs::set_permissions(&backup, metadata.permissions())?;
-                Saved::File(bytes)
-            }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                plain_existing_ancestors(&path)?;
-                Saved::Missing
-            }
-            Err(error) => return Err(error),
-        };
-        self.entries.push(Entry {
-            path,
-            backup,
-            saved,
-        });
-        Ok(())
-    }
-
-    /// Restore even when cancelled, after the native child has exited. Recovery
-    /// cannot be cancelled halfway through and then release the protected paths.
-    pub fn rollback(&mut self) -> io::Result<Option<VerifiedWorkshopCache>> {
+    fn totals(&self) -> (u64, u64) {
+        let mut bytes = 0_u64;
+        let mut count = 0;
         for entry in &self.entries {
-            plain_existing_ancestors(&entry.path)?;
             match &entry.saved {
-                Saved::Directory(files)
-                    if integrity::inventory_allow_empty(
-                        &entry.backup,
-                        &InstallCancellation::new(),
-                    )? != *files =>
-                {
-                    return Err(steam_depot::invalid("preserved Workshop backup changed"));
+                Saved::Directory(files) => {
+                    for file in files.values() {
+                        bytes = bytes.saturating_add(file.size);
+                    }
+                    count += files.len() as u64;
                 }
-                Saved::File(bytes)
-                    if steam_depot::bounded(&entry.backup, 64 * 1024 * 1024)? != *bytes =>
-                {
-                    return Err(steam_depot::invalid("preserved Workshop metadata changed"));
+                Saved::File(data, _) => {
+                    bytes = bytes.saturating_add(data.len() as u64);
+                    count += 1;
                 }
-                _ => {}
+                Saved::Missing => {}
             }
         }
+        (bytes, count)
+    }
+
+    /// Once the native child has exited, rollback must finish even if startup was cancelled.
+    pub fn rollback(&mut self) -> io::Result<Option<VerifiedWorkshopCache>> {
+        self.rollback_with_progress(&mut |_| {})
+    }
+
+    pub fn rollback_with_progress(
+        &mut self,
+        on_progress: &mut impl FnMut(InstallVerificationProgress),
+    ) -> io::Result<Option<VerifiedWorkshopCache>> {
+        let mut progress = Progress::new(on_progress);
+        let recovery = InstallCancellation::new();
+        let totals = self.totals();
+        progress.begin(InstallVerificationStage::CheckingRecoveryData, totals);
+        for entry in &self.entries {
+            plain_existing_ancestors(&entry.path)?;
+            entry.verify(&entry.backup, &recovery, &mut progress)?;
+        }
+        progress.begin(InstallVerificationStage::CheckingRestoredData, totals);
         for (index, entry) in self.entries.iter().enumerate() {
             match fs::symlink_metadata(&entry.path) {
                 Ok(metadata) => {
@@ -607,57 +795,164 @@ impl WorkshopCacheTransaction {
                 .map_err(cache_fs_error)?;
                 fs::rename(&entry.backup, &entry.path)?;
             }
-            match &entry.saved {
-                Saved::Directory(files)
-                    if integrity::inventory_allow_empty(
-                        &entry.path,
-                        &InstallCancellation::new(),
-                    )? != *files =>
-                {
-                    return Err(steam_depot::invalid(
-                        "restored Workshop package differs from backup",
-                    ));
-                }
-                Saved::File(bytes)
-                    if steam_depot::bounded(&entry.path, 64 * 1024 * 1024)? != *bytes =>
-                {
-                    return Err(steam_depot::invalid(
-                        "restored Workshop manifest differs from backup",
-                    ));
-                }
-                Saved::Missing if entry.path.try_exists()? => {
-                    return Err(steam_depot::invalid(
-                        "partial Workshop package remained after recovery",
-                    ));
-                }
-                _ => {}
-            }
+            entry.verify(&entry.path, &recovery, &mut progress)?;
         }
         if let Some(fallback) = &self.fallback {
-            fallback.recheck()?;
+            progress.begin(InstallVerificationStage::CheckingRestoredData, (0, 0));
+            for item in &fallback.items {
+                let (files, _) = integrity::inventory_with_progress(
+                    &item.path,
+                    &recovery,
+                    false,
+                    &mut |b, f| progress.advance(b, f),
+                )?;
+                if files != item.files {
+                    return Err(steam_depot::invalid(
+                        "restored Workshop package differs from verified cache",
+                    ));
+                }
+            }
         }
         let fallback = self.fallback.clone();
-        self.cleanup()?;
+        self.cleanup(&mut progress)?;
         Ok(fallback)
     }
 
     pub fn commit(&mut self) -> io::Result<()> {
-        self.cleanup()
+        self.commit_with_progress(&mut |_| {})
+    }
+
+    pub fn commit_with_progress(
+        &mut self,
+        on_progress: &mut impl FnMut(InstallVerificationProgress),
+    ) -> io::Result<()> {
+        self.cleanup(&mut Progress::new(on_progress))
     }
     pub fn recovery_path(&self) -> &Path {
         &self.stage
     }
-    fn cleanup(&mut self) -> io::Result<()> {
+    fn cleanup(&mut self, progress: &mut Progress<'_>) -> io::Result<()> {
+        progress.begin(InstallVerificationStage::CheckingRecoveryData, (0, 0));
+        let mut counts = Vec::new();
         for stage in &self.stages {
             steam_depot::check_plain(stage, true)?;
             // inspect_tree refuses nested reparse points before recursive removal.
-            crate::dst_workshop_cache_fs::inspect_tree(stage, 0).map_err(cache_fs_error)?;
+            let inspected = crate::dst_workshop_cache_fs::inspect_tree_with(
+                stage,
+                0,
+                &mut || Ok(()),
+                &mut || progress.advance(0, 1),
+            )
+            .map_err(cache_fs_error)?;
+            counts.push(inspected.files);
         }
-        for stage in &self.stages {
-            clear_private_readonly_files(stage)?;
+        progress.begin(
+            InstallVerificationStage::CleaningRecoveryData,
+            (0, counts.iter().sum()),
+        );
+        for (stage, count) in self.stages.iter().zip(counts) {
+            #[cfg(windows)]
+            match crate::workshop_cache_windows::pin_ancestors(stage) {
+                Ok(_parents) => {
+                    let mut remaining = count;
+                    remove_private_directory(
+                        stage,
+                        stage == &self.stage,
+                        0,
+                        &mut remaining,
+                        progress,
+                    )?;
+                    continue;
+                }
+                // Traversal-only ACLs or an already-open ancestor can preclude
+                // directory pinning. Retain the original checked removal path.
+                Err(error) if crate::workshop_cache_windows::pin_unavailable(&error) => {
+                    clear_private_readonly_files(stage)?
+                }
+                Err(error) => return Err(error),
+            }
             fs::remove_dir_all(stage)?;
+            progress.advance(0, count);
         }
         Ok(())
+    }
+}
+
+#[cfg(windows)]
+fn remove_private_directory(
+    path: &Path,
+    coordinator: bool,
+    depth: usize,
+    remaining: &mut u64,
+    progress: &mut Progress<'_>,
+) -> io::Result<()> {
+    use std::os::windows::fs::MetadataExt;
+    use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT;
+    if depth > 64 {
+        return Err(steam_depot::invalid(
+            "private Workshop recovery directory exceeds traversal limit",
+        ));
+    }
+    let guard = match crate::workshop_cache_windows::directory(path) {
+        Ok(guard) => guard,
+        Err(error) if crate::workshop_cache_windows::pin_unavailable(&error) => {
+            steam_depot::check_plain(path, true)?;
+            let files = crate::dst_workshop_cache_fs::inspect_tree(path, depth)
+                .map_err(cache_fs_error)?
+                .files;
+            *remaining = remaining.checked_sub(files).ok_or_else(|| {
+                steam_depot::invalid("private Workshop recovery file set changed during cleanup")
+            })?;
+            clear_private_readonly_files(path)?;
+            fs::remove_dir_all(path)?;
+            progress.advance(0, files);
+            return Ok(());
+        }
+        Err(error) => return Err(error),
+    };
+    let mut index = None;
+    for entry in fs::read_dir(path)? {
+        let entry = entry?;
+        let child = entry.path();
+        let metadata = entry.metadata()?;
+        if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+            return Err(steam_depot::invalid(
+                "linked private Workshop recovery entry",
+            ));
+        }
+        if metadata.is_dir() {
+            remove_private_directory(&child, false, depth + 1, remaining, progress)?;
+        } else if metadata.is_file() {
+            *remaining = remaining.checked_sub(1).ok_or_else(|| {
+                steam_depot::invalid("private Workshop recovery file set changed during cleanup")
+            })?;
+            if coordinator && entry.file_name() == "recovery.json" {
+                index = Some((child, metadata.permissions().readonly()));
+                continue;
+            }
+            remove_private_file(&child, metadata.permissions().readonly())?;
+            progress.advance(0, 1);
+        } else {
+            return Err(steam_depot::invalid(
+                "unexpected private Workshop recovery entry",
+            ));
+        }
+    }
+    if let Some((index, readonly)) = index {
+        remove_private_file(&index, readonly)?;
+        progress.advance(0, 1);
+    }
+    drop(guard);
+    // Removing one empty directory never recursively follows a replacement.
+    fs::remove_dir(path)
+}
+
+#[cfg(windows)]
+fn remove_private_file(path: &Path, readonly: bool) -> io::Result<()> {
+    if readonly {
+        crate::workshop_cache_windows::remove_readonly(path)
+    } else {
+        fs::remove_file(path)
     }
 }
 
@@ -686,11 +981,6 @@ fn clear_private_readonly_files(path: &Path) -> io::Result<()> {
             }
         }
     }
-    Ok(())
-}
-
-#[cfg(not(windows))]
-fn clear_private_readonly_files(_: &Path) -> io::Result<()> {
     Ok(())
 }
 
@@ -769,58 +1059,119 @@ fn require_no_unconfirmed_recovery(root: &Path) -> io::Result<()> {
 // It never mutates live paths or claims successful rollback from Drop.
 
 fn verify_existing_cache(
-    app: u32,
-    install: &Path,
+    scope: WorkshopCacheScope<'_>,
     steamcmd: &Path,
+    roots: &[PathBuf],
+    cancellation: &InstallCancellation,
+    progress: &mut Progress<'_>,
+) -> io::Result<Option<VerifiedWorkshopCache>> {
+    let WorkshopCacheScope {
+        consumer_app_id: app,
+        install_root: install,
+        ids,
+        fallback_sources: sources,
+    } = scope;
+    progress.begin(InstallVerificationStage::CheckingSourceData, (0, 0));
+    let mut candidates =
+        fallback_evidence(app, install, steamcmd, roots, ids, cancellation, sources)?;
+    assemble_fallback(app, install, roots, ids, |path| {
+        integrity::check_cancel(cancellation)?;
+        let Some((installed, evidence)) = candidates.take(path) else {
+            return Ok(None);
+        };
+        let read = integrity::inventory_with_progress(
+            path,
+            cancellation,
+            evidence.needs_sha1(),
+            &mut |b, f| progress.advance(b, f),
+        );
+        match read {
+            Ok((files, sha1s)) if evidence.verify(installed, &files, &sha1s).is_ok() => {
+                Ok(Some(files))
+            }
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => Err(error),
+            _ => Ok(None),
+        }
+    })
+}
+
+struct FallbackCandidates<'a> {
+    app: u32,
+    install: &'a Path,
+    steamcmd: &'a Path,
+    installed: HashMap<PathBuf, InstalledItem>,
+}
+
+impl FallbackCandidates<'_> {
+    // Read only the current package's receipt or manifest. Large workspaces
+    // need not hold the file inventories of every candidate simultaneously.
+    fn take(&mut self, path: &Path) -> Option<(InstalledItem, integrity::Evidence)> {
+        let installed = self.installed.remove(path)?;
+        let proof = integrity::old_item_evidence(
+            path.parent()?,
+            self.steamcmd,
+            self.install,
+            self.app,
+            path.file_name()?.to_str()?,
+            installed,
+        )
+        .ok()?;
+        Some((installed, proof))
+    }
+}
+
+fn fallback_evidence<'a>(
+    app: u32,
+    install: &'a Path,
+    steamcmd: &'a Path,
     roots: &[PathBuf],
     ids: &[String],
     cancellation: &InstallCancellation,
     sources: Option<&BTreeMap<String, Vec<PathBuf>>>,
-) -> io::Result<Option<VerifiedWorkshopCache>> {
-    let inventories = roots
-        .iter()
-        .map(|root| {
-            crate::workshop_cache::read_installed_inventory(root, app, false)
-                .map_err(io::Error::other)
-        })
-        .collect::<io::Result<Vec<_>>>()?;
-    let mut verified = Vec::new();
-    for id in ids {
-        let mut selected = None;
-        for (root, installed) in roots.iter().zip(&inventories) {
-            if sources
-                .and_then(|sources| sources.get(id))
-                .is_some_and(|choices| !choices.contains(&root.join(id)))
+) -> io::Result<FallbackCandidates<'a>> {
+    let mut candidates = HashMap::new();
+    for root in roots {
+        let inventory = crate::workshop_cache::read_installed_inventory(root, app, false)
+            .map_err(io::Error::other)?;
+        for id in ids {
+            integrity::check_cancel(cancellation)?;
+            let path = root.join(id);
+            if let Some(installed) = inventory.get(id)
+                && !sources
+                    .and_then(|s| s.get(id))
+                    .is_some_and(|choices| !choices.contains(&path))
             {
-                continue;
-            }
-            if let Some(item) = installed.get(id) {
-                match integrity::verify_old_item(
-                    root,
-                    steamcmd,
-                    install,
-                    app,
-                    id,
-                    *item,
-                    cancellation,
-                ) {
-                    Ok(files) => {
-                        selected = Some(VerifiedItem {
-                            id: id.clone(),
-                            path: root.join(id),
-                            files,
-                        });
-                        break;
-                    }
-                    Err(error) if error.kind() == io::ErrorKind::Interrupted => return Err(error),
-                    // Missing/invalid old integrity proof prevents fallback but
-                    // does not suppress a normal repairing update attempt.
-                    Err(_) => {}
-                }
+                candidates.insert(path, *installed);
             }
         }
-        if let Some(item) = selected {
-            verified.push(item);
+    }
+    Ok(FallbackCandidates {
+        app,
+        install,
+        steamcmd,
+        installed: candidates,
+    })
+}
+
+fn assemble_fallback(
+    app: u32,
+    install: &Path,
+    roots: &[PathBuf],
+    ids: &[String],
+    mut verified_files: impl FnMut(&Path) -> io::Result<Option<Files>>,
+) -> io::Result<Option<VerifiedWorkshopCache>> {
+    let mut verified = Vec::new();
+    for id in ids {
+        for root in roots {
+            let path = root.join(id);
+            if let Some(files) = verified_files(&path)? {
+                verified.push(VerifiedItem {
+                    id: id.clone(),
+                    path,
+                    files,
+                });
+                break;
+            }
         }
     }
     if verified.len() != ids.len() {

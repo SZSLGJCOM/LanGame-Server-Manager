@@ -7,6 +7,7 @@ pub(super) struct PrestartProgressLog {
 }
 
 struct LoggedProgress {
+    detail: String,
     line: String,
     verification: Option<InstallVerificationProgress>,
     phase: Option<InstallPhase>,
@@ -29,7 +30,9 @@ impl PrestartProgressLog {
         let mut line = update.detail.clone();
         if let Some(verification) = verification {
             if verification.stage != InstallVerificationStage::RecordingBaseline {
-                if let Some(percent) = progress.and_then(|progress| progress.percent) {
+                if (verification.total_bytes > 0 || verification.total_files > 0)
+                    && let Some(percent) = progress.and_then(|progress| progress.percent)
+                {
                     line.push_str(&format!(" {percent:.1}%"));
                 }
                 if verification.total_bytes > 0 {
@@ -38,6 +41,11 @@ impl PrestartProgressLog {
                         format_bytes(verification.completed_bytes),
                         format_bytes(verification.total_bytes),
                     ));
+                } else if verification.completed_bytes > 0 {
+                    line.push_str(&format!(
+                        " · {}",
+                        format_bytes(verification.completed_bytes)
+                    ));
                 }
             }
             if verification.total_files > 0 {
@@ -45,6 +53,8 @@ impl PrestartProgressLog {
                     " · {} / {} 个文件",
                     verification.completed_files, verification.total_files,
                 ));
+            } else if verification.completed_files > 0 {
+                line.push_str(&format!(" · {} 个文件", verification.completed_files));
             }
         }
         if verification.is_none()
@@ -93,7 +103,8 @@ impl PrestartProgressLog {
             last.phase == phase
                 && match (verification, &last.verification) {
                     (Some(current), Some(previous)) => {
-                        current.stage == previous.stage
+                        last.detail == update.detail
+                            && current.stage == previous.stage
                             && current.total_bytes == previous.total_bytes
                             && current.total_files == previous.total_files
                     }
@@ -120,6 +131,7 @@ impl PrestartProgressLog {
             output = self.finish();
             output.durable.push(line.clone());
             self.last = Some(LoggedProgress {
+                detail: update.detail.clone(),
                 line: line.clone(),
                 verification: verification.cloned(),
                 phase,

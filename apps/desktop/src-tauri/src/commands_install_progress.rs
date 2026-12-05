@@ -79,35 +79,34 @@ pub(super) fn verification_install_progress(
         InstallVerificationStage::SteamFiles => "正在核验 Steam 官方程序文件…",
         InstallVerificationStage::PackageFiles => "正在确认原版程序清单…",
         InstallVerificationStage::RecordingBaseline => "正在保存原版程序清单…",
+        InstallVerificationStage::PreservingData => "正在保护服务器配置、存档和模组…",
+        InstallVerificationStage::CheckingRecoveryData => "正在校验恢复副本…",
+        InstallVerificationStage::CheckingSourceData => "正在复核源文件…",
+        InstallVerificationStage::RestoringData => "正在恢复服务器配置、存档和模组…",
+        InstallVerificationStage::CheckingRestoredData => "正在校验恢复后的文件…",
+        InstallVerificationStage::CleaningRecoveryData => "正在清理恢复副本…",
+        InstallVerificationStage::DeployingWorkshopData => "正在部署创意工坊模组…",
     };
-    let percent = if verification.stage == InstallVerificationStage::RecordingBaseline {
-        None
-    } else if verification.total_bytes > 0 {
-        Some(
-            ((verification.completed_bytes.min(verification.total_bytes) as f64
-                / verification.total_bytes as f64)
-                * 100.0) as f32,
-        )
-    } else if verification.total_files > 0 {
-        Some(
-            ((verification.completed_files.min(verification.total_files) as f64
-                / verification.total_files as f64)
-                * 100.0) as f32,
-        )
-    } else {
-        None
-    };
-    let mut update = InstallProgressUpdate::stage(InstallPhase::Verifying, detail);
-    update.console_output = Some(app_steamcmd::InstallConsoleOutput::Progress {
-        retain_boundaries: true,
-        preview: true,
+    InstallProgressUpdate::verification(detail, verification)
+}
+
+/// Drain every stage boundary before returning the worker's result. The worker
+/// owns the storage lease even if the original IPC request goes away.
+pub(super) async fn run_storage_task_with_progress<P: Send + 'static, T: Send + 'static>(
+    operation: &crate::state::StorageContextOperationGuard,
+    work: impl FnOnce(&mut dyn FnMut(P)) -> T + Send + 'static,
+    mut on_progress: impl FnMut(P),
+) -> Result<T, tokio::task::JoinError> {
+    let (sender, mut receiver) = tokio::sync::mpsc::channel(8);
+    let worker = crate::state::spawn_blocking_storage_context_task(operation, move || {
+        work(&mut |value| {
+            let _ = sender.blocking_send(value);
+        })
     });
-    update.progress_percent = percent.unwrap_or(0.0);
-    if let Some(progress) = update.install_progress.as_mut() {
-        progress.percent = percent;
-        progress.verification = Some(verification);
+    while let Some(value) = receiver.recv().await {
+        on_progress(value);
     }
-    update
+    worker.await
 }
 
 pub(super) fn apply_install_progress(job: &mut BackgroundJob, update: &InstallProgressUpdate) {

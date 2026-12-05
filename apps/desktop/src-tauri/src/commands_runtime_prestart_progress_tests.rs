@@ -61,6 +61,38 @@ fn final_byte_chunk_does_not_commit_until_the_last_file_and_completion_is_durabl
 }
 
 #[test]
+fn consecutive_shards_keep_their_own_console_boundaries_with_identical_file_counts() {
+    let mut log = PrestartProgressLog::default();
+    let verification = InstallVerificationProgress {
+        stage: InstallVerificationStage::CheckingSourceData,
+        completed_bytes: 0,
+        total_bytes: 0,
+        completed_files: 0,
+        total_files: 0,
+    };
+    let master = |files| {
+        InstallProgressUpdate::verification(
+            "正在检查创意工坊模组缓存（Master）…",
+            InstallVerificationProgress {
+                completed_files: files,
+                ..verification.clone()
+            },
+        )
+    };
+    assert_eq!(log.update(&master(0)).durable.len(), 1);
+    assert!(log.update(&master(2125)).preview.is_some());
+    let caves =
+        InstallProgressUpdate::verification("正在检查创意工坊模组缓存（Caves）…", verification);
+    assert_eq!(
+        log.update(&caves).durable,
+        [
+            "正在检查创意工坊模组缓存（Master）… · 2125 个文件",
+            "正在检查创意工坊模组缓存（Caves）…",
+        ]
+    );
+}
+
+#[test]
 fn stage_changes_are_immediate_and_saving_does_not_reuse_verification_percentage() {
     let mut log = PrestartProgressLog::default();
     let mut snapshot = package_update(1024 * 1024 * 1024, 1)
@@ -114,6 +146,47 @@ fn unknown_inventory_waits_for_real_totals_and_empty_files_use_file_progress() {
             .durable
             .remove(0)
             .ends_with("100.0% · 4 / 4 个文件")
+    );
+}
+
+#[test]
+fn server_data_progress_updates_the_same_console_line_before_totals_are_known() {
+    let mut log = PrestartProgressLog::default();
+    let mut snapshot = InstallVerificationProgress {
+        stage: InstallVerificationStage::PreservingData,
+        completed_bytes: 0,
+        total_bytes: 0,
+        completed_files: 0,
+        total_files: 0,
+    };
+    assert_eq!(
+        log.update(&verification_install_progress(snapshot.clone()))
+            .durable,
+        ["正在保护服务器配置、存档和模组…"]
+    );
+    snapshot.completed_bytes = 1024 * 1024;
+    let partial = log.update(&verification_install_progress(snapshot.clone()));
+    assert!(partial.durable.is_empty());
+    assert_eq!(
+        partial.preview.as_deref(),
+        Some("正在保护服务器配置、存档和模组… · 1.0 MiB")
+    );
+    snapshot.completed_files = 3;
+    let counted = log.update(&verification_install_progress(snapshot.clone()));
+    assert!(counted.durable.is_empty());
+    let last = counted.preview.unwrap();
+    assert!(last.ends_with(" · 1.0 MiB · 3 个文件"));
+
+    snapshot.stage = InstallVerificationStage::RestoringData;
+    snapshot.total_bytes = 4 * 1024 * 1024;
+    snapshot.total_files = 5;
+    let restoration = log.update(&verification_install_progress(snapshot));
+    assert_eq!(
+        restoration.durable,
+        [
+            last,
+            "正在恢复服务器配置、存档和模组… 25.0% · 1.0 MiB / 4.0 MiB · 3 / 5 个文件".into()
+        ]
     );
 }
 

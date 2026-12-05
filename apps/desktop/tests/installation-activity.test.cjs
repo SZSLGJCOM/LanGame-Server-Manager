@@ -50,6 +50,20 @@ test("global footer chooses active installation over queued work and excludes un
   assert.equal(selectActiveInstallationJob([unrelated, job({ status: "Completed" })]), null);
 });
 
+test("pre-start Workshop protection appears in the footer and the start operation owns its outcome", () => {
+  const cache = job({ id: "instance-workshop-update:server:123", kind: "DownloadWorkshop",
+    install_progress: { phase: "verifying", percent: null, elapsed_seconds: 7,
+      verification: { stage: "cleaning_recovery_data", completed_bytes: 0, total_bytes: 0, completed_files: 23, total_files: 0 } } });
+  const manual = { ...cache, id: "workshop-download:378160973" };
+  assert.equal(selectActiveInstallationJob([manual, cache]), cache);
+  assert.equal(selectActiveInstallationJob([manual]), null);
+  const html = render(cache, EN_US_EXTRA_MESSAGES);
+  assert.match(html, /Removing recovery files/);
+  assert.match(html, /23 files/);
+  assert.doesNotMatch(html, /aria-valuenow=|KB\/s/);
+  assert.equal(completedInstallationJob([cache], [{ ...cache, status: "Completed" }]), null);
+});
+
 test("the footer offers stop only for controllable work and keeps progress while stopping", () => {
   const normal = render(job(), ZH_CN_UI_MESSAGES, { onStop() {} });
   assert.match(normal, /<button[^>]*class="shell-task-stop"[^>]*aria-label="停止"[^>]*><svg/);
@@ -129,6 +143,8 @@ test("manager verification reports measured local bytes and files without downlo
   for (const [stage, expected, english] of [
     ["steam_files", "正在核验原版文件", "Verifying original Steam files"],
     ["package_files", "正在复核程序文件", "Checking program files"],
+    ["preserving_data", "正在保护服务器数据", "Preserving server data"],
+    ["restoring_data", "正在恢复服务器数据", "Restoring server data"],
   ]) {
     const value = job({ install_progress: { phase: "verifying", percent: 25, elapsed_seconds: 18,
       downloaded_bytes: null, total_bytes: null,
@@ -141,6 +157,37 @@ test("manager verification reports measured local bytes and files without downlo
     const en = render(value, EN_US_EXTRA_MESSAGES);
     assert.ok(en.replace(/<[^>]*>/g, "").includes(english));
     assert.match(en, /512 KB \/ 2 MB · 3 \/ 12 files/);
+  }
+});
+
+test("server data work shows measured bytes and files before its total is known", () => {
+  for (const [stage, files, english] of [["preserving_data", 0, "Preserving server data"], ["restoring_data", 1, "Restoring server data"]]) {
+    const value = job({ install_progress: { phase: "verifying", percent: 100,
+      downloaded_bytes: null, total_bytes: null,
+      verification: { stage, completed_bytes: 512 * 1024, total_bytes: 0, completed_files: files, total_files: 0 } } });
+    const html = render(value, EN_US_EXTRA_MESSAGES);
+    assert.ok(html.includes(english));
+    assert.match(html, /512 KB/);
+    if (files) assert.match(html, /512 KB · 1 file</);
+    assert.doesNotMatch(html, /aria-valuenow=|100%|\/ 0|KB\/s/);
+    assert.equal(installationJobPercent(value), null);
+  }
+});
+
+test("rechecking the same server files changes the activity label when progress starts again", () => {
+  for (const [stage, done, english, chinese] of [
+    ["checking_recovery_data", 8, "Checking recovery copy", "正在校验恢复副本"],
+    ["checking_source_data", 0, "Rechecking source files", "正在复核源文件"],
+    ["checking_restored_data", 0, "Checking restored files", "正在校验恢复后的文件"],
+  ]) {
+    const percent = done / 8 * 100;
+    const value = job({ install_progress: { phase: "verifying", percent, elapsed_seconds: 20,
+      verification: { stage, completed_bytes: done * 1024, total_bytes: 8192, completed_files: done, total_files: 8 } } });
+    for (const [catalog, expected] of [[EN_US_EXTRA_MESSAGES, english], [ZH_CN_UI_MESSAGES, chinese]]) {
+      const html = render(value, catalog);
+      assert.ok(html.replace(/<[^>]*>/g, "").includes(expected));
+      assert.ok(html.includes(`aria-valuenow="${percent}"`));
+    }
   }
 });
 

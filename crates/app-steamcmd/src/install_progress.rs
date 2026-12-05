@@ -1,4 +1,6 @@
-use app_core::{InstallPhase, InstallProgress};
+use app_core::{
+    InstallPhase, InstallProgress, InstallVerificationProgress, InstallVerificationStage,
+};
 
 use super::{SteamCmdPreparePhase, SteamCmdPrepareProgress};
 
@@ -94,6 +96,31 @@ impl InstallProgressUpdate {
         if let Some(progress) = update.install_progress.as_mut() {
             progress.downloaded_bytes = Some(downloaded);
             progress.total_bytes = total;
+            progress.percent = percent;
+        }
+        update.progress_percent = percent.unwrap_or(0.0);
+        update.console_output = Some(InstallConsoleOutput::Progress {
+            retain_boundaries: true,
+            preview: true,
+        });
+        update
+    }
+
+    pub fn verification(
+        detail: impl Into<String>,
+        verification: InstallVerificationProgress,
+    ) -> Self {
+        let (done, total) = if verification.total_bytes > 0 {
+            (verification.completed_bytes, verification.total_bytes)
+        } else {
+            (verification.completed_files, verification.total_files)
+        };
+        let percent = (verification.stage != InstallVerificationStage::RecordingBaseline
+            && total > 0)
+            .then(|| (100.0 * done.min(total) as f64 / total as f64) as f32);
+        let mut update = Self::stage(InstallPhase::Verifying, detail);
+        if let Some(progress) = &mut update.install_progress {
+            progress.verification = Some(verification);
             progress.percent = percent;
         }
         update.progress_percent = percent.unwrap_or(0.0);

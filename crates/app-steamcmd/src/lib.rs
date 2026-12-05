@@ -65,6 +65,10 @@ mod windows_runtime_setup;
 mod workshop_cache;
 mod workshop_cache_integrity;
 mod workshop_cache_transaction;
+mod workshop_cache_transaction_copy;
+mod workshop_cache_transaction_progress;
+#[cfg(windows)]
+mod workshop_cache_windows;
 mod workshop_deployment_baseline;
 mod workshop_instance_membership;
 mod workshop_paths;
@@ -76,7 +80,8 @@ use discovery::{configured_steamcmd_root, require_steamcmd_ready};
 pub use discovery::{managed_steamcmd_status, steamcmd_executable_path, steamcmd_status};
 pub use dst_workshop_cache::{
     DstWorkshopCacheDeployment, DstWorkshopCacheError, deploy_dst_workshop_cache,
-    deploy_verified_dst_workshop_cache,
+    deploy_dst_workshop_cache_with_progress, deploy_verified_dst_workshop_cache,
+    deploy_verified_dst_workshop_cache_with_progress,
 };
 use executable_resolution::{normalized_relative_path, resolve_probe_process_executable};
 use http_download::{DownloadIntegrity, fetch_json, http_client};
@@ -148,7 +153,9 @@ use steamcmd_stream::{
 use steamcmd_stream::{run_steamcmd_script_with_progress, steamcmd_failure_context};
 /// Verify and prepare official Windows prerequisites before game creation.
 pub use windows_runtime_setup::prepare_windows_runtime_dependencies;
-pub use workshop_cache_integrity::record_validated_workshop_items;
+pub use workshop_cache_integrity::{
+    record_validated_workshop_items, record_validated_workshop_items_with_progress,
+};
 pub use workshop_cache_transaction::{
     VerifiedWorkshopCache, WorkshopCacheScope, WorkshopCacheTransaction,
     WorkshopDeploymentProtection,

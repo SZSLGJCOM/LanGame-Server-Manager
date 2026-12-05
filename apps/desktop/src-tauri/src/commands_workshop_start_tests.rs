@@ -391,6 +391,7 @@ async fn exercise(fault: &str, cancel: bool) -> Result<(), Box<dyn std::error::E
         .join("Pal/Binaries/Win64/Mods/PalModSettings.ini");
     let enablement_before = fs::read(&enablement_path)?;
     let guard = fixture.guard(&state).await?;
+    let console_path = fixture.root.join("startup-console.log");
     let mut update = Box::pin(update_before_start(
         &state,
         &fixture.storage,
@@ -402,7 +403,7 @@ async fn exercise(fault: &str, cancel: bool) -> Result<(), Box<dyn std::error::E
             context:
                 super::super::super::commands_runtime_prestart_update::PrestartUpdateLogContext {
                     source: "manual",
-                    console_log_path: None,
+                    console_log_path: console_path.to_str().filter(|_| fault.is_empty()),
                 },
         },
     ));
@@ -449,6 +450,20 @@ async fn exercise(fault: &str, cancel: bool) -> Result<(), Box<dyn std::error::E
     }
     let result = tokio::time::timeout(Duration::from_secs(15), &mut update).await?;
     drop(update);
+    if fault.is_empty() {
+        let log = fs::read_to_string(&console_path)?;
+        assert!(
+            log.lines()
+                .any(|line| line.contains("正在备份 Workshop 模组缓存") && line.contains("个文件"))
+        );
+        assert!(
+            log.lines()
+                .any(|line| line.contains("正在清理 Workshop 恢复副本") && line.contains("个文件"))
+        );
+        if cancel {
+            assert!(log.contains("正在校验恢复后的 Workshop 模组缓存"));
+        }
+    }
     if modified_config.is_some() || fault == "unknown-loadable" {
         assert!(
             !fixture

@@ -48,13 +48,17 @@ export function InstallationActivity({ job, name, locale, t, onStop, stopPending
 
 function verificationTransfer(verification: NonNullable<InstallProgress["verification"]>, locale: string, t: TranslateFn): string {
   const validPair = (completed: number, total: number) => Number.isSafeInteger(completed) && Number.isSafeInteger(total)
-    && completed >= 0 && total >= completed;
-  const bytes = verification.stage !== "recording_baseline" && verification.total_bytes > 0
-    && validPair(verification.completed_bytes, verification.total_bytes)
-    ? `${formatDownloadBytes(verification.completed_bytes, locale)} / ${formatDownloadBytes(verification.total_bytes, locale)}` : "";
-  const files = verification.total_files > 0 && validPair(verification.completed_files, verification.total_files)
-    ? t("installation.verification.files", {
-      completed: verification.completed_files.toLocaleString(locale), total: verification.total_files.toLocaleString(locale)
-    }) : "";
-  return [bytes, files].filter(Boolean).join(" · ");
+    && completed >= 0 && (total === 0 || total >= completed);
+  const { completed_bytes, total_bytes, completed_files, total_files } = verification;
+  const metrics: string[] = [];
+  if (verification.stage !== "recording_baseline" && validPair(completed_bytes, total_bytes)) {
+    if (total_bytes > 0) metrics.push(`${formatDownloadBytes(completed_bytes, locale)} / ${formatDownloadBytes(total_bytes, locale)}`);
+    else if (completed_bytes > 0) metrics.push(completed_bytes < 1024 ? `${completed_bytes} B` : formatDownloadBytes(completed_bytes, locale));
+  }
+  if (validPair(completed_files, total_files)) {
+    const completed = completed_files.toLocaleString(locale);
+    if (total_files > 0) metrics.push(t("installation.verification.files", { completed, total: total_files.toLocaleString(locale) }));
+    else if (completed_files > 0) metrics.push(t(completed_files === 1 ? "installation.verification.oneFile" : "installation.verification.completedFiles", { completed }));
+  }
+  return metrics.join(" · ");
 }

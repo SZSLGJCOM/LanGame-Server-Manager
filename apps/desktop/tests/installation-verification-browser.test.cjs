@@ -12,7 +12,7 @@ for (const viewport of [{ width: 1560, height: 900 }, { width: 1280, height: 900
       screenshotPath: output ? path.join(output, `verification-${viewport.width}x${viewport.height}.png`) : undefined });
     if (output) await fs.writeFile(path.join(output, `verification-${viewport.width}x${viewport.height}.json`), JSON.stringify(report, null, 2));
     assert.equal(report.status, "passed");
-    assert.equal(report.scenarios, 7);
+    assert.equal(report.scenarios, 21);
     assert.equal(report.stops, 1);
     assert.deepEqual(report.browser_errors, []);
     assert.deepEqual(report.fixture_cleanup.browser_errors, []);

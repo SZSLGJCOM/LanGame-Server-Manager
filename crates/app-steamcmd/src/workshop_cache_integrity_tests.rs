@@ -66,6 +66,71 @@ fn native_success_receipt_detects_same_size_damage_without_a_cached_depot_manife
 }
 
 #[test]
+fn native_receipt_reports_hash_bytes_and_does_not_publish_after_cancellation() {
+    let fixture = Fixture::new();
+    let path = receipt_path(&fixture.content, 7, ID).unwrap();
+    let cancellation = InstallCancellation::new();
+    let mut seen = Vec::new();
+    let error = record_item_with_progress(
+        &fixture.content,
+        7,
+        ID,
+        &cancellation,
+        &mut |bytes, files| {
+            seen.push((bytes, files));
+            if bytes > 0 {
+                cancellation.cancel();
+            }
+        },
+    )
+    .unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::Interrupted);
+    assert_eq!(seen, [(3, 0)]);
+    assert!(!path.exists());
+    seen.clear();
+    record_item_with_progress(
+        &fixture.content,
+        7,
+        ID,
+        &InstallCancellation::new(),
+        &mut |bytes, files| seen.push((bytes, files)),
+    )
+    .unwrap();
+    assert_eq!(seen, [(3, 0), (0, 1)]);
+    fixture.verify(9).unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn readable_workshop_directories_with_existing_delete_handles_use_checked_path_walk() {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::*;
+    let fixture = Fixture::new();
+    let item = fixture.content.join(ID);
+    let nested = item.join("nested");
+    fs::create_dir(&nested).unwrap();
+    fs::write(nested.join("additional.bin"), b"xyz").unwrap();
+    for held in [&fixture.content, &nested] {
+        let guard = fs::OpenOptions::new()
+            .read(true)
+            .access_mode(DELETE | FILE_LIST_DIRECTORY)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+            .open(held)
+            .unwrap();
+        assert_eq!(
+            crate::workshop_cache_windows::directory(held)
+                .unwrap_err()
+                .raw_os_error(),
+            Some(32)
+        );
+        let result = inventory(&item, &InstallCancellation::new()).unwrap();
+        assert_eq!(result.len(), 2);
+        drop(guard);
+    }
+}
+
+#[test]
 fn native_validation_receipt_replaces_old_revision_and_rejects_wrong_manifest_or_file_set() {
     let fixture = Fixture::new();
     record_item(&fixture.content, 7, ID, &InstallCancellation::new()).unwrap();

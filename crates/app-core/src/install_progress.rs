@@ -18,6 +18,13 @@ pub enum InstallVerificationStage {
     SteamFiles,
     PackageFiles,
     RecordingBaseline,
+    PreservingData,
+    CheckingRecoveryData,
+    CheckingSourceData,
+    RestoringData,
+    CheckingRestoredData,
+    CleaningRecoveryData,
+    DeployingWorkshopData,
 }
 
 /// Local file processing counters, kept separate from network download bytes.
@@ -119,6 +126,13 @@ mod tests {
             InstallVerificationStage::SteamFiles,
             InstallVerificationStage::PackageFiles,
             InstallVerificationStage::RecordingBaseline,
+            InstallVerificationStage::PreservingData,
+            InstallVerificationStage::CheckingRecoveryData,
+            InstallVerificationStage::CheckingSourceData,
+            InstallVerificationStage::RestoringData,
+            InstallVerificationStage::CheckingRestoredData,
+            InstallVerificationStage::CleaningRecoveryData,
+            InstallVerificationStage::DeployingWorkshopData,
         ] {
             let progress = InstallProgress {
                 phase: InstallPhase::Verifying,

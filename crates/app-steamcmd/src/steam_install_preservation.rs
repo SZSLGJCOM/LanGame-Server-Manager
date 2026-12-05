@@ -4,15 +4,28 @@ use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 
+use app_core::InstallVerificationStage::{
+    CheckingRecoveryData, CheckingSourceData, PreservingData,
+};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::steam_depot::{bounded, check_plain, invalid, relative};
-use crate::{GameInstallLifecycleGuard, InstallCancellation, InstallDeadline, SteamCmdError};
+use crate::{
+    GameInstallLifecycleGuard, InstallCancellation, InstallDeadline, InstallProgressUpdate,
+    SteamCmdError,
+};
 
 #[path = "steam_install_preservation_files.rs"]
 mod files;
 use files::Entry;
+#[path = "steam_install_preservation_archive.rs"]
+mod archive;
+use archive::{ArchiveReader, ArchiveWriter};
+#[path = "steam_install_preservation_progress.rs"]
+mod progress;
+
+const ARCHIVE: &str = "originals.zip";
 
 pub(super) fn journal_directory(module_id: &str, root: &Path) -> Result<PathBuf, SteamCmdError> {
     let key = crate::package_revision::program_revision_key(module_id, root)?;
@@ -52,6 +65,7 @@ impl PreservedSteamData {
         retained_paths: &[PathBuf],
         guard: &GameInstallLifecycleGuard,
         deadline: InstallDeadline,
+        on_progress: &mut impl FnMut(InstallProgressUpdate),
     ) -> Result<Option<Self>, SteamCmdError> {
         let root = root.to_owned();
         let module_id = module_id.to_owned();
@@ -61,7 +75,7 @@ impl PreservedSteamData {
         let abandoned = CancelCopyOnDrop::default();
         let worker_abandoned = std::sync::Arc::clone(&abandoned.0);
         let lease = std::sync::Arc::clone(&guard.0);
-        let result = tokio::task::spawn_blocking(move || {
+        let result = progress::run(on_progress, move |progress| {
             // A dropped waiter cannot release the lifecycle lease while a copy
             // or recovery still owns filesystem writes.
             let _lease = lease;
@@ -76,14 +90,14 @@ impl PreservedSteamData {
             let (pin, root_identity) = files::pin_root(&root)?;
             let root = fs::canonicalize(root)?;
             let owner = Owner {
-                version: 1,
+                version: 2,
                 module_id,
                 root,
                 root_identity,
             };
             // Recovery can recreate a path that was absent when the caller
             // selected existing data. Protect those restored paths again too.
-            retained_paths.extend(Self::recover_previous(&directory, &owner)?);
+            retained_paths.extend(Self::recover_previous(&directory, &owner, progress)?);
             // Reinstallation publishes an isolated Steam payload through
             // RetainedSteamInstall. It must be able to rename the retained root.
             if crate::has_retained_install_data(&owner.root) {
@@ -138,7 +152,7 @@ impl PreservedSteamData {
                 }
                 Ok(())
             };
-            let entries = files::scan(&owner.root, &roots, &mut check)?;
+            check()?;
             files::ensure_directory(
                 directory
                     .parent()
@@ -149,33 +163,48 @@ impl PreservedSteamData {
                 &directory.join("owner.json"),
                 &serde_json::to_vec(&owner).map_err(invalid)?,
             )?;
-            let originals = directory.join("originals");
-            files::ensure_directory(&originals)?;
-            for entry in &entries {
-                check()?;
-                let target = originals.join(&entry.path);
-                if entry.directory {
-                    files::ensure_directory(&target)?;
-                } else {
-                    files::copy_verified(
-                        &owner.root.join(&entry.path),
-                        &target,
-                        entry,
-                        &mut check,
-                    )?;
-                }
-            }
+            // A single durable ZIP avoids one creation, flush and later deletion
+            // for every small Workshop file. Steam still updates the live program.
+            let originals = directory.join(ARCHIVE);
+            let mut archive = ArchiveWriter::new(&originals)?;
+            progress.begin(
+                PreservingData,
+                "Preserving server configuration, saves and mods...",
+                None,
+            );
+            let entries = files::scan(
+                &owner.root,
+                &roots,
+                Some(&mut archive),
+                &mut check,
+                progress,
+            )?;
+            archive.finish()?;
+            progress.begin(
+                CheckingRecoveryData,
+                "Checking the recovery archive...",
+                Some(&entries),
+            );
+            ArchiveReader::open(&originals)?.verify(&entries, &mut check, progress)?;
             // Recheck both membership and bytes, including newly added children
             // inside selected directories, before Steam is allowed to write.
-            if files::scan(&owner.root, &roots, &mut check)? != entries {
+            progress.begin(
+                CheckingSourceData,
+                "Verifying server data before starting SteamCMD...",
+                Some(&entries),
+            );
+            if files::scan(&owner.root, &roots, None, &mut check, progress)? != entries {
                 return Err(invalid(
                     "operator data changed while its recovery copy was prepared",
                 ));
             }
-            files::write_new(
-                &directory.join("inventory.json"),
-                &serde_json::to_vec(&entries).map_err(invalid)?,
-            )?;
+            let inventory = serde_json::to_vec(&entries).map_err(invalid)?;
+            if inventory.len() > files::MAX_JSON {
+                return Err(invalid(
+                    "retained data inventory exceeds its recovery limit",
+                ));
+            }
+            files::write_new(&directory.join("inventory.json"), &inventory)?;
             Ok(Some(Self {
                 directory,
                 owner,
@@ -205,17 +234,18 @@ impl PreservedSteamData {
         self,
         succeeded: bool,
         guard: &GameInstallLifecycleGuard,
+        on_progress: &mut impl FnMut(InstallProgressUpdate),
     ) -> Result<Option<PathBuf>, SteamCmdError> {
         let path = self.directory.clone();
         let lease = std::sync::Arc::clone(&guard.0);
-        tokio::task::spawn_blocking(move || {
+        progress::run(on_progress, move |progress| {
             let _lease = lease;
             self.check_root()?;
             files::write_new(
                 &self.directory.join("native-stopped"),
                 if succeeded { b"success\n" } else { b"failed\n" },
             )?;
-            self.restore()?;
+            self.restore(progress)?;
             let changed = self.directory.join("changed").try_exists()?;
             if succeeded {
                 // Restoration is complete. Retire its journal atomically before
@@ -223,7 +253,18 @@ impl PreservedSteamData {
                 // active journal that blocks the next legitimate update.
                 let history = self.retire()?;
                 let cleanup = (|| {
-                    files::remove_originals(&history, &self.entries)?;
+                    let archive = history.join(ARCHIVE);
+                    progress.begin(
+                        CheckingRecoveryData,
+                        "Checking the recovery archive before cleanup...",
+                        Some(&self.entries),
+                    );
+                    ArchiveReader::open(&archive)?.verify(
+                        &self.entries,
+                        &mut || Ok(()),
+                        progress,
+                    )?;
+                    fs::remove_file(archive)?;
                     if changed {
                         return Ok(());
                     }
@@ -262,9 +303,15 @@ impl PreservedSteamData {
         Ok(())
     }
 
-    fn restore(&self) -> io::Result<()> {
+    fn restore(&self, progress: &mut progress::Progress) -> io::Result<()> {
         self.check_root()?;
-        files::restore(&self.owner.root, &self.directory, &self.entries)?;
+        files::restore(
+            &self.owner.root,
+            &self.directory,
+            self.owner.version,
+            &self.entries,
+            progress,
+        )?;
         files::write_new(&self.directory.join("restored"), b"1\n")
     }
 
@@ -274,14 +321,18 @@ impl PreservedSteamData {
         Ok(history)
     }
 
-    fn recover_previous(directory: &Path, expected: &Owner) -> io::Result<Vec<PathBuf>> {
+    fn recover_previous(
+        directory: &Path,
+        expected: &Owner,
+        progress: &mut progress::Progress,
+    ) -> io::Result<Vec<PathBuf>> {
         match fs::symlink_metadata(directory) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
             Err(error) => return Err(error),
             Ok(_) => check_plain(directory, true)?,
         }
         let owner: Owner = files::read_json(&directory.join("owner.json"))?;
-        if owner.version != 1
+        if !matches!(owner.version, 1 | 2)
             || owner.module_id != expected.module_id
             || owner.root != expected.root
             || owner.root_identity != expected.root_identity
@@ -322,7 +373,7 @@ impl PreservedSteamData {
                 entries,
                 _root_pin: pin,
             }
-            .restore()?;
+            .restore(progress)?;
         }
         // A restored failure belongs to the previous operation. Do not overwrite
         // later operator edits on retry. Keep the prior evidence and capture the

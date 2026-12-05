@@ -353,6 +353,7 @@ where
             retained_paths,
             game_guard,
             deadline,
+            &mut on_progress,
         ).await?;
         let mut retained =
             RetainedSteamInstall::prepare(&install_root, module, before.install_state)?;
@@ -661,7 +662,7 @@ where
         {
             on_progress(InstallProgressUpdate::stage(InstallPhase::Verifying,
                 "Restoring preserved server configuration, saves and mods..."));
-            match preserved.finish(install_result.is_ok(), game_guard).await {
+            match preserved.finish(install_result.is_ok(), game_guard, &mut on_progress).await {
                 Ok(Some(history)) => on_progress(InstallProgressUpdate::stage(
                     InstallPhase::Verifying,
                     format!("Restored preserved operator data. Differing files written during the update were retained for review at {}.", history.display()),

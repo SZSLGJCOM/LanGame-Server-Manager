@@ -359,6 +359,135 @@ fn cancelled_workshop_cache_preparation_never_mutates_old_payload() {
 }
 
 #[test]
+fn workshop_snapshot_reports_only_actual_work_and_restores_empty_directories() {
+    let fixture = Fixture::new();
+    fs::create_dir_all(fixture.roots[0].join(ID).join("empty/nested")).unwrap();
+    let expected = fs::metadata(fixture.manifest(0)).unwrap().len() + 3;
+    let mut updates = Vec::new();
+    let ids = vec![ID.into()];
+    let scope = WorkshopCacheScope {
+        consumer_app_id: 7,
+        install_root: &fixture.install,
+        ids: &ids,
+        fallback_sources: None,
+    };
+    let mut transaction = WorkshopCacheTransaction::capture_with_progress(
+        scope,
+        &fixture.native,
+        &fixture.roots,
+        &InstallCancellation::new(),
+        &mut Progress::new(&mut |update| updates.push(update)),
+    )
+    .unwrap();
+    for stage in [
+        InstallVerificationStage::CheckingSourceData,
+        InstallVerificationStage::PreservingData,
+        InstallVerificationStage::CheckingRecoveryData,
+    ] {
+        let done = updates
+            .iter()
+            .rfind(|update| update.stage == stage)
+            .unwrap();
+        assert_eq!(
+            (done.completed_bytes, done.completed_files),
+            (expected, 2),
+            "{stage:?}"
+        );
+        if stage != InstallVerificationStage::CheckingSourceData {
+            assert_eq!((done.total_bytes, done.total_files), (expected, 2));
+        }
+    }
+    fs::remove_dir_all(fixture.roots[0].join(ID).join("empty")).unwrap();
+    fs::write(fixture.payload(0), b"partial").unwrap();
+    updates.clear();
+    assert!(
+        transaction
+            .rollback_with_progress(&mut |update| updates.push(update))
+            .unwrap()
+            .is_some()
+    );
+    assert!(fixture.roots[0].join(ID).join("empty/nested").is_dir());
+    assert!(updates.iter().any(|update| update.stage
+        == InstallVerificationStage::CleaningRecoveryData
+        && update.completed_files > 0));
+}
+
+#[test]
+fn workshop_changed_source_after_hashing_cannot_be_published_as_a_backup() {
+    let fixture = Fixture::new();
+    let ids = vec![ID.into()];
+    let scope = WorkshopCacheScope {
+        consumer_app_id: 7,
+        install_root: &fixture.install,
+        ids: &ids,
+        fallback_sources: None,
+    };
+    let mut changed = false;
+    let result = WorkshopCacheTransaction::capture_with_progress(
+        scope,
+        &fixture.native,
+        &fixture.roots,
+        &InstallCancellation::new(),
+        &mut Progress::new(&mut |update| {
+            if !changed && update.stage == InstallVerificationStage::PreservingData {
+                fs::write(fixture.payload(0), b"xyz").unwrap();
+                changed = true;
+            }
+        }),
+    );
+    assert!(changed && result.is_err());
+    assert_eq!(fs::read(fixture.payload(0)).unwrap(), b"xyz");
+    require_no_unconfirmed_recovery(&fixture.install).unwrap();
+}
+
+#[test]
+fn large_workshop_files_report_bytes_before_completing_and_cancel_before_native_start() {
+    for stage in [
+        InstallVerificationStage::CheckingSourceData,
+        InstallVerificationStage::PreservingData,
+        InstallVerificationStage::CheckingRecoveryData,
+    ] {
+        let fixture = Fixture::new();
+        let bytes = vec![0x36; 3 * 1024 * 1024];
+        fs::write(fixture.payload(0), &bytes).unwrap();
+        let ids = vec![ID.into()];
+        let scope = WorkshopCacheScope {
+            consumer_app_id: 7,
+            install_root: &fixture.install,
+            ids: &ids,
+            fallback_sources: None,
+        };
+        let cancellation = InstallCancellation::new();
+        let mut saw_bytes = false;
+        let mut observe = |update: InstallVerificationProgress| {
+            if update.stage == stage && update.completed_files == 0 && update.completed_bytes > 0 {
+                saw_bytes = true;
+                cancellation.cancel();
+            }
+        };
+        let mut progress = Progress::new(&mut observe);
+        progress.report_every_chunk();
+        let result = WorkshopCacheTransaction::capture_with_progress(
+            scope,
+            &fixture.native,
+            &fixture.roots,
+            &cancellation,
+            &mut progress,
+        );
+        drop(progress);
+        assert!(saw_bytes, "{stage:?}");
+        assert_eq!(result.err().unwrap().kind(), io::ErrorKind::Interrupted);
+        assert_eq!(fs::read(fixture.payload(0)).unwrap(), bytes);
+        assert!(fs::read_dir(&fixture.install).unwrap().all(|e| {
+            !e.unwrap()
+                .file_name()
+                .to_string_lossy()
+                .starts_with(".langame-workshop-recovery-")
+        }));
+    }
+}
+
+#[test]
 fn workshop_recovery_stages_each_cache_on_its_own_root_for_cross_volume_safe_renames() {
     let fixture = Fixture::new();
     fixture.item(1, b"abc");
@@ -399,6 +528,101 @@ fn workshop_copy_errors_keep_native_error_code_for_storage_full_policy() {
     );
 }
 
+#[test]
+fn partial_disk_full_copy_cleans_both_stages_and_leaves_certified_source_available() {
+    let fixture = Fixture::new();
+    let ids = vec![ID.into()];
+    let scope = WorkshopCacheScope {
+        consumer_app_id: 7,
+        install_root: &fixture.install,
+        ids: &ids,
+        fallback_sources: None,
+    };
+    let cancellation = InstallCancellation::new();
+    let error = WorkshopCacheTransaction::capture_using(
+        scope,
+        &fixture.native,
+        &fixture.roots,
+        &cancellation,
+        &mut Progress::new(&mut |_| {}),
+        |_, destination, _, _, _| {
+            fs::write(destination, b"partial data before disk filled")?;
+            Err(io::Error::from_raw_os_error(112))
+        },
+    )
+    .err()
+    .unwrap();
+    assert_eq!(error.raw_os_error(), Some(112));
+    for root in [&fixture.install, &fixture.native] {
+        assert!(fs::read_dir(root).unwrap().all(|entry| {
+            !entry
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .starts_with(".langame-workshop-recovery-")
+        }));
+    }
+    assert_eq!(fs::read(fixture.payload(0)).unwrap(), b"abc");
+    let mut verification = Vec::new();
+    assert!(
+        verify_existing_cache(
+            scope,
+            &fixture.native,
+            &fixture.roots,
+            &cancellation,
+            &mut Progress::new(&mut |update| verification.push(update))
+        )
+        .unwrap()
+        .is_some()
+    );
+    let completed = verification.last().unwrap();
+    assert_eq!(
+        completed.stage,
+        InstallVerificationStage::CheckingSourceData
+    );
+    assert_eq!(
+        (completed.completed_bytes, completed.completed_files),
+        (3, 1)
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn workshop_reparse_cache_and_private_cleanup_refuse_links_before_any_removed_file() {
+    use std::os::windows::process::CommandExt;
+    let fixture = Fixture::new();
+    let outside = fixture.root.join("unrelated");
+    fs::create_dir(&outside).unwrap();
+    fs::write(outside.join("live.bin"), b"keep").unwrap();
+    let mut transaction = fixture.prepare();
+    let link = transaction.entries[0].backup.join("junction");
+    let create_link = |link: &Path| {
+        let status = std::process::Command::new("cmd.exe")
+            .args(["/D", "/C", "mklink", "/J"])
+            .arg(link.to_string_lossy().replace('/', "\\"))
+            .arg(outside.to_string_lossy().replace('/', "\\"))
+            .creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW)
+            .output()
+            .unwrap();
+        assert!(
+            status.status.success(),
+            "{}",
+            String::from_utf8_lossy(&status.stderr)
+        );
+    };
+    create_link(&link);
+    assert!(transaction.commit().is_err());
+    assert!(transaction.stages.iter().all(|stage| stage.is_dir()));
+    fs::remove_dir(&link).unwrap();
+    transaction.commit().unwrap();
+    let live_link = fixture.roots[0].join(ID).join("junction");
+    create_link(&live_link);
+    let cancelled = InstallCancellation::new();
+    assert!(integrity::inventory(&fixture.roots[0].join(ID), &cancelled).is_err());
+    assert_eq!(fs::read(outside.join("live.bin")).unwrap(), b"keep");
+    fs::remove_dir(&live_link).unwrap();
+}
+
 #[cfg(windows)]
 #[test]
 fn workshop_recovery_preserves_metadata_readonly_and_cleans_only_private_readonly_copies() {
@@ -436,6 +660,54 @@ fn workshop_recovery_preserves_metadata_readonly_and_cleans_only_private_readonl
     );
 }
 
+#[cfg(windows)]
+#[test]
+fn workshop_native_copy_preserves_large_readonly_payload_and_alternate_stream() {
+    use std::os::windows::ffi::OsStrExt;
+    use std::os::windows::fs::MetadataExt;
+    use windows_sys::Win32::Storage::FileSystem::SetFileAttributesW;
+    use windows_sys::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_READONLY};
+    let fixture = Fixture::new();
+    let file = fixture.payload(0);
+    let data = vec![0x4C; 128 * 1024 + 7];
+    fs::write(&file, &data).unwrap();
+    let stream = |file: &Path| {
+        let mut name = file.as_os_str().to_owned();
+        name.push(":sidecar");
+        PathBuf::from(name)
+    };
+    fs::write(stream(&file), b"private attributes").unwrap();
+    let wide = file
+        .as_os_str()
+        .encode_wide()
+        .chain(Some(0))
+        .collect::<Vec<_>>();
+    assert_ne!(
+        unsafe {
+            SetFileAttributesW(
+                wide.as_ptr(),
+                fs::metadata(&file).unwrap().file_attributes()
+                    | FILE_ATTRIBUTE_HIDDEN
+                    | FILE_ATTRIBUTE_READONLY,
+            )
+        },
+        0
+    );
+    let mut transaction = fixture.prepare();
+    fs::rename(&file, fixture.root.join("before")).unwrap();
+    fs::write(&file, b"changed by native validator").unwrap();
+    transaction.rollback().unwrap();
+    assert_eq!(fs::read(&file).unwrap(), data);
+    assert_eq!(fs::read(stream(&file)).unwrap(), b"private attributes");
+    assert_eq!(
+        fs::metadata(&file).unwrap().file_attributes()
+            & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_READONLY),
+        FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_READONLY
+    );
+    // The throwaway original and restored file belong to this disposable test.
+    clear_private_readonly_files(&fixture.root).unwrap();
+}
+
 #[test]
 fn workshop_unconfirmed_prior_operation_preserves_recovery_and_blocks_another_mutation() {
     let fixture = Fixture::new();
@@ -457,8 +729,7 @@ fn workshop_unconfirmed_prior_operation_preserves_recovery_and_blocks_another_mu
     assert_eq!(fs::read(fixture.payload(0)).unwrap(), b"abc");
 }
 
-#[test]
-fn verified_dst_fallback_publishes_installed_revision_and_repairs_same_size_corrupt_target() {
+fn verified_dst_fixture() -> (Fixture, VerifiedWorkshopCache) {
     let fixture = Fixture::new();
     let workshop = fixture.install.join("steamapps/workshop");
     let payload = workshop.join("content/322330").join(ID);
@@ -496,6 +767,14 @@ fn verified_dst_fallback_publishes_installed_revision_and_repairs_same_size_corr
             )]),
         }],
     };
+    (fixture, verified)
+}
+
+#[test]
+fn verified_dst_fallback_publishes_installed_revision_and_repairs_same_size_corrupt_target() {
+    let (fixture, verified) = verified_dst_fixture();
+    let workshop = fixture.install.join("steamapps/workshop");
+    let metadata = fs::read_to_string(workshop.join("appworkshop_322330.acf")).unwrap();
     let target = fixture.root.join("ugc");
     assert!(
         crate::deploy_dst_workshop_cache(&workshop, &target, &[ID.into()]).is_err(),
@@ -508,9 +787,42 @@ fn verified_dst_fallback_publishes_installed_revision_and_repairs_same_size_corr
         "source's latest-known metadata is preserved"
     );
     let deployed = target.join("content/322330").join(ID);
+    let mut checked = Vec::new();
     verified
-        .verify_deployed_item(ID, &deployed, &InstallCancellation::new())
+        .verify_deployed_item_with_progress(ID, &deployed, &InstallCancellation::new(), &mut |p| {
+            checked.push(p)
+        })
         .unwrap();
+    assert!(checked.iter().any(
+        |p| p.stage == InstallVerificationStage::CheckingRecoveryData
+            && (p.completed_bytes, p.completed_files) == (3, 1)
+    ));
+    let mut warm = Vec::new();
+    assert!(
+        crate::deploy_verified_dst_workshop_cache_with_progress(
+            &workshop,
+            &target,
+            &[ID.into()],
+            &verified,
+            &InstallCancellation::new(),
+            &mut |p| warm.push(p)
+        )
+        .unwrap()
+        .unchanged
+    );
+    assert!(
+        warm.iter()
+            .all(|p| p.stage != InstallVerificationStage::DeployingWorkshopData)
+    );
+    for stage in [
+        InstallVerificationStage::CheckingSourceData,
+        InstallVerificationStage::CheckingRecoveryData,
+    ] {
+        assert!(
+            warm.iter()
+                .any(|p| p.stage == stage && (p.completed_bytes, p.completed_files) == (3, 1))
+        );
+    }
     fs::write(deployed.join("modinfo.lua"), b"xyz").unwrap();
     let repaired =
         crate::deploy_verified_dst_workshop_cache(&workshop, &target, &[ID.into()], &verified)
@@ -520,4 +832,91 @@ fn verified_dst_fallback_publishes_installed_revision_and_repairs_same_size_corr
         "byte count alone cannot skip a corrupt deployment"
     );
     assert_eq!(fs::read(deployed.join("modinfo.lua")).unwrap(), b"abc");
+}
+
+#[test]
+fn verified_dst_rejects_corrupt_or_cancelled_staging_before_replacing_live_data() {
+    let (fixture, verified) = verified_dst_fixture();
+    let workshop = fixture.install.join("steamapps/workshop");
+    let target = fixture.root.join("ugc");
+    crate::deploy_verified_dst_workshop_cache(&workshop, &target, &[ID.into()], &verified).unwrap();
+    let deployed = target.join("content/322330").join(ID);
+    fs::write(deployed.join("modinfo.lua"), b"xyz").unwrap();
+    let target_manifest = target.join("appworkshop_322330.acf");
+    let original_manifest = fs::read(&target_manifest).unwrap();
+    let cancellation = InstallCancellation::new();
+    let mut copied = false;
+    let error = crate::deploy_verified_dst_workshop_cache_with_progress(
+        &workshop,
+        &target,
+        &[ID.into()],
+        &verified,
+        &cancellation,
+        &mut |p| {
+            copied |= p.stage == InstallVerificationStage::DeployingWorkshopData
+                && p.completed_files == 1;
+            if copied
+                && p.stage == InstallVerificationStage::CheckingRecoveryData
+                && p.completed_bytes > 0
+            {
+                cancellation.cancel();
+            }
+        },
+    )
+    .expect_err("cancelling the staged hash must abort publication");
+    assert!(
+        matches!(error, crate::DstWorkshopCacheError::Io { source, .. } if source.kind() == io::ErrorKind::Interrupted)
+    );
+    assert_eq!(fs::read(deployed.join("modinfo.lua")).unwrap(), b"xyz");
+    assert_eq!(fs::read(&target_manifest).unwrap(), original_manifest);
+    let mut changed_staged = false;
+    let error = crate::deploy_verified_dst_workshop_cache_with_progress(
+        &workshop,
+        &target,
+        &[ID.into()],
+        &verified,
+        &InstallCancellation::new(),
+        &mut |p| {
+            if !changed_staged
+                && p.stage == InstallVerificationStage::DeployingWorkshopData
+                && p.completed_files == 1
+            {
+                let stage = fs::read_dir(&target)
+                    .unwrap()
+                    .map(|entry| entry.unwrap())
+                    .find(|entry| {
+                        entry
+                            .file_name()
+                            .to_string_lossy()
+                            .starts_with(".lgsm-dst-workshop-")
+                    })
+                    .unwrap();
+                fs::write(
+                    stage
+                        .path()
+                        .join("content/322330")
+                        .join(ID)
+                        .join("modinfo.lua"),
+                    b"bad",
+                )
+                .unwrap();
+                changed_staged = true;
+            }
+        },
+    )
+    .expect_err("staging must rehash the bytes it would publish");
+    assert!(changed_staged);
+    assert!(matches!(
+        error,
+        crate::DstWorkshopCacheError::IncompleteSource { .. }
+    ));
+    assert_eq!(fs::read(deployed.join("modinfo.lua")).unwrap(), b"xyz");
+    assert_eq!(fs::read(&target_manifest).unwrap(), original_manifest);
+    assert!(!fs::read_dir(&target).unwrap().any(|entry| {
+        entry
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .starts_with(".lgsm-dst-workshop-")
+    }));
 }

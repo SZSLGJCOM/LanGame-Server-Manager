@@ -1,8 +1,12 @@
 import type { BackgroundJob, InstallProgress } from "./types";
 import type { TranslateFn } from "./i18n";
 
+function isStartupWorkshopJob(job: BackgroundJob): boolean {
+  return job.kind.toLowerCase() === "downloadworkshop" && job.id.startsWith("instance-workshop-update:");
+}
+
 export function isInstallationJob(job: BackgroundJob): boolean {
-  return ["downloadgame", "validategame", "uninstallgame"].includes(job.kind.toLowerCase());
+  return ["downloadgame", "validategame", "uninstallgame"].includes(job.kind.toLowerCase()) || isStartupWorkshopJob(job);
 }
 
 export function isActiveInstallationJob(job: BackgroundJob): boolean {
@@ -24,7 +28,9 @@ export function installationJobPhase(job: BackgroundJob): InstallProgress["phase
 }
 
 export function installationJobPercent(job: BackgroundJob): number | null {
-  if (installationJobPhase(job) === "verifying" && job.install_progress?.verification?.stage === "recording_baseline") return null;
+  const verification = job.install_progress?.verification;
+  if (installationJobPhase(job) === "verifying" && verification
+    && (verification.stage === "recording_baseline" || (verification.total_bytes === 0 && verification.total_files === 0))) return null;
   const percent = job.install_progress?.percent;
   return typeof percent === "number" && Number.isFinite(percent) && percent >= 0
     ? Math.min(100, percent) : null;
@@ -42,6 +48,13 @@ export function installationJobPhaseLabel(job: BackgroundJob, t: TranslateFn): s
     steam_files: "installation.verification.steam_files",
     package_files: "installation.verification.package_files",
     recording_baseline: "installation.verification.recording_baseline",
+    preserving_data: "installation.verification.preserving_data",
+    checking_recovery_data: "installation.verification.checking_recovery_data",
+    checking_source_data: "installation.verification.checking_source_data",
+    restoring_data: "installation.verification.restoring_data",
+    checking_restored_data: "installation.verification.checking_restored_data",
+    cleaning_recovery_data: "installation.verification.cleaning_recovery_data",
+    deploying_workshop_data: "installation.verification.deploying_workshop_data",
   };
   const verificationLabel = verification ? verificationLabels[verification.stage] : undefined;
   const label = verificationLabel ? t(verificationLabel) : installationStepLabel(phase, retry?.[2] ?? detail, t);
@@ -104,7 +117,8 @@ export function installationResultKey(job: BackgroundJob): string {
 }
 
 export function completedInstallationJob(previous: BackgroundJob[], current: BackgroundJob[]): BackgroundJob | null {
-  const previousActiveIds = new Set(previous.filter(isActiveInstallationJob).map((job) => job.id));
+  // The enclosing startup operation owns the final status and any cached-mod warning.
+  const previousActiveIds = new Set(previous.filter((job) => isActiveInstallationJob(job) && !isStartupWorkshopJob(job)).map((job) => job.id));
   return current.find((job) => previousActiveIds.has(job.id)
     && ["completed", "failed", "cancelled"].includes(job.status.toLowerCase())) ?? null;
 }

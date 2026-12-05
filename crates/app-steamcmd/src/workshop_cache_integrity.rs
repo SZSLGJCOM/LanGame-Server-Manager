@@ -27,6 +27,7 @@ pub(super) struct FileDigest {
 }
 
 pub(super) type Files = BTreeMap<String, FileDigest>;
+pub(super) type Sha1s = BTreeMap<String, String>;
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -38,7 +39,7 @@ struct Receipt {
     files: Files,
 }
 
-fn check_cancel(cancellation: &InstallCancellation) -> io::Result<()> {
+pub(super) fn check_cancel(cancellation: &InstallCancellation) -> io::Result<()> {
     if cancellation.is_cancelled() {
         Err(io::Error::new(
             io::ErrorKind::Interrupted,
@@ -52,10 +53,31 @@ fn check_cancel(cancellation: &InstallCancellation) -> io::Result<()> {
 fn file_digests(
     path: &Path,
     cancellation: &InstallCancellation,
-) -> io::Result<(FileDigest, String)> {
+    with_sha1: bool,
+    pinned_parent: bool,
+    advance: &mut dyn FnMut(u64, u64),
+) -> io::Result<(FileDigest, Option<String>)> {
+    #[cfg(windows)]
+    let mut file = if pinned_parent {
+        crate::workshop_cache_windows::read_child(path)?
+    } else {
+        steam_depot::open_read(path)?
+    };
+    #[cfg(not(windows))]
     let mut file = steam_depot::open_read(path)?;
     let before = file.metadata()?;
-    let mut sha1 = Sha1::new();
+    #[cfg(windows)]
+    if pinned_parent {
+        use std::os::windows::fs::MetadataExt;
+        if !before.is_file()
+            || before.file_attributes()
+                & windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT
+                != 0
+        {
+            return Err(steam_depot::invalid("linked or non-file Workshop payload"));
+        }
+    }
+    let mut sha1 = with_sha1.then(Sha1::new);
     let mut sha256 = Sha256::new();
     let mut buffer = [0_u8; 64 * 1024];
     let mut size = 0_u64;
@@ -73,8 +95,11 @@ fn file_digests(
                 "Workshop file changed during verification",
             ));
         }
-        sha1.update(&buffer[..count]);
+        if let Some(sha1) = &mut sha1 {
+            sha1.update(&buffer[..count]);
+        }
         sha256.update(&buffer[..count]);
+        advance(count as u64, 0);
     }
     let after = file.metadata()?;
     if size != before.len()
@@ -87,13 +112,15 @@ fn file_digests(
     }
     // On Windows open_read excludes writers/replacements until this handle is
     // released. Recheck the plain path as well; lifecycle leases exclude app IO.
-    steam_depot::check_plain(path, false)?;
+    if !pinned_parent {
+        steam_depot::check_plain(path, false)?;
+    }
     Ok((
         FileDigest {
             size,
             sha256: hex(&sha256.finalize()),
         },
-        hex(&sha1.finalize()),
+        sha1.map(|hash| hex(&hash.finalize())),
     ))
 }
 
@@ -113,9 +140,37 @@ pub(super) fn inventory_allow_empty(
     path: &Path,
     cancellation: &InstallCancellation,
 ) -> io::Result<Files> {
+    inventory_with_progress(path, cancellation, false, &mut |_, _| {}).map(|(files, _)| files)
+}
+
+pub(super) fn inventory_with_progress(
+    path: &Path,
+    cancellation: &InstallCancellation,
+    with_sha1: bool,
+    advance: &mut dyn FnMut(u64, u64),
+) -> io::Result<(Files, Sha1s)> {
     let mut files = BTreeMap::new();
+    let mut sha1s = BTreeMap::new();
     let mut entries = MAX_ENTRIES;
-    walk(path, path, 0, &mut entries, &mut files, cancellation)?;
+    #[cfg(windows)]
+    let parents = match crate::workshop_cache_windows::pin_ancestors(path) {
+        Ok(handles) => Some(handles),
+        // An ACL may grant access to the known child but deny listing an ancestor.
+        Err(error) if crate::workshop_cache_windows::pin_unavailable(&error) => None,
+        Err(error) => return Err(error),
+    };
+    let mut inventory = Inventory {
+        files: &mut files,
+        sha1s: &mut sha1s,
+        with_sha1,
+        cancellation,
+        advance,
+    };
+    #[cfg(windows)]
+    let pinned = parents.is_some();
+    #[cfg(not(windows))]
+    let pinned = false;
+    inventory.walk(path, path, 0, &mut entries, pinned)?;
     let mut spellings = std::collections::HashSet::new();
     if files
         .keys()
@@ -123,46 +178,79 @@ pub(super) fn inventory_allow_empty(
     {
         return Err(steam_depot::invalid("case-conflicting Workshop files"));
     }
-    Ok(files)
+    Ok((files, sha1s))
 }
 
-fn walk(
-    root: &Path,
-    path: &Path,
-    depth: usize,
-    remaining: &mut usize,
-    files: &mut Files,
-    cancellation: &InstallCancellation,
-) -> io::Result<()> {
-    check_cancel(cancellation)?;
-    if depth > 64 {
-        return Err(steam_depot::invalid(
-            "Workshop package nesting exceeds its limit",
-        ));
-    }
-    steam_depot::check_plain(path, true)?;
-    for entry in fs::read_dir(path)? {
-        check_cancel(cancellation)?;
-        *remaining = remaining
-            .checked_sub(1)
-            .ok_or_else(|| steam_depot::invalid("Workshop package entry limit exceeded"))?;
-        let entry = entry?;
-        let child = entry.path();
-        let metadata = fs::symlink_metadata(&child)?;
-        if metadata.is_dir() {
-            walk(root, &child, depth + 1, remaining, files, cancellation)?;
-        } else {
-            let relative = child.strip_prefix(root).map_err(steam_depot::invalid)?;
-            let relative = steam_depot::relative(
-                relative
-                    .to_str()
-                    .ok_or_else(|| steam_depot::invalid("non-Unicode Workshop path"))?,
-            )?;
-            let digest = file_digests(&child, cancellation)?.0;
-            files.insert(relative, digest);
+struct Inventory<'a> {
+    files: &'a mut Files,
+    sha1s: &'a mut Sha1s,
+    with_sha1: bool,
+    cancellation: &'a InstallCancellation,
+    advance: &'a mut dyn FnMut(u64, u64),
+}
+
+impl Inventory<'_> {
+    fn walk(
+        &mut self,
+        root: &Path,
+        path: &Path,
+        depth: usize,
+        remaining: &mut usize,
+        pinned: bool,
+    ) -> io::Result<()> {
+        check_cancel(self.cancellation)?;
+        if depth > 64 {
+            return Err(steam_depot::invalid(
+                "Workshop package nesting exceeds its limit",
+            ));
         }
+        #[cfg(windows)]
+        let directory = if pinned {
+            match crate::workshop_cache_windows::directory(path) {
+                Ok(handle) => Some(handle),
+                Err(error) if crate::workshop_cache_windows::pin_unavailable(&error) => None,
+                Err(error) => return Err(error),
+            }
+        } else {
+            None
+        };
+        #[cfg(windows)]
+        let pinned = directory.is_some();
+        if !pinned {
+            steam_depot::check_plain(path, true)?;
+        }
+        for entry in fs::read_dir(path)? {
+            check_cancel(self.cancellation)?;
+            *remaining = remaining
+                .checked_sub(1)
+                .ok_or_else(|| steam_depot::invalid("Workshop package entry limit exceeded"))?;
+            let entry = entry?;
+            let child = entry.path();
+            if entry.file_type()?.is_dir() {
+                self.walk(root, &child, depth + 1, remaining, pinned)?;
+            } else {
+                let relative = child.strip_prefix(root).map_err(steam_depot::invalid)?;
+                let relative = steam_depot::relative(
+                    relative
+                        .to_str()
+                        .ok_or_else(|| steam_depot::invalid("non-Unicode Workshop path"))?,
+                )?;
+                let (digest, sha1) = file_digests(
+                    &child,
+                    self.cancellation,
+                    self.with_sha1,
+                    pinned,
+                    self.advance,
+                )?;
+                if let Some(sha1) = sha1 {
+                    self.sha1s.insert(relative.clone(), sha1);
+                }
+                self.files.insert(relative, digest);
+                (self.advance)(0, 1);
+            }
+        }
+        Ok(())
     }
-    Ok(())
 }
 
 pub(super) fn receipt_path(content: &Path, app: u32, id: &str) -> io::Result<PathBuf> {
@@ -176,7 +264,8 @@ pub(super) fn receipt_path(content: &Path, app: u32, id: &str) -> io::Result<Pat
         .join(format!("{id}.json")))
 }
 
-pub(super) fn verify_old_item(
+#[cfg(test)]
+fn verify_old_item(
     content: &Path,
     steamcmd: &Path,
     install: &Path,
@@ -185,17 +274,73 @@ pub(super) fn verify_old_item(
     installed: InstalledItem,
     cancellation: &InstallCancellation,
 ) -> io::Result<Files> {
-    let path = content.join(id);
-    let actual = inventory(&path, cancellation)?;
-    if actual
-        .values()
-        .try_fold(0_u64, |sum, file| sum.checked_add(file.size))
-        != Some(installed.bytes)
-    {
-        return Err(steam_depot::invalid(
-            "Workshop package size differs from installed manifest",
-        ));
+    check_cancel(cancellation)?;
+    let evidence = old_item_evidence(content, steamcmd, install, app, id, installed)?;
+    let (actual, sha1s) = inventory_with_progress(
+        &content.join(id),
+        cancellation,
+        evidence.needs_sha1(),
+        &mut |_, _| {},
+    )?;
+    evidence.verify(installed, &actual, &sha1s)?;
+    Ok(actual)
+}
+
+pub(super) enum Evidence {
+    Receipt(Files),
+    Manifest(BTreeMap<String, Entry>),
+}
+
+impl Evidence {
+    pub(super) fn needs_sha1(&self) -> bool {
+        matches!(self, Self::Manifest(_))
     }
+
+    pub(super) fn verify(
+        &self,
+        installed: InstalledItem,
+        actual: &Files,
+        sha1s: &Sha1s,
+    ) -> io::Result<()> {
+        if actual.is_empty()
+            || actual
+                .values()
+                .try_fold(0_u64, |s, f| s.checked_add(f.size))
+                != Some(installed.bytes)
+        {
+            return Err(steam_depot::invalid(
+                "Workshop package size differs from installed manifest",
+            ));
+        }
+        match self {
+            Self::Receipt(files) if files == actual => Ok(()),
+            Self::Receipt(_) => Err(steam_depot::invalid(
+                "Workshop package differs from its native validation receipt",
+            )),
+            Self::Manifest(files)
+                if files.len() == actual.len()
+                    && files.iter().all(|(name, entry)| {
+                        actual.get(name).is_some_and(|file| file.size == entry.size)
+                            && sha1s.get(name) == Some(&entry.sha1)
+                    }) =>
+            {
+                Ok(())
+            }
+            Self::Manifest(_) => Err(steam_depot::invalid(
+                "Workshop files differ from native manifest",
+            )),
+        }
+    }
+}
+
+pub(super) fn old_item_evidence(
+    content: &Path,
+    steamcmd: &Path,
+    install: &Path,
+    app: u32,
+    id: &str,
+    installed: InstalledItem,
+) -> io::Result<Evidence> {
     let receipt = receipt_path(content, app, id)?;
     match steam_depot::bounded(&receipt, MAX_RECEIPT) {
         Ok(bytes) => {
@@ -204,13 +349,12 @@ pub(super) fn verify_old_item(
                 || receipt.app_id != app
                 || receipt.item_id != id
                 || receipt.manifest != installed.manifest
-                || receipt.files != actual
             {
                 return Err(steam_depot::invalid(
                     "Workshop package differs from its native validation receipt",
                 ));
             }
-            return Ok(actual);
+            return Ok(Evidence::Receipt(receipt.files));
         }
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         Err(error) => return Err(error),
@@ -237,20 +381,7 @@ pub(super) fn verify_old_item(
         expected = Some(files);
     }
     let expected = expected.ok_or_else(|| steam_depot::invalid("Workshop cache has no file integrity evidence; validate it once while Steam is available"))?;
-    if actual.len() != expected.len() || !actual.keys().eq(expected.keys()) {
-        return Err(steam_depot::invalid(
-            "Workshop package file list differs from native manifest",
-        ));
-    }
-    for (relative, entry) in expected {
-        let (digest, sha1) = file_digests(&path.join(&relative), cancellation)?;
-        if digest.size != entry.size || sha1 != entry.sha1 {
-            return Err(steam_depot::invalid(
-                "Workshop file SHA1 differs from native manifest",
-            ));
-        }
-    }
-    Ok(actual)
+    Ok(Evidence::Manifest(expected))
 }
 
 /// Publish receipts only for the exact result of a successful native validate,
@@ -262,8 +393,31 @@ pub fn record_validated_workshop_items(
     settings: &app_core::AppSettings,
     cancellation: &InstallCancellation,
 ) -> Result<(), crate::SteamCmdError> {
+    record_validated_workshop_items_with_progress(
+        result,
+        guard,
+        steamcmd,
+        settings,
+        cancellation,
+        &mut |_| {},
+    )
+}
+
+pub fn record_validated_workshop_items_with_progress(
+    result: &SteamWorkshopDownloadResult,
+    guard: &crate::GameInstallLifecycleGuard,
+    steamcmd: &crate::SteamCmdLifecycleGuard,
+    settings: &app_core::AppSettings,
+    cancellation: &InstallCancellation,
+    on_progress: &mut impl FnMut(app_core::InstallVerificationProgress),
+) -> Result<(), crate::SteamCmdError> {
     guard.0.ensure_root(Path::new(&result.install_root))?;
     steamcmd.ensure_settings(settings)?;
+    let mut progress = crate::workshop_cache_transaction_progress::Progress::new(on_progress);
+    progress.begin(
+        app_core::InstallVerificationStage::CheckingSourceData,
+        (0, 0),
+    );
     for item in &result.items {
         if item.item_id.len() < 6 || !item.item_id.bytes().all(|byte| byte.is_ascii_digit()) {
             return Err(crate::SteamCmdError::MissingWorkshopItemIds);
@@ -284,12 +438,17 @@ pub fn record_validated_workshop_items(
         {
             return Err(crate::SteamCmdError::MissingWorkshopItemIds);
         }
-        record_item(content, result.consumer_app_id, &item.item_id, cancellation).map_err(
-            |source| crate::SteamCmdError::WorkshopInventoryRead {
-                path: path.to_path_buf(),
-                source,
-            },
-        )?;
+        record_item_with_progress(
+            content,
+            result.consumer_app_id,
+            &item.item_id,
+            cancellation,
+            &mut |b, f| progress.advance(b, f),
+        )
+        .map_err(|source| crate::SteamCmdError::WorkshopInventoryRead {
+            path: path.to_path_buf(),
+            source,
+        })?;
         let installed =
             crate::workshop_cache::read_installed_inventory(content, result.consumer_app_id, true)?;
         let installed = installed.get(&item.item_id).ok_or_else(|| {
@@ -321,12 +480,26 @@ pub(super) fn record_item(
     id: &str,
     cancellation: &InstallCancellation,
 ) -> io::Result<()> {
+    record_item_with_progress(content, app, id, cancellation, &mut |_, _| {})
+}
+
+fn record_item_with_progress(
+    content: &Path,
+    app: u32,
+    id: &str,
+    cancellation: &InstallCancellation,
+    advance: &mut dyn FnMut(u64, u64),
+) -> io::Result<()> {
     let installed = crate::workshop_cache::read_installed_inventory(content, app, true)
         .map_err(io::Error::other)?;
     let installed = installed
         .get(id)
         .ok_or_else(|| steam_depot::invalid("missing completed Workshop manifest"))?;
-    let files = inventory(&content.join(id), cancellation)?;
+    let (files, _) = inventory_with_progress(&content.join(id), cancellation, false, advance)?;
+    check_cancel(cancellation)?;
+    if files.is_empty() {
+        return Err(steam_depot::invalid("Workshop package has no files"));
+    }
     if files
         .values()
         .try_fold(0_u64, |sum, file| sum.checked_add(file.size))

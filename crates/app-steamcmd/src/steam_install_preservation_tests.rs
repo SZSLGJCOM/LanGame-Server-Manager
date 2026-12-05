@@ -26,6 +26,17 @@ fn journal(fixture: &Fixture) -> PathBuf {
     preservation::journal_directory(&fixture.module.summary.id, &fixture.install_root()).unwrap()
 }
 
+fn archived_file(journal: &Path, name: &str) -> Vec<u8> {
+    use std::io::Read;
+    let mut archive =
+        zip::ZipArchive::new(fs::File::open(journal.join("originals.zip")).unwrap()).unwrap();
+    let mut file = archive.by_name(name).unwrap();
+    assert_eq!(file.compression(), zip::CompressionMethod::Stored);
+    let mut contents = Vec::new();
+    file.read_to_end(&mut contents).unwrap();
+    contents
+}
+
 fn assert_pending(fixture: &Fixture) {
     assert!(matches!(
         read_program_install_revision(
@@ -68,7 +79,7 @@ async fn installed_steam_failed_update_restores_data_and_retry_preserves_later_e
     let pending = journal(&fixture);
     assert!(pending.join("restored").is_file());
     assert_eq!(
-        fs::read(pending.join("originals/ServerConfig/Server.cfg")).unwrap(),
+        archived_file(&pending, "ServerConfig/Server.cfg"),
         b"operator settings"
     );
     assert_eq!(
@@ -151,7 +162,7 @@ async fn installed_steam_restore_failure_blocks_ready_and_next_retry_recovers_fi
     assert_pending(&fixture);
     assert_eq!(fs::read(&target).unwrap(), b"depot defaults");
     assert_eq!(
-        fs::read(journal(&fixture).join("originals/ServerConfig/Server.cfg")).unwrap(),
+        archived_file(&journal(&fixture), "ServerConfig/Server.cfg"),
         b"operator settings"
     );
     assert!(journal(&fixture).join("native-stopped").is_file());
@@ -183,6 +194,7 @@ async fn installed_steam_unknown_native_completion_does_not_recover_over_a_possi
         &[target.join("ServerConfig")],
         &guard,
         test_deadline(),
+        &mut |_| {},
     )
     .await
     .unwrap()
@@ -202,7 +214,7 @@ async fn installed_steam_unknown_native_completion_does_not_recover_over_a_possi
         b"unconfirmed native output"
     );
     assert_eq!(
-        fs::read(journal(&fixture).join("originals/ServerConfig/Server.cfg")).unwrap(),
+        archived_file(&journal(&fixture), "ServerConfig/Server.cfg"),
         b"operator settings"
     );
     assert!(
@@ -237,6 +249,15 @@ async fn installed_steam_rejects_linked_retained_files_before_native_writes() {
 
 #[tokio::test]
 async fn installed_steam_retry_reprotects_data_recovered_after_selection() {
+    retry_after_missing_selection(false).await;
+}
+
+#[tokio::test]
+async fn installed_steam_recovers_a_legacy_loose_file_journal() {
+    retry_after_missing_selection(true).await;
+}
+
+async fn retry_after_missing_selection(legacy: bool) {
     let fixture = installed_fixture().await;
     let target = fixture.install_root();
     let guard = acquire_game_install_lifecycle(
@@ -255,11 +276,34 @@ async fn installed_steam_retry_reprotects_data_recovered_after_selection() {
         &[target.join("ServerConfig")],
         &guard,
         test_deadline(),
+        &mut |_| {},
     )
     .await
     .unwrap()
     .unwrap();
     data.native_started().unwrap();
+    if legacy {
+        // A v0.2.6 journal used loose originals and had no persisted timestamp.
+        let directory = journal(&fixture);
+        let config = "ServerConfig/Server.cfg";
+        fs::create_dir_all(directory.join("originals/ServerConfig")).unwrap();
+        fs::copy(
+            target.join(config),
+            directory.join("originals").join(config),
+        )
+        .unwrap();
+        fs::remove_file(directory.join("originals.zip")).unwrap();
+        let mut owner: serde_json::Value =
+            serde_json::from_slice(&fs::read(directory.join("owner.json")).unwrap()).unwrap();
+        owner["version"] = 1.into();
+        fs::write(directory.join("owner.json"), owner.to_string()).unwrap();
+        let inventory = serde_json::json!([
+            { "path": "ServerConfig", "directory": true, "bytes": 0, "sha256": "" },
+            { "path": config, "directory": false, "bytes": 17,
+              "sha256": "8ae7e0b08104565e439e0ccdab82edea77f9f01274f57a35da1e0e71251369bd" },
+        ]);
+        fs::write(directory.join("inventory.json"), inventory.to_string()).unwrap();
+    }
     fs::remove_file(target.join("ServerConfig/Server.cfg")).unwrap();
     fs::remove_dir(target.join("ServerConfig")).unwrap();
     // A crash after confirmed native termination but before restoration leaves
@@ -287,6 +331,99 @@ async fn installed_steam_retry_reprotects_data_recovered_after_selection() {
     .unwrap();
     assert_eq!(result.install_state, InstallState::Installed);
     fixture.assert_retained(false);
+}
+
+#[tokio::test]
+async fn installed_steam_reports_actual_protection_and_restoration_work() {
+    use app_core::InstallVerificationStage::{
+        CheckingRecoveryData, CheckingRestoredData, CheckingSourceData, PreservingData,
+        RestoringData,
+    };
+    let fixture = installed_fixture().await;
+    let world_time = std::time::UNIX_EPOCH + Duration::new(1_700_000_000, 123_456_700);
+    let config = fixture.install_root().join("ServerConfig/Server.cfg");
+    fs::OpenOptions::new()
+        .write(true)
+        .open(&config)
+        .unwrap()
+        .set_times(fs::FileTimes::new().set_modified(world_time))
+        .unwrap();
+    let mut progress = Vec::new();
+    fixture
+        .install(|update| {
+            if let Some(snapshot) = update.install_progress
+                && let Some(verification) = snapshot.verification
+            {
+                assert!(snapshot.downloaded_bytes.is_none());
+                assert!(snapshot.total_bytes.is_none());
+                progress.push((verification, snapshot.percent));
+            }
+        })
+        .await
+        .unwrap();
+    let files = [
+        b"operator settings".as_slice(),
+        b"operator world",
+        b"operator mods",
+        b"operator workshop mod",
+    ];
+    let total_bytes = files.iter().map(|f| f.len() as u64).sum::<u64>();
+    for stage in [
+        CheckingRecoveryData,
+        CheckingSourceData,
+        CheckingRestoredData,
+    ] {
+        assert!(progress.iter().any(|(p, percent)| p.stage == stage
+            && p.completed_files == files.len() as u64
+            && p.total_files == p.completed_files
+            && p.completed_bytes == total_bytes
+            && p.total_bytes == total_bytes
+            && *percent == Some(100.0)));
+    }
+    for stage in [PreservingData, RestoringData] {
+        assert!(progress.iter().any(|(p, percent)| p.stage == stage
+            && p.completed_bytes > 0
+            && p.total_bytes == 0
+            && percent.is_none()));
+    }
+    assert_eq!(config.metadata().unwrap().modified().unwrap(), world_time);
+    fixture.assert_retained(false);
+    assert_mods(&fixture);
+}
+
+#[tokio::test]
+async fn installed_steam_damaged_recovery_archive_blocks_restore_before_writing() {
+    let fixture = installed_fixture().await;
+    let protected = journal(&fixture);
+    let mut damaged = false;
+    let result = fixture
+        .install(|update| {
+            if update.detail == "Verifying installed server files..." && !damaged {
+                let archive = protected.join("originals.zip");
+                let mut bytes = fs::read(&archive).unwrap();
+                let saved = b"operator settings";
+                let pos = bytes
+                    .windows(saved.len())
+                    .position(|candidate| candidate == saved)
+                    .unwrap();
+                bytes[pos] ^= 1;
+                fs::write(archive, bytes).unwrap();
+                damaged = true;
+            }
+        })
+        .await;
+    assert!(damaged);
+    assert!(matches!(
+        result,
+        Err(SteamCmdError::InstallRollbackFailed { .. })
+    ));
+    assert_pending(&fixture);
+    assert!(!protected.join("restored").exists());
+    assert!(protected.join("originals.zip").is_file());
+    assert_eq!(
+        fs::read(fixture.install_root().join("ServerConfig/Server.cfg")).unwrap(),
+        b"depot defaults"
+    );
 }
 
 #[cfg(windows)]
@@ -322,7 +459,7 @@ async fn installed_steam_cross_volume_revision_storage_keeps_atomic_retention_lo
         fs::read(history.join("changed/ServerConfig/Server.cfg")).unwrap(),
         b"depot defaults"
     );
-    assert!(!history.join("originals").exists());
+    assert!(!history.join("originals.zip").exists());
     assert!(
         read_program_install_revision(
             Path::new(&fixture.settings.servers_root),

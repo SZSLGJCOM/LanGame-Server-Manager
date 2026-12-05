@@ -161,12 +161,12 @@ impl PrestartConsole {
     }
 
     pub(in crate::commands) fn finish(mut self) -> io::Result<()> {
-        let result = self.close();
+        let result = self.flush_section();
         self.finished = true;
         result
     }
 
-    fn close(&mut self) -> io::Result<()> {
+    pub(in crate::commands) fn flush_section(&mut self) -> io::Result<()> {
         let mut bytes = Vec::new();
         for stream in self.streams.values_mut() {
             if !stream.pending.is_empty() {
@@ -186,7 +186,7 @@ impl PrestartConsole {
 impl Drop for PrestartConsole {
     fn drop(&mut self) {
         if !self.finished
-            && let Err(error) = self.close()
+            && let Err(error) = self.flush_section()
         {
             let message = format!("Startup console final output could not be recorded: {error}");
             if let Some(path) = &self.diagnostic_log {

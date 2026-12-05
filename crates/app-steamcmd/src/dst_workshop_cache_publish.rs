@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 #[cfg(test)]
 use std::sync::Mutex;
 
-use crate::dst_workshop_cache::DstWorkshopCacheError;
-use crate::dst_workshop_cache_fs::{inspect_tree, require_plain_file};
+use crate::dst_workshop_cache::{DeploymentWork, DstWorkshopCacheError};
+use crate::dst_workshop_cache_fs::require_plain_file;
 
 pub(crate) struct PublishStage<'a> {
     pub(crate) stage: &'a Path,
@@ -23,8 +23,13 @@ struct PublishedItem {
 }
 
 impl PublishStage<'_> {
-    pub(crate) fn publish(self) -> Result<(), DstWorkshopCacheError> {
-        self.prevalidate()?;
+    pub(crate) fn publish(
+        self,
+        work: &mut DeploymentWork<'_>,
+    ) -> Result<(), DstWorkshopCacheError> {
+        self.prevalidate(work)?;
+        // Once live items start moving, finish this shard's existing publish/rollback transaction.
+        work.finish_checks(self.stage)?;
         let backups = self.stage.join("backups");
         fs::create_dir(&backups)
             .map_err(|source| io("create rollback directory", &backups, source))?;
@@ -96,12 +101,12 @@ impl PublishStage<'_> {
         Ok(())
     }
 
-    fn prevalidate(&self) -> Result<(), DstWorkshopCacheError> {
+    fn prevalidate(&self, work: &mut DeploymentWork<'_>) -> Result<(), DstWorkshopCacheError> {
         for item_id in &self.item_ids {
-            inspect_tree(&self.staged_content.join(item_id), 0)?;
+            work.inspect(&self.staged_content.join(item_id))?;
             let target = self.content_root.join(item_id);
             if target.exists() {
-                inspect_tree(&target, 0)?;
+                work.inspect(&target)?;
             }
         }
         if !self.manifest_unchanged {

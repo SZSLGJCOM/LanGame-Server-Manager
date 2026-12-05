@@ -40,8 +40,9 @@ pub(super) async fn prepare(
     settings: app_core::AppSettings,
     plan: Plan,
     cancellation: app_steamcmd::InstallCancellation,
+    progress: &mut super::progress::Progress<'_>,
 ) -> Result<Protection, String> {
-    spawn_blocking_storage_context_task(operation, move || {
+    let capture = move |mut report: &mut dyn FnMut(app_core::InstallVerificationProgress)| {
         let sources = plan
             .fallback_names
             .as_ref()
@@ -74,12 +75,13 @@ pub(super) async fn prepare(
         } else {
             Vec::new()
         };
-        match app_steamcmd::WorkshopCacheTransaction::prepare_scoped(
+        match app_steamcmd::WorkshopCacheTransaction::prepare_scoped_with_progress(
             &settings,
             scope,
             mutation.install(),
             mutation.steamcmd(),
             &cancellation,
+            &mut report,
         ) {
             Ok(mut transaction) => {
                 let preserved = if transaction.verified_cache().is_some() {
@@ -110,9 +112,11 @@ pub(super) async fn prepare(
                 match preserved {
                     Ok(preserved) => Ok(Protection::Transaction(transaction, preserved, baselines)),
                     Err(error) => {
-                        transaction.commit().map_err(|cleanup| {
-                            format!("{error}; Workshop protection cleanup failed: {cleanup}")
-                        })?;
+                        transaction
+                            .commit_with_progress(&mut report)
+                            .map_err(|cleanup| {
+                                format!("{error}; Workshop protection cleanup failed: {cleanup}")
+                            })?;
                         Err(error)
                     }
                 }
@@ -120,12 +124,13 @@ pub(super) async fn prepare(
             Err(error) if storage_full(&error) => {
                 // No native update has run. Recheck the original cache rather
                 // than mutating an old working package without recovery space.
-                match app_steamcmd::WorkshopCacheTransaction::verify_scoped(
+                match app_steamcmd::WorkshopCacheTransaction::verify_scoped_with_progress(
                     &settings,
                     scope,
                     mutation.install(),
                     mutation.steamcmd(),
                     &cancellation,
+                    &mut report,
                 )
                 .map_err(|error| steamcmd_error_message(&error))?
                 {
@@ -142,9 +147,11 @@ pub(super) async fn prepare(
             }
             Err(error) => Err(steamcmd_error_message(&error)),
         }
-    })
-    .await
-    .map_err(|error| format!("Workshop cache protection worker failed: {error}"))?
+    };
+    progress
+        .blocking(operation, capture)
+        .await
+        .map_err(|error| format!("Workshop cache protection worker failed: {error}"))?
 }
 
 fn protect_deployment(
@@ -169,36 +176,49 @@ pub(super) async fn rollback(
     operation: &StorageContextOperationGuard,
     mutation: Arc<workshop_download::WorkshopMutation>,
     mut transaction: app_steamcmd::WorkshopCacheTransaction,
+    progress: &mut super::progress::Progress<'_>,
 ) -> Result<Option<app_steamcmd::VerifiedWorkshopCache>, String> {
-    spawn_blocking_storage_context_task(operation, move || {
-        let _mutation = mutation;
-        transaction.rollback().map_err(|error| {
-            format!(
-                "无法安全恢复更新前的 Workshop 模组；已保留恢复数据 {}：{error}",
-                transaction.recovery_path().display()
-            )
+    // Rollback must finish even if its observer fails or cancellation is requested.
+    let result = progress
+        .blocking(operation, move |mut report| {
+            let _mutation = mutation;
+            transaction
+                .rollback_with_progress(&mut report)
+                .map_err(|error| {
+                    format!(
+                        "无法安全恢复更新前的 Workshop 模组；已保留恢复数据 {}：{error}",
+                        transaction.recovery_path().display()
+                    )
+                })
         })
-    })
-    .await
-    .map_err(|error| format!("Workshop cache recovery worker failed: {error}"))?
+        .await
+        .map_err(|error| format!("Workshop cache recovery worker failed: {error}"))
+        .and_then(|result| result);
+    progress.finish_section(result)
 }
 
 pub(super) async fn commit(
     operation: &StorageContextOperationGuard,
     mutation: Arc<workshop_download::WorkshopMutation>,
     mut transaction: app_steamcmd::WorkshopCacheTransaction,
+    progress: &mut super::progress::Progress<'_>,
 ) -> Result<(), String> {
-    spawn_blocking_storage_context_task(operation, move || {
-        let _mutation = mutation;
-        transaction.commit().map_err(|error| {
-            format!(
-                "Workshop cache recovery cleanup failed at {}: {error}",
-                transaction.recovery_path().display()
-            )
+    let result = progress
+        .blocking(operation, move |mut report| {
+            let _mutation = mutation;
+            transaction
+                .commit_with_progress(&mut report)
+                .map_err(|error| {
+                    format!(
+                        "Workshop cache recovery cleanup failed at {}: {error}",
+                        transaction.recovery_path().display()
+                    )
+                })
         })
-    })
-    .await
-    .map_err(|error| format!("Workshop cache commit worker failed: {error}"))?
+        .await
+        .map_err(|error| format!("Workshop cache commit worker failed: {error}"))
+        .and_then(|result| result);
+    progress.finish_section(result)
 }
 
 pub(super) async fn record_validation(
@@ -207,19 +227,24 @@ pub(super) async fn record_validation(
     settings: app_core::AppSettings,
     downloaded: SteamWorkshopDownloadResult,
     cancellation: app_steamcmd::InstallCancellation,
+    progress: &mut super::progress::Progress<'_>,
 ) -> Result<(), String> {
-    spawn_blocking_storage_context_task(operation, move || {
-        app_steamcmd::record_validated_workshop_items(
-            &downloaded,
-            mutation.install(),
-            mutation.steamcmd(),
-            &settings,
-            &cancellation,
-        )
-        .map_err(|error| steamcmd_error_message(&error))
-    })
-    .await
-    .map_err(|error| format!("Workshop validation receipt worker failed: {error}"))?
+    let result = progress
+        .blocking(operation, move |mut report| {
+            app_steamcmd::record_validated_workshop_items_with_progress(
+                &downloaded,
+                mutation.install(),
+                mutation.steamcmd(),
+                &settings,
+                &cancellation,
+                &mut report,
+            )
+            .map_err(|error| steamcmd_error_message(&error))
+        })
+        .await
+        .map_err(|error| format!("Workshop validation receipt worker failed: {error}"))
+        .and_then(|result| result);
+    progress.finish_section(result)
 }
 
 pub(super) struct DeploymentTarget<'a> {
@@ -235,6 +260,7 @@ pub(super) async fn deploy(
     downloaded: SteamWorkshopDownloadResult,
     integrity: DeploymentIntegrity,
     cancellation: app_steamcmd::InstallCancellation,
+    progress: &mut super::progress::Progress<'_>,
 ) -> Result<Vec<app_steamcmd::WorkshopDeploymentBaseline>, UpdateFailure> {
     let DeploymentTarget {
         descriptor,
@@ -247,9 +273,16 @@ pub(super) async fn deploy(
     let downloaded = if instance.summary.module_id == "dontstarve" && verified.is_some() {
         downloaded
     } else {
-        dst_workshop::finish_download(instance, operation, mutation.clone(), Ok(downloaded))
-            .await
-            .map_err(|error| super::policy::deployment_failure(error.message))?
+        dst_workshop::finish_download_with_progress(
+            instance,
+            operation,
+            mutation.clone(),
+            Ok(downloaded),
+            cancellation.clone(),
+            |shard, value| progress.shard(shard, value),
+        )
+        .await
+        .map_err(|error| super::policy::deployment_failure(error.message))?
     };
     if should_stage_downloaded_workshop_items(&descriptor.manifest_toml) {
         let target = resolve_manual_mod_target(storage, instance.summary.id.clone(), true).await?;
@@ -339,24 +372,30 @@ pub(super) async fn deploy(
             .and_then(Path::parent)
             .ok_or_else(|| "无法确定饥荒实例的模组目录".to_owned())?
             .join("data/ugc");
-        spawn_blocking_storage_context_task(operation, move || {
-            let _mutation = mutation;
-            for shard in app_core::dst_shards::DST_SHARDS {
-                for item in &verified.download_result().items {
-                    repair_dst_item(
-                        &verified,
-                        &ugc_root.join(shard.directory),
-                        item,
-                        &cancellation,
-                    )?;
+        crate::commands::commands_install_progress::run_storage_task_with_progress(
+            operation,
+            move |report| {
+                let _mutation = mutation;
+                for shard in app_core::dst_shards::DST_SHARDS {
+                    for item in &verified.download_result().items {
+                        repair_dst_item(
+                            &verified,
+                            &ugc_root.join(shard.directory),
+                            item,
+                            &cancellation,
+                            &mut |value| report((shard.directory, value)),
+                        )?;
+                    }
                 }
-            }
-            Ok::<_, String>(())
-        })
+                Ok::<_, String>(())
+            },
+            |(shard, value)| progress.shard(shard, value),
+        )
         .await
         .map_err(|error| format!("DST Workshop recovery validation worker failed: {error}"))?
         .map_err(super::policy::deployment_failure)?;
     }
+    progress.finish_section(Ok(()))?;
     Ok(baselines)
 }
 
@@ -365,6 +404,7 @@ fn repair_dst_item(
     shard: &Path,
     item: &app_steamcmd::SteamWorkshopDownloadItemResult,
     cancellation: &app_steamcmd::InstallCancellation,
+    on_progress: &mut impl FnMut(app_core::InstallVerificationProgress),
 ) -> Result<(), String> {
     let target = shard.join("content/322330").join(&item.item_id);
     if cancellation.is_cancelled() {
@@ -375,14 +415,16 @@ fn repair_dst_item(
         .and_then(Path::parent)
         .and_then(Path::parent)
         .ok_or("饥荒 Workshop 缓存路径无效")?;
-    app_steamcmd::deploy_verified_dst_workshop_cache(
+    app_steamcmd::deploy_verified_dst_workshop_cache_with_progress(
         source,
         shard,
         std::slice::from_ref(&item.item_id),
         verified,
+        cancellation,
+        on_progress,
     )
     .map_err(|error| error.to_string())?;
     verified
-        .verify_deployed_item(&item.item_id, &target, cancellation)
+        .verify_deployed_item_with_progress(&item.item_id, &target, cancellation, on_progress)
         .map_err(|error| error.to_string())
 }

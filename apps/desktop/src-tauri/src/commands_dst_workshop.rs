@@ -1,4 +1,5 @@
 use super::*;
+use crate::commands::commands_install_progress::run_storage_task_with_progress;
 use app_steamcmd::deploy_dst_workshop_cache;
 use std::collections::BTreeMap;
 
@@ -7,6 +8,25 @@ pub(super) async fn finish_download(
     operation: &StorageContextOperationGuard,
     mutation: std::sync::Arc<workshop_download::WorkshopMutation>,
     downloaded: Result<SteamWorkshopDownloadResult, workshop_download::WorkshopDownloadFailure>,
+) -> Result<SteamWorkshopDownloadResult, workshop_download::WorkshopDownloadFailure> {
+    finish_download_with_progress(
+        instance,
+        operation,
+        mutation,
+        downloaded,
+        app_steamcmd::InstallCancellation::new(),
+        |_, _| {},
+    )
+    .await
+}
+
+pub(super) async fn finish_download_with_progress(
+    instance: &InstanceDetails,
+    operation: &StorageContextOperationGuard,
+    mutation: std::sync::Arc<workshop_download::WorkshopMutation>,
+    downloaded: Result<SteamWorkshopDownloadResult, workshop_download::WorkshopDownloadFailure>,
+    cancellation: app_steamcmd::InstallCancellation,
+    mut on_progress: impl FnMut(&'static str, app_core::InstallVerificationProgress),
 ) -> Result<SteamWorkshopDownloadResult, workshop_download::WorkshopDownloadFailure> {
     let mut result = downloaded?;
     if instance.summary.module_id != "dontstarve" || result.items.is_empty() {
@@ -19,28 +39,43 @@ pub(super) async fn finish_download(
         .join("data")
         .join("ugc");
     let items = result.items.clone();
-    let file_count = spawn_blocking_storage_context_task(operation, move || {
-        // Retain the original instance, program and SteamCMD cache leases
-        // through publication, including if the IPC caller disconnects.
-        let _mutation = mutation;
-        let sources = workshop_sources(&items)?;
-        let mut file_count = 0;
-        for (source, ids) in sources {
-            for spec in app_core::dst_shards::DST_SHARDS {
-                let shard = spec.directory;
-                let deployed = deploy_dst_workshop_cache(&source, &ugc_root.join(shard), &ids)
+    let file_count = run_storage_task_with_progress(
+        operation,
+        move |report| {
+            // Retain the original instance, program and SteamCMD cache leases
+            // through publication, including if the IPC caller disconnects.
+            let _mutation = mutation;
+            let sources = workshop_sources(&items)?;
+            let mut file_count = 0;
+            // After the first shard publishes, finish the set before honouring a
+            // startup cancellation so it cannot leave mixed versions across shards.
+            let settle = app_steamcmd::InstallCancellation::new();
+            let mut published = false;
+            for (source, ids) in sources {
+                for spec in app_core::dst_shards::DST_SHARDS {
+                    let shard = spec.directory;
+                    let deployed = app_steamcmd::deploy_dst_workshop_cache_with_progress(
+                        &source,
+                        &ugc_root.join(shard),
+                        &ids,
+                        if published { &settle } else { &cancellation },
+                        &mut |value| report((shard, value)),
+                    )
                     .map_err(|error| format!("饥荒 {shard} 模组部署失败：{error}"))?;
-                file_count += deployed.file_count;
+                    published |= !deployed.unchanged;
+                    file_count += deployed.file_count;
+                }
             }
-        }
-        Ok::<_, String>(file_count)
-    })
+            Ok::<_, String>(file_count)
+        },
+        |(shard, value)| on_progress(shard, value),
+    )
     .await
     .map_err(|error| format!("DST Workshop deployment task failed: {error}"))??;
     result.output_excerpt = append_mod_install_note(
         result.output_excerpt,
         Some(&format!(
-            "Installed {file_count} file(s) into the isolated Master, Caves, Islands and Volcano Workshop caches."
+            "Confirmed {file_count} file(s) in the isolated Master, Caves, Islands and Volcano Workshop caches."
         )),
     );
     Ok(result)
