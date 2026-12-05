@@ -41,7 +41,7 @@ pub(super) fn journal_directory(module_id: &str, root: &Path) -> Result<PathBuf,
     Ok(parent.join(format!(".langame-steam-retained-{digest}")))
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Owner {
     version: u32,
@@ -163,48 +163,14 @@ impl PreservedSteamData {
                 &directory.join("owner.json"),
                 &serde_json::to_vec(&owner).map_err(invalid)?,
             )?;
-            // A single durable ZIP avoids one creation, flush and later deletion
-            // for every small Workshop file. Steam still updates the live program.
-            let originals = directory.join(ARCHIVE);
-            let mut archive = ArchiveWriter::new(&originals)?;
-            progress.begin(
-                PreservingData,
-                "Preserving server configuration, saves and mods...",
-                None,
-            );
-            let entries = files::scan(
-                &owner.root,
-                &roots,
-                Some(&mut archive),
-                &mut check,
-                progress,
-            )?;
-            archive.finish()?;
-            progress.begin(
-                CheckingRecoveryData,
-                "Checking the recovery archive...",
-                Some(&entries),
-            );
-            ArchiveReader::open(&originals)?.verify(&entries, &mut check, progress)?;
-            // Recheck both membership and bytes, including newly added children
-            // inside selected directories, before Steam is allowed to write.
-            progress.begin(
-                CheckingSourceData,
-                "Verifying server data before starting SteamCMD...",
-                Some(&entries),
-            );
-            if files::scan(&owner.root, &roots, None, &mut check, progress)? != entries {
-                return Err(invalid(
-                    "operator data changed while its recovery copy was prepared",
-                ));
-            }
-            let inventory = serde_json::to_vec(&entries).map_err(invalid)?;
-            if inventory.len() > files::MAX_JSON {
-                return Err(invalid(
-                    "retained data inventory exceeds its recovery limit",
-                ));
-            }
-            files::write_new(&directory.join("inventory.json"), &inventory)?;
+            let entries = prepare_archive(&directory, &owner.root, &roots, &mut check, progress)
+                .map_err(|error| match discard_unstarted_preparation(&directory, &owner) {
+                    Ok(_) => error,
+                    Err(cleanup) => io::Error::other(format!(
+                        "{error}; could not clean the unstarted Steam preparation at {}: {cleanup}",
+                        directory.display()
+                    )),
+                })?;
             Ok(Some(Self {
                 directory,
                 owner,
@@ -353,6 +319,9 @@ impl PreservedSteamData {
         if (stopped || restored) && !started {
             return Err(invalid("retained data journal has invalid phases"));
         }
+        if !started && owner.version == 2 && discard_unstarted_preparation(directory, &owner)? {
+            return Ok(Vec::new());
+        }
         let entries: Vec<Entry> = if started {
             files::read_json(&directory.join("inventory.json"))?
         } else {
@@ -386,6 +355,80 @@ impl PreservedSteamData {
     }
 }
 
+fn prepare_archive(
+    directory: &Path,
+    root: &Path,
+    roots: &[String],
+    check: &mut dyn FnMut() -> io::Result<()>,
+    progress: &mut progress::Progress,
+) -> io::Result<Vec<Entry>> {
+    let originals = directory.join(ARCHIVE);
+    let mut archive = ArchiveWriter::new(&originals)?;
+    progress.begin(
+        PreservingData,
+        "Preserving server configuration, saves and mods...",
+        None,
+    );
+    let entries = files::scan(root, roots, Some(&mut archive), check, progress)?;
+    archive.finish()?;
+    progress.begin(
+        CheckingRecoveryData,
+        "Checking the recovery archive...",
+        Some(&entries),
+    );
+    ArchiveReader::open(&originals)?.verify(&entries, check, progress)?;
+    progress.begin(
+        CheckingSourceData,
+        "Verifying server data before starting SteamCMD...",
+        Some(&entries),
+    );
+    if files::scan(root, roots, None, check, progress)? != entries {
+        return Err(invalid(
+            "operator data changed while its recovery copy was prepared",
+        ));
+    }
+    let inventory = serde_json::to_vec(&entries).map_err(invalid)?;
+    if inventory.len() > files::MAX_JSON {
+        return Err(invalid(
+            "retained data inventory exceeds its recovery limit",
+        ));
+    }
+    files::write_new(&directory.join("inventory.json"), &inventory)?;
+    Ok(entries)
+}
+
+// Without a native-started marker the game files are still authoritative. An
+// unexpected entry keeps the whole preparation for review, including its ZIP.
+fn discard_unstarted_preparation(directory: &Path, expected: &Owner) -> io::Result<bool> {
+    let (pin, _) = files::pin_root(directory)?;
+    let owner = directory.join("owner.json");
+    if files::read_json::<Owner>(&owner)? != *expected {
+        return Err(invalid(
+            "retained data owner changed before preparation cleanup",
+        ));
+    }
+    let mut copies = Vec::new();
+    for entry in fs::read_dir(directory)? {
+        let entry = entry?;
+        match entry.file_name().to_str() {
+            Some("owner.json" | "inventory.json" | ARCHIVE) if entry.file_type()?.is_file() => (),
+            _ => return Ok(false),
+        }
+        let path = entry.path();
+        files::identity(&path, false)?;
+        if path != owner {
+            copies.push(path);
+        }
+    }
+    for path in copies {
+        fs::remove_file(path)?;
+    }
+    fs::remove_file(owner)?;
+    drop(pin);
+    fs::remove_dir(directory)?;
+    Ok(true)
+}
+
 fn marker(directory: &Path, name: &str) -> io::Result<bool> {
     match bounded(&directory.join(name), 32) {
         Ok(bytes) if matches!(bytes.as_slice(), b"1\n" | b"success\n" | b"failed\n") => Ok(true),
@@ -399,7 +442,7 @@ fn failure(path: &Path, error: impl std::fmt::Display) -> SteamCmdError {
     SteamCmdError::InstallRollbackFailed {
         path: path.to_owned(),
         detail: format!(
-            "Steam operator data preservation failed: {error}. Recovery evidence was retained; program readiness was not published."
+            "Steam operator data preservation failed: {error}. Program readiness was not published."
         ),
     }
 }

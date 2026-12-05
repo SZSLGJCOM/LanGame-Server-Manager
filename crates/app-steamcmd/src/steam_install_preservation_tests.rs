@@ -234,6 +234,7 @@ async fn installed_steam_rejects_linked_retained_files_before_native_writes() {
     )
     .unwrap();
     assert!(fixture.install(|_| {}).await.is_err());
+    assert!(!journal(&fixture).exists());
     fixture.assert_retained(false);
     assert_mods(&fixture);
     assert_eq!(
@@ -245,6 +246,79 @@ async fn installed_steam_rejects_linked_retained_files_before_native_writes() {
             .join("destination.txt")
             .exists()
     );
+}
+
+#[tokio::test]
+async fn installed_steam_retry_discards_only_its_unstarted_archive() {
+    for operator_file in [false, true] {
+        let fixture = installed_fixture().await;
+        let target = fixture.install_root();
+        let guard = acquire_game_install_lifecycle(
+            crate::test_install_lock_context(),
+            &fixture.module.summary.id,
+            std::slice::from_ref(&target),
+        )
+        .await
+        .unwrap();
+        let directory = journal(&fixture);
+        let prepared = preservation::PreservedSteamData::prepare(
+            directory.clone(),
+            &target,
+            &fixture.module.summary.id,
+            &[target.join("ServerConfig")],
+            &guard,
+            test_deadline(),
+            &mut |_| {},
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        drop(prepared);
+        fs::remove_file(directory.join("inventory.json")).unwrap();
+        fs::write(directory.join("originals.zip"), b"partial ZIP").unwrap();
+        if operator_file {
+            fs::write(directory.join("operator.txt"), b"keep for review").unwrap();
+        }
+        assert!(
+            preservation::PreservedSteamData::prepare(
+                directory.clone(),
+                &target,
+                &fixture.module.summary.id,
+                &[],
+                &guard,
+                test_deadline(),
+                &mut |_| {},
+            )
+            .await
+            .unwrap()
+            .is_none()
+        );
+        assert!(!directory.exists());
+        let history: Vec<_> = fs::read_dir(directory.parent().unwrap())
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| {
+                path.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with(".langame-steam-retained-history-")
+            })
+            .collect();
+        if operator_file {
+            assert_eq!(history.len(), 1);
+            assert_eq!(
+                fs::read(history[0].join("operator.txt")).unwrap(),
+                b"keep for review"
+            );
+            assert_eq!(
+                fs::read(history[0].join("originals.zip")).unwrap(),
+                b"partial ZIP"
+            );
+        } else {
+            assert!(history.is_empty());
+        }
+        fixture.assert_retained(false);
+    }
 }
 
 #[tokio::test]
