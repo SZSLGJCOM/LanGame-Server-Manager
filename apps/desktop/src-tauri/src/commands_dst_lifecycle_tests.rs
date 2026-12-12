@@ -789,18 +789,38 @@ async fn dst_lifecycle_failed_readiness_preserves_the_survivors_console() {
 
 #[tokio::test]
 async fn dst_lifecycle_does_not_treat_console_echo_as_completed_save() {
+    use crate::commands::commands_maintenance_schedule::{MaintenanceOutcome, stop_for_restart};
+
     let mut fixture = Fixture::new("missing-save").await;
     fixture.ready().await.unwrap();
     let active = fixture.register().await;
-    let error = fixture.shutdown().await.unwrap_err();
-    assert!(
-        error.contains("exited without confirming its save"),
-        "{error}"
-    );
+    let id = &fixture.details.summary.id;
+    let _lock = fixture.state.acquire_instance_mutation(id).await;
+    let details = read_instance_details(&fixture.storage.paths, id)
+        .await
+        .unwrap();
     let lease = fixture
         .state
-        .begin_storage_context_operation("DST unconfirmed retry")
+        .begin_storage_context_operation("DST scheduled restart")
         .unwrap();
+    let stop = tokio::time::timeout(
+        Duration::from_secs(15),
+        stop_for_restart(&fixture.state, &fixture.storage, &lease, &details),
+    )
+    .await
+    .expect("bounded scheduled stop");
+    assert!(matches!(
+        stop,
+        Err(MaintenanceOutcome::Failed(error)) if error.contains("exited without confirming its save")
+    ));
+    {
+        let scheduler = fixture.state.runtime_restart_scheduler.lock().unwrap();
+        assert!(scheduler.exit_is_expected(id, active.run_id));
+        assert!(
+            !scheduler.accepts_exit(id),
+            "late exit must not restart the world"
+        );
+    }
     let retry = crate::commands::commands_instance_stop::stop_run(
         &fixture.state,
         &fixture.storage,

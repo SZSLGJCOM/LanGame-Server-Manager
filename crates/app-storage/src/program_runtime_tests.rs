@@ -260,7 +260,10 @@ fn private_data_paths_allow_children_and_reject_traversal_or_external_paths() {
     fs::create_dir(&data).unwrap();
     fs::write(data.join("world.sav"), b"world").unwrap();
     for path in [data.join("world.sav"), data.join("uncreated/world.sav")] {
-        ensure_private_data_path(&instance, &path).unwrap();
+        assert_eq!(
+            relative_private_data_path(&instance, &path).unwrap(),
+            path.strip_prefix(&instance).unwrap()
+        );
     }
     for path in [
         instance.join("../outside/world.sav"),
@@ -269,7 +272,7 @@ fn private_data_paths_allow_children_and_reject_traversal_or_external_paths() {
         fixture.0.join("instance-sibling/world.sav"),
         PathBuf::from("data/world.sav"),
     ] {
-        assert!(ensure_private_data_path(&instance, &path).is_err());
+        assert!(relative_private_data_path(&instance, &path).is_err());
     }
 }
 
@@ -367,7 +370,7 @@ fn linked_runtime_binding_program_and_data_paths_are_rejected() {
     {
         let link = instance.join("linked-data");
         let _link = DirectoryLink::new(&link, &external_data);
-        assert!(ensure_private_data_path(&instance, &link.join("world.sav")).is_err());
+        assert!(relative_private_data_path(&instance, &link.join("world.sav")).is_err());
     }
     assert_eq!(
         fs::read(external_data.join("sentinel")).unwrap(),

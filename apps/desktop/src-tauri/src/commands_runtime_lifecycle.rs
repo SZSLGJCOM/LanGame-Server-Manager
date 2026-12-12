@@ -601,7 +601,6 @@ pub(super) async fn start_instance_process_after_reconcile_reserved(
     } else {
         None
     };
-    let mut program_guards = (instance_lock, shared_install_guard);
     let private_root = private_runtime_install_root(&instance)?;
     let module = map_module_details_with_install_state(
         &storage.settings,
@@ -609,10 +608,7 @@ pub(super) async fn start_instance_process_after_reconcile_reserved(
         Some(private_root.as_str()),
     );
     let startup_log_stamp = current_unix_ms();
-    let install_guard = program_guards
-        .1
-        .take()
-        .ok_or("startup program lifecycle lock is missing")?;
+    let install_guard = shared_install_guard.ok_or("startup program lifecycle lock is missing")?;
     // Keep the installer state machine out of nested confirmation/start frames
     // so the default Windows thread stack can enter automatic update checks.
     let program_update = match update_before_detach {
@@ -640,18 +636,13 @@ pub(super) async fn start_instance_process_after_reconcile_reserved(
             .await?
         }
     };
-    program_guards.1 = Some(program_update.install_guard);
-    let install_guard = program_guards
-        .1
-        .take()
-        .ok_or("startup program lifecycle lock is missing")?;
     let workshop_update = Box::pin(super::commands_mods::workshop_start::update_before_start(
         state,
         storage,
         super::commands_mods::workshop_start::WorkshopStartRequest {
             descriptor,
             instance: &instance,
-            install_guard,
+            install_guard: program_update.install_guard,
             reservation: runtime_start_reservation,
             revisions: versions.workshop,
             context: PrestartUpdateLogContext {
@@ -678,7 +669,7 @@ pub(super) async fn start_instance_process_after_reconcile_reserved(
         ),
     )
     .await?;
-    program_guards.1 = Some(thunderstore_update.install_guard);
+    let program_guards = (instance_lock, Some(thunderstore_update.install_guard));
     let mut start_warnings = program_update.report.warnings;
     let program_changed = program_update.report.program_changed;
     start_warnings.extend(workshop_update.warnings);
@@ -1907,14 +1898,6 @@ pub async fn stop_instance_process(
     instance_id: String,
     startup_attempt_id: Option<String>,
 ) -> Result<StopInstanceResult, String> {
-    if startup_attempt_id.is_none() {
-        state
-            .runtime_restart_scheduler
-            .lock()
-            .map_err(|_| String::from("runtime restart scheduler lock poisoned"))?
-            .request_stop(&instance_id);
-        state.autostart.cancel(&instance_id)?;
-    }
     super::commands_instance_stop::stop_instance(state, instance_id, None, startup_attempt_id).await
 }
 

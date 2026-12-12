@@ -83,7 +83,7 @@ pub(super) fn spawn_due_maintenance(app_handle: &tauri::AppHandle) -> Result<(),
 }
 
 #[derive(Debug)]
-enum MaintenanceOutcome {
+pub(super) enum MaintenanceOutcome {
     Skipped(String),
     Failed(String),
 }
@@ -163,7 +163,7 @@ async fn acquire_claim_execution(
     Ok(instance_lock)
 }
 
-struct PlannedRestartFlight<'a> {
+pub(super) struct PlannedRestartFlight<'a> {
     state: &'a DesktopState,
     entry: RuntimeRestartScheduleEntry,
 }
@@ -186,50 +186,7 @@ async fn restart_scheduled_instance(
     let details = read_instance_details(&storage.paths, instance_id)
         .await
         .map_err(|error| error.to_string())?;
-    if !matches!(details.summary.status, InstanceStatus::Running) {
-        return Err(MaintenanceOutcome::Skipped(
-            "Skipped because the instance is not running.".into(),
-        ));
-    }
-    let active = read_active_instance_run(&storage.paths, instance_id)
-        .await
-        .map_err(|error| error.to_string())?
-        .ok_or_else(|| {
-            MaintenanceOutcome::Skipped("Skipped because the instance is not running.".into())
-        })?;
-    let entry = state
-        .runtime_restart_scheduler
-        .lock()
-        .map_err(|_| "runtime restart scheduler lock poisoned".to_owned())?
-        .begin_planned_restart(
-            instance_id,
-            &details.summary.name,
-            std::iter::once(active.run_id)
-                .chain(active.processes.iter().map(|process| process.run_id)),
-        )
-        .ok_or_else(|| {
-            MaintenanceOutcome::Skipped(
-                "Skipped because a stop or another restart is already pending.".into(),
-            )
-        })?;
-    let flight = PlannedRestartFlight { state, entry };
-    if state.shutdown_in_progress.load(Ordering::SeqCst) {
-        return Err(MaintenanceOutcome::Skipped(
-            "Skipped because LGSM is shutting down.".into(),
-        ));
-    }
-    let shutdowns = load_module_shutdown_specs(storage, InstanceShutdownSource::Manual);
-    super::commands_instance_stop::stop_run(
-        state,
-        storage,
-        operation,
-        &details,
-        &active,
-        shutdowns.get(&details.summary.module_id),
-        InstanceShutdownSource::Manual,
-    )
-    .await
-    .map_err(|error| error.to_string())?;
+    let flight = stop_for_restart(state, storage, operation, &details).await?;
     let auto_backup_error = super::commands_instance_stop::backup_after_stop(
         storage,
         &details,
@@ -268,6 +225,67 @@ async fn restart_scheduled_instance(
         Some(error) => format!("Scheduled restart completed. Automatic backup failed: {error}"),
         None => "Scheduled restart completed.".into(),
     })
+}
+
+pub(super) async fn stop_for_restart<'a>(
+    state: &'a DesktopState,
+    storage: &StorageBootstrap,
+    operation: &StorageContextOperationGuard,
+    details: &InstanceDetails,
+) -> Result<PlannedRestartFlight<'a>, MaintenanceOutcome> {
+    let instance_id = &details.summary.id;
+    let active = details
+        .active_run
+        .as_ref()
+        .filter(|_| matches!(details.summary.status, InstanceStatus::Running))
+        .ok_or_else(|| {
+            MaintenanceOutcome::Skipped("Skipped because the instance is not running.".into())
+        })?;
+    let entry = state
+        .runtime_restart_scheduler
+        .lock()
+        .map_err(|_| "runtime restart scheduler lock poisoned".to_owned())?
+        .begin_planned_restart(
+            instance_id,
+            &details.summary.name,
+            std::iter::once(active.run_id)
+                .chain(active.processes.iter().map(|process| process.run_id)),
+        )
+        .ok_or_else(|| {
+            MaintenanceOutcome::Skipped(
+                "Skipped because a stop or another restart is already pending.".into(),
+            )
+        })?;
+    let flight = PlannedRestartFlight { state, entry };
+    if state.shutdown_in_progress.load(Ordering::SeqCst) {
+        return Err(MaintenanceOutcome::Skipped(
+            "Skipped because LGSM is shutting down.".into(),
+        ));
+    }
+    let shutdowns = load_module_shutdown_specs(storage, InstanceShutdownSource::Manual);
+    if let Err(error) = super::commands_instance_stop::stop_run(
+        state,
+        storage,
+        operation,
+        details,
+        active,
+        shutdowns.get(&details.summary.module_id),
+        InstanceShutdownSource::Manual,
+    )
+    .await
+    {
+        // Once the ticket is released, a late exit must not re-arm automatic
+        // recovery after an unconfirmed save. Preserve any newer manual start.
+        let mut scheduler = state
+            .runtime_restart_scheduler
+            .lock()
+            .map_err(|_| "runtime restart scheduler lock poisoned".to_owned())?;
+        if scheduler.entry_is_current(&flight.entry) {
+            scheduler.request_stop(instance_id);
+        }
+        return Err(error.to_string().into());
+    }
+    Ok(flight)
 }
 
 #[cfg(windows)]

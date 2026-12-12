@@ -45,34 +45,43 @@ async function processSnapshot(execute = execFileAsync) {
 function recordTree(rows, rootPid, observed) {
   const current = new Map(rows.map((row) => [row.ProcessId, row]));
   const included = new Set();
-  if (!observed.has(rootPid) || current.get(rootPid)?.Created === observed.get(rootPid)) included.add(rootPid);
-  // Creation times prevent a reused PID from being mistaken for an owned process.
-  // Keep exited parents as roots: a still-running child can outlive its parent
-  // and first appear after the host has exited, during the cleanup snapshots.
-  for (const [pid, created] of observed) {
-    if (!current.has(pid) || current.get(pid).Created === created) included.add(pid);
+  if (!observed.has(rootPid) && current.has(rootPid)) included.add(rootPid);
+  let count = 0;
+  for (const [pid, generations] of observed) {
+    count += generations.length;
+    if (generations.includes(current.get(pid)?.Created)) included.add(pid);
   }
   for (let pass = 0; pass < rows.length; pass++) {
     let added = false;
     for (const row of rows) {
-      const parentCreated = current.get(row.ParentProcessId)?.Created ?? observed.get(row.ParentProcessId);
-      if (included.has(row.ParentProcessId) && !included.has(row.ProcessId)
-          && row.Created && parentCreated && BigInt(row.Created) >= BigInt(parentCreated)) {
-        included.add(row.ProcessId);
-        added = true;
-      }
+      const parent = row.ParentProcessId;
+      if (included.has(row.ProcessId) || !row.Created || (!included.has(parent) && !observed.has(parent))) continue;
+      // A child can outlive its parent and first appear after the PID was reused.
+      // Only children born before the replacement can belong to the exited owner.
+      const currentStart = current.get(parent)?.Created;
+      const firstOwnedStart = observed.get(parent)?.[0];
+      if (currentStart && BigInt(currentStart) <= BigInt(row.Created)) {
+        if (!included.has(parent)) continue;
+      } else if (!firstOwnedStart || BigInt(firstOwnedStart) > BigInt(row.Created)) continue;
+      included.add(row.ProcessId);
+      added = true;
     }
     if (!added) break;
   }
-  for (const row of rows) {
-    if (included.has(row.ProcessId)) {
-      assert.match(row.Created, /^\d+$/, "Owned process creation time is unavailable");
-      assert.ok(!observed.has(row.ProcessId) || observed.get(row.ProcessId) === row.Created,
-        "A reused process identity cannot replace an observed owner");
-      observed.set(row.ProcessId, row.Created);
-    }
+  const remaining = rows.filter((row) => included.has(row.ProcessId));
+  for (const { ProcessId: pid, Created: created } of remaining) {
+    assert.match(created, /^\d+$/, "Owned process creation time is unavailable");
+    assert.equal(current.get(pid).Created, created, `Conflicting creation times for owned PID ${pid} in one snapshot`);
+    const generations = observed.get(pid) ?? [];
+    if (generations.includes(created)) continue;
+    assert.ok(!generations.length || BigInt(created) > BigInt(generations.at(-1)),
+      `Creation time moved backwards for owned PID ${pid}`);
+    generations.push(created);
+    observed.set(pid, generations);
+    count++;
   }
-  assert.ok(observed.size <= 128, "Desktop fixture exceeded the owned process budget");
+  assert.ok(count <= 128, "Desktop fixture exceeded the owned process budget");
+  return remaining;
 }
 
 async function removeScratch(scratch) {
@@ -238,8 +247,7 @@ async function run(executable, output) {
         const expires = Date.now() + 15000;
         for (;;) {
           const rows = await processSnapshot();
-          recordTree(rows, child.pid, observed);
-          const remaining = rows.filter((row) => observed.get(row.ProcessId) === row.Created);
+          const remaining = recordTree(rows, child.pid, observed);
           const nativeRemaining = rows.filter((row) => hostReport?.browser_process_ids?.includes(row.ProcessId));
           if (remaining.length === 0 && nativeRemaining.length === 0) { treeExited = true; break; }
           assert.ok(Date.now() < expires, `Owned desktop processes remain: ${remaining.map((row) => row.ProcessId)}`);
@@ -252,6 +260,7 @@ async function run(executable, output) {
       catch (error) { cleanupErrors.push(error); }
     }
   }
+  const processes = [...observed].flatMap(([pid, generations]) => generations.map((created) => ({ pid, created })));
   const report = {
     status: !failure && !cleanupErrors.length && treeExited ? "passed" : "failed",
     executable_sha256: createHash("sha256").update(await fs.readFile(executable)).digest("hex"),
@@ -262,8 +271,8 @@ async function run(executable, output) {
     recovery_log_truncated: hostRecoveryEvidence?.recoveryLogTruncated ?? false,
     recovery_log_read_error: hostRecoveryEvidence?.recoveryLogReadError ?? null,
     native_drop: hostReport?.native_drop ?? null,
-    processes_observed: observed.size, processes_remaining: treeExited ? 0 : null,
-    observed_processes: [...observed].map(([pid, created]) => ({ pid, created })),
+    processes_observed: processes.length, processes_remaining: treeExited ? 0 : null,
+    observed_processes: processes,
     failures: [failure, ...cleanupErrors].filter(Boolean).map(String),
     retained_scratch: scratch,
   };
@@ -275,7 +284,7 @@ async function run(executable, output) {
   await fs.mkdir(path.dirname(output), { recursive: true });
   await fs.writeFile(output, JSON.stringify(report, null, 2), { flag: "wx" });
   clearTimeout(watchdog);
-  console.log(`DESKTOP_RELIABILITY ${JSON.stringify({ status: report.status, report: output, processes_observed: observed.size, retained_scratch: report.retained_scratch })}`);
+  console.log(`DESKTOP_RELIABILITY ${JSON.stringify({ status: report.status, report: output, processes_observed: report.processes_observed, retained_scratch: report.retained_scratch })}`);
   assert.equal(report.status, "passed", report.failures.join("; "));
 }
 

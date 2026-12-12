@@ -31,13 +31,32 @@ test("native cleanup still observes children first sampled after their owner exi
 });
 
 test("reused host and browser PIDs cannot adopt an unrelated process tree", () => {
-  const observed = new Map([[42, "100"], [43, "110"]]);
-  recordTree([processRow(42, 1, "200"), processRow(43, 42, "210"), processRow(44, 43, "220")], 42, observed);
-  assert.deepEqual([...observed], [[42, "100"], [43, "110"]]);
+  const observed = new Map();
+  recordTree([processRow(42, 1, "100"), processRow(43, 42, "110")], 42, observed);
+  const unrelated = [processRow(42, 1, "200"), processRow(43, 42, "210"), processRow(44, 43, "220")];
+  assert.deepEqual(recordTree(unrelated, 42, observed), []);
+  assert.deepEqual([...observed], [[42, ["100"]], [43, ["110"]]]);
+  const survivor = processRow(45, 43, "120");
+  assert.deepEqual(recordTree([...unrelated, survivor], 42, observed), [survivor]);
+});
+
+test("native cleanup tracks both generations of a reused child PID and their surviving children", () => {
+  const observed = new Map();
+  const host = processRow(42, 1, "639321026941445400");
+  const first = processRow(43, 42, "639321026941445410");
+  const second = processRow(43, 42, "639321026941445430");
+  recordTree([host, first], 42, observed);
+  assert.deepEqual(recordTree([host, second], 42, observed), [host, second]);
+  const orphans = [processRow(44, 43, "639321026941445420"), processRow(45, 43, "639321026941445440")];
+  assert.deepEqual(recordTree([second, ...orphans], 42, observed), [second, ...orphans]);
+  assert.deepEqual(observed.get(43), [first.Created, second.Created]);
+  assert.deepEqual(recordTree(orphans, 42, observed), orphans);
+  assert.deepEqual(recordTree([], 42, observed), []);
 });
 
 test("an observed parent cannot claim a process born before it", () => {
-  const observed = new Map([[42, "100"]]);
+  const observed = new Map();
+  recordTree([processRow(42, 1, "100")], 42, observed);
   recordTree([processRow(50, 42, "90")], 42, observed);
   assert.equal(observed.has(50), false);
 });

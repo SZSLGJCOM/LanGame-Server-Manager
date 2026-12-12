@@ -6,9 +6,9 @@ use crate::state::DesktopState;
 
 /// Startup reservations outlive their requesting page. Project them only onto
 /// response copies so releasing a reservation immediately reveals stored state.
-pub(in crate::commands) fn project_pending_runtime_start_summaries(
+pub(in crate::commands) fn project_pending_runtime_start_summaries<'a>(
     state: &DesktopState,
-    instances: &mut [InstanceSummary],
+    instances: impl IntoIterator<Item = &'a mut InstanceSummary>,
 ) -> Result<(), String> {
     let pending = state
         .pending_runtime_start_instance_ids()?

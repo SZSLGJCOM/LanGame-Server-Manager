@@ -287,8 +287,28 @@ async fn exercise(case: &str) -> Result<(), Box<dyn std::error::Error>> {
     if case == "missing" {
         fs::remove_file(fixture.plugin().join("Plugin.dll"))?;
     }
-    let before = snapshot(&fixture.target.target_path)?;
     let mut provider = provider(case);
+    if matches!(case, "warm" | "fast") {
+        use crate::commands::commands_mod_staging::{
+            ThunderstoreInstallIntent, stage_thunderstore_online_mod_sources,
+        };
+        // A second valid batch brings the instance to 33 roots and one dependency.
+        let mut batch = Vec::new();
+        for index in 0..32 {
+            let project = format!("Author-Plugin{index}");
+            batch.push(fixture.source(
+                &project,
+                "1.0.0",
+                Some(ThunderstoreInstallIntent::Root { version: None }),
+                &[],
+            )?);
+            provider
+                .packages
+                .insert(project.clone(), metadata(&project, "1.0.0", &[]));
+        }
+        stage_thunderstore_online_mod_sources(fixture.target.clone(), &batch, None)?;
+    }
+    let before = snapshot(&fixture.target.target_path)?;
     if case == "data-change" {
         provider.mutate_target = Some(fixture.plugin().join("Config/late.ini"));
     }
@@ -375,9 +395,10 @@ async fn exercise(case: &str) -> Result<(), Box<dyn std::error::Error>> {
             }
             if matches!(case, "pin" | "warm") {
                 assert!(provider.downloads.lock().unwrap().is_empty());
-                assert_eq!(provider.queries.lock().unwrap().len(), 2);
+                let queries = provider.queries.lock().unwrap();
+                assert_eq!(queries.len(), if case == "warm" { 34 } else { 2 });
                 assert_eq!(
-                    provider.queries.lock().unwrap()[0].1,
+                    queries[0].1,
                     if case == "pin" {
                         Some("1.0.0".into())
                     } else {

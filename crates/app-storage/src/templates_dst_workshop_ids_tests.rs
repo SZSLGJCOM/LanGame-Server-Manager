@@ -57,6 +57,7 @@ fn dst_workshop_ids_csv_reaches_shared_subscriptions_and_both_shards() {
 #[test]
 fn dst_workshop_ids_preserve_urls_newlines_comments_and_deduplication() {
     for raw in [
+        "2039181790;1392778117,2039181790",
         "# ignored 9999999999,8888888888\r\n-- ignored 7777777777,6666666666\n\
          https://steamcommunity.com/sharedfiles/filedetails/?id=2039181790&searchtext=\r\n\
          workshop-1392778117\n2039181790\n",

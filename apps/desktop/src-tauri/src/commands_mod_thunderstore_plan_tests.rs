@@ -421,7 +421,7 @@ async fn thunderstore_loader_support_is_bound_to_the_selected_game() {
 }
 
 #[tokio::test]
-async fn thunderstore_prepare_rejects_wrong_source_before_network_or_runtime_changes() {
+async fn thunderstore_prepare_rejects_invalid_requests_before_network_or_runtime_changes() {
     let source = app_core::ModuleModSourceSpec {
         provider: "thunderstore".into(),
         label: "Thunderstore".into(),
@@ -435,6 +435,15 @@ async fn thunderstore_prepare_rejects_wrong_source_before_network_or_runtime_cha
         .err()
         .expect("source community must be bound to the module");
     assert!(error.contains("v-rising"));
+    let batch = (0..33)
+        .map(|index| format!("https://thunderstore.io/package/Author/Plugin{index}/"))
+        .collect::<Vec<_>>();
+    let error =
+        prepare_thunderstore_install("valheim", &source, &batch, Path::new("missing-runtime"))
+            .await
+            .err()
+            .expect("one installation cannot request 33 roots");
+    assert!(error.contains("32"), "{error}");
 }
 
 #[tokio::test]

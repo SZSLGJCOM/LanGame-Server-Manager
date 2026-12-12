@@ -32,7 +32,7 @@ export function parseWorkshopIdList(rawValue: unknown): string[] {
       continue;
     }
 
-    for (const entry of trimmed.split(",")) {
+    for (const entry of trimmed.split(/[,;]/)) {
       const value = entry.trim();
       if (!value || value.startsWith("#") || value.startsWith("--")) {
         continue;

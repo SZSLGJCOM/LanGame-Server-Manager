@@ -187,19 +187,50 @@ async fn runtime_reconciliation_old_exit_does_not_overwrite_a_new_session() {
 
 #[tokio::test]
 async fn runtime_reconciliation_allows_other_shards_in_the_same_session() {
+    use super::super::{DesktopState, reconcile_untracked_runs, untracked_runs};
+
     let fixture = Fixture::new().await;
+    let state = DesktopState::from_storage(&fixture.storage);
     let master = fixture.process(Some("shared"), "master").await;
     let caves = fixture.process(Some("shared"), "caves").await;
+    let mutation = state.acquire_instance_mutation(&fixture.summary.id).await;
+    let snapshot = untracked_runs(&state, &fixture.storage).await.unwrap();
+    assert_eq!(snapshot.len(), 2);
     assert!(
         persist_current_exit(&fixture.storage, &caves, true)
             .await
             .unwrap()
     );
+    reconcile_untracked_runs(&state, &fixture.storage, snapshot.clone())
+        .await
+        .unwrap();
     let active = list_active_instance_runs(&fixture.storage.paths)
         .await
         .unwrap();
     assert_eq!(active.len(), 1);
     assert_eq!(active[0].run_id, master.run_id);
+
+    // The old snapshot still shows both shards running. Only Master is stale.
+    drop(mutation);
+    reconcile_untracked_runs(&state, &fixture.storage, snapshot)
+        .await
+        .unwrap();
+    let overview = read_instance_runtime_overview(&fixture.storage.paths, &fixture.summary.id)
+        .await
+        .unwrap();
+    let processes = &overview.recent_runs[0].processes;
+    let saved = processes
+        .iter()
+        .find(|run| run.run_id == caves.run_id)
+        .unwrap();
+    assert_eq!(saved.exit_code, Some(7));
+    assert!(saved.crash_flag);
+    let stale = processes
+        .iter()
+        .find(|run| run.run_id == master.run_id)
+        .unwrap();
+    assert_eq!(stale.status, "stopped");
+    assert_eq!(stale.exit_code, None);
 }
 
 #[tokio::test]

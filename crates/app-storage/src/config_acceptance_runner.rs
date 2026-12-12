@@ -20,7 +20,7 @@ use super::{
     materialize_module_support_files, normalize_complete_instance_settings,
     render_module_templates,
 };
-use crate::save_paths::{InstanceSavePathContext, planned_instance_saves_dir};
+use crate::save_paths::{InstanceSavePathContext, plan_instance_saves_dir};
 
 pub(super) fn run_storage_acceptance_repository(
     modules_root: impl AsRef<Path>,
@@ -95,7 +95,7 @@ fn run_storage_acceptance_fixture(
             .unwrap_or(&module.summary.id);
         let shared_install_root = test_root.join("games").join(install_directory);
         let install_root = instance_root.join("runtime");
-        let saves_dir = planned_instance_saves_dir(
+        let saves_dir = plan_instance_saves_dir(
             Some(module),
             &InstanceSavePathContext {
                 install_root: &install_root,

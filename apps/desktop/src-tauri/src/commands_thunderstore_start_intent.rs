@@ -42,9 +42,6 @@ pub(in crate::commands) fn root_thunderstore_intents_with_policy(
     if !matches!(policy, None | Some("follow_latest" | "pinned")) {
         return Err("Unsupported Thunderstore version policy".into());
     }
-    if references.is_empty() || references.len() > 32 {
-        return Err("Thunderstore requires 1 to 32 root requests".into());
-    }
     let mut result = BTreeMap::new();
     for reference in references {
         let parsed =

@@ -61,7 +61,7 @@ pub(crate) struct FileConflict {
     pub message: String,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct FilePlan {
     pub roots: Vec<RootMove>,
     // Missing in the original merge-style journal. Such journals may finish
@@ -546,13 +546,8 @@ fn scan_sources(
     let mut plan = FilePlan {
         roots,
         whole_directory: true,
-        takeovers: Vec::new(),
         excluded_paths,
-        directories: Vec::new(),
-        files: Vec::new(),
-        total_bytes: 0,
-        conflicts: Vec::new(),
-        conflict_count: 0,
+        ..FilePlan::default()
     };
     let mut status = FileProgress {
         phase: "planning",
@@ -859,9 +854,11 @@ fn validate_plan(plan: &FilePlan, overrides: &DestinationHashes) -> Result<(), S
             ));
         }
     }
+    let mut unmatched = overrides.keys().collect::<BTreeSet<_>>();
     let mut total = 0_u64;
     for file in &plan.files {
         validate_digest(&file.source, &file.digest)?;
+        unmatched.remove(&file.target);
         total = total
             .checked_add(file.digest.size)
             .ok_or_else(|| invalid(&file.source, "Migration plan size overflow."))?;
@@ -872,13 +869,13 @@ fn validate_plan(plan: &FilePlan, overrides: &DestinationHashes) -> Result<(), S
             "Migration plan byte total is inconsistent.",
         ));
     }
+    if let Some(path) = unmatched.first() {
+        return Err(invalid(
+            path,
+            "Destination hash override is not a planned migration file.",
+        ));
+    }
     for (path, digest) in overrides {
-        if !plan.files.iter().any(|file| &file.target == path) {
-            return Err(invalid(
-                path,
-                "Destination hash override is not a planned migration file.",
-            ));
-        }
         validate_digest(path, digest)?;
     }
     Ok(())

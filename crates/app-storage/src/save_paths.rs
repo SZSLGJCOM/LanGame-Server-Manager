@@ -29,13 +29,6 @@ pub fn plan_instance_saves_dir(
     descriptor: Option<&ModuleDescriptor>,
     context: &InstanceSavePathContext<'_>,
 ) -> Result<PathBuf, StorageError> {
-    planned_instance_saves_dir(descriptor, context)
-}
-
-pub(crate) fn planned_instance_saves_dir(
-    descriptor: Option<&ModuleDescriptor>,
-    context: &InstanceSavePathContext<'_>,
-) -> Result<PathBuf, StorageError> {
     if let Some(resolved) = resolve_declared_instance_saves_dir(descriptor, context)? {
         return Ok(resolved);
     }
@@ -45,20 +38,15 @@ pub(crate) fn planned_instance_saves_dir(
 
 pub(crate) fn materialized_instance_saves_dir(
     descriptor: Option<&ModuleDescriptor>,
-    context: &InstanceSavePathContext<'_>,
-) -> Result<PathBuf, StorageError> {
-    let saves_dir = planned_instance_saves_dir(descriptor, context)?;
-
-    if !app_core::ark_maps::is_ark(context.module_id)
+    module_id: &str,
+    saves_dir: &Path,
+) -> PathBuf {
+    if !app_core::ark_maps::is_ark(module_id)
         && declared_saves_path_points_to_dynamic_leaf(descriptor)
     {
-        return Ok(saves_dir
-            .parent()
-            .unwrap_or(saves_dir.as_path())
-            .to_path_buf());
+        return saves_dir.parent().unwrap_or(saves_dir).to_path_buf();
     }
-
-    Ok(saves_dir)
+    saves_dir.to_path_buf()
 }
 
 pub(crate) fn effective_instance_saves_dir(
@@ -88,7 +76,41 @@ pub(crate) fn effective_instance_saves_dir(
 
     // An unavailable module cannot establish a new save location. Keep the
     // recorded path so backup and recovery still target the operator's data.
+    if context.module_id == "minecraft" {
+        validate_private_save_path(&context, &record.saves_dir)?;
+    }
     Ok(record.saves_dir.clone())
+}
+
+fn validate_private_save_path(
+    context: &InstanceSavePathContext<'_>,
+    path: &Path,
+) -> Result<(), StorageError> {
+    let relative = crate::program_runtime::relative_private_data_path(context.instance_root, path)?;
+    // Minecraft runs at the instance root. Restoring a world replaces its
+    // entire directory, and a backup inside the world would copy itself.
+    if context.module_id == "minecraft"
+        && let Some(first) = relative.iter().next().and_then(|name| name.to_str())
+        && [
+            "config",
+            "backups",
+            "runtime",
+            "logs",
+            "data",
+            "mods",
+            "libraries",
+            "versions",
+        ]
+        .iter()
+        .any(|dir| first.eq_ignore_ascii_case(dir))
+    {
+        return Err(StorageError::InvalidInstancePath {
+            path: path.to_owned(),
+            message: "Choose a Minecraft world folder outside the managed instance directories."
+                .into(),
+        });
+    }
+    Ok(())
 }
 
 fn resolve_declared_instance_saves_dir(
@@ -117,10 +139,12 @@ fn resolve_declared_instance_saves_dir(
     } else {
         PathBuf::from(normalize_local_path_template(trimmed))
     };
-    if descriptor.is_some_and(|descriptor| {
-        descriptor.storage.program_sharing == app_modules::ModuleProgramSharing::Shared
-    }) {
-        crate::program_runtime::ensure_private_data_path(context.instance_root, &path)?;
+    if context.module_id == "minecraft"
+        || descriptor.is_some_and(|descriptor| {
+            descriptor.storage.program_sharing == app_modules::ModuleProgramSharing::Shared
+        })
+    {
+        validate_private_save_path(context, &path)?;
     }
     Ok(Some(path))
 }
@@ -381,7 +405,44 @@ mod tests {
     }
 
     #[test]
-    fn planned_instance_saves_dir_supports_settings_tokens() {
+    fn minecraft_world_cannot_replace_the_instance_or_its_managed_directories() {
+        let root = std::env::temp_dir().join(format!("lgsm-minecraft-{}", Uuid::new_v4()));
+        let mut descriptor = make_descriptor("{{paths.instance_root}}/{{settings.level_name}}");
+        descriptor.storage.program_sharing = app_modules::ModuleProgramSharing::Shared;
+        let resolve = |world: &str| {
+            let settings = Map::from_iter([("level_name".to_owned(), Value::from(world))]);
+            plan_instance_saves_dir(
+                Some(&descriptor),
+                &InstanceSavePathContext {
+                    install_root: &root.join("runtime"),
+                    instance_root: &root,
+                    config_dir: &root.join("config"),
+                    instance_id: "minecraft",
+                    instance_name: "Minecraft",
+                    module_id: "minecraft",
+                    settings: Some(&settings),
+                },
+            )
+        };
+        for world in [
+            "",
+            ".",
+            "backups",
+            "./CONFIG",
+            "Backups/old",
+            "mods",
+            "runtime",
+            "logs",
+        ] {
+            assert!(resolve(world).is_err(), "accepted {world:?}");
+        }
+        for world in ["world", "worlds/second", "backups-world"] {
+            assert_eq!(resolve(world).unwrap(), root.join(world));
+        }
+    }
+
+    #[test]
+    fn plan_instance_saves_dir_supports_settings_tokens() {
         let descriptor = make_descriptor(
             "{{paths.install_root}}/AbioticFactor/Saved/SaveGames/Server/Worlds/{{settings.world_save_name}}",
         );
@@ -401,7 +462,7 @@ mod tests {
             settings: Some(&settings),
         };
         let saves_dir =
-            planned_instance_saves_dir(Some(&descriptor), &context).expect("resolve saves dir");
+            plan_instance_saves_dir(Some(&descriptor), &context).expect("resolve saves dir");
 
         assert!(
             saves_dir
@@ -430,8 +491,9 @@ mod tests {
             module_id: "abioticfactor",
             settings: Some(&settings),
         };
-        let materialized_dir = materialized_instance_saves_dir(Some(&descriptor), &context)
-            .expect("resolve materialized saves dir");
+        let planned = plan_instance_saves_dir(Some(&descriptor), &context).unwrap();
+        let materialized_dir =
+            materialized_instance_saves_dir(Some(&descriptor), context.module_id, &planned);
 
         assert!(
             materialized_dir
@@ -453,8 +515,9 @@ mod tests {
             module_id: "abioticfactor",
             settings: None,
         };
-        let materialized_dir = materialized_instance_saves_dir(Some(&descriptor), &context)
-            .expect("resolve stable root saves dir");
+        let planned = plan_instance_saves_dir(Some(&descriptor), &context).unwrap();
+        let materialized_dir =
+            materialized_instance_saves_dir(Some(&descriptor), context.module_id, &planned);
 
         assert!(
             materialized_dir
@@ -479,11 +542,11 @@ mod tests {
             };
             let saved = context.install_root.join("ShooterGame/Saved");
             assert_eq!(
-                planned_instance_saves_dir(Some(&descriptor), &context).unwrap(),
+                plan_instance_saves_dir(Some(&descriptor), &context).unwrap(),
                 saved
             );
             assert_eq!(
-                materialized_instance_saves_dir(Some(&descriptor), &context).unwrap(),
+                materialized_instance_saves_dir(Some(&descriptor), module_id, &saved),
                 saved
             );
         }

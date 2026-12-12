@@ -359,19 +359,22 @@ fn resolve_program_reference(runtime: &Path, marker: &str) -> Result<PathBuf, St
     Ok(program)
 }
 
-pub(crate) fn ensure_private_data_path(
+pub(crate) fn relative_private_data_path(
     instance_root: &Path,
     path: &Path,
-) -> Result<(), StorageError> {
+) -> Result<PathBuf, StorageError> {
     let root = normalize_path(instance_root)?;
     let resource = normalize_resource_path(path)?;
-    if !contains(&root, &resource) {
+    if !contains(&root, &resource) || contains(&resource, &root) {
         return Err(invalid(
             path,
             "shared-program instance data must remain inside its instance directory",
         ));
     }
-    Ok(())
+    Ok(resource
+        .components()
+        .skip(root.components().count())
+        .collect())
 }
 
 fn read_record<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, StorageError> {

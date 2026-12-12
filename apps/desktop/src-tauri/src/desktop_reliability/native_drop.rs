@@ -10,9 +10,8 @@ use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
 use windows_core::PCWSTR;
 
 const PREPARE_PAGE: &str = r#"
-(async () => {
-  const { droppedFilePaths } = await import('/src/desktop-file-drop.ts');
-  const { referenceCandidatesFromText } = await import('/src/views/servers/mod-reference-parser.ts');
+(() => {
+  const { droppedFilePaths, referenceCandidatesFromText } = window.__lgsmDropHandlers;
   const zone = document.createElement('div');
   zone.id = 'native-drop-probe';
   Object.assign(zone.style, {position:'fixed',left:'10px',top:'10px',width:'300px',height:'80px',zIndex:'2147483647'});
@@ -211,7 +210,7 @@ pub(super) async fn verify(app: &tauri::AppHandle, root: &Path) -> Result<(), St
 }
 
 async fn verify_window(window: &tauri::WebviewWindow, root: &Path) -> Result<(), String> {
-    let prepared = evaluate(window, "prepare/imports", PREPARE_PAGE).await?;
+    let prepared = evaluate(window, "prepare", PREPARE_PAGE).await?;
     if prepared != true {
         return Err("Native drop page probe was not installed".into());
     }

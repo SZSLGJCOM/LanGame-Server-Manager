@@ -25,7 +25,7 @@ use crate::program_runtime::{InstanceProgramMode, prepare_shared_program_referen
 use crate::runtime::load_active_instance_run;
 use crate::save_paths::{
     InstanceSavePathContext, effective_instance_saves_dir, load_module_descriptor,
-    materialized_instance_saves_dir, module_declares_saves_path, planned_instance_saves_dir,
+    materialized_instance_saves_dir, module_declares_saves_path, plan_instance_saves_dir,
 };
 use crate::settings_validation::{
     SettingsValidationPhase, normalize_dontstarve_operational_settings,
@@ -543,10 +543,10 @@ async fn create_instance_in_pool(
             module_id: &input.module_id,
             settings: Some(&settings),
         };
-        Ok::<_, StorageError>((
-            planned_instance_saves_dir(Some(descriptor), &save_path_context)?,
-            materialized_instance_saves_dir(Some(descriptor), &save_path_context)?,
-        ))
+        let saves = plan_instance_saves_dir(Some(descriptor), &save_path_context)?;
+        let materialized =
+            materialized_instance_saves_dir(Some(descriptor), &input.module_id, &saves);
+        Ok::<_, StorageError>((saves, materialized))
     })();
     let (saves_path, materialized_saves_path) = match save_paths_result {
         Ok(paths) => paths,
@@ -1467,7 +1467,7 @@ async fn update_instance_transaction(
             settings: Some(&settings),
         };
         let saves_path = if backup_uses_declared_saves_path {
-            planned_instance_saves_dir(descriptor.as_ref(), &save_path_context)?
+            plan_instance_saves_dir(descriptor.as_ref(), &save_path_context)?
         } else {
             record.saves_dir.clone()
         };
@@ -1875,7 +1875,7 @@ async fn materialize_instance_configuration_transaction(
             settings: Some(&settings),
         };
         let saves_path = if backup_uses_declared_saves_path {
-            planned_instance_saves_dir(descriptor.as_ref(), &save_path_context)?
+            plan_instance_saves_dir(descriptor.as_ref(), &save_path_context)?
         } else {
             record.saves_dir.clone()
         };

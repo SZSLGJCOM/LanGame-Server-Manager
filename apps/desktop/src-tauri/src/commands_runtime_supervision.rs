@@ -229,85 +229,8 @@ pub(super) fn reconcile_runtime_state<'a>(
             reconciliation.acknowledge(&exited)?;
         }
 
-        let tracked_instance_ids = {
-            let runtime = state
-                .runtime_supervisor
-                .lock()
-                .map_err(|_| String::from("runtime supervisor lock poisoned"))?;
-            runtime
-                .tracked_instances()
-                .into_iter()
-                .map(|instance| instance.summary.id)
-                .collect::<HashSet<_>>()
-        };
-
-        for active_run in list_active_instance_runs(&storage.paths)
-            .await
-            .map_err(|error| error.to_string())?
-        {
-            if tracked_instance_ids.contains(&active_run.instance_id) {
-                continue;
-            }
-            let Some(_mutation) = state
-                .try_acquire_instance_mutation(&active_run.instance_id)
-                .await
-            else {
-                // Stop/start owners finish their own persistence; stale recovery
-                // must not invent an unknown exit while they hold the same run.
-                continue;
-            };
-
-            let (identity_matches, stale_reason) =
-                match (active_run.pid, active_run.process_identity.as_ref()) {
-                    (Some(pid), Some(expected)) => match inspect_process_identity(pid) {
-                        Ok(Some(actual))
-                            if restored_process_identity_matches(expected, &actual) =>
-                        {
-                            (true, "identity_matches")
-                        }
-                        Ok(Some(_)) => (false, "process_identity_mismatch"),
-                        Ok(None) => (false, "process_missing"),
-                        Err(_) => (false, "process_identity_unavailable"),
-                    },
-                    (Some(_), None) => (false, "recorded_identity_missing"),
-                    (None, _) => (false, "recorded_pid_missing"),
-                };
-            if identity_matches {
-                continue;
-            }
-
-            state
-                .live_player_registry
-                .invalidate_instance(&active_run.instance_id);
-            mark_instance_process_stopped(
-                &storage.paths,
-                &active_run.instance_id,
-                active_run.run_id,
-                None,
-                false,
-            )
-            .await
-            .map_err(|error| error.to_string())?;
-            if let Some(log_path) = active_run.log_path.as_deref() {
-                super::commands_runtime_lifecycle::stop_runtime_log_stream_for_process(
-                    state,
-                    &active_run.instance_id,
-                    log_path,
-                );
-            }
-            append_desktop_app_log(
-                &storage,
-                "warn",
-                "instance.runtime.reconciled_stale_process",
-                "A process from a previous desktop session could not be proven to have the recorded identity, so it was reconciled as stopped without sending a signal.",
-                json!({
-                    "instance_id": active_run.instance_id.as_str(),
-                    "run_id": active_run.run_id,
-                    "pid": active_run.pid,
-                    "reason": stale_reason,
-                }),
-            );
-        }
+        let untracked = untracked_runs(state, &storage).await?;
+        reconcile_untracked_runs(state, &storage, untracked).await?;
 
         // Restart execution can enter other runtime workflows. Release reconciliation
         // admission before taking those lifecycle locks again.
@@ -320,6 +243,88 @@ pub(super) fn reconcile_runtime_state<'a>(
             .map_err(|error| error.to_string())?;
         update_state_instances(state, instances)
     })
+}
+
+async fn untracked_runs(
+    state: &DesktopState,
+    storage: &StorageBootstrap,
+) -> Result<Vec<ActiveInstanceRunEntry>, String> {
+    let mut active = list_active_instance_runs(&storage.paths)
+        .await
+        .map_err(|error| error.to_string())?;
+    let runtime = state
+        .runtime_supervisor
+        .lock()
+        .map_err(|_| "runtime supervisor lock poisoned")?;
+    active.retain(|run| !runtime.is_tracked(&run.instance_id));
+    Ok(active)
+}
+
+async fn reconcile_untracked_runs(
+    state: &DesktopState,
+    storage: &StorageBootstrap,
+    snapshot: Vec<ActiveInstanceRunEntry>,
+) -> Result<(), String> {
+    let mut mutations = HashMap::new();
+    let mut stale = HashMap::new();
+    for run in snapshot {
+        let reason = match (run.pid, run.process_identity.as_ref()) {
+            (Some(pid), Some(expected)) => match inspect_process_identity(pid) {
+                Ok(Some(actual)) if restored_process_identity_matches(expected, &actual) => {
+                    continue;
+                }
+                Ok(Some(_)) => "process_identity_mismatch",
+                Ok(None) => "process_missing",
+                Err(_) => "process_identity_unavailable",
+            },
+            (Some(_), None) => "recorded_identity_missing",
+            (None, _) => "recorded_pid_missing",
+        };
+        if let std::collections::hash_map::Entry::Vacant(slot) = mutations.entry(run.instance_id) {
+            let Some(lock) = state.try_acquire_instance_mutation(slot.key()).await else {
+                continue;
+            };
+            slot.insert(lock);
+        }
+        stale.insert(run.run_id, reason);
+    }
+    if stale.is_empty() {
+        return Ok(());
+    }
+
+    // A stop may have committed an exit between the snapshot and our lock.
+    // Recheck all candidate run IDs in one read while holding their instance locks.
+    for run in untracked_runs(state, storage).await? {
+        let Some(reason) = stale.get(&run.run_id) else {
+            continue;
+        };
+        state
+            .live_player_registry
+            .invalidate_instance(&run.instance_id);
+        mark_instance_process_stopped(&storage.paths, &run.instance_id, run.run_id, None, false)
+            .await
+            .map_err(|error| error.to_string())?;
+        if let Some(log_path) = run.log_path.as_deref() {
+            super::commands_runtime_lifecycle::stop_runtime_log_stream_for_process(
+                state,
+                &run.instance_id,
+                log_path,
+            );
+        }
+        append_desktop_app_log(
+            storage,
+            "warn",
+            "instance.runtime.reconciled_stale_process",
+            "A process from a previous desktop session could not be proven to have the recorded identity, so it was reconciled as stopped without sending a signal.",
+            json!({
+                "instance_id": run.instance_id,
+                "run_id": run.run_id,
+                "pid": run.pid,
+                "reason": reason,
+            }),
+        );
+    }
+    Ok(())
 }
 
 fn restored_process_identity_matches(

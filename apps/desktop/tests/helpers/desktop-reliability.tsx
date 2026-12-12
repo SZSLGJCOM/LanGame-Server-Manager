@@ -6,6 +6,12 @@ import { I18nProvider } from "../../src/i18n";
 import { RuntimeSurfaceWorkbench } from "../../src/views/servers/RuntimeSurfaceWorkbench";
 import { RUNTIME_LOG_STREAM_EVENT, type RuntimeLogStreamEvent } from "../../src/runtime-log-stream";
 import { verifyNativeDisplayScale } from "./desktop-display-scale";
+import { droppedFilePaths } from "../../src/desktop-file-drop";
+import { referenceCandidatesFromText } from "../../src/views/servers/mod-reference-parser";
+
+// Load both production handlers with each recovered page. The native probe
+// should only time the drag operation, without fetching modules over DevTools.
+Object.assign(window, { __lgsmDropHandlers: { droppedFilePaths, referenceCandidatesFromText } });
 
 interface Observations {
   event_command_counts: number[];

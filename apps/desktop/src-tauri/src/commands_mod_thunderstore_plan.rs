@@ -267,6 +267,14 @@ async fn prepare_thunderstore_install_inner(
     let needs_archive = if startup.is_some() {
         false
     } else {
+        // A single install request is bounded separately from the verified
+        // instance inventory, which may contain roots from several batches.
+        if !(1..=MAX_ONLINE_PACKAGES).contains(&references.len()) {
+            return Err(format!(
+                "A Thunderstore Mod installation requires between 1 and {MAX_ONLINE_PACKAGES} package links"
+            )
+            .into());
+        }
         let owned_root = root.to_path_buf();
         let profile = *profile;
         tokio::task::spawn_blocking(move || {
@@ -473,11 +481,6 @@ where
     F: FnMut(ThunderstorePackageReference) -> Fut,
     Fut: std::future::Future<Output = Result<ThunderstorePackageMetadata, String>>,
 {
-    if references.is_empty() || references.len() > MAX_ONLINE_PACKAGES {
-        return Err(
-            "A Thunderstore Mod installation requires between 1 and 32 package links".into(),
-        );
-    }
     let mut pending = std::collections::VecDeque::new();
     for reference in references {
         pending.push_back((

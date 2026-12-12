@@ -140,9 +140,18 @@ async fn migration_replaces_the_whole_target_and_removes_the_old_root() {
     let reboot = crate::bootstrap_storage_with_paths(fixture.paths.clone()).unwrap();
     assert_eq!(reboot.settings.servers_root, target.to_string_lossy());
     recover_pending(&fixture.paths).unwrap();
+    let receipt = journal::load(&fixture.paths).unwrap().unwrap();
+    assert!(receipt.prepared.files.files.is_empty());
+    assert!(receipt.prepared.files.directories.is_empty());
+    assert!(receipt.metadata.is_none());
+    let saved = read_status(&fixture.paths).unwrap().unwrap();
+    assert_eq!(saved.phase, Phase::Completed);
+    assert_eq!(saved.operation_id, status.operation_id);
+    assert_eq!(saved.completed_files, status.total_files);
+    assert_eq!(saved.completed_bytes, status.total_bytes);
     assert_eq!(
-        read_status(&fixture.paths).unwrap().unwrap().phase,
-        Phase::Completed
+        Path::new(&saved.preserved_destinations[0].backup_path),
+        backup
     );
 }
 
@@ -426,12 +435,22 @@ async fn cleanup_recovery_rechecks_metadata_outside_the_copied_roots() {
     );
     // The fixture owner resolves the conflict; the same durable operation resumes.
     fs::write(&binding, b"old reference").unwrap();
-    recover_pending(&fixture.paths).unwrap();
+    crate::atomic_file::fail_next_atomic_write_for_test(
+        &fixture.paths.app_data_root.join("storage-migration.json"),
+    );
+    assert!(recover_pending(&fixture.paths).is_err());
     assert_eq!(fs::read(&binding).unwrap(), b"new reference");
+    assert!(!fixture.paths.instances_root.join("world.bin").exists());
+    assert_eq!(
+        read_status(&fixture.paths).unwrap().unwrap().phase,
+        Phase::Cleaning
+    );
+    recover_pending(&fixture.paths).unwrap();
     assert_eq!(
         read_status(&fixture.paths).unwrap().unwrap().phase,
         Phase::Completed
     );
+    assert_eq!(fs::read(&binding).unwrap(), b"new reference");
     assert!(!fixture.paths.instances_root.join("world.bin").exists());
 }
 

@@ -46,9 +46,18 @@ pub async fn read_ark_cluster(
         .await
         .map_err(|error| error.to_string())?;
     reconcile_runtime_state(&state).await?;
-    app_storage::read_ark_cluster_report(&storage.paths, &input.instance_id)
+    let mut report = app_storage::read_ark_cluster_report(&storage.paths, &input.instance_id)
         .await
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    commands_storage::project_pending_runtime_start_summaries(
+        &state,
+        report
+            .members
+            .iter_mut()
+            .chain(&mut report.related_instances)
+            .map(|member| &mut member.summary),
+    )?;
+    Ok(report)
 }
 
 #[tauri::command]
@@ -105,15 +114,6 @@ pub async fn operate_ark_cluster(
                 {
                     Ok(("skipped", "Already running".to_owned()))
                 }
-                ArkClusterAction::Stop
-                    if current_member.summary.active_process_count == 0
-                        && !matches!(
-                            current_member.summary.status,
-                            InstanceStatus::Starting | InstanceStatus::Stopping
-                        ) =>
-                {
-                    Ok(("skipped", "Already stopped".to_owned()))
-                }
                 ArkClusterAction::Start => {
                     commands_runtime_lifecycle::start_instance_process_with_preconditions(
                         Some(&app_handle),
@@ -133,12 +133,16 @@ pub async fn operate_ark_cluster(
                     ))
                 }
                 ArkClusterAction::Stop => {
-                    let stopped = commands_runtime_lifecycle::stop_instance_process(
+                    let Some(stopped) = commands_instance_stop::stop_if_running(
                         state.clone(),
-                        member.summary.id.clone(),
+                        &member.summary.id,
+                        None,
                         None,
                     )
-                    .await?;
+                    .await?
+                    else {
+                        return Ok(("skipped", "Already stopped".to_owned()));
+                    };
                     auto_backup_error = stopped.auto_backup_error;
                     Ok((
                         "succeeded",

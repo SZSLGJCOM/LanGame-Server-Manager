@@ -4,6 +4,7 @@
 use super::*;
 use crate::managed_console_log::owned_fs::reject_links;
 use crate::storage_migration_metadata::MetadataPlan;
+use std::collections::BTreeMap;
 use std::fs::{File, OpenOptions};
 use std::io::Read;
 
@@ -18,6 +19,35 @@ pub(super) struct Journal {
     pub version: u32,
     pub prepared: PreparedMigration,
     pub metadata: Option<MetadataPlan>,
+}
+
+impl Journal {
+    // Every storage bootstrap reads this record. After cleanup, only the status
+    // and root identities are needed to report and verify retained destinations.
+    fn completion_receipt(&self) -> Self {
+        let mut status = self.prepared.status();
+        status.phase = Phase::Completed;
+        status.completed_bytes = status.total_bytes;
+        status.completed_files = status.total_files;
+        status.can_cancel = false;
+        status.error = None;
+        Self {
+            version: self.version,
+            prepared: PreparedMigration {
+                current: self.prepared.current.clone(),
+                next: self.prepared.next.clone(),
+                files: FilePlan {
+                    roots: self.prepared.files.roots.clone(),
+                    whole_directory: self.prepared.files.whole_directory,
+                    takeovers: self.prepared.files.takeovers.clone(),
+                    ..FilePlan::default()
+                },
+                metadata_roots: Vec::new(),
+                status,
+            },
+            metadata: None,
+        }
+    }
 }
 
 fn location(paths: &StoragePaths) -> PathBuf {
@@ -132,19 +162,22 @@ pub(super) fn refresh_preserved_destinations(record: &mut Journal) -> Result<(),
 fn overrides(record: &Journal) -> files::DestinationHashes {
     let mut hashes = files::DestinationHashes::new();
     if let Some(metadata) = &record.metadata {
-        for patch in &metadata.files {
-            if record
-                .prepared
-                .files
-                .files
-                .iter()
-                .any(|file| file.target == patch.path)
-            {
+        // Patches can also update metadata outside the copied trees.
+        let mut patches = metadata
+            .files
+            .iter()
+            .map(|patch| (&patch.path, &patch.after))
+            .collect::<BTreeMap<_, _>>();
+        for file in &record.prepared.files.files {
+            if patches.is_empty() {
+                break;
+            }
+            if let Some(after) = patches.remove(&file.target) {
                 hashes.insert(
-                    patch.path.clone(),
+                    file.target.clone(),
                     files::FileDigest {
-                        size: patch.after.len() as u64,
-                        sha256: crate::instance_archive_store::digest(&patch.after),
+                        size: after.len() as u64,
+                        sha256: crate::instance_archive_store::digest(after),
                     },
                 );
             }
@@ -249,12 +282,10 @@ async fn finish_inner(
                 )),
             }
         }
-        record.prepared.status.phase = Phase::Completed;
-        record.prepared.status.completed_bytes = record.prepared.status.total_bytes;
-        record.prepared.status.completed_files = record.prepared.status.total_files;
-        record.prepared.status.can_cancel = false;
-        record.prepared.status.error = None;
-        save(paths, record)?;
+        // Keep the full Cleaning plan replayable if the final atomic write fails.
+        let receipt = record.completion_receipt();
+        save(paths, &receipt)?;
+        *record = receipt;
         progress(record.prepared.status());
     }
     Ok(())

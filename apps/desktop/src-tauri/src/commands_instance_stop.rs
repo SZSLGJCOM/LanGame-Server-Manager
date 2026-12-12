@@ -221,10 +221,35 @@ pub(super) async fn stop_instance(
     expected_instance: Option<InstanceDetails>,
     startup_attempt_id: Option<String>,
 ) -> Result<StopInstanceResult, String> {
+    stop_if_running(state, &instance_id, expected_instance, startup_attempt_id)
+        .await?
+        .ok_or_else(|| InstanceRunConflict::NotRunning.into_error(&instance_id))
+}
+
+fn cancel_automatic_starts(state: &DesktopState, instance_id: &str) -> Result<(), String> {
+    state
+        .runtime_restart_scheduler
+        .lock()
+        .map_err(|_| "runtime restart scheduler lock poisoned")?
+        .request_stop(instance_id);
+    state.autostart.cancel(instance_id)
+}
+
+/// Cluster stop treats an idle member as a no-op only after cancelling pending
+/// starts and checking the current run under its mutation lock.
+pub(super) async fn stop_if_running(
+    state: tauri::State<'_, DesktopState>,
+    instance_id: &str,
+    expected_instance: Option<InstanceDetails>,
+    startup_attempt_id: Option<String>,
+) -> Result<Option<StopInstanceResult>, String> {
+    if expected_instance.is_none() && startup_attempt_id.is_none() {
+        cancel_automatic_starts(&state, instance_id)?;
+    }
     let storage_context_operation = state.begin_storage_context_operation("runtime stop")?;
     let cancellation = if expected_instance.is_none() {
         state.request_runtime_start_cancellation_for_attempt(
-            &instance_id,
+            instance_id,
             startup_attempt_id.as_deref(),
         )?
     } else {
@@ -235,26 +260,25 @@ pub(super) async fn stop_instance(
         .await
         .map_err(|error| error.to_string())?;
     if let Some(cancellation) = cancellation {
-        return cancel_startup(&state, &storage, &instance_id, cancellation).await;
+        return cancel_startup(&state, &storage, instance_id, cancellation)
+            .await
+            .map(Some);
     }
     reconcile_runtime_state(&state).await?;
-    let _instance_lock = state.acquire_instance_mutation(&instance_id).await;
+    let _instance_lock = state.acquire_instance_mutation(instance_id).await;
 
     if let Some(attempt_id) = startup_attempt_id.as_deref() {
-        state.validate_runtime_start_attempt(&instance_id, attempt_id)?;
-        state
-            .runtime_restart_scheduler
-            .lock()
-            .map_err(|_| "runtime restart scheduler lock poisoned")?
-            .request_stop(&instance_id);
-        state.autostart.cancel(&instance_id)?;
+        state.validate_runtime_start_attempt(instance_id, attempt_id)?;
+        cancel_automatic_starts(&state, instance_id)?;
     }
 
-    let active_run = read_active_instance_run(&storage.paths, &instance_id)
+    let Some(active_run) = read_active_instance_run(&storage.paths, instance_id)
         .await
         .map_err(|error| error.to_string())?
-        .ok_or_else(|| InstanceRunConflict::NotRunning.into_error(&instance_id))?;
-    let details = read_instance_details(&storage.paths, &instance_id)
+    else {
+        return Ok(None);
+    };
+    let details = read_instance_details(&storage.paths, instance_id)
         .await
         .map_err(|error| error.to_string())?;
     if let Some(expected) = expected_instance {
@@ -265,12 +289,7 @@ pub(super) async fn stop_instance(
                 "The server changed after the stop preview. Request a new confirmation.".into(),
             );
         }
-        state
-            .runtime_restart_scheduler
-            .lock()
-            .map_err(|_| String::from("runtime restart scheduler lock poisoned"))?
-            .request_stop(&instance_id);
-        state.autostart.cancel(&instance_id)?;
+        cancel_automatic_starts(&state, instance_id)?;
     }
     let shutdown_by_module = load_module_shutdown_specs(&storage, InstanceShutdownSource::Manual);
     let shutdown = shutdown_by_module.get(&details.summary.module_id);
@@ -281,14 +300,14 @@ pub(super) async fn stop_instance(
         "instance.stop.started",
         "Stopping managed instance with its declared shutdown strategy.",
         json!({
-            "instance_id": instance_id.as_str(),
+            "instance_id": instance_id,
             "instance_name": details.summary.name.as_str(),
             "module_id": details.summary.module_id.as_str(),
             "has_shutdown_strategy": shutdown.is_some(),
         }),
     );
 
-    let stop_result = super::commands_instance_stop::stop_run(
+    let stop_result = stop_run(
         &state,
         &storage,
         &storage_context_operation,
@@ -307,7 +326,7 @@ pub(super) async fn stop_instance(
                 error.log_event(),
                 &error.to_string(),
                 json!({
-                    "instance_id": instance_id.as_str(),
+                    "instance_id": instance_id,
                     "instance_name": details.summary.name.as_str(),
                     "module_id": details.summary.module_id.as_str(),
                 }),
@@ -320,17 +339,8 @@ pub(super) async fn stop_instance(
         let instances = list_instances(&storage.paths)
             .await
             .map_err(|error| error.to_string())?;
-        let summary =
-            find_instance_summary(&instances, &instance_id).unwrap_or_else(|| InstanceSummary {
-                id: instance_id.clone(),
-                name: instance_id.clone(),
-                module_id: String::new(),
-                status: InstanceStatus::Stopped,
-                active_process_count: 0,
-                bind_ip: String::from("0.0.0.0"),
-                port_count: 0,
-                autostart: false,
-            });
+        let summary = find_instance_summary(&instances, instance_id)
+            .ok_or_else(|| format!("Instance `{instance_id}` disappeared after stopping"))?;
         update_state_instances(&state, instances)?;
         Ok(summary)
     })
@@ -365,12 +375,12 @@ pub(super) async fn stop_instance(
         "instance.stop.completed",
         "Managed instance stopped successfully.",
         json!({
-            "instance_id": instance_id.as_str(),
+            "instance_id": instance_id,
             "instance_name": details.summary.name.as_str(),
             "module_id": details.summary.module_id.as_str(),
             "process_count": result.process_count,
         }),
     );
 
-    Ok(result)
+    Ok(Some(result))
 }

@@ -293,7 +293,7 @@ pub(in crate::commands) fn inspect_thunderstore_startup_with_cache(
         if !reached.insert(key.clone()) {
             continue;
         }
-        if reached.len() > 128 {
+        if reached.len() > MAX_START_PACKAGES {
             return Err("Thunderstore dependency graph exceeds its bound".into());
         }
         if let Some(package) = manifest.packages.get(&key) {
@@ -316,9 +316,6 @@ pub(in crate::commands) fn inspect_thunderstore_startup_with_cache(
     }
     result.source_required.sort();
     result.source_required.dedup();
-    if result.references.len() > 32 {
-        return Err("Thunderstore startup exceeds its 32-root-request bound".into());
-    }
     if let Some(path) = cache_path
         && let Err(error) = digests.save(path)
     {

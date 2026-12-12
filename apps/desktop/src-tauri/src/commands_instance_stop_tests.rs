@@ -5,7 +5,7 @@ use crate::commands::tests::{prepare_fake_registered_program, temp_test_dir};
 use crate::state::RuntimeStartReservationAttempt;
 use tauri::Manager;
 
-async fn fixture() -> (PathBuf, StorageBootstrap, String) {
+async fn fixture(module_id: &str) -> (PathBuf, StorageBootstrap, String) {
     let root = temp_test_dir("cancel-start");
     let workspace = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let paths = app_storage::StoragePaths {
@@ -25,7 +25,7 @@ async fn fixture() -> (PathBuf, StorageBootstrap, String) {
     let modules = discover_modules(&paths.modules_root).unwrap();
     let descriptor = modules
         .iter()
-        .find(|module| module.summary.id == "terraria")
+        .find(|module| module.summary.id == module_id)
         .unwrap();
     sync_modules(&paths, std::slice::from_ref(descriptor))
         .await
@@ -48,7 +48,13 @@ async fn fixture() -> (PathBuf, StorageBootstrap, String) {
 
 #[tokio::test]
 async fn stop_cancels_pending_start_before_waiting_for_its_mutation_lock() {
-    let (root, storage, id) = fixture().await;
+    use crate::commands::commands_ark_clusters::{ReadArkClusterInput, read_ark_cluster};
+
+    let (root, storage, id) = fixture("arksurvivalascended").await;
+    let details = read_instance_details(&storage.paths, &id).await.unwrap();
+    let mut settings: Value = serde_json::from_str(&details.settings_json).unwrap();
+    settings["cluster_id"] = json!("cluster");
+    fs::write(&details.config_file_path, settings.to_string()).unwrap();
     let app = tauri::test::mock_builder()
         .manage(DesktopState::from_storage(&storage))
         .build(tauri::test::mock_context(tauri::test::noop_assets()))
@@ -59,11 +65,23 @@ async fn stop_cancels_pending_start_before_waiting_for_its_mutation_lock() {
         other => panic!("unexpected reservation: {other:?}"),
     };
     let mutation = state.acquire_instance_mutation(&id).await;
+    let report = read_ark_cluster(
+        state.clone(),
+        ReadArkClusterInput {
+            instance_id: id.clone(),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(report.members.len(), 1, "{:?}", report.issues);
+    let member = &report.members[0].summary;
+    assert_eq!(member.active_process_count, 0);
+    assert!(matches!(member.status, InstanceStatus::Starting));
     let worker = reservation.clone();
     let handle = app.handle().clone();
     let target = id.clone();
     let stop = tokio::spawn(async move {
-        stop_instance(handle.state::<DesktopState>(), target, None, None).await
+        stop_if_running(handle.state::<DesktopState>(), &target, None, None).await
     });
     tokio::time::timeout(Duration::from_secs(3), reservation.cancelled())
         .await
@@ -84,7 +102,8 @@ async fn stop_cancels_pending_start_before_waiting_for_its_mutation_lock() {
         .await
         .unwrap()
         .unwrap()
-        .unwrap();
+        .unwrap()
+        .expect("a pending member cannot be skipped as idle");
     assert_eq!(
         result.outcome,
         app_core::StopInstanceOutcome::StartupCancelled
@@ -109,13 +128,44 @@ async fn stop_cancels_pending_start_before_waiting_for_its_mutation_lock() {
     assert!(log.contains("instance.startup.cancelled"));
     assert!(!log.contains("instance.stop.auto_backup_created"));
     assert!(!log.contains("instance.stop.completed"));
+    {
+        let mut scheduler = state.runtime_restart_scheduler.lock().unwrap();
+        scheduler.reset_for_manual_start(&id);
+        scheduler
+            .schedule(RuntimeRestartScheduleRequest {
+                instance_id: id.clone(),
+                instance_name: member.name.clone(),
+                backoff: Duration::from_secs(60),
+                recent_crash_count: 1,
+                exit_code: Some(1),
+            })
+            .unwrap();
+    }
+    assert!(
+        stop_if_running(state.clone(), &id, None, None)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        state
+            .runtime_restart_scheduler
+            .lock()
+            .unwrap()
+            .pending_restart_for(&id)
+            .is_none()
+    );
+    let idle = stop_instance(state.clone(), id.clone(), None, None)
+        .await
+        .unwrap_err();
+    assert_eq!(idle, InstanceRunConflict::NotRunning.into_error(&id));
     drop(app);
     fs::remove_dir_all(root).unwrap();
 }
 
 #[tokio::test]
 async fn automatic_backup_failure_returns_warning_and_preserves_stopped_world() {
-    let (root, storage, id) = fixture().await;
+    let (root, storage, id) = fixture("terraria").await;
     let mut details = read_instance_details(&storage.paths, &id).await.unwrap();
     details.auto_backup_on_stop = true;
     let saves = Path::new(&details.saves_path);
@@ -162,7 +212,7 @@ async fn automatic_backup_failure_returns_warning_and_preserves_stopped_world() 
 
 #[tokio::test]
 async fn stopped_instance_refresh_failure_still_publishes_automatic_backup() {
-    let (root, storage, id) = fixture().await;
+    let (root, storage, id) = fixture("terraria").await;
     let mut details = read_instance_details(&storage.paths, &id).await.unwrap();
     details.auto_backup_on_stop = true;
     let saves = Path::new(&details.saves_path);
@@ -197,7 +247,7 @@ async fn stopped_instance_refresh_failure_still_publishes_automatic_backup() {
 
 #[tokio::test]
 async fn disabled_automatic_backup_returns_no_warning_or_backup() {
-    let (root, storage, id) = fixture().await;
+    let (root, storage, id) = fixture("terraria").await;
     let mut details = read_instance_details(&storage.paths, &id).await.unwrap();
     details.auto_backup_on_stop = false;
     assert!(
@@ -216,7 +266,7 @@ async fn disabled_automatic_backup_returns_no_warning_or_backup() {
 
 #[tokio::test]
 async fn stop_cancelled_start_keeps_cleanup_survivor_record_and_reports_failure() {
-    let (root, storage, id) = fixture().await;
+    let (root, storage, id) = fixture("terraria").await;
     let state = DesktopState::from_storage(&storage);
     let reservation = match state.try_reserve_runtime_start(&id, "manual").unwrap() {
         RuntimeStartReservationAttempt::Reserved(reservation) => reservation,

@@ -221,8 +221,9 @@ test("nested or unresolved collections cannot be partly enabled", () => {
   }
 });
 
-test("Workshop lists retain comma-separated IDs alongside URLs, newlines and comments", () => {
+test("Workshop lists retain IDs separated by commas, semicolons or newlines alongside URLs and comments", () => {
   for (const raw of [
+    "2039181790;1392778117,2039181790",
     "# ignored 9999999999,8888888888\r\n-- ignored 7777777777,6666666666\n"
       + "https://steamcommunity.com/sharedfiles/filedetails/?id=2039181790&searchtext=\r\n"
       + "workshop-1392778117\n2039181790\n",

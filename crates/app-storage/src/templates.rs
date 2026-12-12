@@ -320,7 +320,7 @@ fn parse_workshop_id_list(settings: &Map<String, Value>, key: &str) -> Vec<Strin
         if line.starts_with('#') || line.starts_with("--") {
             continue;
         }
-        for entry in line.split(',') {
+        for entry in line.split([',', ';']) {
             if let Some(id) = normalize_workshop_id_line(entry)
                 && seen.insert(id.clone())
             {
