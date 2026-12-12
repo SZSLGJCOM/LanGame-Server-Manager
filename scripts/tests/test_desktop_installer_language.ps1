@@ -99,8 +99,6 @@ Name "LGSM disposable language probe"
 OutFile "@EXE@"
 !include MUI2.nsh
 !include FileFunc.nsh
-!macro CheckIfAppIsRunning executablePath productName
-!macroend
 !include "@HOOKS@"
 ; Like Tauri, define the product after including hooks, before expanding them.
 !define PRODUCTNAME "@PRODUCT@"

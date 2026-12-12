@@ -104,11 +104,11 @@ OutFile "${OUTPUT}"
 !include MUI2.nsh
 !include LogicLib.nsh
 !addplugindir "@PLUGINS@"
-; Tauri's template defines this macro before loading installerHooks.
+!include "@HOOKS@"
+; Tauri loads process.nsh between the hooks file and the install section.
 !macro CheckIfAppIsRunning executablePath productName
   !error "The unsafe default guard must have been replaced."
 !macroend
-!include "@HOOKS@"
 Var PassiveMode
 Var UpdateMode
 !insertmacro MUI_LANGUAGE "English"
@@ -118,6 +118,7 @@ Var UpdateMode
 Section
   StrCpy $PassiveMode 1
   StrCpy $UpdateMode ${UPDATE}
+  !insertmacro NSIS_HOOK_PREINSTALL
   !insertmacro CheckIfAppIsRunning "@PROBE@" "LGSM disposable process probe"
   FileOpen $0 "${RECEIPT}" w
   FileWrite $0 "install reached"

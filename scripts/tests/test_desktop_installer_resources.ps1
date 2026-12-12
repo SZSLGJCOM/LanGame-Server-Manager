@@ -138,11 +138,10 @@ OutFile "@INSTALLER@"
 !include LogicLib.nsh
 !include FileFunc.nsh
 !addplugindir "@PLUGINS@"
-; Match Tauri's include order and require the real hook to replace its guard.
+!include "@HOOKS@"
 !macro CheckIfAppIsRunning executablePath productName
   !error "The unsafe default guard must have been replaced."
 !macroend
-!include "@HOOKS@"
 Var PassiveMode
 Var UpdateMode
 !insertmacro MUI_LANGUAGE "English"
@@ -162,6 +161,8 @@ Section
   ${GetOptions} $0 "/UPDATE" $1
   IfErrors +2
     StrCpy $UpdateMode 1
+  !insertmacro NSIS_HOOK_PREINSTALL
+  !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
   !insertmacro LGSM_REMOVE_RETIRED_RESOURCE "" "retired\managed.json" "@HASH@" "@HASH@"
   !insertmacro NSIS_HOOK_POSTINSTALL
   FileOpen $0 "@RECEIPT@" w
