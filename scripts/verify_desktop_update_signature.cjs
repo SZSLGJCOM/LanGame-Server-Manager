@@ -4,8 +4,8 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-// minisign-verify 0.2.5, src/lib.rs:234-369: ED signs Blake2b-512;
-// the global signature signs the 64-byte signature and trusted comment body.
+// Minisign ED signs the Blake2b-512 digest. The global signature covers
+// the 64-byte signature and trusted comment body.
 const SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 const TRUSTED_PREFIX = 'trusted comment: ';
 

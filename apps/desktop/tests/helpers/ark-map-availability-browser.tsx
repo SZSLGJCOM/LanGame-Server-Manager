@@ -22,6 +22,8 @@ fixture.style.cssText = "height:100dvh;display:grid;grid-template-rows:minmax(0,
 const root = createRoot(fixture);
 const store = createActivityNoticeStore();
 const descriptor = buildMockModuleDetails("arksurvivalascended");
+const officialMaps = JSON.parse(descriptor.schema_json).properties.map_name["x-lsgm-suggestions"]
+  .map((option: { value: string }) => option.value) as string[];
 const nonce = new URLSearchParams(location.search).get("nonce");
 const errors: string[] = [], commands: string[] = [], saves: UpdateInstanceInput[] = [];
 const installed: InstalledArkMap = { map_name: "RealAuthorPackage_WP", mod_id: "893657", label: "已下载作者地图" };
@@ -123,10 +125,14 @@ async function run() {
   await settle(() => missingMap("MissingMain_WP"), "Missing primary map warning did not appear");
   check(mainInput().value === "MissingMain_WP", "Inventory read changed the saved primary map");
   await openMainChoices();
-  check(mainChoices().length === 10 && !mainChoices().some((choice) => /Atlantis|Club ARK|RealAuthorPackage/.test(choice.textContent ?? "")),
+  const primaryMaps = mainChoices().map((choice) => choice.querySelector(".settings-suggestion-option-value")?.textContent);
+  check(officialMaps.includes("Dragontopia_WP") && primaryMaps.length === officialMaps.length
+    && officialMaps.every((map) => primaryMaps.includes(map)),
     "The main map initially offers official native maps only");
   await section("transfer");
-  check([...addPicker().options].length === 11 && ![...addPicker().options].some((option) => option.value === installed.map_name),
+  const additionalMaps = [...addPicker().options].map((option) => option.value);
+  check(additionalMaps.length === officialMaps.length + 1 && additionalMaps.includes("__custom__")
+    && officialMaps.every((map) => additionalMaps.includes(map)),
     "The additional map initially offers official native maps and the custom input only");
   check(missingMap("MissingAdditional_WP"), "A retained missing additional world needs a warning");
   check(!fixture.querySelector('.ark-map-editor .shell-activity-notice, .ark-map-editor .ark-editor__error'), "Map warnings still occupy the editor");

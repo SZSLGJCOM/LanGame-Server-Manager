@@ -93,7 +93,7 @@ async fn prepare(
 }
 
 #[tokio::test]
-#[ignore = "requires six reviewed local Windows game packages and official loader downloads"]
+#[ignore = "requires reviewed local Windows game packages and official loader downloads"]
 async fn automatic_managed_save_installs_real_loaders_compiles_sdk_and_rotates_startup_session() {
     let sources: BTreeMap<String, PathBuf> = serde_json::from_str(
         &std::env::var("LGSM_AUTO_SAVE_MANAGED_ROOTS")
