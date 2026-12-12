@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use super::*;
-use crate::commands::commands_dst_map::{DstMapInput, DstMapSnapshot, read_dontstarve_world_map};
+use crate::commands::commands_dst_map::DstMapSnapshot;
 
 type ProbeResult<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -142,17 +142,7 @@ async fn map(
     run_id: i64,
     include_terrain: bool,
 ) -> ProbeResult<DstMapSnapshot> {
-    let map = command_result(
-        read_dontstarve_world_map(
-            state,
-            DstMapInput {
-                instance_id: id.into(),
-                shard: process.process_key.clone(),
-                include_terrain,
-            },
-        )
-        .await,
-    )?;
+    let map = capture_native_map(state, id, &process.process_key, include_terrain).await?;
     assert_eq!(map.run_id, run_id);
     if include_terrain {
         assert_eq!(map.tiles.as_ref().unwrap().len(), map.width * map.height);

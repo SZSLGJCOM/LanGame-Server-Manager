@@ -2,7 +2,7 @@
 
 use super::map_save_checks::write_evidence as write_fresh;
 use super::*;
-use crate::commands::commands_dst_map::{DstMapInput, DstMapSnapshot, read_dontstarve_world_map};
+use crate::commands::commands_dst_map::DstMapSnapshot;
 
 type ProbeResult<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -30,23 +30,14 @@ async fn read_map(
     phase: &Phase<'_>,
     terrain: bool,
 ) -> ProbeResult<DstMapSnapshot> {
-    let map = command_result(
-        read_dontstarve_world_map(
-            state,
-            DstMapInput {
-                instance_id: id.into(),
-                shard: phase.process.process_key.clone(),
-                include_terrain: terrain,
-            },
-        )
-        .await,
-    )
-    .map_err(|error| {
-        format!(
-            "Player phase {} {} map: {error}",
-            phase.index, phase.process.process_key
-        )
-    })?;
+    let map = capture_native_map(state, id, &phase.process.process_key, terrain)
+        .await
+        .map_err(|error| {
+            format!(
+                "Player phase {} {} map: {error}",
+                phase.index, phase.process.process_key
+            )
+        })?;
     if map.instance_id != id
         || map.run_id != started.run_id
         || map.shard != phase.process.process_key

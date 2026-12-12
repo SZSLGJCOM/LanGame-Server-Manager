@@ -1,7 +1,6 @@
 #![cfg(test)]
 
 use super::*;
-use crate::commands::commands_dst_map::{DstMapInput, read_dontstarve_world_map};
 use std::io::Write;
 
 pub(super) fn write_evidence(
@@ -71,17 +70,7 @@ pub(super) async fn verify_connected_player(
         started.run_id
     );
     loop {
-        let map = command_result(
-            read_dontstarve_world_map(
-                state.clone(),
-                DstMapInput {
-                    instance_id: id.into(),
-                    shard: "master".into(),
-                    include_terrain: false,
-                },
-            )
-            .await,
-        )?;
+        let map = capture_native_map(state.clone(), id, "master", false).await?;
         assert_eq!(map.run_id, started.run_id);
         if let Some(player) = map.players.first() {
             // A real native client must connect and move. This harness never
@@ -91,17 +80,7 @@ pub(super) async fn verify_connected_player(
                 && (player.x - initial.x).hypot(player.z - initial.z) >= 2.0;
             samples.push(map.clone());
             if moved {
-                let rendered = command_result(
-                    read_dontstarve_world_map(
-                        state.clone(),
-                        DstMapInput {
-                            instance_id: id.into(),
-                            shard: "master".into(),
-                            include_terrain: true,
-                        },
-                    )
-                    .await,
-                )?;
+                let rendered = capture_native_map(state.clone(), id, "master", true).await?;
                 fs::write(
                     root.join("world-map-connected-master.json"),
                     serde_json::to_vec(&rendered)?,
@@ -141,17 +120,7 @@ async fn verify_disconnected_player(
     println!("NATIVE_PLAYER_DISCONNECT_WAIT root={}", root.display());
     let deadline = Instant::now() + Duration::from_secs(seconds);
     loop {
-        let snapshot = command_result(
-            read_dontstarve_world_map(
-                state.clone(),
-                DstMapInput {
-                    instance_id: id.into(),
-                    shard: "master".into(),
-                    include_terrain: false,
-                },
-            )
-            .await,
-        )?;
+        let snapshot = capture_native_map(state.clone(), id, "master", false).await?;
         if snapshot.players.is_empty() {
             let master = started
                 .processes
@@ -226,17 +195,7 @@ pub(super) async fn verify(
             "NATIVE_AUTOMATIC_MATERIALS shard={}; layers={}; atlases={}; client_import=false",
             process.process_key, counts[0], counts[1]
         );
-        let map = command_result(
-            read_dontstarve_world_map(
-                state.clone(),
-                DstMapInput {
-                    instance_id: id.into(),
-                    shard: process.process_key.clone(),
-                    include_terrain: true,
-                },
-            )
-            .await,
-        )?;
+        let map = capture_native_map(state.clone(), id, &process.process_key, true).await?;
         assert_eq!(map.run_id, started.run_id);
         let tiles = map.tiles.as_ref().expect("native terrain");
         assert_eq!(tiles.len(), map.width * map.height);
@@ -342,17 +301,7 @@ pub(super) async fn verify(
             expected,
             format!("{},{},{}", map.width, map.height, tiles[0])
         );
-        let positions = command_result(
-            read_dontstarve_world_map(
-                state.clone(),
-                DstMapInput {
-                    instance_id: id.into(),
-                    shard: process.process_key.clone(),
-                    include_terrain: false,
-                },
-            )
-            .await,
-        )?;
+        let positions = capture_native_map(state.clone(), id, &process.process_key, false).await?;
         assert_eq!(positions.session, map.session);
         assert_eq!((positions.width, positions.height), (map.width, map.height));
         assert!(positions.tiles.is_none());
@@ -386,17 +335,7 @@ pub(super) async fn verify_pre_stop_if_all_shards(
     // immediately before requesting the native cluster save, rather than initial terrain.
     let mut captures = Vec::new();
     for process in &started.processes {
-        let map = command_result(
-            read_dontstarve_world_map(
-                state.clone(),
-                DstMapInput {
-                    instance_id: id.into(),
-                    shard: process.process_key.clone(),
-                    include_terrain: true,
-                },
-            )
-            .await,
-        )?;
+        let map = capture_native_map(state.clone(), id, &process.process_key, true).await?;
         assert_eq!(map.run_id, started.run_id);
         write_evidence(
             root,

@@ -28,6 +28,36 @@ mod mod_input;
 #[path = "commands_dst_native_player_tests.rs"]
 mod player_checks;
 
+async fn capture_native_map(
+    state: tauri::State<'_, DesktopState>,
+    id: &str,
+    shard: &str,
+    include_terrain: bool,
+) -> Result<crate::commands::commands_dst_map::DstMapSnapshot, Box<dyn std::error::Error>> {
+    use crate::commands::commands_dst_map::{DstMapInput, read_dontstarve_world_map};
+
+    let capture = || {
+        read_dontstarve_world_map(
+            state.clone(),
+            DstMapInput {
+                instance_id: id.into(),
+                shard: shard.into(),
+                include_terrain,
+            },
+        )
+    };
+    match capture().await {
+        // A room switch invalidates every tile batch. Match the desktop's next
+        // full poll once, leaving a second change or any other error visible.
+        Err(error) if include_terrain && error.starts_with("DST_MAP_GEOMETRY_CHANGED:") => {
+            println!("NATIVE_MAP shard={shard} geometry_changed=true recapture=true");
+            tokio::time::sleep(Duration::from_secs(3)).await;
+            command_result(capture().await)
+        }
+        result => command_result(result),
+    }
+}
+
 // Only this disposable instance may be force-cleaned if a smoke assertion fails.
 struct NativeCleanup<'a> {
     state: &'a DesktopState,
