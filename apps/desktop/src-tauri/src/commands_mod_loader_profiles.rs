@@ -8,8 +8,6 @@ use crate::commands::OnlineModIdentity;
 pub(in crate::commands) struct BepInExProfile {
     pub(in crate::commands) project: String,
     pub(in crate::commands) version: String,
-    #[serde(default)]
-    pub(in crate::commands) download_url: String,
     pub(in crate::commands) prefix: String,
     pub(in crate::commands) archive_bytes: u64,
     pub(super) archive_sha256: String,
@@ -27,6 +25,13 @@ pub(in crate::commands) struct BepInExProfile {
 }
 
 impl BepInExProfile {
+    pub(in crate::commands) fn download_url(&self) -> String {
+        format!(
+            "https://ccdn.thunderstore.io/live/repository/packages/{}-{}.zip",
+            self.project, self.version
+        )
+    }
+
     pub(super) fn releases(&self) -> impl Iterator<Item = &Self> {
         std::iter::once(self).chain(self.previous.as_deref())
     }
@@ -104,7 +109,8 @@ fn parse_loader(
 ) -> Result<BepInExProfile, String> {
     let mut profile: BepInExProfile = serde_json::from_str(json)
         .map_err(|error| format!("Invalid bundled Mod loader profile: {error}"))?;
-    if profile.archive_bytes == 0
+    if !profile.project.contains('-')
+        || profile.archive_bytes == 0
         || profile.archive_bytes.checked_mul(200).is_none()
         || profile.archive_sha256.len() != 64
         || !profile
@@ -137,16 +143,6 @@ fn parse_loader(
         {
             return Err("Bundled Mod loader profile contains an invalid immutable file".into());
         }
-    }
-    let (namespace, package) = profile
-        .project
-        .split_once('-')
-        .ok_or("Bundled Mod loader profile has an invalid project")?;
-    if profile.download_url.is_empty() {
-        profile.download_url = format!(
-            "https://thunderstore.io/package/download/{namespace}/{package}/{}/",
-            profile.version
-        );
     }
     profile.expected_assembly = expected_assembly;
     profile.receipt = receipt;

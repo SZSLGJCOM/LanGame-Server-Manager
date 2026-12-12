@@ -335,7 +335,7 @@ async fn prepare_thunderstore_install_inner(
             .ok_or_else(|| "Native Thunderstore runtime requested a loader archive".to_owned())?;
         let download_root = std::env::temp_dir();
         let request = ModDownloadRequest {
-            download_url: loader.download_url.as_str(),
+            download_url: &loader.download_url(),
             package_name: loader.project.as_str(),
             version: loader.version.as_str(),
             preferred_filename: None,
