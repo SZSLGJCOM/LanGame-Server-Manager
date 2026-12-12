@@ -209,13 +209,7 @@ pub(super) async fn ensure_for_start<L: StorageContextTaskLease>(
 ) -> Result<SavePreparation, String> {
     cleanup_retired_files(instance, operation).await?;
     let module = instance.summary.module_id.as_str();
-    if !crate::unreal_loader::supported(module)
-        && module != "runescapedragonwilds"
-        && module != "valheim"
-        && module != "enshrouded"
-        && module != "theforest"
-        && !super::commands_managed_save_control::requires_automatic_setup(module)
-    {
+    if !requires_private_program(module) {
         return Ok(SavePreparation {
             environment: Vec::new(),
             available: true,

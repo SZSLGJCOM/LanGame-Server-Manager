@@ -22,9 +22,15 @@ pub(in crate::commands) struct BepInExProfile {
     pub(super) il2cpp: bool,
     #[serde(skip)]
     pub(super) ignored_payload: &'static [&'static str],
+    #[serde(skip)]
+    pub(super) previous: Option<Box<BepInExProfile>>,
 }
 
 impl BepInExProfile {
+    pub(super) fn releases(&self) -> impl Iterator<Item = &Self> {
+        std::iter::once(self).chain(self.previous.as_deref())
+    }
+
     /// Each reviewed loader can satisfy older requests within its own build
     /// family. Another project's loader never supplies this dependency.
     pub(in crate::commands) fn supports_dependency(&self, project: &str, version: &str) -> bool {
@@ -59,7 +65,7 @@ impl BepInExProfile {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub(in crate::commands) struct ThunderstoreGameProfile {
     pub(in crate::commands) module_id: &'static str,
     pub(in crate::commands) community: &'static str,
@@ -79,10 +85,12 @@ pub(in crate::commands) fn reviewed_loader_satisfies(
             thunderstore_game_profile(module_id)
                 .ok()
                 .and_then(|game| game.loader)
-                .is_some_and(|loader| {
-                    identity.project == loader.project
-                        && identity.version == loader.version
-                        && loader.supports_dependency(project, version)
+                .is_some_and(|profile| {
+                    profile.releases().any(|loader| {
+                        identity.project == loader.project
+                            && identity.version == loader.version
+                            && loader.supports_dependency(project, version)
+                    })
                 })
         })
 }
@@ -157,19 +165,34 @@ pub(in crate::commands) fn thunderstore_game_profile(
         .get_or_init(|| {
             let valheim = VALHEIM
                 .get_or_init(|| {
-                    parse_loader(
-                        include_str!("../assets/mod-loaders/valheim.json"),
-                        "BepInEx/core/BepInEx.Preloader.dll",
-                        ".langame-valheim-loader.json",
-                        false,
-                        &[
-                            "changelog.txt",
-                            "start_game_bepinex.sh",
-                            "start_server_bepinex.sh",
-                            "doorstop_libs/libdoorstop_x64.so",
-                            "doorstop_libs/libdoorstop_x64.dylib",
-                        ],
-                    )
+                    let parse = |json| {
+                        parse_loader(
+                            json,
+                            "BepInEx/core/BepInEx.Preloader.dll",
+                            ".langame-valheim-loader.json",
+                            false,
+                            &[
+                                "changelog.txt",
+                                "start_game_bepinex.sh",
+                                "start_server_bepinex.sh",
+                                "doorstop_libs/libdoorstop_x64.so",
+                                "doorstop_libs/libdoorstop_x64.dylib",
+                            ],
+                        )
+                    };
+                    let mut current = parse(include_str!("../assets/mod-loaders/valheim.json"))?;
+                    let previous =
+                        parse(include_str!("../assets/mod-loaders/valheim-5.4.2351.json"))?;
+                    if current.project != previous.project
+                        || current.files.keys().ne(previous.files.keys())
+                    {
+                        return Err(
+                            "Valheim loader upgrade requires the same package and file layout"
+                                .into(),
+                        );
+                    }
+                    current.previous = Some(Box::new(previous));
+                    Ok(current)
                 })
                 .as_ref()
                 .map_err(Clone::clone)?;

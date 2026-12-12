@@ -200,13 +200,21 @@ pub fn set_dragonwilds_saved_ban(
     let target = records(&content, &path)?
         .into_iter()
         .find(|row| row.account == account_id)
-        .ok_or_else(|| invalid(&path, "The game has no saved player record for this EOS account."))?;
+        .ok_or_else(|| {
+            invalid(
+                &path,
+                "The game has no saved player record for this EOS account.",
+            )
+        })?;
     if target.banned == banned {
-        return Err(invalid(&path, if banned {
-            "The selected account is already banned. Refresh the native roster."
-        } else {
-            "The selected account is no longer banned. Refresh the native roster."
-        }));
+        return Err(invalid(
+            &path,
+            if banned {
+                "The selected account is already banned. Refresh the native roster."
+            } else {
+                "The selected account is no longer banned. Refresh the native roster."
+            },
+        ));
     }
     content.replace_range(target.flag, if banned { "True" } else { "False" });
     let replacement = if original.starts_with(&[0xff, 0xfe]) {

@@ -111,13 +111,9 @@ pub(super) async fn ensure_installed<L: crate::state::StorageContextTaskLease>(
     if !supported {
         return Ok(false);
     }
-    let loader_available = super::commands_managed_save_control::ensure_bepinex_loader(
-        storage,
-        instance,
-        operation,
-        "https://thunderstore.io/package/denikson/BepInExPack_Valheim/5.4.2351/",
-    )
-    .await?;
+    let loader_available =
+        super::commands_managed_save_control::ensure_bepinex_loader(storage, instance, operation)
+            .await?;
     spawn_blocking_storage_context_task(operation, move || {
         super::commands_managed_save_control::ensure_stopped_program(&root, "valheim")?;
         if loader_available {
@@ -464,7 +460,8 @@ pub(super) fn startup_environment(
     let root = independent_root(instance)?;
     let _root = io::pin_directories(&root)?;
     super::commands_managed_save_control::ensure_stopped_program(&root, "valheim")?;
-    if super::commands_mod_staging::runtime_loader_requires_archive("valheim", &root)? {
+    let game = super::commands_mod_staging::thunderstore_game_profile("valheim")?;
+    if super::commands_mod_staging::enabled_runtime_loader(game, &root)?.is_none() {
         return Err("The prepared Valheim account control loader was changed or disabled. Prepare it again while the server is stopped.".into());
     }
     verify_supported_game(&root)?;

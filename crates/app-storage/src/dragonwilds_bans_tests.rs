@@ -98,7 +98,9 @@ fn stopped_ban_and_unban_back_up_exact_bytes_and_preserve_each_native_encoding()
         assert_eq!(fs::read(restored).unwrap(), encode(&expected, kind));
         assert_eq!(fs::read(&file).unwrap(), before);
         assert!(set_dragonwilds_saved_ban(&paths, "test", &instance, FIRST, true).is_err());
-        assert!(set_dragonwilds_saved_ban(&paths, "test", &instance, &"e".repeat(32), true).is_err());
+        assert!(
+            set_dragonwilds_saved_ban(&paths, "test", &instance, &"e".repeat(32), true).is_err()
+        );
         assert_eq!(fs::read(&file).unwrap(), before);
     }
     let ambiguous = document(&[selected.clone(), selected]);

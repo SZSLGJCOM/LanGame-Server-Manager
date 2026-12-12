@@ -202,30 +202,14 @@ async fn update_before_start_inner(
                 )]);
             }
             cancelled(&cancellation)?;
-            let prepared = async {
+            let prepared = mod_online::prepare_thunderstore_install_for_startup(
+                source,
+                &root,
+                &proof,
+                &cancellation,
                 #[cfg(test)]
-                if let Some(fixture) = fixture {
-                    return mod_online::prepare_thunderstore_fixture(
-                        &request.instance.summary.module_id,
-                        source,
-                        &proof.references,
-                        &root,
-                        &proof.packages,
-                        &cancellation,
-                        fixture,
-                    )
-                    .await;
-                }
-                mod_online::prepare_thunderstore_install_for_startup(
-                    &request.instance.summary.module_id,
-                    source,
-                    &proof.references,
-                    &root,
-                    &proof.packages,
-                    &cancellation,
-                )
-                .await
-            }
+                fixture,
+            )
             .await;
             cancelled(&cancellation)?;
             let prepared = match prepared {

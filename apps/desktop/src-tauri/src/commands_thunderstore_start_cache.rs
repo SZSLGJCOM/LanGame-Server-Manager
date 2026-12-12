@@ -11,6 +11,7 @@ pub(in crate::commands) struct CachedThunderstorePackage {
 
 #[derive(Clone)]
 pub(in crate::commands) struct ThunderstoreStartPlan {
+    pub(in crate::commands) runtime: ThunderstoreGameProfile,
     pub(in crate::commands) references: Vec<String>,
     pub(in crate::commands) packages: Vec<CachedThunderstorePackage>,
     pub(in crate::commands) source_required: Vec<String>,
@@ -100,7 +101,10 @@ impl ThunderstoreStartPlan {
     }
 
     pub(in crate::commands) fn same_payload(&self, other: &Self) -> bool {
-        self.record == other.record && self.snapshots == other.snapshots
+        self.runtime.loader.map(|loader| &loader.version)
+            == other.runtime.loader.map(|loader| &loader.version)
+            && self.record == other.record
+            && self.snapshots == other.snapshots
     }
 }
 
@@ -146,7 +150,9 @@ pub(in crate::commands) fn inspect_thunderstore_startup_with_cache(
     if active.len() > MAX_START_PACKAGES {
         return Err("Thunderstore startup exceeds its 128-package bound".into());
     }
+    let game = thunderstore_game_profile(&target.module_id)?;
     let mut result = ThunderstoreStartPlan {
+        runtime: *game,
         references: Vec::new(),
         packages: Vec::new(),
         source_required: Vec::new(),
@@ -160,7 +166,6 @@ pub(in crate::commands) fn inspect_thunderstore_startup_with_cache(
     if active.is_empty() {
         return Ok(result);
     }
-    let game = thunderstore_game_profile(&target.module_id)?;
     let root = target
         .target_path
         .ancestors()
@@ -176,8 +181,11 @@ pub(in crate::commands) fn inspect_thunderstore_startup_with_cache(
         &target.target_path,
     )?;
     let mut digests = cache_path.map(StartupDigests::load).unwrap_or_default();
-    if game.loader.is_some() && runtime_loader_requires_archive(&target.module_id, root)? {
-        return Err("Thunderstore startup requires this instance's verified compatible loader; install or verify it in the Mod page".into());
+    if game.loader.is_some() {
+        result.runtime.loader = enabled_runtime_loader(game, root)?;
+        if result.runtime.loader.is_none() {
+            return Err("Thunderstore startup requires this instance's verified compatible loader; install or verify it in the Mod page".into());
+        }
     }
     for (key, package) in &active {
         digests.select_package(key, package, &target.target_path, root)?;
@@ -272,7 +280,8 @@ pub(in crate::commands) fn inspect_thunderstore_startup_with_cache(
             .map(|(key, _)| (*key).clone())
             .collect::<Vec<_>>(),
         |name, version| {
-            Ok(game
+            Ok(result
+                .runtime
                 .loader
                 .is_some_and(|loader| loader.supports_dependency(name, version)))
         },

@@ -97,7 +97,9 @@ mod squad_ban_patch;
 pub use squad_ban_patch::remove_squad_native_ban;
 mod dragonwilds_save;
 pub use astroneer_saves::read_astroneer_save_catalog;
-pub use dragonwilds_bans::{read_dragonwilds_ban_roster, remove_dragonwilds_saved_ban, set_dragonwilds_saved_ban};
+pub use dragonwilds_bans::{
+    read_dragonwilds_ban_roster, remove_dragonwilds_saved_ban, set_dragonwilds_saved_ban,
+};
 mod valheim_world;
 pub use valheim_world::read_valheim_world_rules;
 mod valheim_player_roster;

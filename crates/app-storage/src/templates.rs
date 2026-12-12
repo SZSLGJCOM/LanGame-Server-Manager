@@ -1776,7 +1776,13 @@ fn lookup_squad_template_token(settings: &Map<String, Value>, path: &str) -> Opt
         "mod_load_order" => settings
             .get("mod_load_order")
             .and_then(Value::as_str)
-            .map(|order| order.split(',').map(str::trim).collect::<Vec<_>>().join(",")),
+            .map(|order| {
+                order
+                    .split(',')
+                    .map(str::trim)
+                    .collect::<Vec<_>>()
+                    .join(",")
+            }),
         "non_seamless_travel_interval_line" => settings
             .get("force_non_seamless_travel_interval_seconds")
             .and_then(Value::as_u64)

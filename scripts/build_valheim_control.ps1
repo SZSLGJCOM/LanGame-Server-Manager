@@ -27,7 +27,10 @@ if ($provided -eq 4) {
         'netstandard, Version=2.1.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51'
     )
     for ($index = 0; $index -lt $references.Count; $index++) {
-        if ([Reflection.AssemblyName]::GetAssemblyName($references[$index]).FullName -ne $expected[$index]) {
+        $identity = [Reflection.AssemblyName]::GetAssemblyName($references[$index]).FullName
+        # The generated reference targets the oldest supported BepInEx ABI.
+        if ($index -eq 0 -and $identity -eq 'BepInEx, Version=5.4.23.6, Culture=neutral, PublicKeyToken=null') { continue }
+        if ($identity -ne $expected[$index]) {
             throw 'The supplied real compiler reference does not match the audited assembly identity.'
         }
     }

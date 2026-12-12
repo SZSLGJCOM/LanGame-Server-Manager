@@ -39,6 +39,21 @@ async fn thunderstore_preparation_keeps_optional_verified_presentation() {
         game_versions: Vec::new(),
         install_note: None,
     };
+    let mut proof = crate::commands::commands_mod_staging::inspect_thunderstore_startup(
+        &ResolvedManualModTarget {
+            instance_id: "presentation".into(),
+            module_id: "corekeeper".into(),
+            source_label: source.label.clone(),
+            target_label: "Mods".into(),
+            target_path: root.join("CoreKeeperServer_Data/StreamingAssets/Mods"),
+            accepts: vec!["folder".into()],
+            id_strategy: None,
+        },
+    )
+    .unwrap();
+    proof
+        .references
+        .push("https://thunderstore.io/c/core-keeper/p/Author/Plugin/".into());
     for icon in [Some(ICON), None, Some("https://untrusted.example/icon.png")] {
         let mut provider = provider_fixture::FixtureProvider::default();
         provider.packages.insert("Author-Plugin".into(), serde_json::json!({
@@ -49,14 +64,12 @@ async fn thunderstore_preparation_keeps_optional_verified_presentation() {
         provider
             .archives
             .insert("Author-Plugin-1.0.0".into(), archive.clone());
-        let prepared = prepare_thunderstore_fixture(
-            "corekeeper",
+        let prepared = prepare_thunderstore_install_for_startup(
             &source,
-            &["https://thunderstore.io/c/core-keeper/p/Author/Plugin/".into()],
             &root,
-            &[],
+            &proof,
             &app_steamcmd::InstallCancellation::default(),
-            &provider,
+            Some(&provider),
         )
         .await
         .unwrap_or_else(|error| panic!("{}", error.message));

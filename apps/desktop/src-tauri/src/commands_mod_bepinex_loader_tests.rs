@@ -21,7 +21,15 @@ impl Fixture {
 
     fn with_extra(module_id: &str, extra: &[(&str, &[u8])], large_coreclr: bool) -> Self {
         let game = thunderstore_game_profile(module_id).unwrap();
-        let mut loader = game.loader.unwrap().clone();
+        Self::build(game, game.loader.unwrap().clone(), extra, large_coreclr)
+    }
+
+    fn build(
+        game: &'static ThunderstoreGameProfile,
+        mut loader: BepInExProfile,
+        extra: &[(&str, &[u8])],
+        large_coreclr: bool,
+    ) -> Self {
         let directory = staging_tests::staging_test_root("bepinex-loader");
         let root = directory.join("runtime");
         fs::create_dir(&root).unwrap();
@@ -33,7 +41,10 @@ impl Fixture {
         };
         let mut immutable = vec![
             (".doorstop_version".to_string(), b"4.4.0".to_vec()),
-            ("winhttp.dll".to_string(), b"MZproxy".to_vec()),
+            (
+                "winhttp.dll".to_string(),
+                format!("MZproxy-{}", loader.version).into_bytes(),
+            ),
             (
                 loader.expected_assembly.to_string(),
                 b"MZpreloader".to_vec(),
@@ -232,15 +243,15 @@ fn thunderstore_routed_presentation_survives_disable_enable_and_update() {
 fn optional_loader_fallback_requires_absence_or_a_complete_owned_disabled_loader() {
     for module in ["valheim", "vrising"] {
         let fixture = Fixture::new(module);
-        verify_inactive_loader(&fixture.root, &fixture.loader).unwrap();
+        assert!(!verify_loader_fallback(&fixture.root, &fixture.loader).unwrap());
         fixture.install(&[], Some(&fixture.archive)).unwrap();
         let receipt = fs::read(fixture.root.join(fixture.loader.receipt)).unwrap();
-        assert!(verify_inactive_loader(&fixture.root, &fixture.loader).is_err());
+        assert!(verify_loader_fallback(&fixture.root, &fixture.loader).is_err());
         let disabled = String::from_utf8(fixture.config.to_vec())
             .unwrap()
             .replace("enabled = true", "enabled = false");
         fs::write(fixture.root.join(CONFIG), &disabled).unwrap();
-        verify_inactive_loader(&fixture.root, &fixture.loader).unwrap();
+        assert!(!verify_loader_fallback(&fixture.root, &fixture.loader).unwrap());
         assert_eq!(
             fs::read(fixture.root.join(CONFIG)).unwrap(),
             disabled.as_bytes()
@@ -250,7 +261,7 @@ fn optional_loader_fallback_requires_absence_or_a_complete_owned_disabled_loader
             receipt
         );
         fs::remove_file(fixture.root.join(fixture.loader.expected_assembly)).unwrap();
-        assert!(verify_inactive_loader(&fixture.root, &fixture.loader).is_err());
+        assert!(verify_loader_fallback(&fixture.root, &fixture.loader).is_err());
         assert!(fixture.root.join("winhttp.dll").is_file());
     }
     for path in ["winhttp.dll", CONFIG, "BepInEx/core/BepInEx.dll"] {
@@ -259,7 +270,7 @@ fn optional_loader_fallback_requires_absence_or_a_complete_owned_disabled_loader
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(&file, b"operator content").unwrap();
         assert!(
-            verify_inactive_loader(&fixture.root, &fixture.loader).is_err(),
+            verify_loader_fallback(&fixture.root, &fixture.loader).is_err(),
             "{path}"
         );
         assert_eq!(fs::read(file).unwrap(), b"operator content");
@@ -297,7 +308,11 @@ fn bepinex_loader_and_plugin_publish_together_without_changing_native_files() {
             b"world data"
         );
         assert!(!fixture.root.join("README.md").exists());
-        assert!(verified_receipt(&fixture.root, &fixture.loader).unwrap());
+        assert!(
+            verified_receipt(&fixture.root, &fixture.loader)
+                .unwrap()
+                .is_some()
+        );
         crate::commands::commands_mods::mod_online::validate_runtime(
             module_id,
             "thunderstore",
@@ -425,6 +440,76 @@ fn bepinex_adopts_exact_loader_and_only_enables_doorstop_preserving_user_configu
 }
 
 #[test]
+fn valheim_upgrades_only_receipted_files_and_keeps_the_old_loader_usable_offline() {
+    let mut current = Fixture::new("valheim");
+    let old = Fixture::build(
+        current.game,
+        *current.loader.previous.take().unwrap(),
+        &[],
+        false,
+    );
+    current.loader.previous = Some(Box::new(old.loader.clone()));
+    old.install(&[old.source(vec![old.dependency()])], Some(&old.archive))
+        .unwrap();
+    let root = &old.root;
+    let install = || {
+        stage_with_profile(
+            old.target(),
+            &[],
+            Some(&current.archive),
+            current.game,
+            &current.loader,
+        )
+    };
+    let plugin = old
+        .target()
+        .target_path
+        .join("thunderstore-Author-Plugin/Plugin.dll");
+    let config = b"[Logging.Console]\r\nEnabled=false\r\n";
+    fs::write(root.join(BEPINEX_CONFIG), config).unwrap();
+    assert!(verify_loader_fallback(root, &current.loader).unwrap());
+    assert!(!reviewed_loader_satisfies(
+        &old.loader.identity(),
+        &current.loader.project,
+        &current.loader.version
+    ));
+    assert!(reviewed_loader_satisfies(
+        &current.loader.identity(),
+        &old.loader.project,
+        &old.loader.version
+    ));
+
+    let receipt = root.join(old.loader.receipt);
+    let saved_receipt = fs::read(&receipt).unwrap();
+    fs::remove_file(&receipt).unwrap();
+    assert!(install().is_err());
+    assert!(!receipt.exists());
+    fs::write(&receipt, &saved_receipt).unwrap();
+    let proxy = root.join("winhttp.dll");
+    let saved_proxy = fs::read(&proxy).unwrap();
+    fs::write(&proxy, b"MZoperator").unwrap();
+    assert!(install().is_err());
+    assert!(verify_loader_fallback(root, &current.loader).is_err());
+    assert_eq!(fs::read(&proxy).unwrap(), b"MZoperator");
+    assert_eq!(fs::read(&receipt).unwrap(), saved_receipt);
+    fs::write(&proxy, &saved_proxy).unwrap();
+    let result = install().unwrap();
+    assert_eq!(result.copied_file_count, 2);
+    assert_eq!(
+        verified_receipt(root, &current.loader)
+            .unwrap()
+            .unwrap()
+            .version,
+        current.loader.version
+    );
+    assert_ne!(fs::read(&proxy).unwrap(), saved_proxy);
+    assert_eq!(fs::read(root.join(CONFIG)).unwrap(), MONO_CONFIG);
+    assert_eq!(fs::read(root.join(BEPINEX_CONFIG)).unwrap(), config);
+    assert_eq!(fs::read(plugin).unwrap(), b"MZplugin");
+    staging_tests::assert_no_staging_transaction(&old.directory);
+}
+
+#[test]
 fn bepinex_doorstop_rejects_unknown_target_ambiguous_enablement_and_il2cpp_escape() {
     for module_id in ["valheim", "vrising"] {
         let fixture = Fixture::new(module_id);
@@ -537,7 +622,11 @@ fn vrising_loader_supports_large_native_runtime_files_and_rejects_wrong_game_tar
             .len(),
         23 * 1024 * 1024
     );
-    assert!(verified_receipt(&fixture.root, &fixture.loader).unwrap());
+    assert!(
+        verified_receipt(&fixture.root, &fixture.loader)
+            .unwrap()
+            .is_some()
+    );
     let mut target = fixture.target();
     target.target_path = fixture.root.join("wrong/plugins");
     assert!(stage_with_profile(target, &[], None, fixture.game, &fixture.loader).is_err());

@@ -10,8 +10,16 @@ Client compatibility must still be verified with the target server build.
 ## Enabling and updates
 
 Starting the instance prepares an independent server program and automatically
-installs/configures the reviewed loader when it is missing. Complete compatible
-installations are reused without a download. The optional stopped-instance
+installs the reviewed loader when it is missing. The current release is
+[BepInExPack 5.4.2360](https://thunderstore.io/c/valheim/p/denikson/BepInExPack_Valheim/changelog/).
+It ships UnityDoorstop 4.6.0 with a fix for a Windows buffer overflow.
+The [current manifest](../../../apps/desktop/src-tauri/assets/mod-loaders/valheim.json)
+pins the ZIP and its 20 Windows files. The manager upgrades
+[5.4.2351](../../../apps/desktop/src-tauri/assets/mod-loaders/valheim-5.4.2351.json)
+only when the ownership receipt and all files match. The existing Mod transaction
+replaces the eight changed files and receipt while retaining operator settings
+and plugins. A complete current installation requires no download.
+The optional stopped-instance
 account-management preparation performs the same setup ahead of startup. On
 normal startup, the manager holds the existing instance and program locks,
 verifies the installed loader and known native assembly profile, then installs
@@ -22,9 +30,11 @@ Updating LanGame therefore does not require manually enabling account management
 again. Setup does not write world rules or saves. Externally changed
 and unknown files are preserved and reported instead of being overwritten.
 
-A remote loader download failure leaves native startup available only when the
-loader is absent or a complete owned installation has Doorstop explicitly
-disabled. The owned management/save plugin is then retired. Unknown ownership,
+If downloading the upgrade fails, the manager can reuse an enabled, verified
+5.4.2351 installation. Mods that require 5.4.2360 still need the upgrade.
+With no loader or a verified loader whose Doorstop is explicitly disabled,
+the manager retires the owned management/save plugin and starts the native server.
+Unknown ownership,
 incomplete injection, path conflicts and failed cleanup still block startup.
 
 ## Build
@@ -39,8 +49,9 @@ accepts all four explicit real references: `-BepInExAssembly`,
 Cargo `OUT_DIR` is supported. Output must remain outside the repository, on a
 local volume, with no reparse ancestors; volume roots are rejected.
 
-The checked ABI is BepInEx `5.4.23.5` and UnityEngine.CoreModule `0.0.0.0`, both
-with no public key. Only six external members are emitted:
+The compiler targets BepInEx `5.4.23.5` and UnityEngine.CoreModule `0.0.0.0`, both
+with no public key. In the 5.4.2360 ZIP, BepInEx `5.4.23.6` retains the same
+five referenced BepInEx member signatures. Only six external members are emitted:
 
 | Type | Member | Signature |
 | --- | --- | --- |

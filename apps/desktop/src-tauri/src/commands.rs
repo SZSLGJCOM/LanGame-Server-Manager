@@ -190,10 +190,10 @@ pub(super) mod nexus_mods;
 pub use commands_workshop_collection_removal::remove_instance_workshop_collection;
 #[path = "commands_module_mutation_locks.rs"]
 pub(super) mod commands_module_mutation_locks;
-#[path = "commands_program_storage.rs"]
-pub(crate) mod commands_program_storage;
 #[path = "commands_program_extensions.rs"]
 mod commands_program_extensions;
+#[path = "commands_program_storage.rs"]
+pub(crate) mod commands_program_storage;
 pub use commands_program_extensions::InstanceProgramUpdateResult;
 pub use commands_program_storage::update_instance_program;
 #[path = "commands_astroneer_startup.rs"]

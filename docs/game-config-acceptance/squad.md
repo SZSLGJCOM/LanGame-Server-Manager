@@ -273,7 +273,14 @@
   ],
   "launch": {
     "arguments": [
-      "RCONPORT=21114"
+      "-log",
+      "-stdout",
+      "-FullStdOutLogOutput",
+      "MULTIHOME=0.0.0.0",
+      "PORT=7787",
+      "QUERYPORT=27165",
+      "RCONPORT=21114",
+      "FIXEDMAXPLAYERS=80"
     ],
     "executable_suffix": "SquadGameServer.exe"
   }
@@ -324,7 +331,14 @@
   ],
   "launch": {
     "arguments": [
-      "RCONPORT=21114"
+      "-log",
+      "-stdout",
+      "-FullStdOutLogOutput",
+      "MULTIHOME=0.0.0.0",
+      "PORT=7787",
+      "QUERYPORT=27165",
+      "RCONPORT=21114",
+      "FIXEDMAXPLAYERS=80"
     ],
     "executable_suffix": "SquadGameServer.exe"
   }
@@ -403,7 +417,14 @@
   ],
   "launch": {
     "arguments": [
-      "RCONPORT=21114"
+      "-log",
+      "-stdout",
+      "-FullStdOutLogOutput",
+      "MULTIHOME=0.0.0.0",
+      "PORT=7787",
+      "QUERYPORT=27165",
+      "RCONPORT=21114",
+      "FIXEDMAXPLAYERS=80"
     ],
     "executable_suffix": "SquadGameServer.exe"
   }

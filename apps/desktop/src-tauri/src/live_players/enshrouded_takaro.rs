@@ -21,6 +21,8 @@ mod http;
 
 const SETTING: &str = "takaro_local_management";
 const PORT: u16 = 18890;
+pub(crate) const UNSUPPORTED_BUILD: &str =
+    "The selected Takaro connector requires Enshrouded build 27235125.";
 
 pub(crate) fn selected(details: &InstanceDetails) -> Result<bool, String> {
     let settings: Value = serde_json::from_str(&details.settings_json)
@@ -34,7 +36,7 @@ pub(crate) fn selected(details: &InstanceDetails) -> Result<bool, String> {
 
 fn verify_installed(root: &Path, exe: &str) -> Result<&'static str, String> {
     if exe != takaro_package::GAME_SHA256 {
-        return Err("The selected Takaro connector requires Enshrouded build 27235125.".into());
+        return Err(UNSUPPORTED_BUILD.into());
     }
     let dll = io::read_regular(&root.join("dbghelp.dll"), takaro_package::DLL_SIZE)
         .map_err(|_| "The local Takaro connector could not be read from this instance.")?;
@@ -89,6 +91,15 @@ pub(crate) fn prepare(root: &Path, exe: &str) -> Result<(), String> {
     bearer(&config).map(|_| ())
 }
 
+pub(crate) fn check_port() -> Result<(), String> {
+    if !app_platform_win::WindowsPlatform::loopback_tcp_listener_owners(PORT)?.is_empty() {
+        return Err(format!(
+            "Another process already owns Takaro's fixed loopback port {PORT}."
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) fn configure_launch(
     details: &InstanceDetails,
     plans: &mut [ProcessLaunchPlan],
@@ -99,8 +110,7 @@ pub(crate) fn configure_launch(
     let [plan] = plans else {
         return Err("Local Takaro management requires one dedicated server process.".into());
     };
-    // Preparation retires the managed connector when a Steam update changes
-    // the supported executable. That native startup does not use its port.
+    // A native launch after an optional connector failure needs no overrides.
     let file = Path::new(&plan.launch_plan.executable_path)
         .parent()
         .ok_or("Cannot locate the Enshrouded server directory.")?
@@ -110,9 +120,6 @@ pub(crate) fn configure_launch(
         .map_err(|_| "Cannot inspect the Enshrouded connector.")?
     {
         return Ok(());
-    }
-    if !app_platform_win::WindowsPlatform::loopback_tcp_listener_owners(PORT)?.is_empty() {
-        return Err("Local Takaro management requires the fixed loopback port 18890. Another process already owns it.".into());
     }
     let env = &mut plan.launch_plan.environment;
     // Windows environment names are case-insensitive. A pre-existing global token must not

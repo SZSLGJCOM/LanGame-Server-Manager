@@ -758,11 +758,14 @@ pub(crate) fn dispatch_command<'a>(
             )
         }),
         "ban_stopped_dragonwilds_player" => boxed_command(|| async move {
-            to_json(commands::commands_dragonwilds_bans::ban_stopped_dragonwilds_player(
-                app_handle.state::<DesktopState>(),
-                arg(&args, "instanceId", "instance_id")?,
-                arg(&args, "accountId", "account_id")?,
-            ).await?)
+            to_json(
+                commands::commands_dragonwilds_bans::ban_stopped_dragonwilds_player(
+                    app_handle.state::<DesktopState>(),
+                    arg(&args, "instanceId", "instance_id")?,
+                    arg(&args, "accountId", "account_id")?,
+                )
+                .await?,
+            )
         }),
         "read_instance_native_bans" => boxed_command(|| async move {
             to_json(

@@ -193,13 +193,7 @@ pub(super) async fn ensure_installed<L: crate::state::StorageContextTaskLease>(
     };
     let (loader_available, archive) = if game.module == "vrising" {
         (
-            ensure_bepinex_loader(
-                storage,
-                details,
-                operation,
-                "https://thunderstore.io/package/BepInEx/BepInExPack_V_Rising/1.733.2/",
-            )
-            .await?,
+            ensure_bepinex_loader(storage, details, operation).await?,
             None,
         )
     } else if needs_redloader {
@@ -282,13 +276,11 @@ fn finish_optional_installation(
     Ok(outcome)
 }
 
-/// Reuse an intact reviewed loader without network access. The fixed release
-/// installer preserves operator configuration and rejects other loader builds.
+/// Reuse the current release offline and upgrade only a verified predecessor.
 pub(super) async fn ensure_bepinex_loader<L: crate::state::StorageContextTaskLease>(
     storage: &StorageBootstrap,
     details: &InstanceDetails,
     operation: &L,
-    release: &'static str,
 ) -> Result<bool, String> {
     let module = details.summary.module_id.clone();
     let runtime = app_storage::resolve_instance_runtime_root(
@@ -318,11 +310,9 @@ pub(super) async fn ensure_bepinex_loader<L: crate::state::StorageContextTaskLea
         .ok_or("Save loader source is missing.")?;
     let prepared = {
         let cancellation = app_steamcmd::InstallCancellation::new();
-        let references = [release.into()];
         let preparation = super::commands_mods::mod_online::prepare_thunderstore_save_loader(
             &module,
             source,
-            &references,
             &runtime,
             &cancellation,
         );
@@ -331,8 +321,10 @@ pub(super) async fn ensure_bepinex_loader<L: crate::state::StorageContextTaskLea
     let issue = prepared.as_ref().err().map(|error| error.message.clone());
     let available = spawn_blocking_storage_context_task(operation, move || {
         ensure_stopped_program(&runtime, &module)?;
-        let Some(prepared) = finish_optional_loader_download(&runtime, &module, prepared)? else {
-            return Ok(false);
+        let prepared = match finish_optional_loader_download(&runtime, &module, prepared)? {
+            LoaderPreparation::Install(prepared) => prepared,
+            LoaderPreparation::Reuse => return Ok(true),
+            LoaderPreparation::Inactive => return Ok(false),
         };
         super::commands_mod_staging::stage_thunderstore_online_mod_sources(
             target,
@@ -343,14 +335,18 @@ pub(super) async fn ensure_bepinex_loader<L: crate::state::StorageContextTaskLea
     })
     .await
     .map_err(|_| "Save loader installation worker failed.")??;
-    if !available {
-        report_unavailable_loader(
-            storage,
-            details,
-            issue
-                .as_deref()
-                .unwrap_or("The reviewed save loader is unavailable."),
-        );
+    if let Some(issue) = issue {
+        if available {
+            super::commands_runtime_supervision::append_desktop_app_log(
+                storage,
+                "warn",
+                "instance.save_loader.upgrade_deferred",
+                "Loader update unavailable. Using the verified installed release.",
+                serde_json::json!({"instance_id": details.summary.id, "module_id": details.summary.module_id, "extension_issue": issue}),
+            );
+        } else {
+            report_unavailable_loader(storage, details, &issue);
+        }
     }
     Ok(available)
 }
@@ -386,13 +382,20 @@ async fn await_loader_preparation<T>(
     }
 }
 
+#[derive(Debug, PartialEq)]
+enum LoaderPreparation<T> {
+    Install(T),
+    Reuse,
+    Inactive,
+}
+
 fn finish_optional_loader_download<T>(
     root: &Path,
     module: &str,
     downloaded: Result<T, super::commands_mods::mod_online::ThunderstorePreparationFailure>,
-) -> Result<Option<T>, String> {
+) -> Result<LoaderPreparation<T>, String> {
     match downloaded {
-        Ok(prepared) => Ok(Some(prepared)),
+        Ok(prepared) => Ok(LoaderPreparation::Install(prepared)),
         Err(error)
             if matches!(
                 error.reason(),
@@ -403,15 +406,15 @@ fn finish_optional_loader_download<T>(
                 )
             ) =>
         {
-            super::commands_mod_staging::verify_native_start_without_loader(module, root).map_err(
-                |cleanup| {
-                    format!(
-                        "{} Native startup could not safely skip the loader: {cleanup}",
-                        error.message
-                    )
-                },
-            )?;
-            Ok(None)
+            let reusable = super::commands_mod_staging::fallback_loader_available(module, root)
+                .map_err(|reason| {
+                    format!("{} Loader verification failed: {reason}", error.message)
+                })?;
+            Ok(if reusable {
+                LoaderPreparation::Reuse
+            } else {
+                LoaderPreparation::Inactive
+            })
         }
         Err(error) => Err(error.message),
     }

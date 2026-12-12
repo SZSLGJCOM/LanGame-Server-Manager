@@ -44,13 +44,19 @@ class ConanShutdownContractTests(unittest.TestCase):
         self.assertNotIn("saveworld", native_commands)
         self.assertNotIn("doexit", native_commands)
         self.assertEqual(command["transport"], "source_rcon")
-        self.assertEqual(command["fallback_transport"], "console_ctrl_c")
+        # Ctrl+C terminated the Enhanced server before world teardown completed.
+        self.assertNotIn("fallback_transport", command)
         self.assertEqual(command["port_name"], "rcon")
         self.assertEqual(command["password_setting_key"], "rcon_password")
         self.assertEqual(command["enabled_setting_key"], "rcon_enabled")
+        current = json.loads(
+            (CONAN_MODULE / "reference-fixtures" / "2026-12-12-shutdown_build_27317456.json")
+            .read_text(encoding="utf-8")
+        )
+        observed = current["stock_rcon_shutdown"]["dispatch_to_launcher_exit_seconds"]
         self.assertGreater(
             manifest["runtime"]["shutdown"]["grace_period_ms"],
-            evidence["observed_native_shutdown_ms"],
+            max(evidence["observed_native_shutdown_ms"], observed * 1000),
         )
         self.assertGreater(command["wait_after_ms"], 0)
         self.assertNotIn("wait_after_ms", manifest["player_management"])

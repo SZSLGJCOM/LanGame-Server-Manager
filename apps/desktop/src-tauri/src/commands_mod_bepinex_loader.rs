@@ -97,12 +97,19 @@ fn fingerprint_file(mut file: fs::File, limit: u64) -> Result<(String, u64), Str
     ))
 }
 
-fn verify_immutable_files(root: &Path, loader: &BepInExProfile) -> Result<(), String> {
+fn verify_immutable_files(
+    root: &Path,
+    loader: &BepInExProfile,
+    unchanged: Option<&BepInExProfile>,
+) -> Result<(), String> {
     let limit = loader
         .archive_bytes
         .checked_mul(200)
         .ok_or("Loader size accounting overflowed")?;
     for (path, expected) in &loader.files {
+        if unchanged.is_some_and(|other| other.files.get(path) == Some(expected)) {
+            continue;
+        }
         let actual = plain_file(root, path)?
             .map(|file| fingerprint_file(file, limit))
             .transpose()?;
@@ -116,25 +123,29 @@ fn verify_immutable_files(root: &Path, loader: &BepInExProfile) -> Result<(), St
     Ok(())
 }
 
-fn verified_receipt(root: &Path, loader: &BepInExProfile) -> Result<bool, String> {
-    let Some(bytes) = read_document(root, loader.receipt, 256 * 1024)? else {
-        return Ok(false);
+fn verified_receipt<'a>(
+    root: &Path,
+    profile: &'a BepInExProfile,
+) -> Result<Option<&'a BepInExProfile>, String> {
+    let Some(bytes) = read_document(root, profile.receipt, 256 * 1024)? else {
+        return Ok(None);
     };
     let receipt: LoaderReceipt = serde_json::from_slice(&bytes)
         .map_err(|_| "Loader receipt is invalid; existing files were preserved")?;
-    if receipt.schema != 1
-        || receipt.package != loader.project
-        || receipt.version != loader.version
-        || receipt.archive_sha256 != loader.archive_sha256
-        || receipt.files != loader.files
-    {
-        return Err(
-            "Loader receipt does not match the supported release; existing files were preserved"
-                .into(),
-        );
-    }
-    verify_immutable_files(root, loader)?;
-    Ok(true)
+    let loader = profile
+        .releases()
+        .find(|loader| {
+            receipt.schema == 1
+                && receipt.package == loader.project
+                && receipt.version == loader.version
+                && receipt.archive_sha256 == loader.archive_sha256
+                && receipt.files == loader.files
+        })
+        .ok_or(
+            "Loader receipt does not match a supported release; existing files were preserved",
+        )?;
+    verify_immutable_files(root, loader, None)?;
+    Ok(Some(loader))
 }
 
 fn verify_server(root: &Path, game: &ThunderstoreGameProfile) -> Result<(), String> {
@@ -240,51 +251,65 @@ pub(in crate::commands) fn runtime_loader_requires_archive(
     root: &Path,
 ) -> Result<bool, String> {
     let game = thunderstore_game_profile(module_id)?;
+    let active = enabled_runtime_loader(game, root)?;
+    Ok(game
+        .loader
+        .is_some_and(|loader| active.is_none_or(|installed| installed.version != loader.version)))
+}
+
+/// Plugin dependencies belong to the enabled release, even if a newer
+/// archive is available for the next stopped-instance installation.
+pub(in crate::commands) fn enabled_runtime_loader(
+    game: &ThunderstoreGameProfile,
+    root: &Path,
+) -> Result<Option<&'static BepInExProfile>, String> {
     validate_manual_mod_target_path(root)?;
     verify_server(root, game)?;
     let Some(loader) = game.loader else {
         crate::commands::commands_mods::mod_online::validate_runtime(
-            module_id,
+            game.module_id,
             "thunderstore",
             root,
             &root.join(game.target_relative),
         )?;
-        return Ok(false);
+        return Ok(None);
     };
-    if !verified_receipt(root, loader)? {
-        return Ok(true);
-    }
+    let Some(installed) = verified_receipt(root, loader)? else {
+        return Ok(None);
+    };
     let config =
         read_document(root, CONFIG, 64 * 1024)?.ok_or("Doorstop configuration is missing")?;
-    Ok(enable_doorstop(&config, loader)?.1)
+    Ok((!enable_doorstop(&config, installed)?.1).then_some(installed))
 }
 
-/// A failed optional download cannot authorize an unknown or incomplete proxy.
-/// A complete owned loader may remain only when Doorstop is explicitly disabled.
-pub(in crate::commands) fn verify_native_start_without_loader(
+/// A failed upgrade can reuse a complete, enabled predecessor. Native
+/// fallback still requires a missing loader or explicit Doorstop disablement.
+pub(in crate::commands) fn fallback_loader_available(
     module_id: &str,
     root: &Path,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let game = thunderstore_game_profile(module_id)?;
     validate_manual_mod_target_path(root)?;
     verify_server(root, game)?;
     let loader = game
         .loader
         .ok_or("This game has no optional BepInEx loader")?;
-    verify_inactive_loader(root, loader)
+    verify_loader_fallback(root, loader)
 }
 
-fn verify_inactive_loader(root: &Path, loader: &BepInExProfile) -> Result<(), String> {
-    if verified_receipt(root, loader)? {
+fn verify_loader_fallback(root: &Path, loader: &BepInExProfile) -> Result<bool, String> {
+    if let Some(installed) = verified_receipt(root, loader)? {
         let config = read_document(root, CONFIG, 64 * 1024)?
             .ok_or("Owned Doorstop configuration is missing")?;
-        if !enable_doorstop(&config, loader)?.1 {
-            return Err(
-                "The owned loader is still enabled; optional preparation cannot safely skip it."
-                    .into(),
-            );
+        if enable_doorstop(&config, installed)?.1 {
+            return Ok(false);
         }
-        return Ok(());
+        if installed.version != loader.version {
+            return Ok(true);
+        }
+        return Err(
+            "The owned loader is still enabled; optional preparation cannot safely skip it.".into(),
+        );
     }
     for relative in loader
         .files
@@ -298,7 +323,7 @@ fn verify_inactive_loader(root: &Path, loader: &BepInExProfile) -> Result<(), St
             ));
         }
     }
-    Ok(())
+    Ok(false)
 }
 
 fn stage_loader_archive(
@@ -306,6 +331,7 @@ fn stage_loader_archive(
     archive: &Path,
     transaction: &ManualModTransactionPaths,
     loader: &BepInExProfile,
+    installed: Option<&BepInExProfile>,
 ) -> Result<DirectoryCopyStats, String> {
     // Keep the download pinned while creating one bounded-memory snapshot.
     let archive_parent = archive.parent().ok_or("Loader archive has no parent")?;
@@ -370,13 +396,17 @@ fn stage_loader_archive(
         .iter()
         .any(|path| root.join(path).exists())
         || (loader.il2cpp && root.join("dotnet").exists());
-    if has_loader {
-        verify_immutable_files(root, loader)?;
+    if has_loader && installed.is_none() {
+        verify_immutable_files(root, loader, None)?;
     }
     let mut stats = DirectoryCopyStats::default();
-    if !has_loader {
+    if !has_loader || installed.is_some_and(|old| old.version != loader.version) {
         for (path, expected) in &loader.files {
-            if let Some(existing) = plain_file(root, path)? {
+            if let Some(old) = installed {
+                if old.files.get(path) == Some(expected) {
+                    continue;
+                }
+            } else if let Some(existing) = plain_file(root, path)? {
                 if fingerprint_file(existing, loader.archive_bytes * 200)?.0 != *expected {
                     return Err(format!(
                         "Loader destination {path} conflicts with an existing file; existing files were preserved"
@@ -547,18 +577,20 @@ fn stage_with_profile_checked(
     let installed_loader = verified_receipt(&root, loader)?;
     let transaction = create_manual_mod_transaction(&root)?;
     let prepared = (|| {
-        let loader_stats = if let Some(archive) = archive {
-            stage_loader_archive(&root, archive, &transaction, loader)?
+        let (loader_stats, active) = if let Some(archive) = archive {
+            (
+                stage_loader_archive(&root, archive, &transaction, loader, installed_loader)?,
+                loader,
+            )
         } else {
-            if !installed_loader {
-                return Err("Loader requires its pinned archive before installing plugins".into());
-            }
+            let installed = installed_loader
+                .ok_or("Loader requires its pinned archive before installing plugins")?;
             let config = read_document(&root, CONFIG, 64 * 1024)?
                 .ok_or("Doorstop configuration is missing")?;
-            if enable_doorstop(&config, loader)?.1 {
+            if enable_doorstop(&config, installed)?.1 {
                 return Err("Disabled loader requires verified preparation".into());
             }
-            DirectoryCopyStats::default()
+            (DirectoryCopyStats::default(), installed)
         };
         let plugin_staging = transaction.staging.join(game.target_relative);
         fs::create_dir_all(&plugin_staging).map_err(|error| error.to_string())?;
@@ -575,7 +607,7 @@ fn stage_with_profile_checked(
                 &target,
                 sources,
                 &transaction,
-                &[loader.identity()],
+                &[active.identity()],
                 if startup.is_some() {
                     online_packages::PackageUserDataPolicy::PreserveVerifiedStartup
                 } else {
@@ -627,6 +659,14 @@ fn stage_with_profile_checked(
     if let Some((proof, _)) = startup {
         proof
             .verify_backup(&transaction.backup, &root, &replace_roots)
+            .map_err(|error| manual_mod_staging_failure(error, &transaction, false))?;
+    }
+    if let Some(previous) =
+        installed_loader.filter(|old| archive.is_some() && old.version != loader.version)
+    {
+        // A concurrent edit can land between the receipt check and the move.
+        // Verify the actual originals before discarding the recovery directory.
+        verify_immutable_files(&transaction.backup, previous, Some(loader))
             .map_err(|error| manual_mod_staging_failure(error, &transaction, false))?;
     }
     let warning = cleanup_manual_mod_transaction(&transaction).err();

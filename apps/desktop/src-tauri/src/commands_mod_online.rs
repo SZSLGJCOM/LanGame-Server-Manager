@@ -8,9 +8,7 @@ pub(in crate::commands) use thunderstore_plan::{
 };
 
 #[cfg(test)]
-pub(in crate::commands) use thunderstore_plan::{
-    prepare_thunderstore_fixture, provider_fixture::FixtureProvider,
-};
+pub(in crate::commands) use thunderstore_plan::provider_fixture::FixtureProvider;
 const MAX_ONLINE_PACKAGES: usize = 32;
 
 pub(in crate::commands) fn validate_runtime(

@@ -7,7 +7,7 @@
       "title": "Use the local Takaro preview for player management",
       "description": "Prepare the verified connector for build 27235125 when this instance starts or updates. LGSM reuses a verified release ZIP from extensions/enshrouded in its data directory or downloads it from the publisher. It uses local TCP port 18890 with cloud connections disabled.",
       "default": false,
-      "x-lsgm-section": "moderation",
+      "x-lsgm-section": "access",
       "x-lsgm-order": 999,
       "x-lsgm-source": "takaro_connector",
       "x-lsgm-source-key": "TAKARO_LEGACY_HTTP",

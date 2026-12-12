@@ -10,10 +10,10 @@ use super::service::failed_snapshot;
 pub(crate) mod io;
 #[path = "enshrouded_native_response.rs"]
 mod response;
-#[path = "enshrouded_native_transport.rs"]
-mod transport;
 #[path = "enshrouded_takaro.rs"]
 pub(crate) mod takaro;
+#[path = "enshrouded_native_transport.rs"]
+mod transport;
 #[path = "enshrouded_native_save.rs"]
 mod world_save;
 pub(crate) use world_save::save_world;

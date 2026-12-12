@@ -2,6 +2,10 @@
 
 use super::*;
 
+const START: Preparation = Preparation::Start {
+    program_changed: false,
+};
+
 struct Scratch(std::path::PathBuf);
 impl Scratch {
     fn new() -> Self {
@@ -144,7 +148,7 @@ fn takaro_archive_repairs_an_owned_instance_without_touching_its_world_or_foreig
     fs::write(&save, b"existing world").unwrap();
     details.settings_json = r#"{"takaro_local_management":true}"#.into();
     let prepare = |details: &InstanceDetails| {
-        prepare_local(&storage, details, Ok(Some(binding.clone())), None, false)
+        prepare_local(&storage, details, Ok(Some(binding.clone())), None, START)
     };
     let dll = root.join(DLL);
     assert!(!dll.exists());
@@ -190,26 +194,29 @@ fn stopped_maintenance_upgrades_the_owned_connector_and_preserves_an_external_co
     )
     .unwrap();
     details.settings_json = r#"{"takaro_local_management":true}"#.into();
-    let run = |maintenance| {
+    let run = |preparation| {
         prepare_local(
             &storage,
             &details,
             Ok(Some(binding.clone())),
             None,
-            maintenance,
+            preparation,
         )
         .unwrap()
         .1
     };
-    assert_eq!(run(false), ManagedExtensionSync::Prepared);
+    assert_eq!(run(START), ManagedExtensionSync::Prepared);
     let dll = root.join(DLL);
     let previous = fs::read(&dll).unwrap();
     assert!(takaro_package::approved_dll(&previous));
     assert_ne!(io::digest(&previous), takaro_package::preferred_hash());
     fs::copy(&preferred, store.join(preferred.file_name().unwrap())).unwrap();
-    assert_eq!(run(false), ManagedExtensionSync::Prepared);
+    assert_eq!(run(START), ManagedExtensionSync::Prepared);
     assert_eq!(fs::read(&dll).unwrap(), previous);
-    assert_eq!(run(true), ManagedExtensionSync::Prepared);
+    assert_eq!(
+        run(Preparation::Maintenance),
+        ManagedExtensionSync::Prepared
+    );
     assert_eq!(
         io::digest(&fs::read(&dll).unwrap()),
         takaro_package::preferred_hash()
@@ -222,7 +229,10 @@ fn stopped_maintenance_upgrades_the_owned_connector_and_preserves_an_external_co
     );
     fs::remove_file(root.join(io::OWNER)).unwrap();
     fs::write(&dll, &previous).unwrap();
-    assert_eq!(run(true), ManagedExtensionSync::UsingVerifiedFiles);
+    assert_eq!(
+        run(Preparation::Maintenance),
+        ManagedExtensionSync::UsingVerifiedFiles
+    );
     assert_eq!(fs::read(&dll).unwrap(), previous);
     assert!(!root.join(io::OWNER).exists());
 }
@@ -279,6 +289,73 @@ fn startup_fixture() -> (
 }
 
 #[test]
+fn unavailable_takaro_package_allows_only_a_clean_native_runtime() {
+    let (_scratch, storage, details, binding) = startup_fixture();
+    let root = &binding.install.install_root;
+    let store = storage.paths.app_data_root.join("extensions");
+    fs::create_dir_all(&store).unwrap();
+    fs::write(store.join("enshrouded"), b"unavailable package store").unwrap();
+    let prepare = || {
+        prepare_takaro(
+            &storage,
+            &details.summary.id,
+            root,
+            crate::enshrouded_extension::takaro_package::GAME_SHA256,
+            None,
+            Preparation::Maintenance,
+        )
+    };
+    for owned in [false, true] {
+        if owned {
+            install_verified(root, b"previous owned extension").unwrap();
+        }
+        assert_eq!(prepare().unwrap(), ManagedExtensionSync::Unavailable);
+        assert!(!root.join(DLL).exists());
+        let manager: serde_json::Value = serde_json::from_slice(
+            &fs::read(root.join(".langame-enshrouded-control-state.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(manager["extension_status"], "not_installed");
+    }
+    fs::write(root.join(DLL), b"operator loader").unwrap();
+    assert!(prepare().is_err());
+    assert_eq!(fs::read(root.join(DLL)).unwrap(), b"operator loader");
+}
+
+#[cfg(windows)]
+#[test]
+fn occupied_takaro_port_disables_only_the_second_instances_managed_proxy() {
+    let listener = match std::net::TcpListener::bind("127.0.0.1:18890") {
+        Ok(listener) => Some(listener),
+        Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => None,
+        Err(error) => panic!("{error}"),
+    };
+    let (_scratch, storage, details, binding) = startup_fixture();
+    let root = &binding.install.install_root;
+    install_verified(root, b"owned extension").unwrap();
+    let status = prepare_takaro(
+        &storage,
+        &details.summary.id,
+        root,
+        crate::enshrouded_extension::takaro_package::GAME_SHA256,
+        None,
+        START,
+    )
+    .unwrap();
+    assert_eq!(status, ManagedExtensionSync::Unavailable);
+    assert!(!root.join(DLL).exists());
+    let log = fs::read_to_string(storage.paths.app_log_path()).unwrap();
+    assert!(log.contains("18890"));
+    if let Some(listener) = listener {
+        listener.set_nonblocking(true).unwrap();
+        assert_eq!(
+            listener.accept().unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+    }
+}
+
+#[test]
 fn enshrouded_start_refuses_unknown_injection_or_failed_owned_cleanup() {
     for scenario in [
         "operator",
@@ -320,7 +397,7 @@ fn enshrouded_start_refuses_unknown_injection_or_failed_owned_cleanup() {
         };
         let owner_before = fs::read(runtime.join(io::OWNER)).ok();
         assert!(
-            prepare_local(&storage, &details, Ok(Some(binding)), None, false).is_err(),
+            prepare_local(&storage, &details, Ok(Some(binding)), None, START).is_err(),
             "{scenario}"
         );
         assert!(runtime.join(DLL).exists(), "{scenario}");
@@ -330,10 +407,13 @@ fn enshrouded_start_refuses_unknown_injection_or_failed_owned_cleanup() {
 
 #[tokio::test]
 async fn optional_enshrouded_save_start_preserves_native_start_without_save_readiness() {
-    for loader in ["absent", "owned"] {
-        let (_scratch, storage, details, binding) = startup_fixture();
+    for loader in ["absent", "owned", "takaro"] {
+        let (_scratch, storage, mut details, binding) = startup_fixture();
+        if loader == "takaro" {
+            details.settings_json = r#"{"takaro_local_management":true}"#.into();
+        }
         let runtime = binding.install.install_root.clone();
-        let expected_digest = if loader == "owned" {
+        let expected_digest = if loader != "absent" {
             install_verified(&runtime, b"previous owned extension").unwrap();
             fs::File::create(runtime.join("enshrouded_server.exe"))
                 .unwrap()
@@ -344,7 +424,7 @@ async fn optional_enshrouded_save_start_preserves_native_start_without_save_read
             io::digest(b"unknown build")
         };
         let (_, native_extension_prepared) =
-            prepare_local(&storage, &details, Ok(Some(binding)), None, false)
+            prepare_local(&storage, &details, Ok(Some(binding)), None, START)
                 .expect("an unsupported optional extension must preserve native startup");
         let manager: serde_json::Value = serde_json::from_slice(
             &fs::read(runtime.join(".langame-enshrouded-control-state.json")).unwrap(),

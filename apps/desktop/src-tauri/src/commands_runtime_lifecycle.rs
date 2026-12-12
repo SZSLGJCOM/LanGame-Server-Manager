@@ -775,7 +775,10 @@ pub(super) async fn start_instance_process_after_reconcile_reserved(
     ))
     .await?;
     if instance.summary.module_id == "enshrouded" {
-        crate::live_players::enshrouded_native::takaro::configure_launch(&instance, &mut launch_plans)?;
+        crate::live_players::enshrouded_native::takaro::configure_launch(
+            &instance,
+            &mut launch_plans,
+        )?;
     }
     if instance.summary.module_id == "runescapedragonwilds" {
         crate::live_players::dragonwilds_control::validate_save_environment(

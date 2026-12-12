@@ -1,7 +1,8 @@
 use std::io::{Read, Write};
 
 use super::{
-    DeadlineTcpStream, deadline::TRANSPORT_BUDGET, source_rcon_read_packet, source_rcon_write_packet,
+    DeadlineTcpStream, deadline::TRANSPORT_BUDGET, source_rcon_read_packet,
+    source_rcon_write_packet,
 };
 
 pub(crate) fn conan_rcon_exec(

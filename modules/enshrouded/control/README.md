@@ -57,7 +57,12 @@ compatible connector stays under the operator's control.
 
 The connector serves the player list and
 moderation through authenticated HTTP on `127.0.0.1:18890`. One instance per host can
-use that port. LanGame verifies the connected socket belongs to the selected game
+use that port. When the port is busy, the game build is unsupported or a verified
+package is unavailable, the instance can start without the connector. LanGame
+records the reason and removes only its own unchanged proxy. An external or
+modified proxy that cannot be safely disabled still blocks startup. Stopped
+maintenance can prepare the connector while another instance uses the port.
+LanGame verifies the connected socket belongs to the selected game
 process before sending the instance's credential, and disables the connector's cloud
 connection. Live bans require a logged-in player. The connector can remove an existing
 ban when its account cache maps the native ban to the same Steam identity.

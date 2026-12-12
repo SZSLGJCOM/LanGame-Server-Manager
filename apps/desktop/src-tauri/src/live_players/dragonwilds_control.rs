@@ -476,7 +476,10 @@ mod tests {
             confirm(&serde_json::to_vec(&body).unwrap(), &request).unwrap_err()
         };
         for code in ["api_unavailable", "dispatcher_unavailable"] {
-            assert_eq!(error(code, false), "The native Dragonwilds moderation interface is unavailable.");
+            assert_eq!(
+                error(code, false),
+                "The native Dragonwilds moderation interface is unavailable."
+            );
             assert!(error(code, true).contains("outcome may be unknown"));
         }
         assert!(error("effect_unconfirmed", false).contains("outcome may be unknown"));

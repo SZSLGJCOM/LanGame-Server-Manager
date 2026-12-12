@@ -230,13 +230,8 @@ pub(in crate::commands::commands_mod_staging) fn finalize_thunderstore_transacti
         })
     {
         let root = runtime_root(&target.target_path)?;
-        if !crate::commands::commands_mod_staging::runtime_loader_requires_archive(
-            &target.module_id,
-            root,
-        )? && let Some(loader) =
-            crate::commands::commands_mod_staging::thunderstore_game_profile(&target.module_id)?
-                .loader
-        {
+        let game = thunderstore_game_profile(&target.module_id)?;
+        if let Some(loader) = enabled_runtime_loader(game, root)? {
             runtime.push(loader.identity());
         }
     }

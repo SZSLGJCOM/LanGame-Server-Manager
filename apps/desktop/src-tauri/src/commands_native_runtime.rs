@@ -211,7 +211,12 @@ impl<R: tauri::Runtime> NativeRuntime<'_, '_, R> {
                     .into(),
             );
         }
-        Box::pin(crate::commands::commands_enshrouded_control::verify_selected_local_connector(self.state, &running)).await?;
+        Box::pin(
+            crate::commands::commands_enshrouded_control::verify_selected_local_connector(
+                self.state, &running,
+            ),
+        )
+        .await?;
         let sons_backup_snapshot;
         if std::env::var("LANGAME_NATIVE_MANUAL_SAVE").as_deref() == Ok("true") {
             let prepared: Result<(), Box<dyn std::error::Error>> = async {

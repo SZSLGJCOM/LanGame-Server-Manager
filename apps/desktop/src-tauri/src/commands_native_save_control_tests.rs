@@ -51,7 +51,7 @@ async fn save_loader_timeout_preserves_drained_failure_and_waits_for_cleanup() {
                 "even an empty loader directory cannot weaken a local error"
             );
         } else {
-            assert_eq!(fallback.unwrap(), None);
+            assert_eq!(fallback.unwrap(), LoaderPreparation::Inactive);
         }
     }
 }
@@ -116,7 +116,7 @@ fn optional_save_loader_remote_failure_allows_only_an_inactive_native_runtime() 
         };
         assert_eq!(
             finish_optional_loader_download::<()>(&root.0, module, Err(remote())).unwrap(),
-            None
+            LoaderPreparation::Inactive
         );
         fs::write(root.0.join("winhttp.dll"), b"operator proxy").unwrap();
         assert!(finish_optional_loader_download::<()>(&root.0, module, Err(remote())).is_err());
@@ -144,7 +144,7 @@ fn optional_save_loader_local_and_cancelled_failures_remain_errors() {
     }
     assert_eq!(
         finish_optional_loader_download(&root.0, "valheim", Ok(7)).unwrap(),
-        Some(7)
+        LoaderPreparation::Install(7)
     );
 }
 
@@ -168,7 +168,7 @@ async fn save_loader_timeout_can_skip_only_its_own_completed_cancellation() {
     assert!(completed.load(std::sync::atomic::Ordering::SeqCst));
     assert_eq!(
         finish_optional_loader_download(&root.0, "valheim", result).unwrap(),
-        None
+        LoaderPreparation::Inactive
     );
 
     // User/provider cancellation before the deadline is still terminal.

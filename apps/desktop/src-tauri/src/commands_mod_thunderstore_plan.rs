@@ -4,7 +4,8 @@ use super::*;
 pub(in crate::commands) mod provider_fixture;
 
 use crate::commands::commands_mod_staging::{
-    ThunderstoreGameProfile, runtime_loader_requires_archive, thunderstore_game_profile,
+    ThunderstoreGameProfile, ThunderstoreStartPlan, runtime_loader_requires_archive,
+    thunderstore_game_profile,
 };
 
 pub(in crate::commands) struct PreparedThunderstoreInstall {
@@ -138,9 +139,8 @@ async fn prepare_thunderstore_install(
         PreparationOptions {
             #[cfg(test)]
             fixture: None,
-            installed: &[],
+            startup: None,
             cancellation: None,
-            existing_runtime_only: false,
             version_policy: None,
         },
     )
@@ -153,21 +153,27 @@ async fn prepare_thunderstore_install(
 pub(in crate::commands) async fn prepare_thunderstore_save_loader(
     module_id: &str,
     source: &app_core::ModuleModSourceSpec,
-    references: &[String],
     root: &Path,
     cancellation: &app_steamcmd::InstallCancellation,
 ) -> Result<PreparedThunderstoreInstall, ThunderstorePreparationFailure> {
+    let loader = thunderstore_game_profile(module_id)?
+        .loader
+        .ok_or_else(|| "This game has no reviewed BepInEx release".to_owned())?;
+    let release = format!(
+        "https://thunderstore.io/package/{}/{}/",
+        loader.project.replace('-', "/"),
+        loader.version
+    );
     prepare_thunderstore_install_inner(
         module_id,
         source,
-        references,
+        &[release],
         root,
         PreparationOptions {
             #[cfg(test)]
             fixture: None,
-            installed: &[],
+            startup: None,
             cancellation: Some(cancellation),
-            existing_runtime_only: false,
             version_policy: None,
         },
     )
@@ -189,9 +195,8 @@ pub(in crate::commands) async fn prepare_thunderstore_install_with_policy(
         PreparationOptions {
             #[cfg(test)]
             fixture: None,
-            installed: &[],
+            startup: None,
             cancellation: None,
-            existing_runtime_only: false,
             version_policy,
         },
     )
@@ -202,31 +207,28 @@ pub(in crate::commands) async fn prepare_thunderstore_install_with_policy(
 struct PreparationOptions<'a> {
     #[cfg(test)]
     fixture: Option<&'a provider_fixture::FixtureProvider>,
-    installed: &'a [crate::commands::commands_mod_staging::CachedThunderstorePackage],
+    startup: Option<&'a ThunderstoreStartPlan>,
     cancellation: Option<&'a app_steamcmd::InstallCancellation>,
-    existing_runtime_only: bool,
     version_policy: Option<&'a str>,
 }
 
 pub(in crate::commands) async fn prepare_thunderstore_install_for_startup(
-    module_id: &str,
     source: &app_core::ModuleModSourceSpec,
-    references: &[String],
     root: &Path,
-    installed: &[crate::commands::commands_mod_staging::CachedThunderstorePackage],
+    proof: &ThunderstoreStartPlan,
     cancellation: &app_steamcmd::InstallCancellation,
+    #[cfg(test)] fixture: Option<&provider_fixture::FixtureProvider>,
 ) -> Result<PreparedThunderstoreInstall, ThunderstorePreparationFailure> {
     prepare_thunderstore_install_inner(
-        module_id,
+        proof.runtime.module_id,
         source,
-        references,
+        &proof.references,
         root,
         PreparationOptions {
             #[cfg(test)]
-            fixture: None,
-            installed,
+            fixture,
+            startup: Some(proof),
             cancellation: Some(cancellation),
-            existing_runtime_only: true,
             version_policy: None,
         },
     )
@@ -243,12 +245,14 @@ async fn prepare_thunderstore_install_inner(
     let PreparationOptions {
         #[cfg(test)]
         fixture,
-        installed,
+        startup,
         cancellation,
-        existing_runtime_only,
         version_policy,
     } = options;
-    let profile = thunderstore_game_profile(module_id)?;
+    let profile = match startup {
+        Some(proof) => &proof.runtime,
+        None => thunderstore_game_profile(module_id)?,
+    };
     if !source.provider.trim().eq_ignore_ascii_case("thunderstore")
         || thunderstore_community(&source.url)? != profile.community
     {
@@ -258,12 +262,13 @@ async fn prepare_thunderstore_install_inner(
         )
         .into());
     }
-    let owned_root = root.to_path_buf();
     // Startup inspects its installed loader under the lifecycle lease both
     // before the query and before launch. Only an installation can acquire it.
-    let needs_archive = if existing_runtime_only {
+    let needs_archive = if startup.is_some() {
         false
     } else {
+        let owned_root = root.to_path_buf();
+        let profile = *profile;
         tokio::task::spawn_blocking(move || {
             if profile.loader.is_some() {
                 runtime_loader_requires_archive(profile.module_id, &owned_root)
@@ -344,7 +349,7 @@ async fn prepare_thunderstore_install_inner(
         if cancellation.is_some_and(|cancellation| cancellation.is_cancelled()) {
             return Err(preparation_cancelled());
         }
-        if !package_needs_download(installed, &metadata) {
+        if startup.is_some_and(|proof| !package_needs_download(&proof.packages, &metadata)) {
             continue;
         }
         let download_root = std::env::temp_dir();
@@ -417,32 +422,6 @@ async fn download_selected_package(
         Some(cancellation)=>crate::commands::commands_mods::mod_download::download_mod_site_file_with_limit_and_cancellation(client,request,cancellation).await,
         None=>download_mod_site_file_with_limit(client,request).await.map_err(crate::commands::commands_mods::mod_download::ModDownloadFailure::Terminal),
     }.map_err(download_failure)
-}
-
-#[cfg(test)]
-pub(in crate::commands) async fn prepare_thunderstore_fixture(
-    module: &str,
-    source: &app_core::ModuleModSourceSpec,
-    references: &[String],
-    root: &Path,
-    installed: &[crate::commands::commands_mod_staging::CachedThunderstorePackage],
-    cancellation: &app_steamcmd::InstallCancellation,
-    fixture: &provider_fixture::FixtureProvider,
-) -> Result<PreparedThunderstoreInstall, ThunderstorePreparationFailure> {
-    prepare_thunderstore_install_inner(
-        module,
-        source,
-        references,
-        root,
-        PreparationOptions {
-            installed,
-            cancellation: Some(cancellation),
-            existing_runtime_only: true,
-            version_policy: None,
-            fixture: Some(fixture),
-        },
-    )
-    .await
 }
 
 fn package_needs_download(

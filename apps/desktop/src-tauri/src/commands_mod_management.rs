@@ -630,10 +630,10 @@ fn loader_satisfies(
     let Ok(game) = thunderstore_game_profile(&target.module_id) else {
         return Ok(false);
     };
-    let Some(loader) = game
+    if !game
         .loader
-        .filter(|loader| loader.supports_dependency(name, version))
-    else {
+        .is_some_and(|loader| loader.supports_dependency(name, version))
+    {
         return Ok(false);
     };
     let depth = Path::new(game.target_relative).components().count();
@@ -645,8 +645,8 @@ fn loader_satisfies(
     if target.target_path != root.join(game.target_relative) {
         return Ok(false);
     }
-    Ok(!runtime_loader_requires_archive(&target.module_id, root)?
-        && loader.supports_dependency(name, version))
+    Ok(enabled_runtime_loader(game, root)?
+        .is_some_and(|loader| loader.supports_dependency(name, version)))
 }
 
 #[cfg(test)]

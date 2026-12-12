@@ -30,9 +30,10 @@ pub(in crate::commands) mod archive_formats;
 #[path = "commands_mod_bepinex_loader.rs"]
 mod bepinex_loader;
 pub(super) use bepinex_loader::{
-    ThunderstoreGameProfile, reviewed_loader_satisfies, runtime_loader_requires_archive,
+    ThunderstoreGameProfile, enabled_runtime_loader, fallback_loader_available,
+    reviewed_loader_satisfies, runtime_loader_requires_archive,
     stage_thunderstore_online_mod_sources, stage_thunderstore_online_mod_sources_for_startup,
-    thunderstore_game_profile, verify_native_start_without_loader,
+    thunderstore_game_profile,
 };
 
 const MANUAL_MOD_ARCHIVE_MAX_ENTRY_COUNT: usize = 20_000;
