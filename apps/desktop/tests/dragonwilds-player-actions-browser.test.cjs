@@ -20,7 +20,7 @@ test("Dragonwilds real player workspace connects verified native actions and man
     "query-only fallback never gains account operations",
     "unavailable identity exposes accessible disabled reasons",
     "stale snapshot disables live moderation",
-    "stopped server cannot accept manual native operations",
+    "stopped lookup of a banned EOS enables only saved roster removal",
     "manual lookup shares one persistent unban action without granting live authority",
     "Steam64 and session-like targets cannot submit an EOS unban",
     "a valid unbanned EOS cannot authorize unban or live operations",

@@ -195,10 +195,14 @@ async function run() {
       `${locale}: unavailable identity exposes accessible disabled reasons`);
     await draw(locale, "stale"); await selectFirst();
     check([liveAction(0), liveAction(1)].every((button) => button.disabled), `${locale}: stale snapshot disables live moderation`);
-    await draw(locale, "stopped");
+    await draw(locale, "stopped", knownBannedAccount);
     await openManual();
-    check(element<HTMLInputElement>('input[id^="manual-player-target-"]').disabled,
-      `${locale}: stopped server cannot accept manual native operations`);
+    await enterTarget(knownBannedAccount);
+    check(!element<HTMLInputElement>('input[id^="manual-player-target-"]').disabled
+      && !element<HTMLButtonElement>(".dragonwilds-unban-action").disabled
+      && element<HTMLButtonElement>(".dragonwilds-saved-ban").disabled
+      && fixture?.querySelectorAll(".player-center-member-action").length === 1 && liveAction(0).disabled,
+      `${locale}: stopped lookup of a banned EOS enables only saved roster removal`);
     await draw(locale, "ready", knownBannedAccount);
     const commonUnban = element<HTMLButtonElement>(".dragonwilds-unban-action");
     await openManual();
