@@ -31,6 +31,16 @@
       "mirrorUrl": "https://api.gitcode.com/api/v5/repos/SZSLGJCOM/LanGame-Server-Manager-Releases/releases/ark-tools-symbols-asa-a8d48bd2dd963b27/attach_files/319db409ecf37c276e663e473ab3149ddf48a24846d72aa58326406fe6459d6d.zip/download",
       "size": 23437479,
       "sha256": "a8d48bd2dd963b27d5dcd0d644787441d47c223fe8a1b647914889ff1e9b16d4"
+    },
+    {
+      "steamBuildId": "27338215",
+      "executableSha256": "24607fc2dec083ef29b6bf9f7c70460c280512ce80757030b78f83ffb7c91249",
+      "fileName": "24607fc2dec083ef29b6bf9f7c70460c280512ce80757030b78f83ffb7c91249.zip",
+      "upstreamUrl": "https://cdn.pelayori.com/cache/24607fc2dec083ef29b6bf9f7c70460c280512ce80757030b78f83ffb7c91249.zip",
+      "mirrorTag": "ark-tools-symbols-asa-2cc65bc33fb29b5f",
+      "mirrorUrl": "https://api.gitcode.com/api/v5/repos/SZSLGJCOM/LanGame-Server-Manager-Releases/releases/ark-tools-symbols-asa-2cc65bc33fb29b5f/attach_files/24607fc2dec083ef29b6bf9f7c70460c280512ce80757030b78f83ffb7c91249.zip/download",
+      "size": 23445563,
+      "sha256": "2cc65bc33fb29b5f6b0278a7c8b24f08ca0a47a0a66062af7fbd7eeb83ac2e23"
     }
   ]
 }

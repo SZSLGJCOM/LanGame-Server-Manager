@@ -54,7 +54,19 @@ async fn stop_cancels_pending_start_before_waiting_for_its_mutation_lock() {
     let details = read_instance_details(&storage.paths, &id).await.unwrap();
     let mut settings: Value = serde_json::from_str(&details.settings_json).unwrap();
     settings["cluster_id"] = json!("cluster");
-    fs::write(&details.config_file_path, settings.to_string()).unwrap();
+    app_storage::update_instance(
+        &storage.paths,
+        UpdateInstanceInput {
+            id: id.clone(),
+            bind_ip: details.summary.bind_ip,
+            ports: details.ports,
+            auto_backup_on_stop: details.auto_backup_on_stop,
+            backup_retention_count: details.backup_retention_count,
+            settings_json: settings.to_string(),
+        },
+    )
+    .await
+    .unwrap();
     let app = tauri::test::mock_builder()
         .manage(DesktopState::from_storage(&storage))
         .build(tauri::test::mock_context(tauri::test::noop_assets()))
