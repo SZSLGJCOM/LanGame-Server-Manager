@@ -162,7 +162,7 @@ pub(super) async fn ensure_for_start<L: crate::state::StorageContextTaskLease>(
         .map(Some)
 }
 
-async fn ensure_installed<L: crate::state::StorageContextTaskLease>(
+pub(super) async fn ensure_installed<L: crate::state::StorageContextTaskLease>(
     storage: &StorageBootstrap,
     details: &InstanceDetails,
     operation: &L,

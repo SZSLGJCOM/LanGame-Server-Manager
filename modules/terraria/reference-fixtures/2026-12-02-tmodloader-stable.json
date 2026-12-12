@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "physical_plap": {
+  "physical_host": {
     "test": "native_manual_save",
     "receipt_sha256": "f82a1a5509bd143d372d99ac87a1de140403aa86c7f2cf2efb0c5360fff787cb",
     "world_readback": "The old .wld and .twld matched on first load. The current ExampleMod was active in both processes, and world revisions progressed from 2 to 5.",

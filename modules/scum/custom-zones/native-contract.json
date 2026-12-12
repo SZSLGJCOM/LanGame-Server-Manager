@@ -218,12 +218,34 @@
         "other_damage_rules_preserved": 31,
         "database_integrity": "ok"
       }
+    },
+    {
+      "verified_on": "2026-12-11",
+      "build_id": "27055135",
+      "game_version": "1.3.6.4.182282",
+      "executable_sha256": "fc5f704c0ebf4fcb02e186360482f7c9ed4de7c253c847c74e1e0748970d6ed5",
+      "database_user_version": 79,
+      "native_roundtrip": {
+        "zone_schema_objects_unchanged_from_build": "27056127",
+        "zone_schema_objects_unchanged": 8,
+        "public_read_write_api": "passed",
+        "pre_change_backup_readback": "passed",
+        "backup_sha256": "095be1adf1e680c28f6a4084b83f23638b5535ebb4105faca2c63e7bd6eb049d",
+        "source_db_wal_unchanged": true,
+        "outposts_original": 586,
+        "outposts_after_manager_write": 154,
+        "outposts_after_native_restart": 154,
+        "other_damage_rules_preserved": 31,
+        "database_integrity": "ok",
+        "native_exit_code": 0,
+        "native_log_sha256": "12e7fc30fdde7f26669c7f9ac322da26e08bf916771fd61d6957eb75583f5e59"
+      }
     }
   ],
   "layout_admission": "Each executable hash selects the database schema recorded for that build. The game performs database migration.",
-  "tests_scope": "On 2026-11-25 all nine SQLite regressions passed across schemas 73/75/77/79, including rejection of mismatched versions. The public stopped-instance read/write, executable identity check, committed values and pre-change backup readback passed on the build 26864403 schema-79 snapshot. The vanilla server reread the edited area on restart. On 2026-11-26 it retained the marker through another restart and clean shutdown. Client combat was outside this check. Previous builds retain their separately dated evidence.",
+  "tests_scope": "On 2026-12-11 the nine SQLite regressions and the public editor roundtrip passed on Windows. The opt-in roundtrip read and wrote a stopped synthetic world, checked its pre-edit backup and verified the source database and WAL identity. The vanilla server loaded the manager-edited world. All 32 damage rows matched the edited values after clean shutdown. Client combat remains outside this check.",
   "validation": {
-    "verified_on": "2026-11-26",
+    "verified_on": "2026-12-11",
     "unit_test_passed": 9,
     "supported_synthetic_layouts": [
       73,
@@ -232,6 +254,6 @@
       79
     ],
     "explicit_native_roundtrips_passed": 1,
-    "scope": "Public API roundtrip on a consistent read-only snapshot of the build 26864403 schema-79 world. A separate vanilla restart retained the Outposts packed value 586 and the Global value 341 before and after normal shutdown."
+    "scope": "Build 27055135, schema 79. The vanilla restart retained the edited Outposts packed value 154 and Global value 341. The server reached Global Stats and exited 0 after Ctrl+C."
   }
 }

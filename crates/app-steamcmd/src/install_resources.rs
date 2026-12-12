@@ -108,19 +108,25 @@ impl ResourceLocks {
     }
 
     pub(crate) fn ensure_disjoint(&self, root: &Path) -> Result<(), SteamCmdError> {
-        let actual = canonical_resource_path(root)?;
-        if self
-            .roots
-            .iter()
-            .any(|held| actual.starts_with(held) || held.starts_with(&actual))
-        {
-            Err(scope_error(
-                root,
-                "SteamCMD and game resource directories overlap; choose separate, non-nested SteamCMD and server directories",
-            ))
-        } else {
-            Ok(())
-        }
+        ensure_disjoint_from_games(&self.roots, root)
+    }
+}
+
+pub(crate) fn ensure_disjoint_from_games(
+    canonical_games: &[PathBuf],
+    root: &Path,
+) -> Result<(), SteamCmdError> {
+    let actual = canonical_resource_path(root)?;
+    if canonical_games
+        .iter()
+        .any(|game| actual.starts_with(game) || game.starts_with(&actual))
+    {
+        Err(scope_error(
+            root,
+            "SteamCMD and game resource directories overlap; choose separate, non-nested SteamCMD and server directories",
+        ))
+    } else {
+        Ok(())
     }
 }
 

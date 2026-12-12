@@ -1,0 +1,23 @@
+{
+  "module_id": "barotrauma",
+  "steam_app_id": 1026340,
+  "verified_at": "2026-12-11",
+  "official_release_url": "https://store.steampowered.com/news/app/602960/view/677391697473175591",
+  "packages": [{
+    "native_version": "1.15.38.1",
+    "build_id": "27259412",
+    "sha256": {
+      "DedicatedServer.dll": "d7b4f223a45616f7c62b15502e81e4ee2e026375683bf37db2e6cbfb591ff009",
+      "BarotraumaCore.dll": "9a7ec797429bb8ba41e01bae8f653820f87482fbd8b10c4625af585c43558061"
+    }
+  }],
+  "native_checkpoint": {
+    "mode": "private multiplayer campaign between rounds",
+    "receipt": "completed",
+    "primary_write_observed": true,
+    "saved_before_shutdown_bytes": 71791,
+    "reloaded_checkpoint_sha256": "2be4a8f30d3c4d5b13909d9b4d8ab685ed441cf4aaf349c627f0d54bf3ec5129",
+    "independent_server_loaded_same_checkpoint": true,
+    "exit_codes": [0, 0]
+  }
+}

@@ -1,6 +1,8 @@
 import type { MessageCatalog } from "../../i18n-config";
 
 export const EN_US_ENSHROUDED_MESSAGES: MessageCatalog = {
+  "settings.schema.enshrouded.takaro_local_management.title": "Use the local Takaro preview for player management",
+  "settings.schema.enshrouded.takaro_local_management.description": "Prepare the verified connector for build 27235125 when this instance starts or updates. LGSM reuses a verified release ZIP from extensions/enshrouded in its data directory or downloads it from the publisher. It uses local TCP port 18890 with cloud connections disabled.",
   "enshrouded.settings.customPresetRequirement": "Custom gameplay values apply only when Difficulty Preset is set to Custom in World Pace.",
   "enshrouded.settings.sections.communication": "Communication",
   "enshrouded.settings.sections.communicationDescription": "Voice and text chat rules.",

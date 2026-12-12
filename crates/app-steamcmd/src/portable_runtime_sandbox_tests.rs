@@ -166,7 +166,7 @@ async fn portable_runtime_sandbox_worker() -> Result<(), Box<dyn std::error::Err
         let mut downloaded_bytes = 0;
         let mut saw_download = false;
         let mut saw_offline_reuse = false;
-        let result = prepare_portable_runtime(&locks, &settings, module, &install, &executables,
+        let result = prepare_portable_runtime(&locks, RuntimePreparation {settings: &settings, module_id: module, executables: &executables, prefer_installed: false}, &install,
             cancellation.clone(), |update| {
                 let phase = update.install_progress.as_ref();
                 if phase.is_some_and(|phase| phase.phase == InstallPhase::Downloading) { saw_download = true; }

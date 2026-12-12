@@ -1,9 +1,9 @@
-//! Read-only projection of the game's persisted KnownPlayerList. No setting or
-//! online snapshot is authoritative for this roster, and no INI text is exposed.
+//! Read the native KnownPlayerList and edit a selected ban in a stopped private world.
 
 use std::collections::HashSet;
 #[cfg(test)]
 use std::fs::{self, OpenOptions};
+use std::ops::Range;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -60,12 +60,35 @@ fn invalid(path: &Path, message: impl Into<String>) -> StorageError {
 }
 
 fn parse(content: &str, path: &Path) -> Result<Vec<DragonwildsBanEntry>, StorageError> {
+    let mut entries: Vec<_> = records(content, path)?
+        .into_iter()
+        .filter(|row| row.banned)
+        .map(|row| DragonwildsBanEntry {
+            account_id: row.account.to_owned(),
+            display_name: display_name(row.middle),
+        })
+        .collect();
+    entries.sort_unstable_by(|left, right| left.account_id.cmp(&right.account_id));
+    Ok(entries)
+}
+
+struct Record<'a> {
+    account: &'a str,
+    middle: &'a str,
+    banned: bool,
+    flag: Range<usize>,
+}
+
+fn records<'a>(content: &'a str, path: &Path) -> Result<Vec<Record<'a>>, StorageError> {
     let mut sections = 0;
     let mut in_section = false;
     let mut accounts = HashSet::new();
     let mut entries = Vec::new();
-    for line in content.lines() {
-        let line = line.trim();
+    let mut offset = 0;
+    for raw in content.split_inclusive('\n') {
+        let end = offset + raw.trim_end().len();
+        offset += raw.len();
+        let line = raw.trim();
         if line.starts_with('[') {
             in_section = line == SECTION;
             sections += usize::from(in_section);
@@ -97,7 +120,7 @@ fn parse(content: &str, path: &Path) -> Result<Vec<DragonwildsBanEntry>, Storage
             || !account
                 .bytes()
                 .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-            || !accounts.insert(account.to_owned())
+            || !accounts.insert(account)
         {
             return Err(invalid(
                 path,
@@ -114,12 +137,14 @@ fn parse(content: &str, path: &Path) -> Result<Vec<DragonwildsBanEntry>, Storage
                 "A native KnownPlayerList record lacks its final boolean ban flag.",
             ));
         };
-        if banned {
-            entries.push(DragonwildsBanEntry {
-                account_id: account.to_owned(),
-                display_name: display_name(middle),
-            });
-        }
+        let flag_end = end - 1; // The checked native flag ends immediately before ')'.
+        let flag_length = if banned { "True".len() } else { "False".len() };
+        entries.push(Record {
+            account,
+            middle,
+            banned,
+            flag: flag_end - flag_length..flag_end,
+        });
     }
     if sections != 1 {
         return Err(invalid(
@@ -127,8 +152,109 @@ fn parse(content: &str, path: &Path) -> Result<Vec<DragonwildsBanEntry>, Storage
             "Exactly one native DedicatedServerSettings section is required.",
         ));
     }
-    entries.sort_unstable_by(|left, right| left.account_id.cmp(&right.account_id));
     Ok(entries)
+}
+
+/// The caller owns the instance lifecycle and verifies the actual program is stopped.
+pub fn remove_dragonwilds_saved_ban(
+    paths: &crate::StoragePaths,
+    instance_id: &str,
+    instance_root: &Path,
+    account_id: &str,
+) -> Result<std::path::PathBuf, StorageError> {
+    set_dragonwilds_saved_ban(paths, instance_id, instance_root, account_id, false)
+}
+
+/// Change only the existing game's record for this EOS account. New records
+/// would invent player metadata and privileges that belong to the game.
+pub fn set_dragonwilds_saved_ban(
+    paths: &crate::StoragePaths,
+    instance_id: &str,
+    instance_root: &Path,
+    account_id: &str,
+    banned: bool,
+) -> Result<std::path::PathBuf, StorageError> {
+    let _lease =
+        crate::instance_settings_lock::acquire_instance_settings_mutation_lock(paths, instance_id)?;
+    if instance_root.parent() != Some(paths.instances_root.as_path()) {
+        return Err(invalid(
+            instance_root,
+            "The selected instance is outside managed storage.",
+        ));
+    }
+    let (mode, runtime) = crate::program_runtime::resolve_instance_program(instance_root)?;
+    if mode != crate::InstanceProgramMode::Independent {
+        return Err(invalid(
+            instance_root,
+            "Editing Dragonwilds saved bans requires a private instance program.",
+        ));
+    }
+    let path = runtime.join(FILE);
+    let _guards = crate::instance_file_patch::io::guard_directories(path.parent().unwrap())?;
+    let read = || {
+        read_optional_native_file(&path, "runescapedragonwilds", MAX_BYTES)?
+            .ok_or_else(|| invalid(&path, "The native configuration is missing."))
+    };
+    let original = read()?;
+    let mut content = decode_native(&original, "runescapedragonwilds", &path)?;
+    let target = records(&content, &path)?
+        .into_iter()
+        .find(|row| row.account == account_id)
+        .ok_or_else(|| invalid(&path, "The game has no saved player record for this EOS account."))?;
+    if target.banned == banned {
+        return Err(invalid(&path, if banned {
+            "The selected account is already banned. Refresh the native roster."
+        } else {
+            "The selected account is no longer banned. Refresh the native roster."
+        }));
+    }
+    content.replace_range(target.flag, if banned { "True" } else { "False" });
+    let replacement = if original.starts_with(&[0xff, 0xfe]) {
+        [0xff, 0xfe]
+            .into_iter()
+            .chain(content.encode_utf16().flat_map(u16::to_le_bytes))
+            .collect()
+    } else {
+        let mut bytes = Vec::new();
+        if original.starts_with(&[0xef, 0xbb, 0xbf]) {
+            bytes.extend_from_slice(&[0xef, 0xbb, 0xbf]);
+        }
+        bytes.extend_from_slice(content.as_bytes());
+        bytes
+    };
+    let backup = crate::native_bans_io::retain_original(
+        instance_root,
+        "runescapedragonwilds",
+        "ini",
+        &original,
+    )?;
+    let changed = crate::compare_and_swap_file_atomically(&path, &original, &replacement).map_err(
+        |error| {
+            invalid(
+                &path,
+                format!(
+                    "Cannot update the saved ban: {error}. Original retained at {}.",
+                    backup.display()
+                ),
+            )
+        },
+    )?;
+    if !changed {
+        return Err(invalid(
+            &path,
+            "The native configuration changed while editing the ban. Refresh before retrying.",
+        ));
+    }
+    if read()? != replacement {
+        return Err(invalid(
+            &path,
+            format!(
+                "Saved ban readback differs. Original retained at {}.",
+                backup.display()
+            ),
+        ));
+    }
+    Ok(backup)
 }
 
 fn display_name(middle: &str) -> Option<String> {

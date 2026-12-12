@@ -58,6 +58,7 @@ pub(super) async fn prepare(
     context: &InstallLockContext,
     tools: &Path,
     requirement: Requirement,
+    prefer_installed: bool,
     deadline: InstallDeadline,
     progress: &mut impl FnMut(InstallProgressUpdate),
 ) -> Result<PortableRuntime, SteamCmdError> {
@@ -70,6 +71,16 @@ pub(super) async fn prepare(
         deadline,
     )
     .await?;
+    if prefer_installed
+        && let Some(candidate) =
+            compatible_runtime(existing_roots(&root, tools), deadline, |path, deadline| {
+                let root = &root;
+                async move { valid_runtime(&path, requirement, root, deadline).await }
+            })
+            .await?
+    {
+        return Ok(runtime(candidate));
+    }
     progress(InstallProgressUpdate::stage(
         InstallPhase::Preparing,
         format!("Checking Microsoft .NET {channel} runtime updates..."),
@@ -211,7 +222,7 @@ async fn reuse_checked_runtime<P, Fut>(
     channel: &str,
     deadline: InstallDeadline,
     progress: &mut impl FnMut(InstallProgressUpdate),
-    mut probe: P,
+    probe: P,
 ) -> Result<PortableRuntime, SteamCmdError>
 where
     P: FnMut(PathBuf, InstallDeadline) -> Fut,
@@ -220,17 +231,13 @@ where
     if !source_unavailable(&error) {
         return Err(error);
     }
+    let candidate = compatible_runtime(candidates, deadline, probe).await?;
+    let Some(candidate) = candidate else {
+        return Err(error);
+    };
+    degraded(progress, &format!(".NET {channel}"), &error);
     deadline.check_cancelled()?;
-    for candidate in candidates {
-        let healthy = probe(candidate.clone(), deadline).await?;
-        deadline.check_cancelled()?;
-        if healthy {
-            degraded(progress, &format!(".NET {channel}"), &error);
-            deadline.check_cancelled()?;
-            return Ok(runtime(candidate));
-        }
-    }
-    Err(error)
+    Ok(runtime(candidate))
 }
 
 pub(super) fn discover(executables: &[PathBuf]) -> Result<Option<Requirement>, SteamCmdError> {

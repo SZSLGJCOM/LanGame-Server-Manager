@@ -55,6 +55,65 @@ fn document(rows: &[String]) -> String {
 }
 
 #[test]
+fn stopped_ban_and_unban_back_up_exact_bytes_and_preserve_each_native_encoding() {
+    let fixture = Fixture::new(b"");
+    let paths =
+        crate::StoragePaths::from_data_roots(fixture.root.join("app"), fixture.root.clone());
+    let instance = paths.instances_root.join("test");
+    let runtime = instance.join("runtime");
+    let file = runtime.join(FILE);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(runtime.join(".langame-private-runtime"), b"managed\n").unwrap();
+    let selected = row(FIRST, "人, Test", true);
+    let original = format!(
+        "[Other]\n{selected}\n{SECTION}\r\n  {selected}  \r\n{}\nFutureField=untouched",
+        row(SECOND, "Other", true)
+    );
+    let expected = original.replace(
+        &format!("  {selected}  "),
+        &format!("  {}  ", row(FIRST, "人, Test", false)),
+    );
+    let encode = |text: &str, kind: u8| -> Vec<u8> {
+        match kind {
+            1 => [0xef, 0xbb, 0xbf].into_iter().chain(text.bytes()).collect(),
+            2 => [0xff, 0xfe]
+                .into_iter()
+                .chain(text.encode_utf16().flat_map(u16::to_le_bytes))
+                .collect(),
+            _ => text.as_bytes().to_vec(),
+        }
+    };
+    let encodings = [0, 1, 2];
+    for kind in encodings {
+        let before = encode(&original, kind);
+        fs::write(&file, &before).unwrap();
+        let backup = remove_dragonwilds_saved_ban(&paths, "test", &instance, FIRST).unwrap();
+        assert_eq!(fs::read(backup).unwrap(), before);
+        assert_eq!(fs::read(&file).unwrap(), encode(&expected, kind));
+        let saved = read_dragonwilds_ban_roster(&runtime, "test").unwrap();
+        assert_eq!(saved.entries.len(), 1);
+        assert_eq!(saved.entries[0].account_id, SECOND);
+        assert!(remove_dragonwilds_saved_ban(&paths, "test", &instance, FIRST).is_err());
+        let restored = set_dragonwilds_saved_ban(&paths, "test", &instance, FIRST, true).unwrap();
+        assert_eq!(fs::read(restored).unwrap(), encode(&expected, kind));
+        assert_eq!(fs::read(&file).unwrap(), before);
+        assert!(set_dragonwilds_saved_ban(&paths, "test", &instance, FIRST, true).is_err());
+        assert!(set_dragonwilds_saved_ban(&paths, "test", &instance, &"e".repeat(32), true).is_err());
+        assert_eq!(fs::read(&file).unwrap(), before);
+    }
+    let ambiguous = document(&[selected.clone(), selected]);
+    fs::write(&file, &ambiguous).unwrap();
+    assert!(remove_dragonwilds_saved_ban(&paths, "test", &instance, FIRST).is_err());
+    assert_eq!(fs::read_to_string(&file).unwrap(), ambiguous);
+    assert_eq!(
+        fs::read_dir(instance.join("config/native-ban-recovery"))
+            .unwrap()
+            .count(),
+        encodings.len() * 2
+    );
+}
+
+#[test]
 fn existing_persisted_bans_survive_reader_recreation_without_online_state_or_writes() {
     let content = document(&[
         row(SECOND, "Former visitor", false),

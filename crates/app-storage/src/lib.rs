@@ -97,7 +97,7 @@ mod squad_ban_patch;
 pub use squad_ban_patch::remove_squad_native_ban;
 mod dragonwilds_save;
 pub use astroneer_saves::read_astroneer_save_catalog;
-pub use dragonwilds_bans::read_dragonwilds_ban_roster;
+pub use dragonwilds_bans::{read_dragonwilds_ban_roster, remove_dragonwilds_saved_ban, set_dragonwilds_saved_ban};
 mod valheim_world;
 pub use valheim_world::read_valheim_world_rules;
 mod valheim_player_roster;
@@ -176,7 +176,7 @@ pub use program_seed::{
     library_program_acquisition_is_trusted, library_program_is_pristine,
     merge_archive_program_update, prepare_clean_library_seed_at, prepare_instance_program_seed_at,
     program_copy_requires_repair, program_launch_files_match_baseline, program_package_path_filter,
-    program_update_retained_paths, read_library_program_acquisition,
+    program_startup_files_match, program_update_retained_paths, read_library_program_acquisition,
     record_library_program_baseline, record_library_program_baseline_with_progress,
     record_verified_library_program_baseline,
     record_verified_library_program_baseline_with_progress,

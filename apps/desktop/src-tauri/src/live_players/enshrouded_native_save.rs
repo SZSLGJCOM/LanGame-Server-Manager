@@ -161,6 +161,9 @@ pub(crate) async fn save_world(
     mutation: Option<tokio::sync::OwnedMutexGuard<()>>,
 ) -> Result<InstanceRuntimeCommandResult, String> {
     let mutation = mutation.ok_or("Native saving requires an instance mutation reservation.")?;
+    if super::takaro::selected(details)? {
+        return Err("The selected Takaro connector supports saving on shutdown only. It has no immediate save action.".into());
+    }
     let operation = state.begin_storage_context_operation("Enshrouded immediate save")?;
     let context = context(details)?;
     let details = details.clone();

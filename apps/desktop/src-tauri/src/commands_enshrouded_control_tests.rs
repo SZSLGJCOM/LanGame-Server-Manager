@@ -124,6 +124,109 @@ fn optional_preparation_failure_retires_only_the_verified_owned_proxy() {
     assert!(root.0.join(io::OWNER).exists());
 }
 
+#[test]
+#[ignore = "requires a genuine Enshrouded 27235125 executable and reviewed upstream connector ZIP"]
+fn takaro_archive_repairs_an_owned_instance_without_touching_its_world_or_foreign_files() {
+    use crate::enshrouded_extension::takaro_package;
+    let (_scratch, storage, mut details, binding) = startup_fixture();
+    let server = std::env::var_os("LANGAME_ENSHROUDED_TEST_EXE").expect("native server fixture");
+    let archive = std::path::PathBuf::from(
+        std::env::var_os("LANGAME_ENSHROUDED_TEST_CONNECTOR_ZIP")
+            .expect("upstream archive fixture"),
+    );
+    let store = storage.paths.app_data_root.join("extensions/enshrouded");
+    fs::create_dir_all(&store).unwrap();
+    fs::copy(&archive, store.join(archive.file_name().unwrap())).unwrap();
+    let root = &binding.install.install_root;
+    fs::copy(server, root.join("enshrouded_server.exe")).unwrap();
+    fs::create_dir(root.join("savegame")).unwrap();
+    let save = root.join("savegame/world0.ksd");
+    fs::write(&save, b"existing world").unwrap();
+    details.settings_json = r#"{"takaro_local_management":true}"#.into();
+    let prepare = |details: &InstanceDetails| {
+        prepare_local(&storage, details, Ok(Some(binding.clone())), None, false)
+    };
+    let dll = root.join(DLL);
+    assert!(!dll.exists());
+    assert!(prepare(&details).unwrap().1.is_prepared());
+    let payload = fs::read(&dll).unwrap();
+    assert!(takaro_package::approved_dll(&payload));
+    let owner: Ownership =
+        serde_json::from_slice(&fs::read(root.join(io::OWNER)).unwrap()).unwrap();
+    assert_eq!(
+        owner.plugin_sha256.as_deref(),
+        Some(io::digest(&payload).as_str())
+    );
+    assert!(owner.pending_plugin_sha256.is_none());
+    fs::remove_file(&dll).unwrap();
+    assert!(prepare(&details).unwrap().1.is_prepared());
+    assert_eq!(fs::read(&dll).unwrap(), payload);
+    details.settings_json = "{}".into();
+    assert!(!prepare(&details).unwrap().1.is_prepared());
+    assert!(!dll.exists());
+    assert_eq!(fs::read(&save).unwrap(), b"existing world");
+    fs::write(&dll, b"operator replacement").unwrap();
+    details.settings_json = r#"{"takaro_local_management":true}"#.into();
+    assert!(prepare(&details).is_err());
+    assert_eq!(fs::read(&dll).unwrap(), b"operator replacement");
+}
+
+#[test]
+#[ignore = "requires the official 27235125 server and both reviewed connector archives"]
+fn stopped_maintenance_upgrades_the_owned_connector_and_preserves_an_external_copy() {
+    use crate::enshrouded_extension::takaro_package;
+    let (_scratch, storage, mut details, binding) = startup_fixture();
+    let archive =
+        |key| std::path::PathBuf::from(std::env::var_os(key).expect("official test archive"));
+    let old = archive("LANGAME_ENSHROUDED_TEST_CONNECTOR_ZIP");
+    let preferred = archive("LANGAME_ENSHROUDED_TEST_PREFERRED_ZIP");
+    let store = storage.paths.app_data_root.join("extensions/enshrouded");
+    fs::create_dir_all(&store).unwrap();
+    fs::copy(&old, store.join(old.file_name().unwrap())).unwrap();
+    let root = &binding.install.install_root;
+    fs::copy(
+        archive("LANGAME_ENSHROUDED_TEST_EXE"),
+        root.join("enshrouded_server.exe"),
+    )
+    .unwrap();
+    details.settings_json = r#"{"takaro_local_management":true}"#.into();
+    let run = |maintenance| {
+        prepare_local(
+            &storage,
+            &details,
+            Ok(Some(binding.clone())),
+            None,
+            maintenance,
+        )
+        .unwrap()
+        .1
+    };
+    assert_eq!(run(false), ManagedExtensionSync::Prepared);
+    let dll = root.join(DLL);
+    let previous = fs::read(&dll).unwrap();
+    assert!(takaro_package::approved_dll(&previous));
+    assert_ne!(io::digest(&previous), takaro_package::preferred_hash());
+    fs::copy(&preferred, store.join(preferred.file_name().unwrap())).unwrap();
+    assert_eq!(run(false), ManagedExtensionSync::Prepared);
+    assert_eq!(fs::read(&dll).unwrap(), previous);
+    assert_eq!(run(true), ManagedExtensionSync::Prepared);
+    assert_eq!(
+        io::digest(&fs::read(&dll).unwrap()),
+        takaro_package::preferred_hash()
+    );
+    let owned: Ownership =
+        serde_json::from_slice(&fs::read(root.join(io::OWNER)).unwrap()).unwrap();
+    assert_eq!(
+        owned.plugin_sha256.as_deref(),
+        Some(takaro_package::preferred_hash())
+    );
+    fs::remove_file(root.join(io::OWNER)).unwrap();
+    fs::write(&dll, &previous).unwrap();
+    assert_eq!(run(true), ManagedExtensionSync::UsingVerifiedFiles);
+    assert_eq!(fs::read(&dll).unwrap(), previous);
+    assert!(!root.join(io::OWNER).exists());
+}
+
 fn startup_fixture() -> (
     Scratch,
     StorageBootstrap,
@@ -217,7 +320,7 @@ fn enshrouded_start_refuses_unknown_injection_or_failed_owned_cleanup() {
         };
         let owner_before = fs::read(runtime.join(io::OWNER)).ok();
         assert!(
-            prepare_local(&storage, &details, Ok(Some(binding)), None).is_err(),
+            prepare_local(&storage, &details, Ok(Some(binding)), None, false).is_err(),
             "{scenario}"
         );
         assert!(runtime.join(DLL).exists(), "{scenario}");
@@ -241,7 +344,7 @@ async fn optional_enshrouded_save_start_preserves_native_start_without_save_read
             io::digest(b"unknown build")
         };
         let (_, native_extension_prepared) =
-            prepare_local(&storage, &details, Ok(Some(binding)), None)
+            prepare_local(&storage, &details, Ok(Some(binding)), None, false)
                 .expect("an unsupported optional extension must preserve native startup");
         let manager: serde_json::Value = serde_json::from_slice(
             &fs::read(runtime.join(".langame-enshrouded-control-state.json")).unwrap(),
@@ -263,7 +366,7 @@ async fn optional_enshrouded_save_start_preserves_native_start_without_save_read
             &details,
             &operation,
             None,
-            native_extension_prepared,
+            native_extension_prepared.is_prepared(),
         )
         .await
         .expect("optional extension unavailability must not block the native server");
@@ -317,6 +420,127 @@ async fn enshrouded_preparation_rejects_unknown_program_ownership() {
     fs::write(runtime.join(DLL), b"operator loader").unwrap();
     // This instance has no database program binding, so preparation cannot
     // establish exclusive ownership or safely retire the existing injection.
-    assert!(prepare(&storage, &details, None).await.is_err());
+    for program_changed in [false, true] {
+        assert!(
+            prepare(&storage, &details, None, program_changed)
+                .await
+                .is_err()
+        );
+    }
     assert_eq!(fs::read(runtime.join(DLL)).unwrap(), b"operator loader");
+}
+
+#[tokio::test]
+async fn enshrouded_prestart_checks_the_signed_source_inline_only_after_program_changes()
+-> Result<(), Box<dyn std::error::Error>> {
+    let (_scratch, storage, _, _) = startup_fixture();
+    app_storage::initialize_database(&storage.paths).await?;
+    let descriptor = app_modules::discover_modules(&storage.paths.modules_root)?
+        .into_iter()
+        .find(|module| module.summary.id == "enshrouded")
+        .unwrap();
+    app_storage::sync_modules(&storage.paths, std::slice::from_ref(&descriptor)).await?;
+    let library = storage.paths.games_root.join("enshrouded");
+    fs::create_dir_all(library.join("steamapps"))?;
+    fs::write(library.join("enshrouded_server.exe"), b"fixture game")?;
+    fs::write(
+        library.join("steamapps/appmanifest_2278520.acf"),
+        r#""AppState" { "appid" "2278520" "StateFlags" "4" "buildid" "1" }"#,
+    )?;
+    app_storage::record_library_program_baseline(&library, &descriptor, true, None)?;
+    app_storage::sync_game_installs(
+        &storage.paths,
+        &[app_storage::GameInstallSyncRecord {
+            module_id: "enshrouded".into(),
+            install_root: library.to_string_lossy().into_owned(),
+            install_state: app_core::InstallState::Installed,
+            current_version: Some("1".into()),
+            mark_verified: true,
+        }],
+    )
+    .await?;
+    let created = app_storage::create_instance_with_options(
+        &storage.paths,
+        &descriptor,
+        app_core::CreateInstanceInput {
+            module_id: "enshrouded".into(),
+            name: "Enshrouded extension sync".into(),
+        },
+        app_storage::InstanceCreationOptions {
+            program_mode: Some(app_core::InstanceProgramMode::Independent),
+            require_clean_program: true,
+            ..Default::default()
+        },
+    )
+    .await?;
+    let details =
+        app_storage::read_instance_details(&storage.paths, &created.provisioning.summary.id)
+            .await?;
+    // The signed updater fails at its real cache boundary before requesting a release.
+    let cache = storage.paths.app_data_root.join("cache");
+    fs::create_dir_all(&cache)?;
+    fs::write(cache.join("enshrouded-control"), b"unavailable cache")?;
+    for program_changed in [false, true] {
+        assert!(!prepare(&storage, &details, None, program_changed).await?);
+        let log = fs::read_to_string(storage.paths.app_log_path())?;
+        let checked_before_start = log.lines().any(|line| {
+            serde_json::from_str::<serde_json::Value>(line).is_ok_and(|entry| {
+                entry["action"] == "instance.enshrouded_extension.update_failed"
+                    && entry["context"]["applies_on_next_start"] == false
+            })
+        });
+        assert_eq!(checked_before_start, program_changed);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn enshrouded_maintenance_distinguishes_verified_local_files_from_a_confirmed_release() {
+    use crate::enshrouded_extension::RefreshResult;
+
+    let (_scratch, storage, details, _) = startup_fixture();
+    for (installed, refresh, expected) in [
+        (
+            true,
+            Err("offline".into()),
+            ManagedExtensionSync::UsingVerifiedFiles,
+        ),
+        (
+            false,
+            Err("offline".into()),
+            ManagedExtensionSync::Unavailable,
+        ),
+        (
+            true,
+            Ok(RefreshResult::Unsupported),
+            ManagedExtensionSync::Prepared,
+        ),
+        (
+            false,
+            Ok(RefreshResult::Unsupported),
+            ManagedExtensionSync::Unavailable,
+        ),
+    ] {
+        assert_eq!(
+            finish_synchronization(&storage, &details, None, installed, refresh)
+                .await
+                .unwrap(),
+            expected
+        );
+    }
+    // A freshly cached package must pass this instance's live ownership and
+    // publication checks again before the caller can report it as prepared.
+    assert!(
+        finish_synchronization(
+            &storage,
+            &details,
+            None,
+            true,
+            Ok(RefreshResult::Cached {
+                version: "1.0.0".into(),
+            }),
+        )
+        .await
+        .is_err()
+    );
 }

@@ -66,7 +66,7 @@ export const EN_US_CONAN_EXILES_MESSAGES: MessageCatalog = {
   "settings.schema.conanexiles.excluded_regions.title": "Loaded Regions",
   "settings.schema.conanexiles.max_players.description": "Maximum number of simultaneously connected players.",
   "settings.schema.conanexiles.max_players.title": "Maximum players",
-  "settings.schema.conanexiles.rcon_enabled.description": "Turns on Conan Exiles remote console so host tools can reach the instance over the reserved RCON port.",
+  "settings.schema.conanexiles.rcon_enabled.description": "Enable the reserved RCON port so LanGame can administer players and request a graceful server shutdown.",
   "settings.schema.conanexiles.rcon_enabled.title": "Enable RCON",
   "settings.schema.conanexiles.rcon_password.description": "Required when the remote console is enabled. LanGame writes it into Game.ini for this instance.",
   "settings.schema.conanexiles.rcon_password.title": "RCON Password",

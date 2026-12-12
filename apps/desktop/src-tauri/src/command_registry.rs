@@ -152,6 +152,7 @@ register_commands! {
     (send_ark_map_gm_command, [crate::commands::commands_ark_map], Runtime, Denied, Bounded),
     (read_instance_live_players, [crate::commands::commands_live_players], Runtime, Allowed, Bounded),
     (read_instance_dragonwilds_bans, [crate::commands::commands_dragonwilds_bans], Runtime, Allowed, Bounded),
+    (ban_stopped_dragonwilds_player, [crate::commands::commands_dragonwilds_bans], Runtime, Allowed, Owned),
     (read_instance_native_bans, [crate::commands::commands_native_bans], Runtime, Allowed, Bounded),
     (unban_instance_native_ban, [crate::commands::commands_native_bans], Runtime, Allowed, Owned),
     (refresh_instance_live_players, [crate::commands::commands_live_players], Runtime, Allowed, Bounded),

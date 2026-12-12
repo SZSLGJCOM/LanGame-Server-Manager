@@ -146,3 +146,39 @@ fn runtime_fatal_log_preserves_existing_generic_matching() {
     assert_eq!(classify("test", &lines), lines);
     assert!(classify("dontstarve", &[RETRY, COMPLETE, READY]).is_empty());
 }
+
+#[test]
+fn enshrouded_online_session_survives_the_steam_network_lock_delay_warning() {
+    let delay = concat!(
+        r"src\steamnetworkingsockets\clientlib\steamnetworkingsockets_socketthread.cpp (2696) : ",
+        "Assertion Failed: SteamnetworkingSockets service thread waited 136ms for lock!  ",
+        "This directly adds to network latency!  It could be a bug, but it's usually caused by ",
+        "general performance problem such as thread starvation or a debug output handler taking too long.",
+    );
+    let online =
+        "[Session] finished transition from 'Lobby' to 'Host_Online' (current='Host_Online')!";
+    let mut readiness = crate::StartupLogReadiness::new("enshrouded").unwrap();
+    readiness.observe(delay);
+    assert!(!readiness.has_failed() && !readiness.is_ready());
+    readiness.observe(online);
+    assert!(readiness.is_ready());
+
+    readiness.reset();
+    let merged_start = format!("{delay}[app] start creation step Init_Session");
+    readiness.observe(&merged_start);
+    assert!(!readiness.has_failed() && !readiness.is_ready());
+    readiness.observe(&format!("{delay}{online}"));
+    assert!(readiness.is_ready());
+    let merged_fatal = format!("{delay}Unhandled exception");
+    assert_eq!(classify("enshrouded", &[&merged_fatal]), [merged_fatal]);
+
+    let other_assertion = delay.replace("waited 136ms for lock!", "received an invalid packet!");
+    readiness.observe(&other_assertion);
+    readiness.observe(online);
+    assert!(readiness.has_failed() && !readiness.is_ready());
+    assert_eq!(
+        classify("enshrouded", &[delay, &other_assertion]),
+        [other_assertion]
+    );
+    assert_eq!(classify("sonsoftheforest", &[delay]), [delay]);
+}

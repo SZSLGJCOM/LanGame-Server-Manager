@@ -22,10 +22,8 @@ struct RuntimePlan {
 
 pub async fn prepare_windows_runtime_dependencies<F>(
     lock_context: &InstallLockContext,
-    settings: &AppSettings,
-    module_id: &str,
+    request: RuntimePreparation<'_>,
     uses_tmodloader: bool,
-    executables: &[PathBuf],
     cancellation: InstallCancellation,
     mut on_progress: F,
 ) -> Result<(), SteamCmdError>
@@ -36,10 +34,8 @@ where
     {
         let _ = (
             lock_context,
-            settings,
-            module_id,
+            request,
             uses_tmodloader,
-            executables,
             cancellation,
             on_progress,
         );
@@ -47,6 +43,7 @@ where
     }
     #[cfg(windows)]
     cancellation.scope(async {
+        let RuntimePreparation {settings, module_id, executables, prefer_installed} = request;
         let deadline = InstallDeadline::new("preparing Windows server runtimes", PREPARATION_BUDGET);
         deadline.check_cancelled()?;
         on_progress(InstallProgressUpdate::stage(InstallPhase::Verifying,
@@ -74,7 +71,7 @@ where
             let package = plan.package;
             deadline.check_cancelled()?;
             let probe = process::probe_all(&plan.requirements, deadline).await?;
-            let action = package_action(package, &probe);
+            let action = package_action(package, &probe, prefer_installed);
             if action == PackageAction::UseInstalled {
                 if package.rolling {
                     on_progress(InstallProgressUpdate::stage(InstallPhase::Verifying,
@@ -326,13 +323,18 @@ enum PackageAction {
     InstallMissing,
 }
 
-fn package_action(package: RuntimePackage, probe: &process::RuntimeProbe) -> PackageAction {
+fn package_action(
+    package: RuntimePackage,
+    probe: &process::RuntimeProbe,
+    prefer_installed: bool,
+) -> PackageAction {
     if !probe.ready {
         return PackageAction::InstallMissing;
     }
     // App-local DLLs can load without a registered system redistributable.
     // Only a comparable installed version can establish a rolling upgrade.
-    if package.rolling
+    if !prefer_installed
+        && package.rolling
         && let Some(version) = probe.version.as_deref().and_then(version_parts)
     {
         return PackageAction::CheckForUpdate(version);

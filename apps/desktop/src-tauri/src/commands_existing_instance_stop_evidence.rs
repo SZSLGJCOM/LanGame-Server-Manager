@@ -6,7 +6,7 @@
 //! neither an exit code of zero nor disappearing tracked PIDs proves it alone.
 use super::{ExistingClient, InstanceDetails, ProcessIdentity, Receipt, StartInstanceResult};
 use super::{StopInstanceResult, events, read, selection};
-use crate::commands::runtime_exit::windows_crash_exit_reason;
+use crate::commands::runtime_exit::native_crash_exit_reason;
 use serde::Serialize;
 use serde_json::json;
 use std::collections::BTreeSet;
@@ -229,7 +229,8 @@ impl StopEvidence {
     ) {
         self.response_run_id = result.run_id;
         self.response_session_id = result.session_id.clone();
-        self.response_crash_reason = windows_crash_exit_reason(result.exit_code);
+        let module_id = &result.summary.module_id;
+        self.response_crash_reason = native_crash_exit_reason(module_id, result.exit_code);
         self.response_matches_start = scope.is_some_and(|scope| scope.matches_stop(result));
         self.processes = result
             .processes
@@ -239,7 +240,7 @@ impl StopEvidence {
                 process_key: process.process_key.clone(),
                 pid: process.pid,
                 exit_code: process.exit_code,
-                native_crash_reason: windows_crash_exit_reason(process.exit_code),
+                native_crash_reason: native_crash_exit_reason(module_id, process.exit_code),
             })
             .collect();
         self.unknown_exit_code_count = self

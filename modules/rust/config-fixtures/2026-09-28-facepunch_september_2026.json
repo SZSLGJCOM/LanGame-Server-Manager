@@ -11,11 +11,11 @@
     ]
   },
   "coverage": {
-    "editable": 12,
+    "editable": 11,
     "specialized": 0,
     "derived": 0,
     "generated": 0,
-    "excluded": 3
+    "excluded": 4
   },
   "classifications": {
     "editable": [
@@ -29,8 +29,7 @@
       "native_september_configuration_build_25129933.decay.upkeep_group_max_multiplier",
       "native_september_configuration_build_25129933.decay.upkeep_group_count_locks",
       "native_september_configuration_build_25129933.decay.upkeep_group_history_max",
-      "native_september_configuration_build_25129933.decay.upkeep_lock_min_users",
-      "facepunch_september_2026.-useNewNavmesh"
+      "native_september_configuration_build_25129933.decay.upkeep_lock_min_users"
     ],
     "specialized": [],
     "derived": [],
@@ -38,7 +37,8 @@
     "excluded": [
       "native_september_configuration_build_25129933.decay.addfakeauthhistory",
       "native_september_configuration_build_25129933.decay.clearauthhistory",
-      "native_september_configuration_build_25129933.-checkTileValid"
+      "native_september_configuration_build_25129933.-checkTileValid",
+      "facepunch_september_2026.-useNewNavmesh"
     ]
   },
   "settings": {

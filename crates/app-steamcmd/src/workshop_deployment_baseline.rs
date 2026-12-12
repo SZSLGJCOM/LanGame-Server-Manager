@@ -58,6 +58,15 @@ impl WorkshopDeploymentBaseline {
         &self.id
     }
 
+    pub(super) fn retained_files(&self, source: &Files) -> Files {
+        self.files
+            .iter()
+            .flatten()
+            .filter(|(name, digest)| source.get(*name) != Some(*digest))
+            .map(|(name, digest)| (name.clone(), digest.clone()))
+            .collect()
+    }
+
     pub fn verify(&self, path: &Path, cancellation: &InstallCancellation) -> io::Result<()> {
         if self.path != path || current(path, cancellation)? != self.files {
             return Err(steam_depot::invalid(

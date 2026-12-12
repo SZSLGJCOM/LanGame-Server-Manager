@@ -20,10 +20,19 @@ interface Props {
   accountBusy?: boolean;
 }
 
+const maintenanceFeedback = {
+  completed: ["servers.program.completed", "success"],
+  prepared: ["servers.program.extensionsPrepared", "success"],
+  using_verified_files: ["servers.program.extensionsUsingVerified", "warning"],
+  unavailable: ["servers.program.extensionsUnavailable", "warning"],
+  on_next_start: ["servers.program.extensionsNextStart", "info"],
+  requires_tool_preparation: ["servers.program.extensionsPrepareTools", "warning"],
+} as const;
+
 export function InstanceProgramMaintenance({ details, report, jobs, onChanged, account, accountBusy }: Props) {
   const { t } = useI18n();
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<keyof typeof maintenanceFeedback | null>(null);
   const [failure, setFailure] = useState<{ message: string; validate: boolean } | null>(null);
   const inFlight = useRef(false);
   const shared = report.mode === "shared";
@@ -44,12 +53,12 @@ export function InstanceProgramMaintenance({ details, report, jobs, onChanged, a
     if (inFlight.current || disabled) return;
     inFlight.current = true;
     setPending(true);
-    setMessage(null);
+    setOutcome(null);
     setFailure(null);
     try {
-      await runSteamInstallationWithAccount(() => updateInstanceProgram(details.summary.id, validate),
+      const result = await runSteamInstallationWithAccount(() => updateInstanceProgram(details.summary.id, validate),
         (accountName) => updateAuthenticatedInstanceProgram(details.summary.id, validate, accountName), account);
-      setMessage(t("servers.program.completed"));
+      setOutcome(result.managed_extensions ?? "completed");
       onChanged();
     } catch (error) {
       setFailure({ message: formatDesktopError(t, error), validate });
@@ -72,7 +81,7 @@ export function InstanceProgramMaintenance({ details, report, jobs, onChanged, a
       </ConfigurationActionHelp>;
     })}
     {pending ? <ActivityNotice>{t("servers.program.pending")}</ActivityNotice> : null}
-    {message ? <ActivityNotice tone="success">{message}</ActivityNotice> : null}
+    {outcome ? <ActivityNotice tone={maintenanceFeedback[outcome][1]}>{t(maintenanceFeedback[outcome][0])}</ActivityNotice> : null}
     {failure ? <ActivityNotice tone="error" onDismiss={() => setFailure(null)} action={
       <button type="button" className="secondary-button" disabled={disabled}
         onClick={() => void run(failure.validate)}>{t("common.retry")}</button>}>

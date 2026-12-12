@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "module_id": "runescapedragonwilds",
+  "verified_on": "2026-12-11",
+  "package": {
+    "steam_app_id": 4019830,
+    "steam_build_id": "27119874",
+    "windows_depot_id": 4019831,
+    "depot_manifest_id": "5112561169318689447",
+    "native_build": "++dominion+staging-CL-267676",
+    "shipping_sha256": "e578696630a989755e5ba5495e759d10549cafc5794f88dfdf31a727b3d57fea"
+  },
+  "environment": "isolated Windows installation, loopback ports, password-protected synthetic world, zero real clients. The test exercised the release installer and issued requests to the shipped scripts through their normal file protocol.",
+  "player_query": {
+    "previous_installer_result": "UnsupportedBuild",
+    "updated_installer_result": "NeedsInstall then Ready",
+    "normal_native_boots": 2,
+    "complete_empty_roster_snapshots_per_boot": 2,
+    "source": "net_driver_client_connections",
+    "fresh_boot_id_after_restart": true,
+    "complete_native_control_roster_per_boot": true,
+    "native_quit_exit_codes": [0, 0]
+  },
+  "world_save": {
+    "action": "PersistenceSubsystem:SaveGame(false)",
+    "invoked": true,
+    "call_returned": true,
+    "write_confirmed_in_receipt": false,
+    "seconds_until_stable_live_checkpoint": 1.036,
+    "slot": "FixBWorld",
+    "previous_sav_bytes": 53177,
+    "previous_sav_sha256": "067b58633a6e1d6d3ae0c2c1001243d0de571f41247ca0ae9743722a318464e4",
+    "live_checkpoint_sav_bytes": 53172,
+    "live_checkpoint_sav_sha256": "24569effdc895e791e6651f725451db5a25217348a23d439a7d051de975adbac",
+    "live_checkpoint_backup_matched_previous_sav": true,
+    "restored_only_pre_shutdown_checkpoint": true,
+    "next_process_loaded_configured_slot": true,
+    "next_process_world_load_succeeded": true,
+    "second_save_requested": false,
+    "native_log_sha256": [
+      "4668dcbb58a3a547fc42e29d59f0d41db744318189c2a17daf952f9bcfcf3dba",
+      "5e4c1046bbff544881ad1690d91bbf5e9a97a01f839c8d39a532b296e2eb6253"
+    ]
+  },
+  "final_manager_recheck": {
+    "manager_test_executable_sha256": "661dc75acdf69ec677fa971c2e560165a3690e28c5a2a8ea3d4efebcc6b543f4",
+    "clean_control_install_verified": true,
+    "installed_control_sha256": "f15b005405efc800b15cf4045bad5ef99a22a4e1b94e791b9c44e150bc4b7118",
+    "complete_empty_player_queries_per_boot": [2, 2],
+    "save": {
+      "invoked": true,
+      "call_returned": true,
+      "write_confirmed_by_plugin": false,
+      "seconds_to_stable_native_save": 1.206,
+      "before_bytes": 53172,
+      "before_shutdown_bytes": 59874,
+      "checkpoint_sha256": "ae672422118e1f470eb61a97e112ca9049989403148dcbe4a8d5f2d9189e3e89",
+      "next_process_loaded_pre_shutdown_checkpoint": true
+    },
+    "online_unban": {
+      "error": "api_unavailable",
+      "applied": false,
+      "saved_ban_flag_while_running_and_after_restart": true
+    },
+    "native_exit_codes": [0, 0],
+    "raw_result_sha256": "e4553f9d5ac8de0879fa9ff9b25c06114d24550248f1c7f07f356e9c3363962f"
+  },
+  "moderation": {
+    "missing_live_kick_target": "target_changed, applied=false",
+    "reflected_kick_signature": "KickPlayerController(PlayerController ObjectProperty, KickReason TextProperty) -> BoolProperty, flags 0x4022405",
+    "live_ban_bridge": "unsupported for this Windows image",
+    "known_banned_synthetic_account_unban": "api_unavailable, applied=false",
+    "persisted_ban_after_reopen": "The game retained the synthetic EOS ID and bIsBanned=True. The public storage API listed the account after shutdown.",
+    "public_api_observation": "The inspected DomMatchmakerSubsystem exposed four functions; DedicatedServerSettings exposed none. GameState exposed OnRep_BannedUsers and OnRep_KickedUsers replication callbacks. The game's documented owner/admin actions require the in-game management page.",
+    "official_management_guide": "https://runescapedragonwilds.help.jagex.com/hc/en-gb/articles/45365343055249-Dedicated-Servers-How-to-Guide",
+    "metadata_probe_exit_code": 0,
+    "synthetic_saved_ban_probe_exit_code": 0,
+    "metadata_listing_sha256": "84e2fc5d823c3d3ddef7be59824502a8150fcc3b1f3e8ccb8323f3317631fb34",
+    "live_admin_interface_survey": {
+      "public_metadata": {
+        "loaded_functions": 24174,
+        "dominion_functions": 5770,
+        "moderation_privilege_and_config_name_matches": 57,
+        "configuration_reload_or_save_name_matches": 0,
+        "player_controllers_in_empty_server": 0,
+        "admin_operation": "DominionPlayerController.Server_RequestAdminAction is a server RPC on a player controller. ServerManagementScreen and PlayerListOptions are UMG widgets. Their ban and unban handlers take no target argument.",
+        "dedicated_server_settings_declared_functions": 0,
+        "matchmaker_declared_functions": ["IsOnlineUserBlocked", "IsUserLoggedIn", "SetRetryLoginUntilComplete", "UserRequestsCrossLink"],
+        "game_state": "OnRep_BannedUsers and OnRep_KickedUsers receive replicated lists.",
+        "metadata_sha256": "a8cd97350324a7aa5859e233aac465863ec4f461e825564174189dccd545951a",
+        "targeted_classes_sha256": "74284894fede14cd1416e09696fe8a6a4c71c38fc33f5c81c4dbae32b7c626ce"
+      },
+      "known_account_native_run": {
+        "known_synthetic_accounts": 2,
+        "known_ban_flags_before_during_and_after": [true, false],
+        "live_unban_error": "api_unavailable",
+        "live_unban_applied": false,
+        "complete_online_roster_count": 0,
+        "ban_action_with_an_authenticated_player": "unverified",
+        "native_quit_exit_code": 0,
+        "native_log_sha256": "18e29216972f1316a382d083e6a4d023cb0915c50ad76c3a854fc003a053e8fd",
+        "report_sha256": "bac58f16eac8e132da3a6cae43a2efec61c6045c2b4c9a684fb7d695214219f1"
+      },
+      "initial_diagnostic_run": {
+        "observed": "The broad read-only reflection inventory completed. The console answered the t.MaxFPS query. The attempted command listing produced no captured catalogue.",
+        "exit_code": 3221225477,
+        "last_logged_stage": "EOS SDK shutdown",
+        "native_log_sha256": "6a6e0d33aba1c6dcf7af20e74b289c291db1e0d6e3d6234b831ee5437338a020"
+      },
+      "published_administration_options": {
+        "jagex": "Owner and administrator permissions apply through the in-game management page. Jagex documents that edits to the configuration while the server is running are lost.",
+        "takaro": "The published connector supports bans on Linux build 27119874 and requires a Takaro registration token.",
+        "takaro_source": "https://takaro.io/docs/supported-games/official/dragonwilds",
+        "rsdwserverapi": "Release 0.1.3 published one Linux archive.",
+        "rsdwserverapi_source": "https://github.com/dkoz/RSDWServerAPI/releases/tag/0.1.3",
+        "world_warden": {
+          "version": "2.1.12",
+          "tested_by_author_on": "CL-254097, Windows, PlayStation-only dedicated server",
+          "published_access": "Local HTTP and optional RCON. The author documents PSN-based privilege checks, OwnerPsn and admins.txt, and a character-based target resolver shared across command routes. Independent service-account authority and a saved offline EOS target are undocumented.",
+          "loader": "The documented installation replaces version.dll and dsound.dll. The manager's existing roster/save loader already owns version.dll.",
+          "distribution": "Nexus Mods file 3852, 5567872 bytes; author identifies the license as MIT. Public Nexus metadata lists no mirrors and directDownloadEnabled=false. The anonymous download-link request returned HTTP 401. No matching release archive was found in the validation host's existing test caches.",
+          "installed_and_tested": false,
+          "source": "https://www.nexusmods.com/runescapedragonwilds/mods/795",
+          "official_metadata_sha256": "ef8b8b65970ebb89e1ef04d138007dc7a7156b1a270c84f4cb3c269706ccd222"
+        }
+      }
+    },
+    "pre_admission_deny_list": {
+      "conclusion": "No documented server-side extension point was found on this Windows build that provides an authenticated EOS account and can refuse admission before login. The manager keeps the game's native ban records as its authority.",
+      "engine_version": "5.6.1-267676+++dominion+staging",
+      "engine_contract": "PreLogin can reject by setting ErrorMessage. Epic describes UniqueId as the ID passed by the player. FGameModePreLoginEvent is a native C++ multicast delegate. A server extension would also need an authenticated EOS identity at the point of refusal.",
+      "lua_binding": "The 22 Register*/Notify* Lua globals provided no pre-login subscription. UE4SS RegisterHook accepts loaded UFunctions and excludes delegate functions. Its separate multicast property API binds reflected properties on UObjects.",
+      "shipped_linkage": "The installation supplied no Unreal module SDK or import library. Neither the 62 named Shipping exports nor the 4247 named UE4SS exports exposed the documented pre-login or approval entry points.",
+      "global_reflection": {
+        "objects": 149119,
+        "functions": 24172,
+        "dominion_functions": 5770,
+        "admission_related_name_matches": 22,
+        "post_login": "GameModeBase.K2_PostLogin takes an existing NewPlayer object. KickPlayerController also requires an existing controller.",
+        "other_candidates": "OnlinePartySubsystem.ApproveJoinRequest requires PartyId and LocalUserId. RedpointFriendListEntry.CanJoinGame takes no server target. DominionPlayerController.AllowPlayerCharacterToSpawn operates on a controller."
+      },
+      "game_events": {
+        "dominion_delegate_signatures_inspected": 323,
+        "game_mode_delegates": ["OnAllPlayersSleeping()", "OnPlayerControllerReady()", "OnPlayerLoggedIn(Player ObjectProperty)", "OnPlayerLoggedOut(Player ObjectProperty)"],
+        "game_mode": "The active BP_GameMode class declared no methods or delegate properties. Its Dominion superclass declared one method and the four listed broadcasts. The login notification takes a player object and has no refusal parameter.",
+        "session_and_transport": "DominionGameSession, Engine.GameSession, RedpointEOSNetDriver and RedpointEOSNetConnection declared zero reflected methods and zero delegate properties."
+      },
+      "published_alternatives": "Redpoint's documented pre-connection sanction uses EOS RESTRICT_GAME_ACCESS and requires publisher-configured product permissions. The public Server Lockdown mod admits unlisted users as guests and restricts their in-game actions.",
+      "native_runs": {
+        "world": "FixBWorld",
+        "roster_count": 0,
+        "saved_ban_before_and_after_each_run": true,
+        "completed_survey_native_quit_exit_codes": [0, 0, 0],
+        "global_reflection_sha256": "89cd36ac909eb1049f5632b8a84b933fb9223016ccecdf779ec33fc49b17797d",
+        "class_and_event_reflection_sha256": "b6d852995a82b3ddf18336dbe0c152968f416aa275c6d9465e465f6036c04e8d",
+        "global_survey_report_sha256": "70da06432c35c6e8bcc7d42133550cb4a8a2064e1d9f4395e609e9b2172c18ac",
+        "class_survey_report_sha256": "fbf89964051d84015a2019cbf5b58369dc75e0246a72242c49087dfc27f9fd1e",
+        "class_and_event_report_sha256": "4eed8190427b810cfa67577a8831e6ecc767ac2b1eb01336caeffc40d0f03679",
+        "public_linkage_report_sha256": "2ede299aa7887c25f4a8cca5d4ae91ddfda16de86f35458230148ea7a8131698",
+        "authenticated_client_join_or_reconnect": "unverified"
+      },
+      "sources": {
+        "pre_login": "https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Engine/AGameModeBase/PreLogin?application_version=5.6",
+        "native_delegate": "https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Engine/FGameModeEvents/FGameModePreLoginEvent?application_version=5.8",
+        "post_login": "https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Engine/AGameModeBase/PostLogin?application_version=5.6",
+        "ue4ss_function_binding": "https://github.com/UE4SS-RE/RE-UE4SS/blob/527a483b63b4dd0104fe1ca1a3934a06b87fcfb2/docs/lua-api/global-functions/registerhook.md",
+        "ue4ss_multicast_properties": "https://github.com/UE4SS-RE/RE-UE4SS/blob/527a483b63b4dd0104fe1ca1a3934a06b87fcfb2/docs/lua-api/classes/multicastdelegateproperty.md",
+        "redpoint_sanctions": "https://github.com/RedpointGames/docs/blob/main/docs/setup/networking/authentication.mdx#preventing-banned-players-from-connecting-to-servers",
+        "server_lockdown": "https://www.curseforge.com/runescape-dragonwilds/ue4ss-mods/server-lockdown-anti-grief-allow-list"
+      }
+    },
+    "stopped_known_account_ban_and_unban": {
+      "manager_ban_command": "ban_stopped_dragonwilds_player",
+      "manager_unban_command": "unban_instance_native_ban",
+      "manager_test_executable_sha256": "7e45f5a9253d4cf67c0871cc26ab4df30840a9673484ea99bdc650008d128691",
+      "fixture": "One private managed instance, FixBWorld and two existing synthetic EOS rows. The commands and both native server processes used the same runtime directory.",
+      "target_synthetic_eos": "dddddddddddddddddddddddddddddddd",
+      "control_synthetic_eos": "cccccccccccccccccccccccccccccccc",
+      "target_initially_banned": false,
+      "target_imported_by_two_fresh_servers": [true, false],
+      "control_imported_by_two_fresh_servers": [true, true],
+      "target_persisted_after_each_shutdown": [true, false],
+      "only_target_flag_changed_by_each_command": true,
+      "recovery_copies_matching_original_bytes": 2,
+      "before_ban_and_after_unban_ini_sha256": "2b0754b239b14deefba402fbde426776411fe13c88fca2aebbac65dea652e3e0",
+      "after_ban_and_before_unban_ini_sha256": "9e6c41c7300f05098f00cf48430785278adbe5310795fbd564f4449e1b85beff",
+      "while_running": {
+        "stopped_write_rejected_without_file_or_backup_changes": true,
+        "live_unban_receipt": {"error": "api_unavailable", "complete": false, "applied": false},
+        "native_target_flag_after_live_unban": true,
+        "owned_tcp_listeners_observed": 0,
+        "owned_udp_endpoints_observed": 3
+      },
+      "native_quit_exit_codes": [0, 0],
+      "native_log_sha256": [
+        "c135f16663981e14b5396922b41106eacff17a51bdc50169db839a01d630556c",
+        "7b6156b2707aebfb44a9f62d8c47c912b99baec094937665ddf1697f1df31056"
+      ],
+      "raw_result_sha256": "cda05e2a706a717bd39d15c9e3642c9c54fa8b940cbbc8517b5645f6cc42edb1",
+      "authenticated_join_or_reconnect": "unverified"
+    },
+    "stopped_saved_unban": {
+      "storage_action": "remove_dragonwilds_saved_ban",
+      "world": "FixBWorld",
+      "synthetic_eos_account": "cccccccccccccccccccccccccccccccc",
+      "native_readback": "The first native process imported one matching KnownPlayerList record with bIsBanned=True. The next process imported exactly one matching record with bIsBanned=False.",
+      "running_process_write_refused_and_ini_unchanged": true,
+      "stopped_edit_changed_only_selected_flag": true,
+      "original_and_recovery_ini_sha256": "fffac554dedbc830c8d96171930d60f749b1f7ae9c57ace8e12bf1fd03138a4a",
+      "edited_ini_sha256": "affe0c6298de36d31f143e2a5d43ada4b6ee818d2dddc215d62c9703393ce308",
+      "second_removal_refused": true,
+      "manager_roster_after_edit": [],
+      "banned_after_second_clean_shutdown": false,
+      "native_quit_exit_codes": [0, 0],
+      "native_log_sha256": [
+        "0e750bce73e9fce7c92b6f168ebc7931f927974c692f9913983ae5e37e3e693a",
+        "2eaf103fc6bd29481768fb0c769eb7f9b19b6dc40904065db911560e62dcfa9c"
+      ],
+      "acceptance_report_sha256": "683a2da9905343d9298cda059c033f03777414b27322d5f23ae967f794310d7d"
+    }
+  },
+  "unverified": ["authenticated multiplayer actions", "client reconnect after a ban", "cross-version save migration"]
+}

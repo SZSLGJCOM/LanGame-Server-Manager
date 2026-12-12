@@ -77,6 +77,32 @@ pub fn read_program_install_revision(
     )
 }
 
+/// Local startup observations travel with this program's installation revisions.
+/// A pending revision cannot authorize the previous observation.
+pub fn program_startup_receipt_location(
+    servers_root: &Path,
+    module_id: &str,
+    root: &Path,
+) -> Result<(u64, PathBuf), SteamCmdError> {
+    let key = program_revision_key(module_id, root)?;
+    let revision = read_game_install_revision(servers_root, &key)?;
+    Ok((
+        revision,
+        revision_directory(servers_root, &key).join("steam-startup.json"),
+    ))
+}
+
+/// Prepare the receipt directory after a read-only verification, including for
+/// imported installations without a numbered installer generation.
+pub fn prepare_program_startup_receipt(
+    servers_root: &Path,
+    module_id: &str,
+    root: &Path,
+) -> Result<(), SteamCmdError> {
+    let key = program_revision_key(module_id, root)?;
+    ensure_revision_directory(servers_root, &key).map(|_| ())
+}
+
 /// Locate the revision directories that must accompany one program relocation.
 /// Missing directories are valid and are never created here. The caller owns
 /// lifecycle locking and destination conflict checks throughout the migration.
@@ -204,13 +230,7 @@ pub(crate) fn begin_game_install_revision(
                 io::Error::new(io::ErrorKind::InvalidData, "install revision overflow"),
             )
         })?;
-    fs::create_dir_all(servers_root).map_err(|source| revision_io(servers_root, source))?;
-    let metadata_root = servers_root.join(".langame");
-    let revisions_root = metadata_root.join("install-revisions");
-    let directory = revision_directory(servers_root, module_id);
-    for path in [&metadata_root, &revisions_root, &directory] {
-        ensure_plain_directory(path)?;
-    }
+    let directory = ensure_revision_directory(servers_root, module_id)?;
     let marker = directory.join(format!("{REVISION_PREFIX}{next:020}.pending"));
     let file = OpenOptions::new()
         .write(true)
@@ -220,6 +240,17 @@ pub(crate) fn begin_game_install_revision(
     file.sync_all()
         .map_err(|source| revision_io(&marker, source))?;
     Ok(next)
+}
+
+fn ensure_revision_directory(servers_root: &Path, key: &str) -> Result<PathBuf, SteamCmdError> {
+    fs::create_dir_all(servers_root).map_err(|source| revision_io(servers_root, source))?;
+    let metadata = servers_root.join(".langame");
+    let revisions = metadata.join("install-revisions");
+    let directory = revision_directory(servers_root, key);
+    for path in [&metadata, &revisions, &directory] {
+        ensure_plain_directory(path)?;
+    }
+    Ok(directory)
 }
 
 pub(crate) fn complete_game_install_revision(
@@ -262,9 +293,15 @@ fn ensure_plain_directory(path: &Path) -> Result<(), SteamCmdError> {
                 "revision path is not a plain directory",
             ),
         )),
-        Err(source) if source.kind() == io::ErrorKind::NotFound => {
-            fs::create_dir(path).map_err(|source| revision_io(path, source))
-        }
+        Err(source) if source.kind() == io::ErrorKind::NotFound => match fs::create_dir(path) {
+            Err(source)
+                if source.kind() == io::ErrorKind::AlreadyExists
+                    && fs::symlink_metadata(path).is_ok_and(|m| is_plain_directory(&m)) =>
+            {
+                Ok(())
+            }
+            result => result.map_err(|source| revision_io(path, source)),
+        },
         Err(source) => Err(revision_io(path, source)),
     }
 }

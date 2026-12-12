@@ -77,7 +77,7 @@ pub fn remove_squad_native_ban(
     }
     let replacement =
         crate::native_bans::remove_squad_native_ban_lines(&original, account_id, &path)?;
-    let backup = retain_original(instance_root, &original)?;
+    let backup = crate::native_bans_io::retain_original(instance_root, "squad", "cfg", &original)?;
     let write = |file: &mut fs::File, bytes: &[u8]| -> std::io::Result<()> {
         file.seek(SeekFrom::Start(0))?;
         file.write_all(bytes)?;
@@ -119,41 +119,6 @@ pub fn remove_squad_native_ban(
         ));
     }
     Ok(())
-}
-
-fn retain_original(instance_root: &Path, bytes: &[u8]) -> Result<std::path::PathBuf, StorageError> {
-    let mut root = instance_root.to_owned();
-    let mut guards = guard_directories(&root)?;
-    for component in ["config", "native-ban-recovery"] {
-        root.push(component);
-        match fs::create_dir(&root) {
-            Ok(()) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(error) => return Err(invalid(&root, error.to_string())),
-        }
-        guards.extend(guard_directories(&root)?);
-    }
-    let mut count = 0;
-    for entry in fs::read_dir(&root).map_err(|error| invalid(&root, error.to_string()))? {
-        entry.map_err(|error| invalid(&root, error.to_string()))?;
-        count += 1;
-        if count >= 64 {
-            return Err(invalid(
-                &root,
-                "Native ban recovery capacity is full (64 files); preserve reviewed recovery files before another edit.",
-            ));
-        }
-    }
-    let path = root.join(format!("squad-{}.cfg", uuid::Uuid::new_v4()));
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&path)
-        .map_err(|error| invalid(&path, error.to_string()))?;
-    file.write_all(bytes)
-        .and_then(|()| file.sync_all())
-        .map_err(|error| invalid(&path, format!("Cannot retain original Squad bans: {error}")))?;
-    Ok(path)
 }
 
 #[cfg(test)]

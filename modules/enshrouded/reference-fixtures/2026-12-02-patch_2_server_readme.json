@@ -31,7 +31,7 @@
     ]
   },
   "scope": "Three stock gameplay configuration runs and one managed lifecycle, all without connected clients.",
-  "physical_plap": {
+  "physical_host": {
     "test": "native_start_stop",
     "receipt_sha256": "6843ad66dde17ca85ffe7a43722bec09bf73373e17f4bb865baba0e30a8a34cf",
     "extension": "unsupported_game_build",

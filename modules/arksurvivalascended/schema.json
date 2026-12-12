@@ -175,6 +175,11 @@
           "value": "LostColony_WP",
           "label": "Lost Colony",
           "x-lsgm-label-zh-CN": "失落殖民地 / Lost Colony"
+        },
+        {
+          "value": "Dragontopia_WP",
+          "label": "Dragontopia",
+          "x-lsgm-label-zh-CN": "Dragontopia"
         }
       ],
       "x-lsgm-section": "room",

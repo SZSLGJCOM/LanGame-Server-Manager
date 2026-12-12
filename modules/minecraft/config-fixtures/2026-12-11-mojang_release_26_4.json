@@ -1,0 +1,61 @@
+{
+  "fixture_version": 1,
+  "module_id": "minecraft",
+  "evidence": {
+    "status": "exhaustive_verified",
+    "verified_at": "2026-12-11",
+    "build": "Mojang Java 26.4 dedicated server on Java 25. Native properties for discovery and connection keys",
+    "source_ids": [
+      "mojang_release_26_4"
+    ]
+  },
+  "coverage": {
+    "editable": 4,
+    "specialized": 0,
+    "derived": 0,
+    "generated": 0,
+    "excluded": 0
+  },
+  "classifications": {
+    "editable": [
+      "mojang_release_26_4.allowed-connection-ids",
+      "mojang_release_26_4.status-contact-details",
+      "mojang_release_26_4.enable-legacy-status",
+      "mojang_release_26_4.key-rotation-period-seconds"
+    ],
+    "specialized": [],
+    "derived": [],
+    "generated": [],
+    "excluded": []
+  },
+  "settings": {
+    "allowed_connection_ids": "room-a,room-b",
+    "status_contact_details": "Server contact = 测试",
+    "enable_legacy_status": false,
+    "key_rotation_period_seconds": 17,
+    "extra_properties": "key-rotation-period-seconds=0\ncustom-test-option=retained"
+  },
+  "expected": {
+    "files": [
+      {
+        "root": "instance",
+        "path": "server.properties",
+        "format": "properties",
+        "fragments": [
+          "enable-status=true\nallowed-connection-ids=room-a,room-b\nstatus-contact-details=Server contact = 测试\nenable-legacy-status=false\nkey-rotation-period-seconds=17\nhide-online-players=false",
+          "region-file-compression=deflate\nkey-rotation-period-seconds=0\ncustom-test-option=retained"
+        ]
+      }
+    ],
+    "launch": {
+      "executable_suffix": "jre/bin/java.exe",
+      "arguments": [
+        "-Xms1024M",
+        "-Xmx4096M",
+        "-jar",
+        "{{paths.install_root}}/server.jar",
+        "nogui"
+      ]
+    }
+  }
+}

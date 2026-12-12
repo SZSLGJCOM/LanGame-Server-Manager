@@ -3,6 +3,7 @@ use serde_json::json;
 
 /// Keep application-owned failure reasons structured at the desktop/LAN boundary.
 pub(crate) fn steamcmd_error_message(error: &SteamCmdError) -> String {
+    let error = error.original();
     if matches!(error, SteamCmdError::InstallCancelled { .. }) {
         return String::from("installation_cancelled");
     }
@@ -97,7 +98,7 @@ pub(crate) fn steamcmd_error_message(error: &SteamCmdError) -> String {
 }
 
 pub(super) fn steamcmd_error_excerpt(error: &SteamCmdError) -> Option<String> {
-    match error {
+    match error.original() {
         SteamCmdError::PrepareSteamCmd { output_excerpt }
         | SteamCmdError::SteamCmdPreparationStalled { output_excerpt, .. }
         | SteamCmdError::SteamCmdPreparationTimedOut { output_excerpt, .. }

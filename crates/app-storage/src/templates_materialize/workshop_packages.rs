@@ -45,6 +45,8 @@ struct NativePakOwnership {
     sha256: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     previous_sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    stamps: Option<package_staging::PakStamps>,
 }
 
 type NativePakOwners = std::collections::BTreeMap<String, NativePakOwnership>;
@@ -221,20 +223,59 @@ pub(super) fn prepare_conan_modlist(
     // Preflight every target before the first copy. Installed packages own only
     // the exact bytes recorded during their own publication, never arbitrary
     // same-named user PAKs in the native directory.
+    let mut current = HashSet::new();
+    let mut refresh_record = false;
     for ((id, package), name) in packages.iter().zip(&names) {
         let destination = local_root.join(name);
         if package.payload != destination {
             let hashes = owned_hashes(&native_owners, name, id, &destination)?;
+            if let Some(owner) = native_owners.get_mut(&name.to_ascii_lowercase())
+                && owner.previous_sha256.is_none()
+                && let Some(stamps) = package_staging::reusable_pak(
+                    &package.payload,
+                    &destination,
+                    &conan_source_key(context, &package.payload)?,
+                    owner.stamps.as_ref(),
+                    &owner.sha256,
+                )
+                .map_err(|error| failure(kind, &destination, error))?
+            {
+                if owner.stamps.as_ref() != Some(&stamps) {
+                    owner.stamps = Some(stamps);
+                    refresh_record = true;
+                }
+                current.insert(id.as_str());
+                continue;
+            }
             package_staging::validate_owned_target(&destination, &hashes)
                 .map_err(|error| failure(kind, &destination, error))?;
         }
     }
+    if refresh_record {
+        let bytes = serde_json::to_vec_pretty(&native_owners)
+            .map_err(|error| failure(kind, &ownership_path, error))?;
+        let updated = crate::atomic_file::compare_and_swap_optional_file_atomically(
+            &ownership_path,
+            previous_record.as_deref(),
+            Some(&bytes),
+        )
+        .map_err(|error| failure(kind, &ownership_path, error))?;
+        if !updated {
+            return Err(failure(
+                kind,
+                &ownership_path,
+                "Native PAK ownership changed during verification.",
+            ));
+        }
+        previous_record = Some(bytes);
+    }
     for ((id, package), name) in packages.iter().zip(&names) {
         let destination = local_root.join(name);
         // A manually imported PAK already lives at its native destination.
-        if package.payload != destination {
+        if package.payload != destination && !current.contains(id.as_str()) {
             let hashes = owned_hashes(&native_owners, name, id, &destination)?;
             let mut next_owners = native_owners.clone();
+            let source_path = conan_source_key(context, &package.payload)?;
             let bytes = package_staging::copy_package_file_with_record(
                 kind.module_id(),
                 &package.payload,
@@ -242,12 +283,17 @@ pub(super) fn prepare_conan_modlist(
                 &ownership_path,
                 previous_record.as_deref(),
                 &hashes,
-                |digest, prior_digest| {
+                |digest, prior_digest, source, target| {
                     let key = name.to_ascii_lowercase();
                     let owner = NativePakOwnership {
                         item_id: id.clone(),
                         sha256: digest.to_owned(),
                         previous_sha256: None,
+                        stamps: Some(package_staging::PakStamps {
+                            source_path,
+                            source,
+                            target,
+                        }),
                     };
                     next_owners.insert(key.clone(), owner.clone());
                     let finalized =
@@ -257,6 +303,7 @@ pub(super) fn prepare_conan_modlist(
                         key,
                         NativePakOwnership {
                             previous_sha256: prior_digest.map(str::to_owned),
+                            stamps: None,
                             ..owner
                         },
                     );
@@ -275,6 +322,26 @@ pub(super) fn prepare_conan_modlist(
         destination_path: path,
         replacement: render_conan_modlist_lines(&names).into_bytes(),
     })
+}
+
+fn conan_source_key(
+    context: &ModuleSupportMaterializationContext<'_>,
+    source: &Path,
+) -> Result<PathBuf, StorageError> {
+    for (name, root) in [
+        ("program", context.install_root),
+        ("library", context.shared_install_root),
+        ("steamcmd", context.storage_paths.steamcmd_root.as_path()),
+    ] {
+        if let Ok(relative) = source.strip_prefix(root) {
+            return Ok(Path::new(name).join(relative));
+        }
+    }
+    Err(failure(
+        PayloadKind::Conan,
+        source,
+        "PAK source is outside the selected game and Workshop directories.",
+    ))
 }
 
 fn owned_hashes(

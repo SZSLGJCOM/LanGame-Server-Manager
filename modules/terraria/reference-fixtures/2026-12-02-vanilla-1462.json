@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "physical_plap": {
+  "physical_host": {
     "test": "native_manual_save",
     "receipt_sha256": "705a7936bf6bf0f521a61db46e6a6a761cc7fee4e9f24bb4cf716d87935e0ea8",
     "world_readback": "The second server restored the pre-stop checkpoint and reported midnight. An independent run loaded a 1.4.6.1 fixture world.",

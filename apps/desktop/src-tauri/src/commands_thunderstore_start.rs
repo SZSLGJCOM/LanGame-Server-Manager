@@ -1,7 +1,7 @@
 //! Refresh this instance's explicitly requested Thunderstore roots while its
 //! startup reservation and private-program lifecycle lease remain held.
 use super::super::commands_mod_staging::{
-    ThunderstoreStartPlan, inspect_thunderstore_startup,
+    ThunderstoreStartPlan, inspect_thunderstore_startup, inspect_thunderstore_startup_with_cache,
     stage_thunderstore_online_mod_sources_for_startup,
 };
 use super::*;
@@ -61,15 +61,19 @@ async fn inspect(
     install: Arc<app_steamcmd::GameInstallLifecycleGuard>,
     target: ResolvedManualModTarget,
     previous: Option<ThunderstoreStartPlan>,
+    cache: Option<PathBuf>,
     cancellation: app_steamcmd::InstallCancellation,
 ) -> Result<ThunderstoreStartPlan, String> {
     spawn_blocking_storage_context_task(operation, move || {
         let _install = install;
         cancelled(&cancellation)?;
-        if let Some(previous) = previous {
-            previous.verify_unchanged(&target)?;
+        let proof = match cache.as_deref() {
+            Some(path) => inspect_thunderstore_startup_with_cache(&target, Some(path)),
+            None => inspect_thunderstore_startup(&target),
+        }?;
+        if previous.is_some_and(|previous| !previous.same_payload(&proof)) {
+            return Err("Thunderstore Mod selection, payload or operator data changed during the update; retry with the current files".into());
         }
-        let proof = inspect_thunderstore_startup(&target)?;
         cancelled(&cancellation)?;
         Ok::<_, String>(proof)
     })
@@ -82,10 +86,15 @@ fn report(
     instance: &InstanceDetails,
     context: &super::super::commands_runtime_prestart_update::PrestartUpdateLogContext<'_>,
     warning: Option<&app_core::RuntimeStartWarning>,
+    fast: bool,
 ) -> Result<(), String> {
     let message = warning
         .map(|warning| warning.message.as_str())
-        .unwrap_or("Thunderstore 模组已按原始根包和版本策略检查，继续启动。");
+        .unwrap_or(if fast {
+            "本次启动优先使用已安装的 Thunderstore 模组。"
+        } else {
+            "Thunderstore 模组已按原始根包和版本策略检查，继续启动。"
+        });
     if let Some(path) = context.console_log_path {
         append_prestart_update_console_line(path, message, "")?;
     }
@@ -152,6 +161,14 @@ async fn update_before_start_inner(
         );
     }
     let install = Arc::new(request.install_guard);
+    let fast =
+        app_core::InstanceUpdatePolicies::from_settings_json(&request.instance.settings_json)?.mods
+            == app_core::InstanceModUpdatePolicy::Fast;
+    let cache_path = storage
+        .paths
+        .app_data_root
+        .join("cache/thunderstore-start")
+        .join(format!("{}.json", request.instance.summary.id));
     let cancellation = app_steamcmd::InstallCancellation::new();
     let operation = request.reservation.storage_operation();
     let result: Result<Vec<app_core::RuntimeStartWarning>, String> = {
@@ -161,10 +178,11 @@ async fn update_before_start_inner(
                 install.clone(),
                 target.clone(),
                 None,
+                Some(cache_path.clone()),
                 cancellation.clone(),
             )
             .await?;
-            if proof.packages.is_empty() {
+            if proof.packages.is_empty() || fast {
                 return Ok(Vec::new());
             }
             if !proof.source_required.is_empty() {
@@ -173,6 +191,7 @@ async fn update_before_start_inner(
                     install.clone(),
                     target.clone(),
                     Some(proof),
+                    None,
                     cancellation.clone(),
                 )
                 .await?;
@@ -215,13 +234,13 @@ async fn update_before_start_inner(
                     let Some(reason) = failure.reason() else {
                         return Err(failure.message);
                     };
-                    // The provider did not publish anything. Hash the actual old
-                    // payload, mutable operator data and authoritative record again.
+                    // An offline fallback requires fresh content evidence.
                     let proof = inspect(
                         operation,
                         install.clone(),
                         target.clone(),
                         Some(proof),
+                        None,
                         cancellation.clone(),
                     )
                     .await?;
@@ -238,6 +257,7 @@ async fn update_before_start_inner(
                     install.clone(),
                     target.clone(),
                     Some(proof),
+                    Some(cache_path.clone()),
                     cancellation.clone(),
                 )
                 .await?;
@@ -265,7 +285,8 @@ async fn update_before_start_inner(
                 )?;
                 // Stage, conflicts, ownership and local IO errors are fatal. Only
                 // temporary provider preparation failures may use the old proof.
-                let actual = inspect_thunderstore_startup(&worker_target)?;
+                let actual =
+                    inspect_thunderstore_startup_with_cache(&worker_target, Some(&cache_path))?;
                 cancelled(&worker_cancellation)?;
                 Ok::<_, String>(if actual.source_required.is_empty() {
                     Vec::new()
@@ -293,6 +314,7 @@ async fn update_before_start_inner(
         request.instance,
         &request.context,
         warnings.first(),
+        fast,
     )?;
     Ok(ThunderstoreStartOutcome {
         install_guard: Arc::try_unwrap(install).map_err(

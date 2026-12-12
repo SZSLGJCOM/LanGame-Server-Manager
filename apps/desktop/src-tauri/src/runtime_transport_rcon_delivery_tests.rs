@@ -237,6 +237,34 @@ fn shutdown_loopback_peer(command: &str) -> (String, std::thread::JoinHandle<boo
 }
 
 #[test]
+fn conan_shutdown_sends_one_authenticated_frame_and_releases_the_connection() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let endpoint = listener.local_addr().unwrap().to_string();
+    let peer = std::thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        let auth = source_rcon_read_packet(&mut socket).unwrap();
+        assert_eq!(
+            (auth.packet_type, auth.body.as_slice()),
+            (3, b"fixture".as_slice())
+        );
+        // A cold Conan game thread can outlast the default three-second idle read.
+        std::thread::sleep(Duration::from_millis(3250));
+        source_rcon_write_packet(&mut socket, 0, 2, "Authenticated.").unwrap();
+        let request = source_rcon_read_packet(&mut socket).unwrap();
+        assert_eq!(
+            (request.packet_type, request.body.as_slice()),
+            (2, b"shutdown".as_slice())
+        );
+        assert_eq!(socket.read(&mut [0]).unwrap(), 0);
+    });
+    source_rcon_shutdown_exec("conanexiles", &endpoint, "fixture", "shutdown").unwrap();
+    peer.join().unwrap();
+}
+
+#[test]
 fn ark_shutdown_doexit_closes_real_socket_after_first_ack_without_third_frame() {
     for module in ["arksurvivalevolved", "arksurvivalascended"] {
         let (endpoint, peer) = shutdown_loopback_peer("DoExit");

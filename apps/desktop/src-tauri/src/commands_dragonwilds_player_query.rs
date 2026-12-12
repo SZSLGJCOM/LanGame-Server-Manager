@@ -4,7 +4,7 @@ use std::path::Path;
 use app_core::InstanceDetails;
 use app_storage::InstanceProgramMode;
 
-use crate::state::RuntimeStartReservationLease;
+use crate::state::StorageContextOperationGuard;
 
 use super::commands_runtime_supervision::append_startup_console_line;
 
@@ -142,7 +142,7 @@ fn progress(log_path: Option<&Path>, message: &str) -> Result<(), String> {
 /// Publication finishes even when shutdown cancels the following native start.
 pub(super) async fn prepare(
     instance: &InstanceDetails,
-    reservation: &RuntimeStartReservationLease,
+    operation: &StorageContextOperationGuard,
     log_path: Option<&Path>,
 ) -> Result<(), String> {
     if instance.summary.module_id != "runescapedragonwilds" {
@@ -184,7 +184,7 @@ pub(super) async fn prepare(
         log_path,
         "Dragonwilds 玩家查询：正在校验并准备程序内置的加载器和名单脚本…",
     )?;
-    let cancellation = reservation.storage_operation().cancellation_token();
+    let cancellation = operation.cancellation_token();
     tokio::task::spawn_blocking(move || -> Result<(), String> {
         if cancellation.load(std::sync::atomic::Ordering::Acquire) {
             return Err("启动已取消，玩家查询扩展未发布。".into());

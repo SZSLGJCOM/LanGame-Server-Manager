@@ -88,7 +88,7 @@ pub(super) async fn ensure_for_start<L: crate::state::StorageContextTaskLease>(
         .map_err(|_| "Valheim control startup session worker failed.")?
 }
 
-async fn ensure_installed<L: crate::state::StorageContextTaskLease>(
+pub(super) async fn ensure_installed<L: crate::state::StorageContextTaskLease>(
     storage: &StorageBootstrap,
     instance: &InstanceDetails,
     operation: &L,

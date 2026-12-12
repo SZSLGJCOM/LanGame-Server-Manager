@@ -32,17 +32,17 @@ port_names = ["query"]
 
 [player_management]
 status = "runtime_actions"
-planned_surface = "instance-owned enshrouded_native file_ipc identity and moderation; persistent enshrouded_server.json roster"
-reason = "Online identities, moderation and immediate saving require a control extension matched to the installed server executable. Stock build 27054986 supports player counts through its query port. The configuration file retains the ban roster."
-verification = "Public build 27054986 loaded an empty world, applied all 37 gameplay settings, answered loopback A2S queries and reopened its saved world. The latest bundled control profile covers build 26430253. Its separate observer, synthetic offline-unban and confirmed save checks are recorded in the configuration sources."
+planned_surface = "The enshrouded_native transport uses the instance-owned control extension or optional local Takaro player API, with persistent bans in enshrouded_server.json."
+reason = "Online identities, moderation and immediate saving require a control extension matched to the installed server executable. The stock server reports player counts through its query port and retains the ban roster in its configuration file."
+verification = "Build 27235125 applied all 37 gameplay settings, answered A2S and reopened a test world. The local Takaro API authenticated the manager, returned a complete empty roster and rejected moderation of offline targets. Standalone world saving remains unavailable on this build. The bundled control profile has separate save and reload evidence on build 26430253."
 
 [runtime.shutdown]
-grace_period_ms = 15000
+grace_period_ms = 120000
 
 [[runtime.shutdown.commands]]
 transport = "console_ctrl_c"
 command = "CTRL_C"
-wait_after_ms = 12000
+wait_after_ms = 0
 
 [storage]
 runtime_copy_exclusions = ["enshrouded_server.json", "mods", ".langame-enshrouded-control", ".langame-enshrouded-control-owner.json", ".langame-enshrouded-control-state.json"]

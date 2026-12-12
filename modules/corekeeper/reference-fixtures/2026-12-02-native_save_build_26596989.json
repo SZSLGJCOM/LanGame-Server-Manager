@@ -37,7 +37,7 @@
     "current_assembly": "Pug.ECS.SystemGroups.dll",
     "observation": "SaveSystem.SaveDone still updates the serialization group, the begin-simulation command buffer, and the serialization group again. The new server returned api_unavailable on an initialized world when resolving the type from its former assembly."
   },
-  "physical_plap": {
+  "physical_host": {
     "test": "native_manual_save",
     "receipt_sha256": "4e9ecf136ca89db0c150d0f34033f20ef71cec59cea355a0bfc8a72da66c0fe8",
     "guest_mode": true,

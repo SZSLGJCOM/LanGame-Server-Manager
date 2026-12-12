@@ -21,6 +21,9 @@ mod file_stamp;
 mod verification;
 pub use verification::VerifiedProgramFiles;
 use verification::{CachedVerification, PackageVerifier};
+#[path = "program_startup_integrity.rs"]
+mod startup;
+pub use startup::program_startup_files_match;
 #[path = "program_steam_metadata.rs"]
 mod steam_metadata;
 
@@ -248,32 +251,7 @@ pub fn program_launch_files_match_baseline(
     if manifest.module_id != descriptor.summary.id {
         return Err(invalid(root, "program inventory belongs to another module"));
     }
-    let verification = descriptor
-        .install
-        .as_ref()
-        .and_then(|install| install.verification_path.as_deref())
-        .map(|path| path.replace('\\', "/"));
-    let verification = verification.map(|path| {
-        if descriptor.summary.id == "terraria" && !manifest.files.contains_key(&path) {
-            let selected = app_core::terraria::installed_vanilla_executable(root, root.join(&path));
-            if let Ok(relative) = selected.strip_prefix(root) {
-                return relative.to_string_lossy().replace('\\', "/");
-            }
-        }
-        path
-    });
-    let required: BTreeSet<_> = verification
-        .as_deref()
-        .into_iter()
-        .chain(
-            descriptor
-                .process
-                .as_ref()
-                .map(|process| process.executable.as_str()),
-        )
-        .filter(|path| !path.contains("{{"))
-        .map(|path| path.replace('\\', "/"))
-        .collect();
+    let required = required_launch_files(root, descriptor, &manifest);
     if required.is_empty() {
         return Ok(None);
     }
@@ -291,6 +269,39 @@ pub fn program_launch_files_match_baseline(
             .verify(Some(&descriptor.summary.id), Some(manifest))?
             .is_some(),
     ))
+}
+
+fn required_launch_files(
+    root: &Path,
+    descriptor: &ModuleDescriptor,
+    manifest: &CleanPackage,
+) -> BTreeSet<String> {
+    let verification = descriptor
+        .install
+        .as_ref()
+        .and_then(|install| install.verification_path.as_deref())
+        .map(|path| path.replace('\\', "/"));
+    let verification = verification.map(|path| {
+        if descriptor.summary.id == "terraria" && !manifest.files.contains_key(&path) {
+            let selected = app_core::terraria::installed_vanilla_executable(root, root.join(&path));
+            if let Ok(relative) = selected.strip_prefix(root) {
+                return relative.to_string_lossy().replace('\\', "/");
+            }
+        }
+        path
+    });
+    verification
+        .as_deref()
+        .into_iter()
+        .chain(
+            descriptor
+                .process
+                .as_ref()
+                .map(|process| process.executable.as_str()),
+        )
+        .filter(|path| !path.contains("{{"))
+        .map(|path| path.replace('\\', "/"))
+        .collect()
 }
 
 /// After official validation of the same package version, retain only an

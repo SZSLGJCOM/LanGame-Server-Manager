@@ -1,6 +1,69 @@
 use super::*;
+use app_core::{StartupFileChange, StartupFileStamp};
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
+
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct PakStamps {
+    pub source_path: PathBuf,
+    pub source: StartupFileStamp,
+    pub target: StartupFileStamp,
+}
+
+fn file_stamp(path: &Path) -> io::Result<StartupFileStamp> {
+    let metadata = reject_link(path)?;
+    if !metadata.is_file() {
+        return Err(io::Error::other("Expected a regular PAK file."));
+    }
+    StartupFileStamp::from_metadata(&metadata)
+}
+
+/// Only a finalized ownership record can authorize reuse of a flat Conan PAK.
+pub(crate) fn reusable_pak(
+    source: &Path,
+    target: &Path,
+    source_key: &Path,
+    previous: Option<&PakStamps>,
+    digest: &str,
+) -> io::Result<Option<PakStamps>> {
+    reject_link_ancestors(source)?;
+    reject_link_ancestors(target)?;
+    let target_stamp = match file_stamp(target) {
+        Ok(stamp) => stamp,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let source_stamp = file_stamp(source)?;
+    if source_stamp.compare(target_stamp) == StartupFileChange::SizeChanged {
+        return Ok(None);
+    }
+    let source_changed = previous.is_none_or(|old| {
+        old.source_path != source_key
+            || old.source.compare(source_stamp) != StartupFileChange::Unchanged
+    });
+    let target_changed =
+        previous.is_none_or(|old| old.target.compare(target_stamp) != StartupFileChange::Unchanged);
+    if target_changed && file_sha256(target)? != digest {
+        return Err(io::Error::other(
+            "The native PAK was modified outside LGSM; it will not be overwritten.",
+        ));
+    }
+    if source_changed && file_sha256(source)? != digest {
+        return Ok(None);
+    }
+    if (source_changed || target_changed)
+        && (file_stamp(source)? != source_stamp || file_stamp(target)? != target_stamp)
+    {
+        return Err(io::Error::other(
+            "Package source or target changed during verification.",
+        ));
+    }
+    Ok(Some(PakStamps {
+        source_path: source_key.to_owned(),
+        source: source_stamp,
+        target: target_stamp,
+    }))
+}
 
 #[cfg(test)]
 static FAIL_NEXT_PUBLICATION: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
@@ -73,7 +136,12 @@ pub(crate) fn copy_package_file_with_record(
     record: &Path,
     previous_record: Option<&[u8]>,
     expected_hashes: &[String],
-    build_record: impl FnOnce(&str, Option<&str>) -> io::Result<(Vec<u8>, Vec<u8>)>,
+    build_record: impl FnOnce(
+        &str,
+        Option<&str>,
+        StartupFileStamp,
+        StartupFileStamp,
+    ) -> io::Result<(Vec<u8>, Vec<u8>)>,
 ) -> Result<Vec<u8>, StorageError> {
     let result = (|| {
         reject_link_ancestors(source)?;
@@ -115,8 +183,12 @@ pub(crate) fn copy_package_file_with_record(
         let operation = (|| {
             copy_snapshot(source, &prepared, &source_stamp, &mut copy_bytes)?;
             prepared_digest = file_sha256(&prepared)?;
-            let (pending_bytes, final_bytes) =
-                build_record(&prepared_digest, original_digest.as_deref())?;
+            let (pending_bytes, final_bytes) = build_record(
+                &prepared_digest,
+                original_digest.as_deref(),
+                file_stamp(source)?,
+                file_stamp(&prepared)?,
+            )?;
             write_synced(&pending, &pending_bytes)?;
             write_synced(&finalized, &final_bytes)?;
             if let Some(bytes) = previous_record {

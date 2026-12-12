@@ -42,6 +42,24 @@ pub fn parse_acf(bytes: &[u8], app_id: u32) -> Result<Object> {
 
 /// Parse identity and structure without certifying a pending installation.
 pub(crate) fn parse_acf_app_state(bytes: &[u8], app_id: u32) -> Result<Object> {
+    let mut root = parse_keyvalues(bytes)?;
+    let app = match root.remove("appstate") {
+        Some(Value::Object(app)) => app,
+        _ => return Err(invalid("AppState missing")),
+    };
+    let actual = decimal(text(
+        app.get("appid")
+            .ok_or_else(|| invalid("ACF appid missing"))?,
+    )?)?;
+    if actual != u64::from(app_id) {
+        return Err(invalid(format!(
+            "ACF appid mismatch: expected {app_id}, found {actual}"
+        )));
+    }
+    Ok(app)
+}
+
+pub(crate) fn parse_keyvalues(bytes: &[u8]) -> Result<Object> {
     let source = std::str::from_utf8(bytes)
         .map_err(invalid)?
         .trim_start_matches('\u{feff}')
@@ -91,21 +109,7 @@ pub(crate) fn parse_acf_app_state(bytes: &[u8], app_id: u32) -> Result<Object> {
         }
     }
     let mut cursor = 0;
-    let mut root = acf_object(&tokens, &mut cursor, 0)?;
-    let app = match root.remove("appstate") {
-        Some(Value::Object(app)) => app,
-        _ => return Err(invalid("AppState missing")),
-    };
-    let actual = decimal(text(
-        app.get("appid")
-            .ok_or_else(|| invalid("ACF appid missing"))?,
-    )?)?;
-    if actual != u64::from(app_id) {
-        return Err(invalid(format!(
-            "ACF appid mismatch: expected {app_id}, found {actual}"
-        )));
-    }
-    Ok(app)
+    acf_object(&tokens, &mut cursor, 0)
 }
 
 pub(crate) fn acf_is_complete(app: &Object) -> Result<bool> {

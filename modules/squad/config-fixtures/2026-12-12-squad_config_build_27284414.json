@@ -1,0 +1,90 @@
+{
+  "fixture_version": 1,
+  "module_id": "squad",
+  "evidence": {
+    "status": "best_effort_verified",
+    "verified_at": "2026-12-12",
+    "build": "Validated Steam app 403240 build 27284414. Synthetic host settings exercise explicit mod order, optional map travel and the instance RCON bind.",
+    "source_ids": [
+      "squad_config_build_27284414",
+      "mods_cfg"
+    ]
+  },
+  "initial": {
+    "files": [
+      {
+        "root": "install",
+        "path": "SquadGame/ServerConfig/ModsConfig.cfg",
+        "content": "// Existing room mods\r\nModLoadOrder=Existing-A,00Old\r\nFutureOption=keep\r\n"
+      },
+      {
+        "root": "install",
+        "path": "SquadGame/ServerConfig/Server.cfg",
+        "content": "// Existing host settings\r\nFutureServerOption=keep\r\nForceNonSeamlessTravelIntervalSeconds=3000\r\n"
+      },
+      {
+        "root": "install",
+        "path": "SquadGame/ServerConfig/Rcon.cfg",
+        "content": "// Existing RCON host settings\r\nFutureRconOption=keep\r\n"
+      }
+    ]
+  },
+  "coverage": {
+    "editable": 2,
+    "specialized": 0,
+    "derived": 0,
+    "generated": 0,
+    "excluded": 1
+  },
+  "classifications": {
+    "editable": [
+      "squad_config_build_27284414.ForceNonSeamlessTravelIntervalSeconds",
+      "mods_cfg.ModLoadOrder"
+    ],
+    "specialized": [],
+    "derived": [],
+    "generated": [],
+    "excluded": [
+      "squad_config_build_27284414.IP"
+    ]
+  },
+  "settings": {
+    "mod_load_order": "00Blue, Alpha-X",
+    "force_non_seamless_travel_interval_seconds": 21600
+  },
+  "expected": {
+    "files": [
+      {
+        "root": "install",
+        "path": "SquadGame/ServerConfig/ModsConfig.cfg",
+        "format": "text",
+        "fragments": [
+          "// Existing room mods\r\nModLoadOrder=00Blue,Alpha-X\r\nFutureOption=keep\r\n"
+        ]
+      },
+      {
+        "root": "install",
+        "path": "SquadGame/ServerConfig/Server.cfg",
+        "format": "text",
+        "fragments": [
+          "FutureServerOption=keep\r\nForceNonSeamlessTravelIntervalSeconds=21600\r\n"
+        ]
+      },
+      {
+        "root": "install",
+        "path": "SquadGame/ServerConfig/Rcon.cfg",
+        "format": "text",
+        "fragments": [
+          "FutureRconOption=keep",
+          "IP=0.0.0.0"
+        ]
+      }
+    ],
+    "launch": {
+      "executable_suffix": "SquadGameServer.exe",
+      "arguments": [
+        "RCONPORT=21114"
+      ]
+    }
+  }
+}

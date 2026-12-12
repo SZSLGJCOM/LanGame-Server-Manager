@@ -76,6 +76,7 @@ const SQUAD_GROUP_SPECS: Record<string, SquadGroupSpec[]> = {
       keys: [
         "map_rotation_mode",
         "randomize_rotation_at_start",
+        "force_non_seamless_travel_interval_seconds",
         "use_vote_factions",
         "use_vote_level",
         "use_vote_layer",
@@ -138,7 +139,8 @@ const SQUAD_GROUP_SPECS: Record<string, SquadGroupSpec[]> = {
         "allow_public_clients_to_record",
         "allow_dev_profiling",
         "allow_qa",
-        "extra_launch_args"
+        "extra_launch_args",
+        "mod_load_order"
       ]
     }
   ]

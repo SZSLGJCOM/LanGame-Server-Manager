@@ -1293,9 +1293,22 @@ export async function invokeMock<T>(command: string, args?: Record<string, unkno
       const instanceId = String(args?.instanceId ?? "");
       return mockNativeBanStore.read(buildMockLivePlayerContext(instanceId)) as T;
     }
+    case "ban_stopped_dragonwilds_player": {
+      const context = buildMockLivePlayerContext(String(args?.instanceId ?? ""));
+      mockLivePlayerStore.banStoppedDragonwilds(context, String(args?.accountId ?? ""));
+      return { action_id: "ban_player", status: "sent", executed_at_unix_ms: Date.now(),
+        summary: "Saved ban added. It takes effect on the next server start." } as T;
+    }
     case "unban_instance_native_ban": {
       const instanceId = String(args?.instanceId ?? "");
-      return mockNativeBanStore.unban(buildMockLivePlayerContext(instanceId), String(args?.accountId ?? "")) as T;
+      const context = buildMockLivePlayerContext(instanceId);
+      const accountId = String(args?.accountId ?? "");
+      if (context.module_id === "runescapedragonwilds") {
+        mockLivePlayerStore.unbanDragonwilds(context, accountId, true);
+        return { action_id: "unban_player", status: "sent", executed_at_unix_ms: Date.now(),
+          summary: "Saved ban removed. It takes effect on the next server start." } as T;
+      }
+      return mockNativeBanStore.unban(context, accountId) as T;
     }
     case "refresh_instance_live_players": {
       const instanceId = String(args?.instanceId ?? args?.instance_id ?? "srv-dst-1");

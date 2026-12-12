@@ -44,7 +44,10 @@ pub use runtime_resources::RuntimeResourceLimits;
 mod program_update;
 pub mod runtime_logs;
 pub mod startup_readiness;
-pub use program_update::InstanceProgramUpdatePolicy;
+pub use program_update::{
+    InstanceModUpdatePolicy, InstanceProgramUpdatePolicy, InstanceUpdatePolicies,
+    StartupFileChange, StartupFileStamp,
+};
 pub use startup_readiness::ModuleStartupReadinessSpec;
 mod runtime_start_warnings;
 pub use runtime_start_warnings::{

@@ -259,30 +259,29 @@ async fn prepare_thunderstore_install_inner(
         .into());
     }
     let owned_root = root.to_path_buf();
-    let needs_archive = tokio::task::spawn_blocking(move || {
-        if profile.loader.is_some() {
-            runtime_loader_requires_archive(profile.module_id, &owned_root)
-        } else {
-            validate_runtime(
-                profile.module_id,
-                "thunderstore",
-                &owned_root,
-                &owned_root.join(profile.target_relative),
-            )?;
-            Ok(false)
-        }
-    })
-    .await
-    .map_err(|error| format!("Thunderstore runtime inspection worker failed: {error}"))??;
+    // Startup inspects its installed loader under the lifecycle lease both
+    // before the query and before launch. Only an installation can acquire it.
+    let needs_archive = if existing_runtime_only {
+        false
+    } else {
+        tokio::task::spawn_blocking(move || {
+            if profile.loader.is_some() {
+                runtime_loader_requires_archive(profile.module_id, &owned_root)
+            } else {
+                validate_runtime(
+                    profile.module_id,
+                    "thunderstore",
+                    &owned_root,
+                    &owned_root.join(profile.target_relative),
+                )?;
+                Ok(false)
+            }
+        })
+        .await
+        .map_err(|error| format!("Thunderstore runtime inspection worker failed: {error}"))??
+    };
     if cancellation.is_some_and(|cancellation| cancellation.is_cancelled()) {
         return Err(preparation_cancelled());
-    }
-    if existing_runtime_only && needs_archive {
-        return Err(
-            "Thunderstore's compatible runtime loader must be verified before startup"
-                .to_owned()
-                .into(),
-        );
     }
     let intents = crate::commands::commands_mod_staging::root_thunderstore_intents_with_policy(
         references,

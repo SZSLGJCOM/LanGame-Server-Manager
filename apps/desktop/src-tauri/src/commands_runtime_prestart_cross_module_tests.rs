@@ -716,6 +716,7 @@ async fn exercise(
                 instance: &fixture.instance,
                 install_guard: guard,
                 reservation: &reservation,
+                version_query: None,
                 context: PrestartUpdateLogContext {
                     source: "manual",
                     console_log_path: None,
@@ -756,7 +757,13 @@ async fn exercise(
         outcome
             .install_guard
             .ensure_scope(&fixture.descriptor.summary.id, &fixture.program)?;
-        assert!(outcome.warnings.is_empty());
+        assert!(outcome.report.warnings.is_empty());
+        if fixture.descriptor.summary.steam_app_id.is_some() {
+            assert_eq!(
+                outcome.report.program_changed,
+                damage_kind != Damage::Healthy
+            );
+        }
         assert_eq!(jobs.len(), 1);
         assert_eq!(jobs[0].target_id.as_deref(), Some(id.as_str()));
         assert!(matches!(jobs[0].status, JobStatus::Completed));
@@ -1145,18 +1152,21 @@ async fn check_legacy_shared_abioticfactor_repair(missing_non_entry_file: bool) 
         save_startup::repair_shared_program_before_detach(
             &state,
             &fixture.storage,
-            &fixture.descriptor,
-            &fixture.instance,
-            &reservation,
             (instance_guard, Some(guard)),
-            PrestartUpdateLogContext {
-                source: "manual",
-                console_log_path: None,
+            save_startup::SharedProgramStart {
+                descriptor: &fixture.descriptor,
+                instance: &fixture.instance,
+                reservation: &reservation,
+                version_query: &mut None,
+                context: PrestartUpdateLogContext {
+                    source: "manual",
+                    console_log_path: None,
+                },
             },
         ),
     )
     .await??;
-    assert!(repaired.is_some_and(|warnings| warnings.is_empty()));
+    assert!(repaired.is_some_and(|report| report.program_changed && report.warnings.is_empty()));
     let (guards, detached) = save_startup::ensure_private_program(
         &fixture.storage,
         &fixture.descriptor,
@@ -1348,6 +1358,7 @@ async fn check_rust_exclusive_library_patch(missing_inventory: bool) -> TestResu
                     instance: &fixture.instance,
                     install_guard: guard,
                     reservation: &reservation,
+                    version_query: None,
                     context: PrestartUpdateLogContext {
                         source: "manual",
                         console_log_path: None,
@@ -1359,7 +1370,8 @@ async fn check_rust_exclusive_library_patch(missing_inventory: bool) -> TestResu
         outcome
             .install_guard
             .ensure_scope("rust", &fixture.program)?;
-        assert!(outcome.warnings.is_empty());
+        assert!(outcome.report.warnings.is_empty());
+        assert!(!outcome.report.program_changed);
         assert_eq!(
             fs::read_to_string(fixture.storage.paths.steamcmd_root.join("native-commands"))?,
             "app_update 258550\n".repeat(attempt)

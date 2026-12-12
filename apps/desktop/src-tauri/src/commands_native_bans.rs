@@ -54,6 +54,18 @@ pub async fn unban_instance_native_ban<R: tauri::Runtime>(
         .await
         .map_err(|error| error.to_string())?;
     let run_id = details.active_run.as_ref().map(|run| run.run_id);
+    if details.summary.module_id == "runescapedragonwilds" {
+        let result = super::commands_dragonwilds_bans::set_stopped_ban(
+            &operation, permit, storage.paths.clone(), details, account_id, false,
+        ).await;
+        append_desktop_app_log(&storage, if result.is_ok() { "info" } else { "warning" },
+            "instance.native_bans.unban", "Dragonwilds saved ban edit",
+            json!({"instance_id": instance_id, "outcome": if result.is_ok() { "persisted" } else { "failed_or_unknown" }}));
+        return Ok(ExecuteInstancePlayerActionResult {
+            action_id: "unban_player".into(), status: RuntimeLivePlayerActionStatus::Sent,
+            executed_at_unix_ms: state.live_player_registry.now_unix_ms(), summary: result?,
+        });
+    }
     if details.summary.module_id != "squad" && run_id.is_none() {
         return Err("The server is not running.".into());
     }

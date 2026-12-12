@@ -23,7 +23,7 @@ mod program_update;
 mod runtime_recovery;
 #[path = "settings_validation_runtime_resources.rs"]
 mod runtime_resources;
-pub(crate) use program_update::validate_program_update_policy_change;
+pub(crate) use program_update::validate_update_policy_change;
 #[path = "settings_validation_workshop_collections.rs"]
 mod workshop_collections;
 

@@ -234,6 +234,105 @@ fn conan_rejects_same_named_packages_before_overwriting_any_native_payload() {
 }
 
 #[test]
+fn conan_reuses_owned_native_paks_and_rechecks_only_the_side_that_changed() {
+    let mut fixture = Fixture::new();
+    fixture.settings.insert(
+        "mod_workshop_ids".into(),
+        Value::String("3000000001".into()),
+    );
+    let mods = fixture.install.join("ConanSandbox/Mods");
+    let source = mods.join("3000000001/First.pak");
+    let target = mods.join("First.pak");
+    let record = fixture.config.join(".lgsm-conan-mod-payloads.json");
+    write_payload(&source, "first");
+    let refresh = || {
+        let mut files = ManagedConfigMutation::new("conanexiles");
+        materialize_conan_modlist(&fixture.context("conanexiles"), &mut files)?;
+        files.commit();
+        Ok::<_, StorageError>(())
+    };
+    let touch = |path: &Path, seconds| {
+        fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds))
+            .unwrap();
+    };
+    #[cfg(windows)]
+    fn deny_payload_reads(path: &Path) -> fs::File {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows_sys::Win32::Storage::FileSystem::{
+            FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_WRITE,
+        };
+        fs::File::options()
+            .access_mode(FILE_READ_ATTRIBUTES)
+            .share_mode(FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+            .open(path)
+            .unwrap()
+    }
+    refresh().unwrap();
+    let original = fixture.root.join("first-publication.pak");
+    fs::hard_link(&target, &original).unwrap();
+    let first_record = fs::read(&record).unwrap();
+    {
+        #[cfg(windows)]
+        let _busy = [deny_payload_reads(&source), deny_payload_reads(&target)];
+        refresh().unwrap();
+        assert_eq!(fs::read(&record).unwrap(), first_record);
+    }
+    touch(&source, 100);
+    {
+        #[cfg(windows)]
+        let _busy = deny_payload_reads(&target);
+        refresh().unwrap();
+    }
+    let source_record = fs::read(&record).unwrap();
+    assert_ne!(source_record, first_record);
+    touch(&target, 200);
+    {
+        #[cfg(windows)]
+        let _busy = deny_payload_reads(&source);
+        refresh().unwrap();
+    }
+    let target_record = fs::read(&record).unwrap();
+    assert_ne!(target_record, source_record);
+    // Older installations have only the native digest. Adopt their existing
+    // published bytes once, then a subsequent startup needs metadata alone.
+    let mut legacy: Value = serde_json::from_slice(&target_record).unwrap();
+    legacy["first.pak"]
+        .as_object_mut()
+        .unwrap()
+        .remove("stamps");
+    fs::write(&record, serde_json::to_vec(&legacy).unwrap()).unwrap();
+    refresh().unwrap();
+    {
+        #[cfg(windows)]
+        let _busy = [deny_payload_reads(&source), deny_payload_reads(&target)];
+        refresh().unwrap();
+    }
+    // A hard link to the first publication sees metadata-only target touches.
+    assert_eq!(
+        fs::metadata(&original).unwrap().modified().unwrap(),
+        fs::metadata(&target).unwrap().modified().unwrap()
+    );
+    write_payload(&source, "later");
+    touch(&source, 300);
+    refresh().unwrap();
+    assert_eq!(fs::read(&target).unwrap(), b"later");
+    assert_eq!(fs::read(&original).unwrap(), b"first");
+    write_payload(&target, "OWNED");
+    touch(&target, 400);
+    assert!(
+        refresh()
+            .unwrap_err()
+            .to_string()
+            .contains("modified outside LGSM")
+    );
+    assert_eq!(fs::read(&target).unwrap(), b"OWNED");
+}
+
+#[test]
 fn barotrauma_preserves_the_actual_instance_config_when_refreshing_packages() {
     let mut fixture = Fixture::new();
     fixture

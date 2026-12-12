@@ -251,6 +251,16 @@ fn select_corekeeper_files(primary: &str, files: &mut Vec<(&'static str, &'stati
             files[4].1 = "d73687d44b81ceccb1f0416cd373d75e2dc58d8d998ed26310e31f48650a6c1d";
             files[5].1 = "564660969f1c3630fbe6e133e118ced32906682bc8b53839a139211cc4fd177f";
         }
+        "3345ee780cf91988cf189d57e2f9efb98c1aba5a70c3a9d0d23793ce27fde709" => {
+            files[0].1 = "3345ee780cf91988cf189d57e2f9efb98c1aba5a70c3a9d0d23793ce27fde709";
+            files[1].1 = "149fbe2991ea37912a15e256953c14a0d9065515afa7f18d27c77ee9df39aaa8";
+            files[4].1 = "81d2778e6a89cbbe033c56a2dd89a2d96331729e59491a862b43be028ef00d6d";
+            files[5].1 = "546a070f9bbe87c4749a06d6c17dfd91f97fa45412228f8bc6ee1aaff1901eaa";
+            files.push((
+                "CoreKeeperServer_Data/Managed/Pug.ECS.SystemGroups.dll",
+                "85d56b8bb091b8b3cb7e84d17972207903751eebd945da0dc220f0b675a1009f",
+            ));
+        }
         _ => {
             let Some(digest) = SERIES_1_3_1.into_iter().find(|&digest| digest == primary) else {
                 return false;
@@ -284,6 +294,10 @@ const BAROTRAUMA_PACKAGES: &[(&str, &str)] = &[
     (
         "856615129b76a6e8435e658b27cb972ba9133201c5b4ca4232c302c063568efe",
         "10d211d41b371ceed9f4645fabd544a8458bd436e83983b7233cfd5ec8462aa0",
+    ),
+    (
+        "d7b4f223a45616f7c62b15502e81e4ee2e026375683bf37db2e6cbfb591ff009",
+        "9a7ec797429bb8ba41e01bae8f653820f87482fbd8b10c4625af585c43558061",
     ),
 ];
 

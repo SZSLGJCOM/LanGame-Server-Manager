@@ -52,7 +52,7 @@ pub async fn update_authenticated_instance_program<R: tauri::Runtime>(
     instance_id: String,
     validate: bool,
     account_name: String,
-) -> Result<ModuleInstallResult, String> {
+) -> Result<InstanceProgramUpdateResult, String> {
     let operation = app_handle
         .state::<DesktopState>()
         .begin_storage_context_operation("Authenticated instance program update")?;
@@ -76,7 +76,13 @@ pub async fn update_authenticated_instance_program<R: tauri::Runtime>(
             Some(account.clone()),
         )
         .await?;
-        record_successful_server_download(&state, &target, &account, &authorization, &result);
+        record_successful_server_download(
+            &state,
+            &target,
+            &account,
+            &authorization,
+            &result.program,
+        );
         Ok(result)
     })
     .await

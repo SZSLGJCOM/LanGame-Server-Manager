@@ -325,6 +325,10 @@ impl AccountLoginEvidence {
         }
     }
 
+    pub(super) fn completed(&self) -> bool {
+        self.verified
+    }
+
     pub(super) fn authenticated_account_name(&self) -> Option<&str> {
         self.verified
             .then_some(self.account_name.as_deref())

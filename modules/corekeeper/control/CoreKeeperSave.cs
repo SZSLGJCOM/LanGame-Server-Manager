@@ -43,6 +43,13 @@ namespace LanGame.CoreKeeper
                     groupAssembly = "Pug.ECS.SystemGroups";
                     groupHash = "3bb28694146109d84eedda2c2304e48bf34cad8c03f252dead8ef1ea50a5582f";
                     break;
+                case "3345ee780cf91988cf189d57e2f9efb98c1aba5a70c3a9d0d23793ce27fde709":
+                    entitiesHash = "81d2778e6a89cbbe033c56a2dd89a2d96331729e59491a862b43be028ef00d6d";
+                    componentsHash = "546a070f9bbe87c4749a06d6c17dfd91f97fa45412228f8bc6ee1aaff1901eaa";
+                    sdkHash = "149fbe2991ea37912a15e256953c14a0d9065515afa7f18d27c77ee9df39aaa8";
+                    groupAssembly = "Pug.ECS.SystemGroups";
+                    groupHash = "85d56b8bb091b8b3cb7e84d17972207903751eebd945da0dc220f0b675a1009f";
+                    break;
                 default:
                     throw new SaveFailure("unsupported_native_build");
             }

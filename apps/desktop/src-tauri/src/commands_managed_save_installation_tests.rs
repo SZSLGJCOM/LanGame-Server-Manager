@@ -15,6 +15,9 @@ fn corekeeper_patches_select_the_complete_verified_dependency_tuple() {
         include_str!(
             "../../../../modules/corekeeper/reference-fixtures/2026-12-03-native-save-27087006.json"
         ),
+        include_str!(
+            "../../../../modules/corekeeper/reference-fixtures/2026-12-11-native-save-27121972.json"
+        ),
     ] {
         let evidence: serde_json::Value = serde_json::from_str(fixture).unwrap();
         let actual = evidence["native_files"].as_object().unwrap();
@@ -44,6 +47,51 @@ fn previous_vrising_observer(root: &Path) {
     }
     owner.source_sha256 = "previous observer source".into();
     std::fs::write(root.join(OWNER), serde_json::to_vec(&owner).unwrap()).unwrap();
+}
+
+#[tokio::test]
+async fn stopped_update_reports_incompatible_plugin_and_preserves_the_saved_run_context() {
+    use crate::commands::commands_program_extensions::{ManagedExtensionSync, synchronize};
+    use app_storage::InstanceProgramMode;
+
+    let fixture = Fixture::new();
+    let (storage, details) = fixture.unsupported_instance("corekeeper");
+    let root = fixture.0.join("runtime");
+    let game = profile("corekeeper").unwrap();
+    std::fs::remove_file(root.join(native_files(game).unwrap()[0].0)).unwrap();
+    publish_payload(&root, game, b"previous managed plugin".to_vec()).unwrap();
+    let session = root.join(DIRECTORY).join("session.txt");
+    let external = root.join("operator-mod.dll");
+    std::fs::write(&session, b"last run").unwrap();
+    std::fs::write(&external, b"operator data").unwrap();
+    let state = crate::state::DesktopState::default();
+    let operation = state
+        .begin_storage_context_operation("stopped extension update")
+        .unwrap();
+
+    assert_eq!(
+        synchronize(&storage, &details, InstanceProgramMode::Shared, &operation)
+            .await
+            .unwrap(),
+        Some(ManagedExtensionSync::OnNextStart)
+    );
+    assert!(root.join(game.plugin).is_file());
+    for _ in 0..2 {
+        assert_eq!(
+            synchronize(
+                &storage,
+                &details,
+                InstanceProgramMode::Independent,
+                &operation
+            )
+            .await
+            .unwrap(),
+            Some(ManagedExtensionSync::Unavailable)
+        );
+        assert!(!root.join(game.plugin).exists());
+        assert_eq!(std::fs::read(&session).unwrap(), b"last run");
+        assert_eq!(std::fs::read(&external).unwrap(), b"operator data");
+    }
 }
 
 #[test]

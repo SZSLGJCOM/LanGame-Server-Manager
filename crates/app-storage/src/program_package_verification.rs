@@ -4,7 +4,9 @@ use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
-use app_core::{InstallVerificationProgress, InstallVerificationStage};
+use app_core::{
+    InstallVerificationProgress, InstallVerificationStage, StartupFileChange, StartupFileStamp,
+};
 use serde::{Deserialize, Serialize};
 
 use super::file_stamp::FileStamp;
@@ -20,7 +22,48 @@ use crate::private_runtime_refresh::{
 #[serde(deny_unknown_fields)]
 pub(crate) struct CachedVerification {
     digest: String,
-    stamp: FileStamp,
+    stamp: CachedStamp,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+enum CachedStamp {
+    Verified(FileStamp),
+    Startup(StartupFileStamp),
+}
+
+impl CachedVerification {
+    pub(super) fn startup_change(
+        &self,
+        expected: &str,
+        current: StartupFileStamp,
+    ) -> Option<StartupFileChange> {
+        if self.digest != expected {
+            return None;
+        }
+        let previous = match &self.stamp {
+            CachedStamp::Verified(FileStamp::Windows { size, modified, .. }) => {
+                // Windows FILETIME counts 100 ns ticks since 1601-01-01.
+                StartupFileStamp::from_unix_nanos(
+                    *size,
+                    (i128::from(*modified) - 116_444_736_000_000_000) * 100,
+                )
+                .ok()?
+            }
+            CachedStamp::Startup(previous) => *previous,
+        };
+        Some(previous.compare(current))
+    }
+
+    pub(super) fn after_startup_hash(
+        digest: String,
+        file: &File,
+        path: &Path,
+        current: StartupFileStamp,
+    ) -> Result<Self, StorageError> {
+        let stamp = stamp(file, path)?.map_or(CachedStamp::Startup(current), CachedStamp::Verified);
+        Ok(Self { digest, stamp })
+    }
 }
 
 /// Content evidence captured by this installation while its verified file
@@ -92,7 +135,7 @@ impl VerifiedProgramFiles {
                 relative.to_owned(),
                 CachedVerification {
                     digest: digest.to_owned(),
-                    stamp,
+                    stamp: CachedStamp::Verified(stamp),
                 },
             );
         }
@@ -151,7 +194,7 @@ pub(super) fn scan_verified_package_with_progress(
                 key.to_owned(),
                 CachedVerification {
                     digest: digest.clone(),
-                    stamp,
+                    stamp: CachedStamp::Verified(stamp),
                 },
             );
         }
@@ -366,7 +409,8 @@ impl<'a> PackageVerifier<'a> {
             };
             let before = stamp(&file, &path)?;
             let matches = |cached: &&CachedVerification| {
-                cached.digest == *expected && Some(&cached.stamp) == before.as_ref()
+                cached.digest == *expected
+                    && matches!(&cached.stamp, CachedStamp::Verified(stamp) if Some(stamp) == before.as_ref())
             };
             let cached = self.observed.get(key).filter(matches).or_else(|| {
                 self.allow_cached
@@ -402,7 +446,7 @@ impl<'a> PackageVerifier<'a> {
             if let Some(stamp) = after {
                 let cached = CachedVerification {
                     digest: actual,
-                    stamp,
+                    stamp: CachedStamp::Verified(stamp),
                 };
                 self.observed.insert(key.clone(), cached.clone());
                 verified.insert(key.clone(), cached);
@@ -455,7 +499,7 @@ fn stamp(file: &File, path: &Path) -> Result<Option<FileStamp>, StorageError> {
     })
 }
 
-fn open_package_file(path: &Path) -> Result<File, StorageError> {
+pub(super) fn open_package_file(path: &Path) -> Result<File, StorageError> {
     let mut options = fs::OpenOptions::new();
     options.read(true);
     #[cfg(windows)]

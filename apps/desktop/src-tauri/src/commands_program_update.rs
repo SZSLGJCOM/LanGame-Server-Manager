@@ -46,6 +46,21 @@ where
     G: ProgramUpdateGuard,
     P: FnMut(InstallProgressUpdate) + Send,
 {
+    let (result, guard, _) = install_program_with_change_report(request, on_progress).await?;
+    Ok((result, guard))
+}
+
+/// Startup requests validation for a known repair. A provider may separately
+/// validate unchanged bytes to seed its inventory, which does not require a
+/// synchronous extension refresh when the installed depots are unchanged.
+pub(in crate::commands) async fn install_program_with_change_report<G, P>(
+    request: ProgramUpdateRequest<'_, G>,
+    on_progress: P,
+) -> Result<(ModuleInstallResult, G, bool), app_steamcmd::SteamCmdError>
+where
+    G: ProgramUpdateGuard,
+    P: FnMut(InstallProgressUpdate) + Send,
+{
     let started_at = std::time::Instant::now();
     let on_progress = std::sync::Mutex::new(on_progress);
     let ProgramUpdateRequest {
@@ -136,16 +151,22 @@ where
     } else {
         None
     };
-    let steam_source = descriptor
-        .summary
-        .steam_app_id
-        .filter(|id| *id != 0)
-        .filter(|_| {
-            descriptor
-                .install
-                .as_ref()
-                .is_some_and(|install| install.download_url_windows.is_none())
-        });
+    let steam_source = app_steamcmd::program_update_provider(module)
+        .and_then(app_steamcmd::ProgramUpdateProvider::steam_app);
+    let previous_steam = app_steamcmd::SteamStartupVersion::installed(module, root);
+    let legacy_steam_build = if steam_source.is_some() && previous_steam.is_none() {
+        app_steamcmd::probe_module_install_state_with_override(
+            &storage.settings,
+            &module.summary.id,
+            steam_source,
+            module.install.as_ref(),
+            module.process.as_ref(),
+            Some(&root.to_string_lossy()),
+        )
+        .current_version
+    } else {
+        None
+    };
     let retained_paths = if steam_source.is_some() && !source_was_empty {
         let resolved = super::super::commands_mods::collect_protected_install_data_paths(
             &storage.paths,
@@ -341,7 +362,16 @@ where
             )
             .await?
     };
-    Ok((result, guard))
+    let program_changed = source_was_empty
+        || validate
+        || if let Some(steam) = previous_steam {
+            !steam.is_installed_at(root)
+        } else if steam_source.is_some() {
+            legacy_steam_build != result.current_version
+        } else {
+            changed_version
+        };
+    Ok((result, guard, program_changed))
 }
 
 fn should_validate_program_acquisition(

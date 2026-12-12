@@ -178,6 +178,18 @@
       "x-lsgm-source-key": "CustomOptions.cfg lines",
       "x-lsgm-source-surface": "config_file"
     },
+    "mod_load_order": {
+      "type": "string",
+      "x-lsgm-default-source": "existing_native_configuration",
+      "pattern": "^(?:[ \\t]*[^\\s,=;#\\u0000-\\u001f\\u007f-\\u009f][^,=;#\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]*(?:,[ \\t]*[^\\s,=;#\\u0000-\\u001f\\u007f-\\u009f][^,=;#\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]*)*)?$",
+      "title": "Mod Extension Load Order",
+      "description": "Copy the IDs from the installed mods' .mi files in execution order, separated by commas. An untouched field preserves the native list. Clearing an edited list disables those extensions while keeping the mod content available.",
+      "x-lsgm-section": "advanced",
+      "x-lsgm-order": 219,
+      "x-lsgm-source": "mods_cfg",
+      "x-lsgm-source-key": "ModLoadOrder",
+      "x-lsgm-source-surface": "config_file"
+    },
     "layer_rotation": {
       "type": "string",
       "default": "",
@@ -354,6 +366,18 @@
       "x-lsgm-order": 31,
       "x-lsgm-source": "server_cfg",
       "x-lsgm-source-key": "PreventTeamChangeIfUnbalanced",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "force_non_seamless_travel_interval_seconds": {
+      "type": "integer",
+      "x-lsgm-default-source": "existing_native_configuration",
+      "minimum": 0,
+      "title": "Non-Seamless Map Travel Interval (Seconds)",
+      "description": "Sets the interval for a map change that disconnects clients. Leave unset to keep the server's native setting.",
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 221,
+      "x-lsgm-source": "squad_config_build_27284414",
+      "x-lsgm-source-key": "ForceNonSeamlessTravelIntervalSeconds",
       "x-lsgm-source-surface": "config_file"
     },
     "enforce_team_balance": {

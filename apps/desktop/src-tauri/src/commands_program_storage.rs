@@ -15,7 +15,9 @@ pub(super) use baseline::{
 
 #[path = "commands_program_update.rs"]
 mod update;
-pub(super) use update::{ProgramUpdateRequest, install_program_with_baseline};
+pub(super) use update::{
+    ProgramUpdateRequest, install_program_with_baseline, install_program_with_change_report,
+};
 
 pub(super) fn instance_root(instance: &InstanceDetails) -> Result<&Path, String> {
     Path::new(&instance.config_file_path)
@@ -177,7 +179,7 @@ fn ensure_instance_program_update_allowed(instance: &InstanceDetails) -> Result<
         == app_core::InstanceProgramUpdatePolicy::Pinned
     {
         return Err(format!(
-            "实例“{}”的当前版本已固定，请先切换到启动前更新，再更新它使用的服务器程序。",
+            "实例“{}”的当前版本已固定，请先选择“启动前更新”或“快速启动”，再更新服务器程序。",
             instance.summary.name
         ));
     }
@@ -271,7 +273,7 @@ pub async fn update_instance_program<R: tauri::Runtime>(
     app_handle: tauri::AppHandle<R>,
     instance_id: String,
     validate: bool,
-) -> Result<ModuleInstallResult, String> {
+) -> Result<InstanceProgramUpdateResult, String> {
     let operation = app_handle
         .state::<DesktopState>()
         .begin_storage_context_operation("instance program update")?;
@@ -294,9 +296,9 @@ pub(super) async fn update_instance_program_inner(
     state: tauri::State<'_, DesktopState>,
     instance_id: String,
     validate: bool,
-    _operation: StorageContextOperationGuard,
+    operation: StorageContextOperationGuard,
     account_name: Option<String>,
-) -> Result<ModuleInstallResult, String> {
+) -> Result<InstanceProgramUpdateResult, String> {
     let storage = state.bootstrap_storage()?;
     initialize_database(&storage.paths)
         .await
@@ -427,7 +429,7 @@ pub(super) async fn update_instance_program_inner(
             descriptor,
             module: &module,
             root: &root,
-            operation: &_operation,
+            operation: &operation,
             guard,
             validate,
             cancellation: lease.cancellation(),
@@ -471,11 +473,55 @@ pub(super) async fn update_instance_program_inner(
                 })?;
                 return Err(message);
             }
+            // The server version has already been committed. Keep the program and
+            // instance permits until any compatible extension files are published.
+            update_background_job(&state, &job_id, |job| {
+                job.cancellable = false;
+                job.detail = Some("正在核对服务器程序的配套插件…".into());
+            })?;
+            if lease.cancellation().is_cancelled()
+                || operation
+                    .cancellation_token()
+                    .load(std::sync::atomic::Ordering::Acquire)
+            {
+                let message = "服务器程序已更新，配套插件检查已取消。可再次运行更新以完成检查。";
+                update_background_job(&state, &job_id, |job| {
+                    fail_install_progress(job, 99.0);
+                    job.status = JobStatus::Cancelled;
+                    job.detail = Some(message.into());
+                })?;
+                return Err(message.into());
+            }
+            let extensions = super::commands_program_extensions::synchronize(
+                &storage, &instance, mode, &operation,
+            )
+            .await;
+            let extensions = match extensions {
+                Ok(extensions) => extensions,
+                Err(error) => {
+                    let message = format!("服务器程序已更新，配套插件同步失败：{error}");
+                    update_background_job(&state, &job_id, |job| {
+                        fail_install_progress(job, 99.0);
+                        job.detail = Some(message.clone());
+                        job.output_excerpt = Some(result.output_excerpt.clone());
+                    })?;
+                    return Err(message);
+                }
+            };
             update_background_job(&state, &job_id, |job| {
                 complete_install_progress(job);
-                job.detail = Some(String::from("服务器程序更新完成"));
+                job.detail = Some(
+                    extensions
+                        .map_or("服务器程序更新完成", |outcome| {
+                            outcome.job_detail()
+                        })
+                        .into(),
+                );
             })?;
-            Ok(result)
+            Ok(InstanceProgramUpdateResult {
+                program: result,
+                managed_extensions: extensions,
+            })
         }
         Err(error) => {
             let message = steamcmd_error_message(&error);

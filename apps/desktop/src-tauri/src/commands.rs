@@ -13,25 +13,25 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 
-#[cfg(test)]
-use app_core::DEFAULT_LANGAME_SERVER_FILES_ROOT;
 use app_core::{
     ActiveInstanceRun, AppPathSettingsInput, AppSettings, AppState, BackgroundJob, CpuCoreSnapshot,
     CreateInstanceInput, DEFAULT_LANGAME_INSTANCES_ROOT, InsertInstanceBroadcastEventInput,
-    InstallSource, InstallState, InstanceBackupRestoreResult, InstanceBackupResult,
-    InstanceBroadcastEvent, InstanceBroadcastPolicy, InstanceDetails, InstanceProvisioning,
-    InstanceRuntimeOverview, InstanceStatus, InstanceSummary, JobKind, JobStatus, LaunchPlan,
-    LogTailSnapshot, MemoryModuleSnapshot, ModuleBindAddressMode, ModuleBindAddressSpec,
-    ModuleDetails, ModuleModsSpec, ModulePlayerActionSpec, ModulePlayerQuerySpec,
-    ModuleShutdownSpec, ModuleSummary, NetworkAdapterSnapshot, OperatorServiceProbe,
-    PalworldOperatorServiceProbe, PalworldOperatorSnapshot, PortBinding, ProcessIdentity,
-    ProcessLaunchPlan, ProcessWindowPolicy, RuntimeDiagnosticSignal, RuntimePerformanceApplication,
-    RuntimePerformancePolicy, RuntimePerformanceSnapshot, RuntimeProcessPerformanceSnapshot,
-    RuntimeStartupQueueSnapshot, RuntimeStartupSchedule, RuntimeWindowSnapshot,
-    RuntimeWindowSuppressionAttempt, RuntimeWindowSuppressionResult, SevenDaysOperatorSnapshot,
-    StartInstanceResult, StopInstanceResult, StorageStatus, SystemSnapshot,
-    UpdateInstanceBroadcastPolicyInput, UpdateInstanceInput,
+    InstallState, InstanceBackupRestoreResult, InstanceBackupResult, InstanceBroadcastEvent,
+    InstanceBroadcastPolicy, InstanceDetails, InstanceProvisioning, InstanceRuntimeOverview,
+    InstanceStatus, InstanceSummary, JobKind, JobStatus, LaunchPlan, LogTailSnapshot,
+    MemoryModuleSnapshot, ModuleBindAddressMode, ModuleBindAddressSpec, ModuleDetails,
+    ModuleModsSpec, ModulePlayerActionSpec, ModulePlayerQuerySpec, ModuleShutdownSpec,
+    ModuleSummary, NetworkAdapterSnapshot, OperatorServiceProbe, PalworldOperatorServiceProbe,
+    PalworldOperatorSnapshot, PortBinding, ProcessIdentity, ProcessLaunchPlan, ProcessWindowPolicy,
+    RuntimeDiagnosticSignal, RuntimePerformanceApplication, RuntimePerformancePolicy,
+    RuntimePerformanceSnapshot, RuntimeProcessPerformanceSnapshot, RuntimeStartupQueueSnapshot,
+    RuntimeStartupSchedule, RuntimeWindowSnapshot, RuntimeWindowSuppressionAttempt,
+    RuntimeWindowSuppressionResult, SevenDaysOperatorSnapshot, StartInstanceResult,
+    StopInstanceResult, StorageStatus, SystemSnapshot, UpdateInstanceBroadcastPolicyInput,
+    UpdateInstanceInput,
 };
+#[cfg(test)]
+use app_core::{DEFAULT_LANGAME_SERVER_FILES_ROOT, InstallSource};
 use app_modules::{ModuleDescriptor, discover_modules};
 use app_platform_win::{
     BindAddressCandidate, HostMetricsSnapshot, OverlayFamily, ProcessNetworkEndpoint,
@@ -192,6 +192,9 @@ pub use commands_workshop_collection_removal::remove_instance_workshop_collectio
 pub(super) mod commands_module_mutation_locks;
 #[path = "commands_program_storage.rs"]
 pub(crate) mod commands_program_storage;
+#[path = "commands_program_extensions.rs"]
+mod commands_program_extensions;
+pub use commands_program_extensions::InstanceProgramUpdateResult;
 pub use commands_program_storage::update_instance_program;
 #[path = "commands_astroneer_startup.rs"]
 mod commands_astroneer_startup;

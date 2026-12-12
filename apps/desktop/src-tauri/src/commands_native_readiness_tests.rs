@@ -456,13 +456,16 @@ fn native_readiness_contracts_cover_all_repo_modules() {
 #[test]
 fn asa_readiness_rejects_early_startup_and_requires_fresh_advertising() {
     let modules = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../modules");
-    let descriptor = app_modules::discover_modules(&modules)
+    let mut descriptor = app_modules::discover_modules(&modules)
         .unwrap()
         .into_iter()
         .find(|descriptor| descriptor.summary.id == "arksurvivalascended")
         .unwrap();
     let manifest = SmokeManifest::load(&descriptor).unwrap();
-    assert_eq!(manifest.readiness_timeout_ms, 300000);
+    let startup = descriptor.runtime.startup_readiness.take().unwrap();
+    assert_eq!(manifest.readiness_timeout_ms, startup.timeout_ms);
+    assert!(manifest.readiness_timeout_ms > 600_000);
+    assert!(SmokeManifest::load(&descriptor).is_err());
     assert_eq!(manifest.stability_window_ms, 3000);
     let markers = manifest
         .probes

@@ -18,9 +18,11 @@ const MAX_CACHED_PACKAGES: usize = 64;
 const WATERMARK: &str = "highest-manifest.json";
 const WATERMARK_SIGNATURE: &str = "highest-manifest.json.minisig";
 
+#[path = "enshrouded_takaro_package.rs"]
+pub(crate) mod takaro_package;
 #[path = "enshrouded_extension_update.rs"]
 mod update;
-pub(crate) use update::{RefreshResult, start_refresh};
+pub(crate) use update::{RefreshResult, refresh_for_maintenance, start_refresh};
 
 pub(crate) struct Resolution {
     pub(crate) package: Option<SignedPackage>,

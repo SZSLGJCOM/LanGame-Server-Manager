@@ -1,0 +1,19 @@
+{
+  "verified_at": "2026-12-11",
+  "module_id": "rimworld",
+  "environment": "Windows x64, dedicated test instance and saves, no connected players",
+  "together_release": "26.11.21.1_(1)",
+  "windows_archive_sha256": "c2abf1b404748fe4b3e54d26fdf6d84f2cd132a79e50de5b40e1ca128d8bc294",
+  "server_executable_sha256": "039f4b1788c6f09ca2d086018af32c94c918d96056b7457103178776d58b322b",
+  "native_version": "26.11.21.1 (1)",
+  "loopback_listener": true,
+  "server_name_from_native_backup": "Test Dec11 Together",
+  "server_port_from_native_backup": 39170,
+  "commands": [
+    "modlist",
+    "backup",
+    "quit"
+  ],
+  "native_exit": 0,
+  "scope": "A new Together server accepted a loopback connection, listed mods and wrote a backup ZIP with the configured ServerConfig.json. The test exercised server-side administration and backup without a connected client."
+}

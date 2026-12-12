@@ -332,6 +332,23 @@ fn scum_tokens_render_deduplicated_admin_ids() {
 }
 
 #[test]
+fn minecraft_property_text_keeps_literal_characters_in_one_native_entry() {
+    let settings = serde_json::json!({
+        "status_contact_details": " A\\B\n联系\tme=1",
+        "allowed_connection_ids": "room-a,room-b",
+    });
+    let values = settings.as_object().unwrap();
+    assert_eq!(
+        lookup_minecraft_template_token(values, "status_contact_details").as_deref(),
+        Some("\\ A\\\\B\\n联系\\tme=1")
+    );
+    assert_eq!(
+        lookup_minecraft_template_token(values, "allowed_connection_ids").as_deref(),
+        Some("room-a,room-b")
+    );
+}
+
+#[test]
 fn minecraft_roster_json_filters_invalid_identity_rows() {
     let mut settings = Map::new();
     settings.insert(

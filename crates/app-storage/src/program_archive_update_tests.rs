@@ -141,6 +141,19 @@ fn archive_update_accepts_a_new_executable_directory() {
 }
 
 #[test]
+fn matching_archive_digest_requires_the_declared_launch_file_in_the_inventory() {
+    let (fixture, _, stage) = archive_fixture();
+    fs::remove_file(stage.join("server.bin")).unwrap();
+    fixture.record(&stage);
+    put(&stage, "server.bin", b"operator executable");
+    assert!(!archive_program_is_current(&stage, &fixture.descriptor, None).unwrap());
+    assert_eq!(
+        fs::read(stage.join("server.bin")).unwrap(),
+        b"operator executable"
+    );
+}
+
+#[test]
 fn archive_update_rejects_required_file_conflicts_without_touching_originals() {
     for path in ["server.bin", "assets/required.bin"] {
         let (fixture, source, stage) = archive_fixture();

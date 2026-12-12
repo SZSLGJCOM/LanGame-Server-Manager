@@ -15,6 +15,20 @@
 | 26621903 | `b75567d63f2a9948c739b7cbaab2208b926da6e08c7394a7f83b835cd2a50ddf` |
 | 26790009 | `458f03d40a2a87b013c1354e3643d5f59d28deb48a966978e9f0c1c49765ab97` |
 
+2026-12-11 的公开 build `27055135` 支持停服区域编辑。在线立即保存仍缺少该版原生入口的验证，管理器会提示当前构建不支持此操作。在 Windows 测试环境中，原生服加载了管理器编辑的测试存档，收到 Ctrl+C 后正常退出 0。[区域读写与重启记录](../custom-zones/native-contract.json)
+
+Gamepires 在 2026 年 9 月的公告中说明官方模组支持不会在 2026 年推出。第三方 SCUM Server Automation 的管理 API 提供备份和重启，插件 API 的游戏存档写入要求先停服。[Gamepires 更新说明](https://store.steampowered.com/news/app/513710/view/674006995886409021) · [SCUMSA 管理 API](https://scumsa.com/docs/dev/manage-api) · [SCUMSA 插件 API](https://scumsa.com/docs/dev/plugin-backend)
+
+同一 Steam 构建的另一项测试使用原版空服。SQLite 在线备份从只读连接取得 3,932,160 字节的快照，包含 172 张表，完整性检查通过，游戏进程仍在运行。随后游戏通过 Ctrl+C 正常退出，退出后的数据库为 4,538,368 字节。在线快照收录当时已经提交的事务；运行中的整世界即时保存仍缺少已验证的公开入口。[实机记录](../reference-fixtures/2026-12-11-stock-management_build_27055135.json) · [SQLite 在线备份接口](https://www.sqlite.org/backup.html)
+
+同版另一份原版服从测试档加载了 3,729 个实体。通过该进程独占的 Windows 控制台依次键入 `#ListPlayers` 和 `SaveWorld`，后者是第三方管理器为其 RCON 模组列出的命令。观察 65 秒后，两行命令连同回车仍在输入队列中。期间游戏自行保存了 20 个相对坐标变化，数据库的实体时钟从 9.613 更新到 100.801。随后 Ctrl+C 触发另一次保存，实体时钟更新到 126.986。已验证的旧版操作可以请求保存持久化实体，当前版本仍缺少能从管理器发送该请求的公开接口。[原版控制台与数据库记录](../reference-fixtures/2026-12-11-stock-management_build_27055135.json) · [游戏内管理员命令](https://scum.wiki.gg/wiki/Admin_Commands) · [第三方 SaveWorld 的运行条件](https://github.com/AMURKA-PVE-SCUM/scum-server-manager/blob/main/RCON_SETUP.md)
+
+完全不输入命令的对照服也自行保存了实体。该进程仍在运行时，SQLite 从已提交状态制作了 4,632,576 字节的快照。新进程从这份数据库和同批 `Metadata.json` 启动，在首次自动保存前读回相同实体时钟。按存档自带的启动删除队列核对，应保留的 3,777 个实体、3,724 个物品、49 辆车和 1,024 个实体组件均匹配。[快照与原生重载验收](../reference-fixtures/2026-12-11-stock-management_build_27055135.json)
+
+Oxygen 的公开服务端 API 可调用已注册的管理命令，公布的命令表未列出实体保存。其数据库接口读取快照。SCUM Server Automation 的 `persist` 将支持的设置写入自己的 JSON，供下次开服重放。SCUM-RCON 的维护者已宣布停止开发和支持。[Oxygen 服务端 API](https://docs.oxymod.com/api/server-methods) · [Oxygen 命令表](https://docs.oxymod.com/guide/admin-commands) · [Oxygen 数据库接口](https://docs.oxymod.com/guide/database) · [SSA Bridge 持久化说明](https://scumsa.com/docs/dev/ssa-bridge-protocol) · [SCUM-RCON 项目公告](https://github.com/herbie96x/SCUM-RCON)
+
+Takaro 的 Windows 连接器也使用游戏管理命令。其公开能力表未列出整世界保存，除公告和玩家查询外的控制台命令需要已列入 `AdminUsers.ini` 的管理员在线。[Takaro 对 SCUM 的支持说明](https://takaro.io/docs/supported-games/official/scum)
+
 Build `26864403`（`1.3.6.3.180352`）可启动原版服务端并在停服后编辑区域。管理器按开发者架服指南发送一次 Ctrl+C，先等待 12 秒，再为进程树最多保留 60 秒。两次原版测试分别在 13.94 秒和 16.63 秒自然退出。候选管理器实测中，服务端完成实体自动保存、关闭数据库并以退出码 0 结束，实例正常转为已停止。
 
 当前版本的卡片和维护页显示手动保存不可用，启动控制台也会提示。开发者架服指南和原版控制台均未提供经验证的运行时全局保存指令。新旧可执行文件的相关 PE 区段内容和布局均已变化。[原版和管理器运行记录](../reference-fixtures/2026-11-25-vanilla_zone_reload_build_26864403.json)。

@@ -147,8 +147,10 @@ local function test(name,fn) local ok,err=pcall(fn);assert(ok,name..": "..tostri
 test("preflight has no effect",function() local s=harness();s.probe();assert(s.calls==0 and s.factories==0 and s.binary_reads==0) end)
 test("native reflection acknowledges one request without a completion observer",function()
     local s=harness();local p=s.probe();s.defer_completion=true
+    LGSM_TEST_PROBE_REQUEST, LGSM_TEST_PROBE_REPLY = s.files[base.."request.json"], s.files[base.."response.json"]
     s.write("save",p.boot,p.world);s.tick();s.dispatch();s.tick()
     local body=s.files[base.."response.json"] or ""
+    LGSM_TEST_SAVE_REQUEST, LGSM_TEST_SAVE_REPLY = s.files[base.."request.json"], body
     assert(body:find('"request_id":"'..s.id..'"',1,true),"Activate must acknowledge the request without waiting on private action fields")
     local r=s.receipt()
     assert(s.calls==1 and (not moria or s.reflected_calls==1),"Moria must call the reflected SaveCurrentWorld once")

@@ -29,7 +29,7 @@ pub(super) struct FileDigest {
 pub(super) type Files = BTreeMap<String, FileDigest>;
 pub(super) type Sha1s = BTreeMap<String, String>;
 
-#[derive(Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Receipt {
     version: u32,
@@ -296,6 +296,20 @@ impl Evidence {
         matches!(self, Self::Manifest(_))
     }
 
+    pub(super) fn matches_file_sizes<'a>(
+        &'a self,
+        sizes: impl Iterator<Item = (&'a str, u64)>,
+    ) -> bool {
+        match self {
+            Self::Receipt(files) => {
+                sizes.eq(files.iter().map(|(name, file)| (name.as_str(), file.size)))
+            }
+            Self::Manifest(files) => sizes.eq(files
+                .iter()
+                .map(|(name, entry)| (name.as_str(), entry.size))),
+        }
+    }
+
     pub(super) fn verify(
         &self,
         installed: InstalledItem,
@@ -341,38 +355,34 @@ pub(super) fn old_item_evidence(
     id: &str,
     installed: InstalledItem,
 ) -> io::Result<Evidence> {
-    let receipt = receipt_path(content, app, id)?;
-    match steam_depot::bounded(&receipt, MAX_RECEIPT) {
-        Ok(bytes) => {
-            let receipt: Receipt = serde_json::from_slice(&bytes).map_err(steam_depot::invalid)?;
-            if receipt.version != 1
-                || receipt.app_id != app
-                || receipt.item_id != id
-                || receipt.manifest != installed.manifest
-            {
-                return Err(steam_depot::invalid(
-                    "Workshop package differs from its native validation receipt",
-                ));
-            }
-            return Ok(Evidence::Receipt(receipt.files));
-        }
+    match validated_files(content, app, id, installed.manifest) {
+        Ok(files) => return Ok(Evidence::Receipt(files)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         Err(error) => return Err(error),
     }
+    manifest_evidence(steamcmd, install, app, installed.manifest)
+}
+
+pub(super) fn manifest_evidence(
+    steamcmd: &Path,
+    install: &Path,
+    app: u32,
+    manifest: u64,
+) -> io::Result<Evidence> {
     // The UGC app/manifest identity must match inside the native manifest too.
     // Unsupported/encrypted/missing manifests never authorize legacy reuse.
     // https://github.com/SteamRE/DepotDownloader/blob/master/DepotDownloader/ContentDownloader.cs
     let mut expected: Option<BTreeMap<String, Entry>> = None;
-    for base in [steamcmd, install] {
+    for base in std::iter::once(steamcmd).chain((install != steamcmd).then_some(install)) {
         let manifest_path = base
             .join("depotcache")
-            .join(format!("{app}_{}.manifest", installed.manifest));
+            .join(format!("{app}_{manifest}.manifest"));
         let bytes = match steam_depot::bounded(&manifest_path, steam_depot::MAX_MANIFEST) {
             Ok(bytes) => bytes,
             Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
             Err(error) => return Err(error),
         };
-        let files = steam_depot::manifest::manifest(&bytes, u64::from(app), installed.manifest)?;
+        let files = steam_depot::manifest::manifest(&bytes, u64::from(app), manifest)?;
         if expected.as_ref().is_some_and(|old| old != &files) {
             return Err(steam_depot::invalid(
                 "conflicting cached Workshop manifests",
@@ -382,6 +392,49 @@ pub(super) fn old_item_evidence(
     }
     let expected = expected.ok_or_else(|| steam_depot::invalid("Workshop cache has no file integrity evidence; validate it once while Steam is available"))?;
     Ok(Evidence::Manifest(expected))
+}
+
+pub(super) fn validated_files(
+    content: &Path,
+    app: u32,
+    id: &str,
+    manifest: u64,
+) -> io::Result<Files> {
+    matching_validated_files(content, app, id, manifest)?.ok_or_else(|| {
+        steam_depot::invalid("Workshop package differs from its native validation receipt")
+    })
+}
+
+/// A well-formed receipt for an older revision cannot describe the newly installed bytes.
+pub(super) fn matching_validated_files(
+    content: &Path,
+    app: u32,
+    id: &str,
+    manifest: u64,
+) -> io::Result<Option<Files>> {
+    let bytes = steam_depot::bounded(&receipt_path(content, app, id)?, MAX_RECEIPT)?;
+    let receipt: Receipt = serde_json::from_slice(&bytes).map_err(steam_depot::invalid)?;
+    if receipt.version != 1
+        || receipt.app_id != app
+        || receipt.item_id != id
+        || receipt.manifest == 0
+    {
+        return Err(steam_depot::invalid(
+            "Workshop package differs from its native validation receipt",
+        ));
+    }
+    Ok((receipt.manifest == manifest).then_some(receipt.files))
+}
+
+pub(super) fn matches_file_stamp(
+    path: &Path,
+    stamp: app_core::StartupFileStamp,
+    expected: &FileDigest,
+    cancel: &InstallCancellation,
+) -> io::Result<bool> {
+    let (digest, _) = file_digests(path, cancel, false, false, &mut |_, _| {})?;
+    Ok(digest == *expected
+        && app_core::StartupFileStamp::from_metadata(&fs::symlink_metadata(path)?)? == stamp)
 }
 
 /// Publish receipts only for the exact result of a successful native validate,
@@ -401,6 +454,7 @@ pub fn record_validated_workshop_items(
         cancellation,
         &mut |_| {},
     )
+    .map(|_| ())
 }
 
 pub fn record_validated_workshop_items_with_progress(
@@ -410,7 +464,7 @@ pub fn record_validated_workshop_items_with_progress(
     settings: &app_core::AppSettings,
     cancellation: &InstallCancellation,
     on_progress: &mut impl FnMut(app_core::InstallVerificationProgress),
-) -> Result<(), crate::SteamCmdError> {
+) -> Result<crate::VerifiedWorkshopCache, crate::SteamCmdError> {
     guard.0.ensure_root(Path::new(&result.install_root))?;
     steamcmd.ensure_settings(settings)?;
     let mut progress = crate::workshop_cache_transaction_progress::Progress::new(on_progress);
@@ -418,6 +472,7 @@ pub fn record_validated_workshop_items_with_progress(
         app_core::InstallVerificationStage::CheckingSourceData,
         (0, 0),
     );
+    let mut verified = Vec::with_capacity(result.items.len());
     for item in &result.items {
         if item.item_id.len() < 6 || !item.item_id.bytes().all(|byte| byte.is_ascii_digit()) {
             return Err(crate::SteamCmdError::MissingWorkshopItemIds);
@@ -438,7 +493,7 @@ pub fn record_validated_workshop_items_with_progress(
         {
             return Err(crate::SteamCmdError::MissingWorkshopItemIds);
         }
-        record_item_with_progress(
+        let receipt = record_item_with_progress(
             content,
             result.consumer_app_id,
             &item.item_id,
@@ -449,29 +504,27 @@ pub fn record_validated_workshop_items_with_progress(
             path: path.to_path_buf(),
             source,
         })?;
-        let installed =
-            crate::workshop_cache::read_installed_inventory(content, result.consumer_app_id, true)?;
-        let installed = installed.get(&item.item_id).ok_or_else(|| {
-            crate::SteamCmdError::WorkshopInventoryRead {
-                path: path.to_path_buf(),
-                source: steam_depot::invalid(
-                    "missing native-success Workshop manifest for instance membership",
-                ),
-            }
-        })?;
         crate::workshop_instance_membership::record_native_success(
             Path::new(&result.install_root),
             result.consumer_app_id,
             &item.item_id,
-            installed.manifest,
+            receipt.manifest,
             cancellation,
         )
         .map_err(|source| crate::SteamCmdError::WorkshopInventoryRead {
             path: path.to_path_buf(),
             source,
         })?;
+        verified.push(crate::workshop_cache_transaction::VerifiedItem {
+            id: item.item_id.clone(),
+            path: path.into(),
+            files: receipt.files,
+        });
     }
-    Ok(())
+    Ok(crate::VerifiedWorkshopCache {
+        result: result.clone(),
+        items: verified,
+    })
 }
 
 pub(super) fn record_item(
@@ -480,7 +533,7 @@ pub(super) fn record_item(
     id: &str,
     cancellation: &InstallCancellation,
 ) -> io::Result<()> {
-    record_item_with_progress(content, app, id, cancellation, &mut |_, _| {})
+    record_item_with_progress(content, app, id, cancellation, &mut |_, _| {}).map(|_| ())
 }
 
 fn record_item_with_progress(
@@ -489,7 +542,7 @@ fn record_item_with_progress(
     id: &str,
     cancellation: &InstallCancellation,
     advance: &mut dyn FnMut(u64, u64),
-) -> io::Result<()> {
+) -> io::Result<Receipt> {
     let installed = crate::workshop_cache::read_installed_inventory(content, app, true)
         .map_err(io::Error::other)?;
     let installed = installed
@@ -555,7 +608,7 @@ fn record_item_with_progress(
     if had_previous {
         fs::remove_file(previous)?;
     }
-    Ok(())
+    Ok(receipt)
 }
 
 #[cfg(test)]

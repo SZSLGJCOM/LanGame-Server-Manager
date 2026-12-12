@@ -10,7 +10,7 @@ use app_modules::ModuleDescriptor;
 
 use crate::{
     StorageError, library_program_is_pristine, program_launch_files_match_baseline,
-    record_library_program_baseline,
+    program_startup_files_match, record_library_program_baseline,
 };
 
 const RUST_EXE: &str = "RustDedicated.exe";
@@ -148,7 +148,72 @@ fn legacy_launch_files_without_a_baseline_have_unknown_integrity() {
     fixture.write(RUST_ASSEMBLY, ORIGINAL);
 
     assert_eq!(fixture.launch_matches(), None);
+    assert_eq!(
+        program_startup_files_match(&fixture.root, &fixture.descriptor, &[], None).unwrap(),
+        None
+    );
     assert_eq!(fixture.baselines(), [None, None]);
+}
+
+#[test]
+fn unchanged_version_reads_only_files_with_changed_metadata() {
+    use std::time::{Duration, UNIX_EPOCH};
+
+    let fixture = Fixture::new("rust");
+    fixture.write(RUST_EXE, ORIGINAL);
+    fixture.write(RUST_ASSEMBLY, ORIGINAL);
+    fixture.record();
+    let startup_matches =
+        || program_startup_files_match(&fixture.root, &fixture.descriptor, &[], None).unwrap();
+    assert_eq!(startup_matches(), Some(true));
+    let reads = crate::instance_archive::read_probe::register(&fixture.root);
+    let exe = fixture.root.join(RUST_EXE);
+    let assembly = fixture.root.join(RUST_ASSEMBLY);
+    assert_eq!(startup_matches(), Some(true));
+    assert_eq!((reads.bytes(&exe), reads.bytes(&assembly)), (0, 0));
+
+    let modified = UNIX_EPOCH + Duration::from_secs(1_600_000_000);
+    let set_time = || {
+        OpenOptions::new()
+            .write(true)
+            .open(&assembly)
+            .unwrap()
+            .set_modified(modified)
+            .unwrap()
+    };
+    set_time();
+    assert_eq!(startup_matches(), Some(true));
+    assert_eq!(startup_matches(), Some(true));
+    assert_eq!(
+        (reads.bytes(&exe), reads.bytes(&assembly)),
+        (0, ORIGINAL.len() as u64)
+    );
+
+    fixture.patch_first_byte(RUST_ASSEMBLY);
+    set_time();
+    assert_eq!(startup_matches(), Some(true));
+    assert_eq!(reads.bytes(&assembly), ORIGINAL.len() as u64);
+    assert!(!fixture.pristine());
+    let total_before_size_change = reads.bytes(&assembly);
+    fixture.write(RUST_ASSEMBLY, b"changed installed assembly");
+    assert_eq!(startup_matches(), Some(false));
+    assert_eq!(reads.bytes(&assembly), total_before_size_change);
+}
+
+#[test]
+fn only_the_steam_records_checked_for_this_launch_can_ignore_mutable_fields() {
+    let fixture = Fixture::new("rust");
+    fixture.write(RUST_EXE, ORIGINAL);
+    let acf = "steamapps/appmanifest_258550.acf";
+    fixture.write(acf, b"original Steam record");
+    fixture.record();
+    fixture.write(acf, b"updated Steam activity timestamp");
+    let matches = |ids: &[u32]| {
+        program_startup_files_match(&fixture.root, &fixture.descriptor, ids, None).unwrap()
+    };
+    assert_eq!(matches(&[1007]), Some(false));
+    assert_eq!(matches(&[258550]), Some(true));
+    assert!(!fixture.pristine());
 }
 
 #[test]

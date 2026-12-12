@@ -25,16 +25,21 @@ fn receipt(release: &Release) -> Result<Vec<u8>, String> {
     serde_json::to_vec(&serde_json::json!({"protocol":1,"module_id":"sonsoftheforest","archive_sha256":release.archive_sha256})).map_err(|e|e.to_string())
 }
 
+fn has_receipt(root: &Path, release: &Release) -> Result<bool, String> {
+    match io::read_optional(&root.join(OWNER), 4096)? {
+        None => Ok(false),
+        Some(existing) if existing == receipt(release)? => Ok(true),
+        Some(_) => {
+            Err("The Sons save loader ownership record is unknown; it was preserved.".into())
+        }
+    }
+}
+
 /// Missing reviewed files can resume an interrupted install. Any different
 /// existing bytes, including proxy/configuration files, remain an error.
 fn inspect_release(root: &Path, release: &Release) -> Result<bool, String> {
     let _root = io::pin_directories(root)?;
-    let expected_receipt = receipt(release)?;
-    if let Some(old) = io::read_optional(&root.join(OWNER), 4096)?
-        && old != expected_receipt
-    {
-        return Err("The Sons save loader ownership record is unknown; it was preserved.".into());
-    }
+    has_receipt(root, release)?;
     let mut missing = false;
     for (relative, expected) in &release.files {
         let path = root.join(relative);
@@ -60,13 +65,16 @@ pub(super) fn adopt_complete_release(root: &Path) -> Result<(), String> {
 }
 
 fn adopt_release(root: &Path, release: &Release) -> Result<(), String> {
+    let _root = io::pin_directories(root)?;
+    // An existing receipt needs no adoption. The save payload verifies every
+    // reviewed loader file before it authorizes the extension for this start.
+    if has_receipt(root, release)? {
+        return Ok(());
+    }
     if inspect_release(root, release)? {
         return Err("The fixed RedLoader release is incomplete; its archive is required.".into());
     }
-    let previous = io::read_optional(&root.join(OWNER), 4096)?;
-    if previous.is_none() {
-        io::replace_owned(&root.join(OWNER), None, &receipt(release)?)?;
-    }
+    io::replace_owned(&root.join(OWNER), None, &receipt(release)?)?;
     verify_release(root, release)
 }
 
@@ -345,8 +353,22 @@ mod tests {
         assert!(!inspect_release(&root.0, &release).unwrap());
         adopt_release(&root.0, &release).unwrap();
         let original = std::fs::read(root.0.join(OWNER)).unwrap();
+        #[cfg(windows)]
+        let lock = {
+            use std::os::windows::fs::OpenOptionsExt;
+            std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(0)
+                .open(root.0.join("winhttp.dll"))
+                .unwrap()
+        };
         adopt_release(&root.0, &release).unwrap();
+        #[cfg(windows)]
+        drop(lock);
         assert_eq!(std::fs::read(root.0.join(OWNER)).unwrap(), original);
+        std::fs::write(root.0.join("winhttp.dll"), b"wrong proxy").unwrap();
+        assert!(verify_release(&root.0, &release).is_err());
+        std::fs::write(root.0.join("winhttp.dll"), b"fixed proxy").unwrap();
         std::fs::remove_file(root.0.join("_Redloader/loader.dll")).unwrap();
         assert!(inspect_release(&root.0, &release).unwrap());
         assert_eq!(std::fs::read(root.0.join(OWNER)).unwrap(), original);

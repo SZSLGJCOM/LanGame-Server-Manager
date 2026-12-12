@@ -401,7 +401,7 @@ export const EN_US_SCHEMA_GENERATED_MESSAGES_CHUNK_02: MessageCatalog = {
   "settings.schema.minecraft.enable_status.title": "Enable Status",
   "settings.schema.minecraft.enforce_secure_profile.description": "server.properties enforce-secure-profile requires signed player profiles.",
   "settings.schema.minecraft.enforce_secure_profile.title": "Enforce Secure Profile",
-  "settings.schema.minecraft.extra_properties.description": "Additional raw server.properties lines for new Minecraft versions or plugin/server-fork keys.",
+  "settings.schema.minecraft.extra_properties.description": "Enter one native key=value pair per line. A repeated key here overrides its form value.",
   "settings.schema.minecraft.extra_properties.title": "Extra server.properties Lines",
   "settings.schema.minecraft.force_gamemode.description": "server.properties force-gamemode forces players into the default mode on join.",
   "settings.schema.minecraft.force_gamemode.title": "Force Game Mode",

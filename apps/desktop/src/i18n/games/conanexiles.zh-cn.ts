@@ -66,7 +66,7 @@ export const ZH_CN_CONAN_EXILES_MESSAGES: MessageCatalog = {
   "settings.schema.conanexiles.excluded_regions.title": "加载区域",
   "settings.schema.conanexiles.max_players.description": "允许同时连接的玩家人数上限。",
   "settings.schema.conanexiles.max_players.title": "最大在线人数",
-  "settings.schema.conanexiles.rcon_enabled.description": "开启 Conan Exiles 远程控制台，使主机工具可以通过预留 RCON 端口访问该实例。",
+  "settings.schema.conanexiles.rcon_enabled.description": "管理器通过预留的 RCON 端口执行玩家管理和正常关服。使用管理器关服时请保持开启。",
   "settings.schema.conanexiles.rcon_enabled.title": "启用 RCON",
   "settings.schema.conanexiles.rcon_password.description": "远程控制台启用时必填。LanGame 会把它写入该实例的 Game.ini。",
   "settings.schema.conanexiles.rcon_password.title": "RCON 密码",

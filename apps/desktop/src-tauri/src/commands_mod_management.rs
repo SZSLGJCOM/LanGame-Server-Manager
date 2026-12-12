@@ -424,7 +424,14 @@ pub(super) fn validate_exclusive_payload(
     package: &InstalledPackage,
     path: &Path,
 ) -> Result<(), String> {
-    for relative in fingerprint_tree(path)?.keys() {
+    validate_exclusive_files(package, &fingerprint_tree(path)?)
+}
+
+pub(super) fn validate_exclusive_files(
+    package: &InstalledPackage,
+    files: &BTreeMap<String, String>,
+) -> Result<(), String> {
+    for relative in files.keys() {
         let candidate = if relative.is_empty() {
             package.target_name.as_str()
         } else {
@@ -516,6 +523,27 @@ pub(super) fn verify_recorded_dependencies(
     keys: &[String],
     staging: Option<&Path>,
 ) -> Result<(), String> {
+    check_dependency_graph(
+        manifest,
+        keys,
+        |name, version| loader_satisfies(target, name, version),
+        |package| {
+            let staged = staging.map(|root| root.join(&package.target_name));
+            let dependency_path = staged
+                .filter(|path| path.exists())
+                .unwrap_or_else(|| target.target_path.join(&package.target_name));
+            verify_package_files(package, &dependency_path)?;
+            routed::verify_patchers(package, &target.target_path, None)
+        },
+    )
+}
+
+pub(super) fn check_dependency_graph(
+    manifest: &InstalledPackages,
+    keys: &[String],
+    loader_satisfies: impl Fn(&str, &str) -> Result<bool, String>,
+    verify_dependency: impl Fn(&InstalledPackage) -> Result<(), String>,
+) -> Result<(), String> {
     let mut pending = Vec::new();
     for key in keys {
         let package = manifest
@@ -542,18 +570,13 @@ pub(super) fn verify_recorded_dependencies(
             return Err("Mod dependency graph exceeds its limit".into());
         }
         let (name, version) = dependencies::parse_thunderstore_dependency(&dependency)?;
-        if loader_satisfies(target, name, version)? {
+        if loader_satisfies(name, version)? {
             continue;
         }
         let dependency_package = manifest.packages.get(&format!("thunderstore-{name}"))
             .filter(|package| package.enabled && package.version.as_deref() == Some(version) && package.dependencies.is_some())
             .ok_or_else(|| format!("Required dependency {dependency} is missing, disabled, or has an unverified version"))?;
-        let staged = staging.map(|root| root.join(&dependency_package.target_name));
-        let dependency_path = staged
-            .filter(|path| path.exists())
-            .unwrap_or_else(|| target.target_path.join(&dependency_package.target_name));
-        verify_package_files(dependency_package, &dependency_path)?;
-        routed::verify_patchers(dependency_package, &target.target_path, None)?;
+        verify_dependency(dependency_package)?;
         pending.extend(
             dependency_package
                 .dependencies
@@ -569,7 +592,13 @@ pub(super) fn verify_recorded_dependencies(
 }
 
 pub(super) fn verify_package_files(package: &InstalledPackage, path: &Path) -> Result<(), String> {
-    let current = fingerprint_tree(path)?;
+    verify_package_hashes(package, &fingerprint_tree(path)?)
+}
+
+pub(super) fn verify_package_hashes(
+    package: &InstalledPackage,
+    current: &BTreeMap<String, String>,
+) -> Result<(), String> {
     if (package.files.is_empty() && package.routed_files.is_empty())
         || !package
             .files

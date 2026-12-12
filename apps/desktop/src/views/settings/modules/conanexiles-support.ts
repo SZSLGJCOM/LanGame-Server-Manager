@@ -46,7 +46,7 @@ const FIELD_COPY: Record<
     titleKey: "settings.schema.conanexiles.rcon_enabled.title",
     fallbackTitle: "Enable RCON",
     descriptionKey: "settings.schema.conanexiles.rcon_enabled.description",
-    fallbackDescription: "Turns on Conan Exiles remote console so host tools can reach the instance over the reserved RCON port."
+    fallbackDescription: "Enable the reserved RCON port so LanGame can administer players and request a graceful server shutdown."
   },
   rcon_password: {
     titleKey: "settings.schema.conanexiles.rcon_password.title",

@@ -1212,3 +1212,43 @@
   }
 }
 ```
+
+## `2026-12-11-dragontopia_release_101_9.json`
+
+- Evidence: `best_effort_verified` at `2026-12-11` (build `Studio Wildcard 101.9 Windows dedicated build 27306884, Dragontopia default-address launch arguments and advertisement`)
+- Sources: `dragontopia_release_101_9`, `native_dragontopia_build_27306884`
+- Coverage: editable `0`, specialized `0`, derived `0`, generated `0`, excluded `0`
+
+### Settings
+
+```json
+{
+  "map_name": "Dragontopia_WP",
+  "server_name": "LanGame Dragontopia"
+}
+```
+
+### Expected outputs
+
+```json
+{
+  "files": [],
+  "launch": {
+    "arguments": [
+      "Dragontopia_WP?AltSaveDirectoryName=acceptance-arksurvivalascended?QueryPort=27015?MaxPlayers=30?SessionName=LanGame Dragontopia?RCONEnabled=true?RCONPort=27020",
+      "-port=7777",
+      "-QueryPort=27015",
+      "-WinLiveMaxPlayers=30",
+      "-NullRHI",
+      "-Unattended",
+      "-NoSplash",
+      "-abslog={{paths.logs_dir}}/ark-ascended-server.log",
+      "-servergamelog",
+      "-servergamelogincludetribelogs",
+      "-ServerRCONOutputTribeLogs",
+      "-NoTransferFromFiltering"
+    ],
+    "executable_suffix": "ShooterGame/Binaries/Win64/ArkAscendedServer.exe"
+  }
+}
+```

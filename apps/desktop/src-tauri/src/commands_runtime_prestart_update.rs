@@ -2,7 +2,7 @@ use super::commands_install_progress::{
     InstallationJobLease, apply_install_progress, complete_install_progress, fail_install_progress,
     queued_install_progress,
 };
-use super::commands_program_storage::{ProgramUpdateRequest, install_program_with_baseline};
+use super::commands_program_storage::{ProgramUpdateRequest, install_program_with_change_report};
 use super::*;
 
 #[path = "commands_runtime_prestart_console.rs"]
@@ -11,6 +11,8 @@ mod console;
 mod fallback;
 #[path = "commands_runtime_prestart_progress.rs"]
 mod progress;
+#[path = "commands_runtime_steam_startup.rs"]
+mod steam_startup;
 pub(super) use console::PrestartConsole;
 
 #[cfg(test)]
@@ -49,14 +51,7 @@ pub(super) fn should_run_prestart_update(module: &ModuleDetails) -> bool {
 }
 
 pub(super) fn module_supports_automatic_prestart_update(module: &ModuleDetails) -> bool {
-    module.install.as_ref().is_some_and(|install| {
-        if install.download_url_windows.is_some() {
-            install.download_integrity_windows.is_some()
-        } else {
-            module.summary.steam_app_id.unwrap_or(0) > 0
-                || matches!(install.source, Some(InstallSource::MinecraftJava))
-        }
-    })
+    app_steamcmd::program_update_provider(module).is_some()
 }
 
 pub(super) struct PrestartUpdateLogContext<'a> {
@@ -70,12 +65,19 @@ pub(super) struct PrestartUpdateRequest<'a> {
     pub instance: &'a InstanceDetails,
     pub install_guard: app_steamcmd::GameInstallLifecycleGuard,
     pub reservation: &'a RuntimeStartReservationLease,
+    pub version_query: Option<app_steamcmd::StartupProgramQuery>,
     pub context: PrestartUpdateLogContext<'a>,
 }
 
 pub(super) struct PrestartUpdateOutcome {
     pub install_guard: app_steamcmd::GameInstallLifecycleGuard,
+    pub report: PrestartProgramReport,
+}
+
+#[derive(Default)]
+pub(super) struct PrestartProgramReport {
     pub warnings: Vec<app_core::RuntimeStartWarning>,
+    pub program_changed: bool,
 }
 
 fn report(
@@ -128,6 +130,7 @@ pub(super) async fn run_prestart_update_with_repair(
         instance,
         install_guard,
         reservation,
+        version_query,
         context,
     } = request;
     let policy =
@@ -142,7 +145,7 @@ pub(super) async fn run_prestart_update_with_repair(
         )?;
         return Ok(PrestartUpdateOutcome {
             install_guard,
-            warnings: Vec::new(),
+            report: PrestartProgramReport::default(),
         });
     }
     if !should_run_prestart_update(module) {
@@ -154,7 +157,7 @@ pub(super) async fn run_prestart_update_with_repair(
         report(storage, instance, &context, "unavailable", message)?;
         return Ok(PrestartUpdateOutcome {
             install_guard,
-            warnings: Vec::new(),
+            report: PrestartProgramReport::default(),
         });
     }
     let root =
@@ -214,34 +217,11 @@ pub(super) async fn run_prestart_update_with_repair(
     // Keep preparation state out of the enclosing start/detach future. The
     // operation stays in this task and retains its leases until it settles.
     let mut update = Box::pin(async {
-        let requires_repair = if !requires_repair {
-            let checked_root = root.clone();
-            let checked_descriptor = descriptor.clone();
-            super::commands_program_storage::run_baseline_worker(
-                reservation.storage_operation(),
-                cancellation,
-                &descriptor.summary.id,
-                |_| {},
-                move |cancel, _| {
-                    app_storage::program_launch_files_match_baseline(
-                        &checked_root,
-                        &checked_descriptor,
-                        Some(cancel),
-                    )
-                    .map(|matches| matches == Some(false))
-                    .map_err(|error| error.to_string())
-                },
-            )
-            .await
-            .map_err(|error| steamcmd_error_message(&error))?
-        } else {
-            true
-        };
+        let fast = policy == app_core::InstanceProgramUpdatePolicy::Fast;
+        let provider = app_steamcmd::program_update_provider(module);
         if !requires_repair
-            && descriptor
-                .install
-                .as_ref()
-                .is_some_and(|install| install.download_url_windows.is_some())
+            && !fast
+            && provider == Some(app_steamcmd::ProgramUpdateProvider::VerifiedArchive)
         {
             let revision = app_steamcmd::read_program_install_revision(
                 &storage.paths.instances_root,
@@ -274,7 +254,7 @@ pub(super) async fn run_prestart_update_with_repair(
                         return Ok((
                             PrestartUpdateOutcome {
                                 install_guard,
-                                warnings: Vec::new(),
+                                report: PrestartProgramReport::default(),
                             },
                             "已确认服务器程序与当前模块发行包一致。".into(),
                         ));
@@ -282,38 +262,141 @@ pub(super) async fn run_prestart_update_with_repair(
                 }
             }
         }
-        // A read-only remote comparison avoids mutating an already-current shared
-        // Minecraft install, including when another instance is running or pinned.
-        if !requires_repair {
-            match app_steamcmd::current_program_version(
+        if !requires_repair
+            && fast
+            && app_steamcmd::local_program_install_is_complete(
+                &storage.settings,
+                module,
+                &root,
+                &install_guard,
+            )
+            .map_err(|error| steamcmd_error_message(&error))?
+        {
+            return Ok((
+                PrestartUpdateOutcome {
+                    install_guard,
+                    report: PrestartProgramReport::default(),
+                },
+                "快速启动使用已安装的服务器程序。".into(),
+            ));
+        }
+        if !requires_repair && !fast {
+            let release = match app_steamcmd::current_program_release_with_query(
                 &storage.settings,
                 module,
                 &root,
                 &install_guard,
                 cancellation,
+                version_query,
             )
             .await
             {
-                Ok(Some(version)) => {
-                    let message = format!("已确认服务器程序为当前发布版本 {version}。");
-                    return Ok((
-                        PrestartUpdateOutcome {
-                            install_guard,
-                            warnings: Vec::new(),
-                        },
-                        message,
-                    ));
-                }
-                Ok(None) => {}
+                Ok(release) => release,
                 Err(error) if fallback::permits_installed_program(&error) => {
                     return fallback.recover(install_guard, &error).await;
                 }
                 Err(error) => return Err(steamcmd_error_message(&error)),
+            };
+            if let Some(release) = release {
+                let checked_root = root.clone();
+                let checked_descriptor = descriptor.clone();
+                let servers = storage.paths.instances_root.clone();
+                let steamcmd = storage.paths.steamcmd_root.clone();
+                let verified = super::commands_program_storage::run_baseline_worker(
+                    reservation.storage_operation(),
+                    cancellation,
+                    &descriptor.summary.id,
+                    |_| {},
+                    move |cancel, _| {
+                        if let Some(steam) = &release.steam
+                            && steam_startup::matches(
+                                &servers,
+                                &checked_root,
+                                &checked_descriptor,
+                                steam,
+                                cancel,
+                            )?
+                        {
+                            return Ok(true);
+                        }
+                        let apps = release
+                            .steam
+                            .as_ref()
+                            .map(|steam| steam.app_ids())
+                            .unwrap_or_default();
+                        let cached = app_storage::program_startup_files_match(
+                            &checked_root,
+                            &checked_descriptor,
+                            &apps,
+                            Some(cancel),
+                        )
+                        .map_err(|error| error.to_string())?;
+                        if let Some(matches) = cached {
+                            return Ok(matches
+                                && release
+                                    .steam
+                                    .as_ref()
+                                    .is_none_or(|steam| steam.is_installed_at(&checked_root)));
+                        }
+                        if let Some(steam) = release.steam {
+                            return steam_startup::record(
+                                &servers,
+                                &checked_root,
+                                &steamcmd,
+                                &checked_descriptor,
+                                steam,
+                                cancel,
+                                steam_startup::VerificationSource::InstalledDepots,
+                            );
+                        }
+                        Ok(false)
+                    },
+                )
+                .await
+                .map_err(|error| steamcmd_error_message(&error))?;
+                if verified {
+                    return Ok((
+                        PrestartUpdateOutcome {
+                            install_guard,
+                            report: PrestartProgramReport::default(),
+                        },
+                        format!("已确认服务器程序为当前发布版本 {}。", release.version),
+                    ));
+                }
             }
         }
+        // The Steam installer checks these launch files under this same lease before
+        // choosing app_update or validate. Other providers need the decision here.
+        let requires_repair = if !requires_repair
+            && !matches!(
+                provider,
+                Some(app_steamcmd::ProgramUpdateProvider::Steam(_))
+            ) {
+            let checked_root = root.clone();
+            let checked_descriptor = descriptor.clone();
+            super::commands_program_storage::run_baseline_worker(
+                reservation.storage_operation(),
+                cancellation,
+                &descriptor.summary.id,
+                |_| {},
+                move |cancel, _| {
+                    app_storage::program_launch_files_match_baseline(
+                        &checked_root,
+                        &checked_descriptor,
+                        Some(cancel),
+                    )
+                    .map(|matches| matches == Some(false))
+                    .map_err(|error| error.to_string())
+                },
+            )
+            .await
+            .map_err(|error| steamcmd_error_message(&error))?
+        } else {
+            requires_repair
+        };
         let mut install_guard = install_guard;
         let mut account_name = None;
-        let (result, guard) = loop {
+        let (result, guard, program_changed) = loop {
             if uses_library {
                 app_storage::ensure_library_program_target_available(&storage.paths, &root)
                     .await
@@ -340,7 +423,7 @@ pub(super) async fn run_prestart_update_with_repair(
             let mut output_error = None;
             // Provider downloads and baseline callbacks form a large future;
             // isolate that state from the cancellation/reporting poll frame.
-            let attempt = Box::pin(install_program_with_baseline(
+            let attempt = Box::pin(install_program_with_change_report(
                 ProgramUpdateRequest {
                     storage,
                     descriptor,
@@ -476,6 +559,52 @@ pub(super) async fn run_prestart_update_with_repair(
                 .await
         }
         .map_err(|error| error.to_string())?;
+        if let Some(steam) = app_steamcmd::SteamStartupVersion::installed(module, &root)
+            && result.current_version.as_deref() == Some(steam.build().to_string().as_str())
+        {
+            let checked_root = root.clone();
+            let checked_descriptor = descriptor.clone();
+            let servers = storage.paths.instances_root.clone();
+            let steamcmd = PathBuf::from(app_steamcmd::steamcmd_status(&storage.settings).root);
+            super::commands_program_storage::run_baseline_worker(
+                reservation.storage_operation(),
+                cancellation,
+                &descriptor.summary.id,
+                |_| {},
+                move |cancel, _| {
+                    if app_storage::program_startup_files_match(
+                        &checked_root,
+                        &checked_descriptor,
+                        &steam.app_ids(),
+                        Some(cancel),
+                    )
+                    .map_err(|e| e.to_string())?
+                        == Some(true)
+                        || app_storage::program_launch_files_match_baseline(
+                            &checked_root,
+                            &checked_descriptor,
+                            Some(cancel),
+                        )
+                        .map_err(|e| e.to_string())?
+                            == Some(false)
+                    {
+                        return Ok(());
+                    }
+                    steam_startup::record(
+                        &servers,
+                        &checked_root,
+                        &steamcmd,
+                        &checked_descriptor,
+                        steam,
+                        cancel,
+                        steam_startup::VerificationSource::CompletedUpdate,
+                    )
+                    .map(|_| ())
+                },
+            )
+            .await
+            .map_err(|error| steamcmd_error_message(&error))?;
+        }
         let message = match result.current_version {
             Some(version) => format!("服务器程序已更新并核验，当前版本 {version}。"),
             None => "服务器程序更新与核验已完成。".into(),
@@ -483,7 +612,10 @@ pub(super) async fn run_prestart_update_with_repair(
         Ok::<_, String>((
             PrestartUpdateOutcome {
                 install_guard: guard,
-                warnings: Vec::new(),
+                report: PrestartProgramReport {
+                    warnings: Vec::new(),
+                    program_changed,
+                },
             },
             message,
         ))
@@ -507,7 +639,7 @@ pub(super) async fn run_prestart_update_with_repair(
                 return Err("启动前更新已取消，实例未启动。".into());
             }
             update_background_job(state, &job_id, |job| {
-                if outcome.warnings.is_empty() {
+                if outcome.report.warnings.is_empty() {
                     complete_install_progress(job);
                 } else {
                     // The startup may continue, but the update check did not
@@ -515,13 +647,13 @@ pub(super) async fn run_prestart_update_with_repair(
                     fail_install_progress(job, 1.0);
                 }
                 job.detail = Some(message.clone());
-                job.warnings = outcome.warnings.clone();
+                job.warnings = outcome.report.warnings.clone();
             })?;
             report(
                 storage,
                 instance,
                 &context,
-                if outcome.warnings.is_empty() {
+                if outcome.report.warnings.is_empty() {
                     "completed"
                 } else {
                     "using_installed"

@@ -1383,7 +1383,7 @@ async fn update_instance_transaction(
                 message: "Stop all maps before changing Mod configuration".into(),
             });
         }
-        crate::settings_validation::validate_program_update_policy_change(
+        crate::settings_validation::validate_update_policy_change(
             &record.summary.module_id,
             &persisted_settings,
             &incoming_settings,

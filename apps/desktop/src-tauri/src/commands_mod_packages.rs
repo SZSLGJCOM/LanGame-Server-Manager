@@ -6,6 +6,7 @@ pub(in crate::commands) const ONLINE_MOD_MANIFEST: &str = ".langame-online-mods.
 const MAX_MANIFEST_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_PACKAGE_FILES: usize = 20_000;
 const MAX_PACKAGE_DEPTH: usize = 64;
+const MAX_START_PACKAGES: usize = 128;
 
 #[path = "commands_thunderstore_start_intent.rs"]
 mod thunderstore_intent;
@@ -17,7 +18,11 @@ pub(in crate::commands) use thunderstore_intent::{
 mod thunderstore_start_cache;
 pub(in crate::commands) use thunderstore_start_cache::{
     CachedThunderstorePackage, ThunderstoreStartPlan, inspect_thunderstore_startup,
+    inspect_thunderstore_startup_with_cache,
 };
+#[path = "commands_mod_startup_files.rs"]
+mod startup_files;
+use startup_files::StartupDigests;
 
 #[path = "commands_mod_dependencies.rs"]
 mod dependencies;
@@ -385,9 +390,13 @@ fn package_key(identity: &OnlineModIdentity) -> Result<String, String> {
 }
 
 fn read_manifest(path: &Path) -> Result<InstalledPackages, String> {
+    read_manifest_with_source(path).map(|(manifest, _)| manifest)
+}
+
+fn read_manifest_with_source(path: &Path) -> Result<(InstalledPackages, Option<Vec<u8>>), String> {
     match fs::symlink_metadata(path) {
         Err(error) if error.kind() == ErrorKind::NotFound => {
-            return Ok(InstalledPackages::default());
+            return Ok((InstalledPackages::default(), None));
         }
         Err(error) => {
             return Err(format!(
@@ -448,7 +457,7 @@ fn read_manifest(path: &Path) -> Result<InstalledPackages, String> {
         }
     }
     management::validate_management_manifest(&manifest)?;
-    Ok(manifest)
+    Ok((manifest, Some(bytes)))
 }
 
 pub(super) fn fingerprint_tree(path: &Path) -> Result<BTreeMap<String, String>, String> {
@@ -462,14 +471,54 @@ fn fingerprint_tree_with_limits(
     max_bytes: u64,
 ) -> Result<BTreeMap<String, String>, String> {
     let mut result = BTreeMap::new();
+    let mut declared_remaining = max_bytes;
+    let mut remaining = max_bytes;
+    visit_package_files(path, max_entries, max_depth, |path, relative, metadata| {
+        declared_remaining = declared_remaining
+            .checked_sub(metadata.len())
+            .ok_or("online mod package exceeds its byte limit")?;
+        let mut file = fs::File::open(path).map_err(|error| error.to_string())?;
+        let (digest, bytes) = hash_package_file(&mut file, remaining)?;
+        remaining -= bytes;
+        result.insert(relative, digest);
+        Ok(())
+    })?;
+    Ok(result)
+}
+
+fn digest_hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+fn hash_package_file(file: &mut fs::File, limit: u64) -> Result<(String, u64), String> {
+    let mut hash = sha2::Sha256::new();
+    let mut buffer = [0u8; 64 * 1024];
+    let mut bytes = 0u64;
+    loop {
+        let count = file.read(&mut buffer).map_err(|error| error.to_string())?;
+        if count == 0 {
+            return Ok((digest_hex(&hash.finalize()), bytes));
+        }
+        bytes = bytes
+            .checked_add(count as u64)
+            .filter(|count| *count <= limit)
+            .ok_or("online mod package exceeds its byte limit while reading")?;
+        hash.update(&buffer[..count]);
+    }
+}
+
+fn visit_package_files(
+    path: &Path,
+    max_entries: usize,
+    max_depth: usize,
+    mut visit: impl FnMut(&Path, String, &fs::Metadata) -> Result<(), String>,
+) -> Result<(), String> {
     match fs::symlink_metadata(path) {
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(result),
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
         Err(error) => return Err(format!("failed to inspect mod package: {error}")),
         Ok(_) => {}
     }
     let mut visited = 0usize;
-    let mut declared_bytes = 0u64;
-    let mut received_bytes = 0u64;
     let mut pending = vec![(path.to_path_buf(), String::new(), 0usize)];
     while let Some((current, relative, depth)) = pending.pop() {
         visited += 1;
@@ -496,34 +545,10 @@ fn fingerprint_tree_with_limits(
                 }
             }
         } else {
-            declared_bytes = declared_bytes
-                .checked_add(metadata.len())
-                .ok_or("online mod package byte count overflowed")?;
-            if declared_bytes > max_bytes {
-                return Err("online mod package exceeds its byte limit".into());
-            }
-            let mut file = fs::File::open(&current).map_err(|error| error.to_string())?;
-            let mut hasher = sha2::Sha256::new();
-            let mut buffer = [0u8; 64 * 1024];
-            loop {
-                let count = file.read(&mut buffer).map_err(|error| error.to_string())?;
-                if count == 0 {
-                    break;
-                }
-                received_bytes = received_bytes
-                    .checked_add(count as u64)
-                    .ok_or("online mod package byte count overflowed")?;
-                if received_bytes > max_bytes {
-                    return Err("online mod package exceeds its byte limit while reading".into());
-                }
-                hasher.update(&buffer[..count]);
-            }
-            let digest = hasher.finalize();
-            let hex = digest.iter().map(|byte| format!("{byte:02x}")).collect();
-            result.insert(relative, hex);
+            visit(&current, relative, &metadata)?;
         }
     }
-    Ok(result)
+    Ok(())
 }
 
 fn preserve_user_files_with_policy(

@@ -188,6 +188,29 @@ pub(super) async fn refresh_owned_asa_proxy_for_start(
         .map_err(|error| format!("ASA loader safety preparation task failed: {error}"))?
 }
 
+/// Optional tools are maintained only when this instance already owns them.
+pub(super) async fn check_owned_tools_after_update(
+    details: &InstanceDetails,
+) -> Result<Option<bool>, String> {
+    let root = app_storage::resolve_instance_runtime_root(instance_root(details)?)
+        .map_err(|error| error.to_string())?;
+    let module = details.summary.module_id.clone();
+    tokio::task::spawn_blocking(move || {
+        let bundle = embedded(&module)?;
+        let mut status = install::inspect(&root, &module, bundle)?;
+        if !status.can_uninstall {
+            return Ok(None);
+        }
+        if module == "arksurvivalascended" {
+            install::refresh_owned_asa_proxy(&root, bundle)?;
+            status = install::inspect(&root, &module, bundle)?;
+        }
+        Ok(Some(status.ready && status.matches_bundle))
+    })
+    .await
+    .map_err(|error| format!("ARK tool maintenance worker failed: {error}"))?
+}
+
 pub(super) async fn ensure_endpoint(details: &InstanceDetails) -> Result<(), String> {
     let port = details
         .ports

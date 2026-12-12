@@ -344,6 +344,7 @@ async fn check_handoff(handoff: Handoff) -> Result<(), Box<dyn std::error::Error
             instance: &fixture.first,
             install_guard: guard,
             reservation: &reservation,
+            version_query: None,
             context: PrestartUpdateLogContext {
                 source: "manual",
                 console_log_path: None,

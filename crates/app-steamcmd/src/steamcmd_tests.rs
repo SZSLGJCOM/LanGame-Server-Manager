@@ -707,6 +707,38 @@ fn probe_executable_fallback_never_selects_preserved_recovery_files() {
 }
 
 #[test]
+fn templated_launch_uses_the_declared_server_instead_of_a_matching_mod_executable() {
+    let root = unique_test_root();
+    let platform = if cfg!(windows) {
+        "Win64"
+    } else if cfg!(target_os = "macos") {
+        "macos"
+    } else {
+        "linux"
+    };
+    let mod_dir = root.join("LocalMods/Extra").join(platform);
+    fs::create_dir_all(&mod_dir).unwrap();
+    let name = "DedicatedServer.exe";
+    let declared = root.join(name);
+    fs::write(&declared, b"declared Barotrauma server").unwrap();
+    fs::write(mod_dir.join(name), b"other executable").unwrap();
+    let process = ProcessSpec {
+        executable: "{{paths.config_dir}}/DedicatedServer.exe".into(),
+        args_template: Vec::new(),
+        environment_template: Default::default(),
+        working_directory_template: None,
+        window_policy: Default::default(),
+        host_surface: Default::default(),
+        host_notes: None,
+    };
+    assert_eq!(
+        executable_resolution::resolve_probe_process_executable(&root, &process, Some(&declared)),
+        declared
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn probe_module_install_state_marks_downloading_payload_incomplete() {
     let temp_root = unique_test_root();
     let games_root = temp_root.join("games");

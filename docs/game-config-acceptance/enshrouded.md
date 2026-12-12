@@ -395,3 +395,39 @@
   }
 }
 ```
+
+## `2026-12-11-takaro_connector.json`
+
+- Evidence: `best_effort_verified` at `2026-12-11` (build `Steam build 27235125, game 1321983, operator-selected Takaro 0.12.1-dev.2e8500a1. The desktop native acceptance checks the local player API. This fixture checks that selecting the connector retains the stock configuration and executable.`)
+- Sources: `takaro_connector`
+- Coverage: editable `0`, specialized `1`, derived `0`, generated `0`, excluded `0`
+
+### Settings
+
+```json
+{
+  "server_name": "Local connector fixture",
+  "takaro_local_management": true
+}
+```
+
+### Expected outputs
+
+```json
+{
+  "files": [
+    {
+      "format": "json",
+      "keys": {
+        "name": "Local connector fixture"
+      },
+      "path": "enshrouded_server.json",
+      "root": "install"
+    }
+  ],
+  "launch": {
+    "arguments": [],
+    "executable_suffix": "enshrouded_server.exe"
+  }
+}
+```

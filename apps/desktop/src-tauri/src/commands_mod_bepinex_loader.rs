@@ -544,13 +544,13 @@ fn stage_with_profile_checked(
     verify_server(&root, game)?;
     validate_manual_mod_target_path(&target.target_path)?;
     validate_manual_mod_target_tree(&target.target_path)?;
-    verified_receipt(&root, loader)?;
+    let installed_loader = verified_receipt(&root, loader)?;
     let transaction = create_manual_mod_transaction(&root)?;
     let prepared = (|| {
         let loader_stats = if let Some(archive) = archive {
             stage_loader_archive(&root, archive, &transaction, loader)?
         } else {
-            if !verified_receipt(&root, loader)? {
+            if !installed_loader {
                 return Err("Loader requires its pinned archive before installing plugins".into());
             }
             let config = read_document(&root, CONFIG, 64 * 1024)?

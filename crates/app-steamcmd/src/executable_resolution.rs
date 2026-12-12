@@ -19,6 +19,9 @@ pub(super) fn resolve_probe_process_executable(
         && is_executable_verification_path(verification_path)
         && let Some(file_name) = verification_path.file_name().and_then(|name| name.to_str())
     {
+        if verification_path.is_file() {
+            return verification_path.to_owned();
+        }
         return find_executable_by_name(install_root, file_name)
             .unwrap_or_else(|| verification_path.to_path_buf());
     }

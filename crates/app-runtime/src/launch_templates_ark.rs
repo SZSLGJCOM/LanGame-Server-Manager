@@ -56,7 +56,7 @@ pub(super) fn lookup_ark_ascended_launch_token(
     match path {
         "server_url" => Some(render_ark_ascended_server_url(context)),
         "native_log_path" => Some(render_ark_native_log_path(context, "ascended")),
-        "multihome_flag" => Some(render_bind_ip_presence_flag(context, "-MULTIHOME")),
+        "multihome_flag" => Some(render_bind_ip_flag(context, "-MULTIHOME=")),
         "cluster_dir_override_flag" => Some(render_ark_cluster_dir_override_flag(context)),
         "map_ini_flags" => Some(render_ark_map_ini_flags(context)),
         "mod_ids_flag" => Some(render_ark_mod_list_flag(

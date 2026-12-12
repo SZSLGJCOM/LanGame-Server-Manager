@@ -277,6 +277,75 @@ impl Drop for InstallFixture {
 }
 
 #[tokio::test]
+async fn parallel_startup_queries_share_mojang_metadata_and_recheck_the_installation() {
+    let details = source(DETAILS).await;
+    let manifest_source = source(&manifest(&details.url, &checksum(DETAILS))).await;
+    let fixture = InstallFixture::new(&manifest_source.url);
+    let root = fixture.root.join("games/minecraft");
+    std::fs::create_dir_all(&root).unwrap();
+    let token = crate::InstallCancellation::new();
+    let fetch = || {
+        crate::StartupProgramQuery::fetch(
+            &fixture.settings,
+            &fixture.module,
+            &root,
+            crate::test_install_lock_context(),
+            &token,
+        )
+    };
+    let (one, two) = tokio::join!(fetch(), fetch());
+    assert!(one.is_some() && two.is_some());
+    assert_eq!(manifest_source.requests.load(Ordering::Relaxed), 1);
+    assert_eq!(details.requests.load(Ordering::Relaxed), 1);
+    let guard = crate::acquire_game_install_lifecycle(
+        crate::test_install_lock_context(),
+        "minecraft",
+        std::slice::from_ref(&root),
+    )
+    .await
+    .unwrap();
+    assert!(
+        crate::current_program_release_with_query(
+            &fixture.settings,
+            &fixture.module,
+            &root,
+            &guard,
+            &token,
+            one
+        )
+        .await
+        .unwrap()
+        .is_none()
+    );
+    assert_eq!(manifest_source.requests.load(Ordering::Relaxed), 1);
+    let mut changed = fixture.module.clone();
+    changed
+        .install
+        .as_mut()
+        .unwrap()
+        .minecraft
+        .as_mut()
+        .unwrap()
+        .version = "missing-release".into();
+    let error = crate::current_program_release_with_query(
+        &fixture.settings,
+        &changed,
+        &root,
+        &guard,
+        &token,
+        two,
+    )
+    .await
+    .err()
+    .unwrap();
+    assert!(
+        matches!(error.original(), crate::SteamCmdError::MinecraftVersionNotFound { version } if version == "missing-release")
+    );
+    assert_eq!(manifest_source.requests.load(Ordering::Relaxed), 2);
+    assert_eq!(details.requests.load(Ordering::Relaxed), 1);
+}
+
+#[tokio::test]
 async fn current_program_check_verifies_remote_release_without_changing_shared_files() {
     let jar = b"official fixture jar";
     let jar_hash = checksum(std::str::from_utf8(jar).unwrap());

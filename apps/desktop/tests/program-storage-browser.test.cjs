@@ -9,7 +9,7 @@ for (const viewport of [{ width: 1560, height: 900 }, { width: 960, height: 600 
       ? path.join(process.env.LANGAME_PROGRAM_STORAGE_SCREENSHOT_DIR, `program-storage-${viewport.width}x${viewport.height}.png`)
       : undefined;
     const report = await runBrowserFixture({ fixturePath: "program-storage-browser.html", viewport, screenshotPath });
-    assert.equal(report.calls.length, 8);
+    assert.equal(report.calls.length, 9);
     assert.deepEqual(report.browser_errors, []);
     console.log(`PROGRAM_STORAGE_BROWSER ${JSON.stringify({ viewport, ...report })}`);
   });

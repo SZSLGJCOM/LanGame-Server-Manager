@@ -1,6 +1,20 @@
 status = "best_effort_verified"
-last_verified = "2026-11-23"
-notes = "Together 26.11.21.1 (1) targets RimWorld 1.7 unstable. The matching client package selects 26.10.15.1 assemblies for RimWorld 1.6. The hotfix updates guild membership lookups and log verbosity. The Windows releases were checked with local server configuration, backup and shutdown. Online trading was last exercised on 26.11.2.1."
+last_verified = "2026-12-11"
+notes = "Together 26.11.21.1 (1) supports stable RimWorld 1.7. The pinned Windows server was tested in a fresh instance on 2026-12-11. The matching client package selects 26.10.15.1 assemblies for RimWorld 1.6. The hotfix updates guild membership lookups and log verbosity. The Windows releases were checked with local server configuration, backup and shutdown. Online trading was last exercised on 26.11.2.1."
+
+[[sources]]
+id = "native_together_stable_1_7"
+kind = "runtime_probe"
+path = "reference-fixtures/2026-12-11-together-stable.json"
+authority = "Publisher archive and pinned RimWorld Together 26.11.21.1 (1) Windows server"
+description = "The tagged archive matched its published SHA-256. The server announced its exact version, listened on the private loopback port, listed mods and backed up the test configuration before exiting with code 0."
+
+[[sources]]
+id = "rimworld_1_7_stable"
+kind = "documentation"
+path = "https://ludeon.com/blog/2026/12/update-1-7-is-out-now/"
+authority = "Ludeon Studios and the pinned Together release"
+description = "RimWorld 1.7 is on the stable branch. Together 26.11.21.1 (1) uses its 1.7 client assembly and Harmony. Players on 1.6 still need Together 26.10.15.1."
 
 [[sources]]
 id = "release_26_11_21_1_hotfix_1"

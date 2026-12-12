@@ -338,6 +338,34 @@
         "banned_real_player_connection_rejection",
         "cross_version_save_migration"
       ]
+    },
+    {
+      "observed_at": "2026-12-11",
+      "steam_build_id": 27119874,
+      "shipping_sha256": "e578696630a989755e5ba5495e759d10549cafc5794f88dfdf31a727b3d57fea",
+      "native_evidence": "../native-evidence/2026-12-11-public-build-27119874-native.json",
+      "native_loader_boots": 2,
+      "complete_empty_snapshots_per_boot": 2,
+      "exact_manual_checkpoint_native_reload": "passed",
+      "live_ban_unban": "unsupported",
+      "saved_synthetic_ban_readback": "passed",
+      "stopped_unban_fresh_native_KnownPlayerList_readback": "passed",
+      "stopped_ban_and_unban_same_known_account_two_native_imports": "passed",
+      "real_clients": 0
+    },
+    {
+      "observed_at": "2026-12-11",
+      "steam_build_id": 27267061,
+      "project_version": "1.1.0.2",
+      "shipping_sha256": "6b059a688b2a7649d5940e1e7e24b7a78fe7c1b42acdcbab8b25f6875ba47a93",
+      "native_evidence": "../native-evidence/2026-12-11-public-build-27267061-native.json",
+      "clean_automatic_loader_and_control_preparation": "passed",
+      "complete_empty_snapshots_per_moderation_boot": [2, 2],
+      "managed_manual_checkpoint_native_reload": "passed",
+      "build_27119874_world_loaded_and_resaved": "passed",
+      "stopped_ban_and_unban_same_known_account_two_native_imports": "passed",
+      "live_ban_unban": "api_unavailable, applied=false",
+      "real_clients": 0
     }
   ],
   "not_verified": [

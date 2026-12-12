@@ -11,10 +11,13 @@ async fn unrelated_modules_do_not_touch_runtime_roots_or_require_install_metadat
     };
     let result = prepare_portable_runtime(
         crate::test_install_lock_context(),
-        &settings,
-        "valheim",
+        RuntimePreparation {
+            settings: &settings,
+            module_id: "valheim",
+            executables: &[],
+            prefer_installed: false,
+        },
         &root.join("missing"),
-        &[],
         InstallCancellation::new(),
         |_| panic!("unrelated module must not prepare runtimes"),
     )
@@ -22,6 +25,69 @@ async fn unrelated_modules_do_not_touch_runtime_roots_or_require_install_metadat
     .unwrap();
     assert!(result.is_none());
     assert!(!root.exists());
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn fast_minecraft_launch_uses_compatible_bundled_java_without_querying_temurin() {
+    let root = crate::tests::unique_test_root();
+    let install = root.join("game");
+    let java = install.join("jre/bin/java.exe");
+    fs::create_dir_all(install.join(".langame")).unwrap();
+    fs::create_dir_all(install.join("jre/bin/server")).unwrap();
+    fs::write(
+        install.join(".langame/minecraft-server.json"),
+        br#"{"required_java_major":21}"#,
+    )
+    .unwrap();
+    fs::write(install.join("jre/bin/server/jvm.dll"), b"fixture").unwrap();
+    let source = root.join("java.cs");
+    fs::write(
+        &source,
+        r#"class Java { static int Main(string[] args) {
+        if (args.Length != 1 || args[0] != "-version") return 1;
+        System.Console.Error.WriteLine("openjdk version \"21.0.7\""); return 0; } }"#,
+    )
+    .unwrap();
+    let csc = PathBuf::from(env::var_os("SystemRoot").unwrap())
+        .join("Microsoft.NET/Framework64/v4.0.30319/csc.exe");
+    let output = std::process::Command::new(csc)
+        .arg("/nologo")
+        .arg(format!("/out:{}", java.display()))
+        .arg(source)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    let settings = AppSettings {
+        steamcmd_root: root.join("tools/steamcmd").to_string_lossy().into_owned(),
+        ..Default::default()
+    };
+    let runtime = prepare_portable_runtime(
+        crate::test_install_lock_context(),
+        RuntimePreparation {
+            settings: &settings,
+            module_id: "minecraft",
+            executables: &[],
+            prefer_installed: true,
+        },
+        &install,
+        InstallCancellation::new(),
+        |progress| {
+            assert!(
+                !progress.detail.contains("Checking Temurin")
+                    && !progress.detail.contains("Downloading")
+            );
+        },
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(runtime.executable, Some(java));
+    fs::remove_dir_all(root).unwrap();
 }
 
 #[tokio::test]
@@ -36,10 +102,13 @@ async fn cancellation_stops_before_reading_game_metadata_or_creating_tools() {
     assert!(matches!(
         prepare_portable_runtime(
             crate::test_install_lock_context(),
-            &settings,
-            "minecraft",
+            RuntimePreparation {
+                settings: &settings,
+                module_id: "minecraft",
+                executables: &[],
+                prefer_installed: false
+            },
             &root.join("missing"),
-            &[],
             cancellation,
             |_| {}
         )

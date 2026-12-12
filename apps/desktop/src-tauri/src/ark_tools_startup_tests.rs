@@ -84,8 +84,15 @@ fn asa_startup_does_not_reinstall_a_removed_extension_or_adopt_an_unowned_loader
     }
     fs::remove_file(fixture.bin().join(OWNER)).unwrap();
     fs::write(fixture.bin().join("version.dll"), b"operator loader").unwrap();
-    super::super::startup::refresh_profile(&fixture.0, &profile, inspection_embedded(false))
-        .unwrap();
+    super::super::startup::refresh_profile(
+        &fixture.0,
+        &profile,
+        EmbeddedArkTools {
+            plugin: &[],
+            proxy: None,
+        },
+    )
+    .unwrap();
     assert_eq!(
         fs::read(fixture.bin().join("version.dll")).unwrap(),
         b"operator loader"

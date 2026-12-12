@@ -104,7 +104,7 @@
 
 - Evidence: `best_effort_verified` at `2026-09-28` (build `Installed build 25129933 read-only IL; deterministic native defaults and navmesh flag absence`)
 - Sources: `facepunch_september_2026`, `native_september_configuration_build_25129933`
-- Coverage: editable `12`, specialized `0`, derived `0`, generated `0`, excluded `3`
+- Coverage: editable `11`, specialized `0`, derived `0`, generated `0`, excluded `4`
 
 ### Settings
 
@@ -309,11 +309,11 @@
 }
 ```
 
-## `2026-11-07-facepunch_november_2026.json`
+## `2026-12-11-skin_deep_navigation.json`
 
-- Evidence: `best_effort_verified` at `2026-11-07` (build `Fresh isolated build 26498655 read-only IL and official November notes; expected optional configuration and saved old-navmesh choice, retaining September upkeep cases. Native lifecycle results are separate evidence.`)
-- Sources: `facepunch_november_2026`, `native_november_build_26498655`, `native_september_configuration_build_25129933`
-- Coverage: editable `16`, specialized `0`, derived `0`, generated `0`, excluded `3`
+- Evidence: `best_effort_verified` at `2026-12-11` (build `Steam dedicated build 27241826. The December server removed the old navigation implementation. The launch plan retains the September upkeep and November performance settings.`)
+- Sources: `facepunch_november_2026`, `native_november_build_26498655`, `native_september_configuration_build_25129933`, `skin_deep_navigation`
+- Coverage: editable `15`, specialized `0`, derived `0`, generated `0`, excluded `4`
 
 ### Settings
 
@@ -344,7 +344,6 @@
   "upkeep_group_tier_2_increase": 0.05,
   "upkeep_group_window_hours": 12,
   "upkeep_lock_min_users": 1,
-  "use_new_navmesh": false,
   "world_config_json": "{\n  \"MainRoads\": false,\n  \"FutureNative\": {\n    \"keep\": true\n  }\n}"
 }
 ```
@@ -389,7 +388,6 @@
       "acceptance-rust",
       "+world.configfile",
       "world-config.json",
-      "-useOldNavmesh",
       "+server.port",
       "28015",
       "+server.queryport",

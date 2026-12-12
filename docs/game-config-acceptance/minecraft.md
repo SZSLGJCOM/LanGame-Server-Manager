@@ -135,3 +135,49 @@
   }
 }
 ```
+
+## `2026-12-11-mojang_release_26_4.json`
+
+- Evidence: `exhaustive_verified` at `2026-12-11` (build `Mojang Java 26.4 dedicated server on Java 25. Native properties for discovery and connection keys`)
+- Sources: `mojang_release_26_4`
+- Coverage: editable `4`, specialized `0`, derived `0`, generated `0`, excluded `0`
+
+### Settings
+
+```json
+{
+  "allowed_connection_ids": "room-a,room-b",
+  "enable_legacy_status": false,
+  "extra_properties": "key-rotation-period-seconds=0\ncustom-test-option=retained",
+  "key_rotation_period_seconds": 17,
+  "status_contact_details": "Server contact = 测试"
+}
+```
+
+### Expected outputs
+
+```json
+{
+  "files": [
+    {
+      "format": "properties",
+      "fragments": [
+        "enable-status=true\nallowed-connection-ids=room-a,room-b\nstatus-contact-details=Server contact = 测试\nenable-legacy-status=false\nkey-rotation-period-seconds=17\nhide-online-players=false",
+        "region-file-compression=deflate\nkey-rotation-period-seconds=0\ncustom-test-option=retained"
+      ],
+      "path": "server.properties",
+      "root": "instance"
+    }
+  ],
+  "launch": {
+    "arguments": [
+      "-Xms1024M",
+      "-Xmx4096M",
+      "-jar",
+      "{{paths.install_root}}/server.jar",
+      "nogui"
+    ],
+    "executable_suffix": "jre/bin/java.exe"
+  }
+}
+```

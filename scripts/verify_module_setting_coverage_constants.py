@@ -93,6 +93,7 @@ MODULE_SETTINGS_ADDITIONAL_SOURCES = {
 MODULE_SCHEMA_USAGE_ADDITIONAL_SOURCES = {
     "arksurvivalevolved": ("crates/app-core/src/ark_maps.rs",),
     "arksurvivalascended": ("crates/app-core/src/ark_maps.rs",),
+    "enshrouded": ("apps/desktop/src-tauri/src/live_players/enshrouded_takaro.rs",),
     "unturned": ("apps/desktop/src-tauri/src/commands_managed_save.rs",),
 }
 
@@ -243,6 +244,8 @@ DERIVED_TOKEN_SETTING_COVERAGE: dict[tuple[str, str], set[str]] = {
     ("theforest", "vegetarian_mode_on_off"): {"vegetarian_mode"},
     ("minecraft", "banned_ips_json"): {"banned_ip_entries"},
     ("minecraft", "banned_players_json"): {"banned_player_entries"},
+    ("minecraft", "allowed_connection_ids"): {"allowed_connection_ids"},
+    ("minecraft", "status_contact_details"): {"status_contact_details"},
     ("minecraft", "extra_properties_lines"): {"extra_properties"},
     ("minecraft", "ops_json"): {"operator_entries"},
     ("minecraft", "server_ip"): set(),
@@ -306,7 +309,6 @@ DERIVED_TOKEN_SETTING_COVERAGE: dict[tuple[str, str], set[str]] = {
     ("rimworld", "server_image_url_json"): {"server_image_url"},
     ("rust", "skip_queue_lines"): {"skip_queue_entries"},
     ("rust", "insecure_flag"): {"secure"},
-    ("rust", "use_new_navmesh_flag"): {"use_new_navmesh"},
     ("rust", "users_cfg_extra_lines"): {"users_cfg_extra"},
     ("rust", "wipe_cron_override_line"): {"wipe_cron_override"},
     ("rust", "wipe_timezone_line"): {"wipe_timezone"},
@@ -345,6 +347,8 @@ DERIVED_TOKEN_SETTING_COVERAGE: dict[tuple[str, str], set[str]] = {
         "admins_cfg",
         "priority_join_steam_ids",
     },
+    ("squad", "mod_load_order"): {"mod_load_order"},
+    ("squad", "non_seamless_travel_interval_line"): {"force_non_seamless_travel_interval_seconds"},
     ("sevendaystodie", "admin_group_lines"): {"admin_groups"},
     ("sevendaystodie", "admin_user_lines"): {"admin_users"},
     ("sevendaystodie", "blacklist_lines"): {"blacklist_entries"},

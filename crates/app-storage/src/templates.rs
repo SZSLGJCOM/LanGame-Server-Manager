@@ -1220,6 +1220,25 @@ fn render_barotrauma_client_permissions_xml(settings: &Map<String, Value>) -> St
 fn lookup_minecraft_template_token(settings: &Map<String, Value>, path: &str) -> Option<String> {
     match path {
         "server_ip" => Some(render_minecraft_server_ip(settings)),
+        "allowed_connection_ids" | "status_contact_details" => {
+            let value = settings
+                .get(path)
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let mut escaped = String::new();
+            for (index, ch) in value.char_indices() {
+                match ch {
+                    '\\' => escaped.push_str("\\\\"),
+                    ' ' if index == 0 => escaped.push_str("\\ "),
+                    '\t' => escaped.push_str("\\t"),
+                    '\n' => escaped.push_str("\\n"),
+                    '\r' => escaped.push_str("\\r"),
+                    '\x0c' => escaped.push_str("\\f"),
+                    _ => escaped.push(ch),
+                }
+            }
+            Some(escaped)
+        }
         "ops_json" => Some(render_minecraft_ops_json(settings)),
         "whitelist_json" => Some(render_minecraft_named_uuid_json(
             settings,
@@ -1754,6 +1773,14 @@ const SQUAD_DEFAULT_ADMIN_PERMISSIONS: &[&str] = &[
 fn lookup_squad_template_token(settings: &Map<String, Value>, path: &str) -> Option<String> {
     match path {
         "admins_cfg" => Some(render_squad_admins_cfg(settings)),
+        "mod_load_order" => settings
+            .get("mod_load_order")
+            .and_then(Value::as_str)
+            .map(|order| order.split(',').map(str::trim).collect::<Vec<_>>().join(",")),
+        "non_seamless_travel_interval_line" => settings
+            .get("force_non_seamless_travel_interval_seconds")
+            .and_then(Value::as_u64)
+            .map(|seconds| format!("ForceNonSeamlessTravelIntervalSeconds={seconds}")),
         _ => None,
     }
 }

@@ -2,7 +2,7 @@
   "module_id": "necesse",
   "steam_app_id": 1169370,
   "verified_on": "2026-12-02",
-  "physical_plap": {
+  "physical_host": {
     "test": "native_manual_save",
     "receipt_sha256": "f4787145d26d9bed07c68d4952fe60cb076fccd5864f0f27b60be153dbd2eaa5",
     "runtime": "Official 1.4.0 bundled Java",

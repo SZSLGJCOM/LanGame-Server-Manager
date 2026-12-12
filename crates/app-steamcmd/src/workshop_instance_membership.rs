@@ -100,21 +100,29 @@ pub(crate) fn record_native_success(
             "Workshop membership exceeds its size limit",
         ));
     }
+    write_record(&path, &bytes, cancellation)
+}
+
+pub(super) fn write_record(
+    path: &Path,
+    bytes: &[u8],
+    cancellation: &InstallCancellation,
+) -> io::Result<()> {
     let parent = path
         .parent()
-        .ok_or_else(|| steam_depot::invalid("Workshop membership has no parent"))?;
+        .ok_or_else(|| steam_depot::invalid("Workshop record has no parent"))?;
     crate::dst_workshop_cache_fs::ensure_plain_directory(parent).map_err(|error| match error {
         crate::DstWorkshopCacheError::Io { source, .. } => source,
         other => io::Error::other(other),
     })?;
     steam_depot::check_plain(parent, true)?;
-    match fs::symlink_metadata(&path) {
-        Ok(_) => steam_depot::check_plain(&path, false)?,
+    match fs::symlink_metadata(path) {
+        Ok(_) => steam_depot::check_plain(path, false)?,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         Err(error) => return Err(error),
     }
     let temporary = parent.join(format!(
-        ".langame-membership-{id}-{}-{}.tmp",
+        ".langame-workshop-{}-{}.tmp",
         std::process::id(),
         NEXT_TEMP.fetch_add(1, Ordering::Relaxed),
     ));
@@ -122,18 +130,18 @@ pub(crate) fn record_native_success(
         .write(true)
         .create_new(true)
         .open(&temporary)?;
-    let written = file.write_all(&bytes).and_then(|_| file.sync_all());
+    let written = file.write_all(bytes).and_then(|_| file.sync_all());
     drop(file);
     let published = written.and_then(|_| {
         check_cancel(cancellation)?;
         steam_depot::check_plain(parent, true)?;
-        match fs::symlink_metadata(&path) {
-            Ok(_) => steam_depot::check_plain(&path, false)?,
+        match fs::symlink_metadata(path) {
+            Ok(_) => steam_depot::check_plain(path, false)?,
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => return Err(error),
         }
         // Same-directory rename atomically replaces an existing regular record.
-        fs::rename(&temporary, &path)
+        fs::rename(&temporary, path)
     });
     if published.is_err() {
         // Never remove the target record after an uncertain publication.

@@ -1,6 +1,20 @@
 status = "exhaustive_verified"
-last_verified = "2026-09-28"
-notes = "The 2026-07-13 Mojang version_manifest_v2.json probe resolved latest.release to 26.2, released 2026-06-16. Its version document identifies the formal server.jar as SHA1 823e2250d24b3ddac457a60c92a6a941943fcd6a (60894273 bytes) and requires Java 25. A clean launch with that exact artifact and a Temurin Java 25 runtime generated the 69-key upstream server.properties crosswalk used here. The 26.2 surface adds code-of-conduct, status heartbeat, management-server, spam-threshold, and text-filtering-version properties, and no longer emits the former allow-nether, pvp, command-block, spawn, or debug properties. LanGame replaces the native empty rcon.password default with one persisted 122-bit random secret per instance so the declared RCON command surface is immediately safe to enable. extra_properties remains available for future vanilla or fork-specific keys. On 2026-09-28 the live Mojang manifest resolves stable release 26.3 (2026-09-15); its official release notes change white-list to true by default. New instances follow that default; persisted explicit false remains false. The 69-key first-launch reference remains the historical 26.2 package probe, not a claimed 26.3 live-server run."
+last_verified = "2026-12-11"
+notes = "The 26.4 server adds four properties, tested on Windows with Java 25. The 2026-07-13 Mojang version_manifest_v2.json probe resolved latest.release to 26.2, released 2026-06-16. Its version document identifies the formal server.jar as SHA1 823e2250d24b3ddac457a60c92a6a941943fcd6a (60894273 bytes) and requires Java 25. A clean launch with that exact artifact and a Temurin Java 25 runtime generated the 69-key upstream server.properties crosswalk used here. The 26.2 surface adds code-of-conduct, status heartbeat, management-server, spam-threshold, and text-filtering-version properties, and no longer emits the former allow-nether, pvp, command-block, spawn, or debug properties. LanGame replaces the native empty rcon.password default with one persisted 122-bit random secret per instance so the declared RCON command surface is immediately safe to enable. extra_properties remains available for future vanilla or fork-specific keys. On 2026-09-28 the live Mojang manifest resolves stable release 26.3 (2026-09-15); its official release notes change white-list to true by default. New instances follow that default; persisted explicit false remains false. The 69-key first-launch reference remains the historical 26.2 package probe, not a claimed 26.3 live-server run."
+
+[[sources]]
+id = "native_java_26_4_connections"
+kind = "runtime_probe"
+path = "reference-fixtures/2026-12-11-java-26-4-connections.json"
+authority = "Mojang official Java 26.4 server on Windows"
+description = "The production configuration writer and launcher exercised status contact, connection ID matching, legacy ping and key rotation configuration. An existing extra_properties block kept precedence over new defaults and the saved scoreboard survived restart."
+
+[[sources]]
+id = "mojang_release_26_4"
+kind = "documentation"
+path = "https://www.minecraft.net/en-us/article/minecraft-java-edition-26-4"
+authority = "Mojang Java 26.4 dedicated server properties and official server.jar"
+description = "The 26.4 server.jar with SHA-1 61082a6d523bb729ae1e775a0c3c74bdee576c27 generates 73 properties on Java 25. Its four additions default to empty IDs, empty contact, legacy status enabled and a 60-second rotation interval."
 
 [[sources]]
 id = "managed_native_manual_save_20261031"
@@ -627,3 +641,27 @@ kind = "documentation"
 path = "https://www.minecraft.net/en-us/article/minecraft-java-edition-26-2"
 authority = "first_party_documentation_and_installed_package_semantic_review"
 description = "Semantic review on 2026-09-30 of 69 active configuration fields in both languages. Chat and command spam settings use separate accumulation-counter thresholds. allow-flight disables the floating kick check without granting flight. prevent-proxy-connections verifies the connection origin and player IP through the authentication service. No fresh server/client run was performed; existing evidence dates and status remain unchanged."
+
+[[items]]
+source = "mojang_release_26_4"
+key = "allowed-connection-ids"
+schema_key = "allowed_connection_ids"
+surface = "config_file"
+
+[[items]]
+source = "mojang_release_26_4"
+key = "status-contact-details"
+schema_key = "status_contact_details"
+surface = "config_file"
+
+[[items]]
+source = "mojang_release_26_4"
+key = "enable-legacy-status"
+schema_key = "enable_legacy_status"
+surface = "config_file"
+
+[[items]]
+source = "mojang_release_26_4"
+key = "key-rotation-period-seconds"
+schema_key = "key_rotation_period_seconds"
+surface = "config_file"

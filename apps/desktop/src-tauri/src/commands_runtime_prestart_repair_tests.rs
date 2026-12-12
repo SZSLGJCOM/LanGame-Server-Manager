@@ -185,9 +185,17 @@ public static class Installer {
       return 0;
     }
     string root = null, update = null;
+    bool versionQuery = false;
     foreach (string line in File.ReadAllLines(args[script + 1])) {
+      if (line == "app_info_print 7") versionQuery = true;
       if (line.StartsWith("force_install_dir ")) root = line.Substring(18).Trim().Trim('"');
       if (line.StartsWith("app_update ")) update = line.Trim();
+    }
+    if (root == null && update == null && versionQuery) {
+      File.AppendAllText("version-queries", "7\n");
+      Console.WriteLine("Connecting anonymously to Steam Public...OK\nWaiting for user info...OK");
+      Console.WriteLine("\"7\"\n{\n\"depots\"\n{\n\"7\" { \"manifests\" { \"public\" { \"gid\" \"9\" } } }\n\"branches\" { \"public\" { \"buildid\" \"17\" } }\n}\n}");
+      return 0;
     }
     if (root == null || update == null) return 80;
     File.AppendAllText("native-commands", update + "\n");
@@ -274,6 +282,7 @@ async fn check_repair(incomplete: bool, pinned: bool, reject: bool) -> TestResul
                 instance: &fixture.instance,
                 install_guard: guard,
                 reservation: &reservation,
+                version_query: None,
                 context: PrestartUpdateLogContext {
                     source: "manual",
                     console_log_path: None,
@@ -316,7 +325,8 @@ async fn check_repair(incomplete: bool, pinned: bool, reject: bool) -> TestResul
             outcome
                 .install_guard
                 .ensure_scope("valheim", &fixture.program)?;
-            assert!(outcome.warnings.is_empty());
+            assert!(outcome.report.warnings.is_empty());
+            assert!(outcome.report.program_changed);
             assert!(matches!(jobs[0].status, JobStatus::Completed));
             assert_eq!(after.summary.install_state, InstallState::Installed);
             ensure_module_installed_for_start(&after)?;
@@ -355,6 +365,192 @@ async fn check_repair(incomplete: bool, pinned: bool, reject: bool) -> TestResul
 async fn automatic_prestart_repairs_incomplete_and_same_build_corrupted_programs() -> TestResult {
     check_repair(true, false, false).await?;
     check_repair(false, false, false).await
+}
+
+#[tokio::test]
+async fn old_steam_install_seeds_its_first_startup_receipt_from_depot_hashes() -> TestResult {
+    use steam_startup::{VerificationSource, record};
+    let fixture = Fixture::new(false).await?;
+    fs::remove_file(fixture.program.join(".langame-clean-package.json"))?;
+    let servers = &fixture.storage.paths.instances_root;
+    let root = &fixture.program;
+    let version = app_steamcmd::SteamStartupVersion::installed(&fixture.module(), root)
+        .expect("complete Steam installation");
+    let (revision, receipt) =
+        app_steamcmd::program_startup_receipt_location(servers, "valheim", root)?;
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let adopt = || {
+        record(
+            servers,
+            root,
+            &fixture.storage.paths.steamcmd_root,
+            &fixture.descriptor,
+            version.clone(),
+            &cancel,
+            VerificationSource::InstalledDepots,
+        )
+    };
+    fs::write(root.join("x.bin"), b"xyz")?;
+    assert!(!adopt()?);
+    assert_eq!(fs::read(root.join("x.bin"))?, b"xyz");
+    assert!(!receipt.exists());
+    fs::write(root.join("x.bin"), b"abc")?;
+    assert!(adopt()?);
+    assert!(receipt.is_file());
+    assert!(steam_startup::matches(
+        servers,
+        root,
+        &fixture.descriptor,
+        &version,
+        &cancel
+    )?);
+    assert_eq!(
+        app_steamcmd::read_program_install_revision(servers, "valheim", root)?,
+        revision
+    );
+    assert!(!root.join(".langame-clean-package.json").exists());
+    fs::write(
+        root.join("steamapps/appmanifest_7.acf"),
+        COMPLETE.replace("\"TargetBuildID\" \"17\"", "\"TargetBuildID\" \"18\""),
+    )?;
+    assert!(!steam_startup::matches(
+        servers,
+        root,
+        &fixture.descriptor,
+        &version,
+        &cancel
+    )?);
+    Ok(())
+}
+
+#[tokio::test]
+async fn automatic_start_reuses_legacy_steam_program_after_one_native_update() -> TestResult {
+    let _serial = crate::commands::tests::command_smoke_lock().lock().await;
+    let mut fixture = Fixture::new(false).await?;
+    let steam = &fixture.storage.paths.steamcmd_root;
+    fs::remove_file(steam.join("depotcache/7_9.manifest"))
+        .expect("fixture installed the Valve depot manifest");
+    fs::remove_file(fixture.program.join(".langame-clean-package.json"))
+        .expect("fixture seeded the independent program inventory");
+    fixture
+        .descriptor
+        .storage
+        .runtime_copy_exclusions
+        .push("Worlds".into());
+    fs::create_dir(fixture.program.join("Worlds"))?;
+    let loader = fixture.program.join("engine.dll");
+    fs::write(&loader, b"operator loader")?;
+    let app = tauri::test::mock_builder()
+        .manage(DesktopState::from_storage(&fixture.storage))
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))?;
+    let state = app.state::<DesktopState>();
+    app_steamcmd::ensure_steamcmd_installed(&state.install_locks, &fixture.storage.settings)
+        .await?;
+    let start = async |expected_change: bool| -> TestResult {
+        let id = &fixture.instance.summary.id;
+        let RuntimeStartReservationAttempt::Reserved(reservation) =
+            state.try_reserve_runtime_start(id, "manual")?
+        else {
+            panic!("fixture start is already reserved");
+        };
+        let _instance = state.acquire_instance_mutation(id).await;
+        let guard = app_steamcmd::acquire_game_install_lifecycle(
+            &state.install_locks,
+            "valheim",
+            std::slice::from_ref(&fixture.program),
+        )
+        .await?;
+        let module = fixture.module();
+        let result = tokio::time::timeout(
+            BUDGET,
+            run_prestart_update_if_needed(
+                &state,
+                &fixture.storage,
+                PrestartUpdateRequest {
+                    descriptor: &fixture.descriptor,
+                    module: &module,
+                    instance: &fixture.instance,
+                    install_guard: guard,
+                    reservation: &reservation,
+                    version_query: None,
+                    context: PrestartUpdateLogContext {
+                        source: "manual",
+                        console_log_path: None,
+                    },
+                },
+            ),
+        )
+        .await??;
+        assert!(result.report.warnings.is_empty());
+        assert_eq!(result.report.program_changed, expected_change);
+        Ok(())
+    };
+    start(false).await?;
+    let (_, receipt) = app_steamcmd::program_startup_receipt_location(
+        &fixture.storage.paths.instances_root,
+        "valheim",
+        &fixture.program,
+    )?;
+    let recorded: Value = serde_json::from_slice(
+        &fs::read(&receipt)
+            .expect("first successful native update recorded the legacy installation"),
+    )?;
+    assert!(recorded["files"].get("engine.dll").is_some());
+    fs::write(
+        fixture.program.join("steamapps/appmanifest_7.acf"),
+        COMPLETE.replacen('{', "{ \"LastPlayed\" \"8\"", 1),
+    )?;
+    fs::write(fixture.program.join("Worlds/world.dat"), b"player save")
+        .expect("the protected worlds directory survived the normal update");
+    fs::File::options()
+        .write(true)
+        .open(&loader)
+        .expect("the operator loader survived the normal update")
+        .set_modified(UNIX_EPOCH + Duration::from_secs(1234))?;
+    start(false).await?;
+    let refreshed: Value = serde_json::from_slice(
+        &fs::read(&receipt).expect("timestamp refresh retained the receipt"),
+    )?;
+    assert_ne!(
+        recorded["files"]["engine.dll"]["stamp"],
+        refreshed["files"]["engine.dll"]["stamp"]
+    );
+    assert_eq!(
+        fs::read_to_string(steam.join("native-commands"))
+            .expect("the fixture received the first normal update")
+            .lines()
+            .collect::<Vec<_>>(),
+        ["app_update 7"]
+    );
+    fs::write(&loader, b"changed by user")?;
+    start(false).await?;
+    assert_eq!(
+        fs::read_to_string(steam.join("native-commands"))?
+            .lines()
+            .collect::<Vec<_>>(),
+        ["app_update 7", "app_update 7"]
+    );
+    assert_eq!(
+        fs::read_to_string(steam.join("version-queries"))
+            .expect("the fixture received upstream version queries")
+            .lines()
+            .count(),
+        3
+    );
+    assert_eq!(fs::read(&loader)?, b"changed by user");
+    assert!(!fixture.program.join(".langame-clean-package.json").exists());
+    // The catalogue still records build 17. A different installed build must
+    // schedule extension synchronization when the provider puts 17 back.
+    fs::write(
+        fixture.program.join("steamapps/appmanifest_7.acf"),
+        COMPLETE.replace("\"17\"", "\"16\""),
+    )?;
+    start(true).await?;
+    assert_eq!(
+        fs::read_to_string(fixture.program.join("steamapps/appmanifest_7.acf"))?,
+        COMPLETE
+    );
+    Ok(())
 }
 
 #[tokio::test]
@@ -400,13 +596,16 @@ async fn automatic_prestart_repairs_shared_program_before_private_detachment() -
         commands_save_startup::repair_shared_program_before_detach(
             &state,
             &fixture.storage,
-            &fixture.descriptor,
-            &fixture.instance,
-            &reservation,
             (instance_guard, Some(install_guard)),
-            PrestartUpdateLogContext {
-                source: "manual",
-                console_log_path: None,
+            commands_save_startup::SharedProgramStart {
+                descriptor: &fixture.descriptor,
+                instance: &fixture.instance,
+                reservation: &reservation,
+                version_query: &mut None,
+                context: PrestartUpdateLogContext {
+                    source: "manual",
+                    console_log_path: None,
+                },
             },
         ),
     )
@@ -416,7 +615,9 @@ async fn automatic_prestart_repairs_shared_program_before_private_detachment() -
         repaired.is_some(),
         "caller must skip a second program update after detachment"
     );
-    assert!(repaired.unwrap().is_empty());
+    let repaired = repaired.unwrap();
+    assert!(repaired.warnings.is_empty());
+    assert!(repaired.program_changed);
     assert_eq!(
         fixture.module().summary.install_state,
         InstallState::Installed

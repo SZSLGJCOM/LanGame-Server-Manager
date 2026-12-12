@@ -29,7 +29,7 @@ pub use package::{
     ProgramBaselineInventory, VerifiedProgramFiles, archive_program_has_baseline,
     archive_program_is_current, library_initial_program_matches_files, library_program_is_pristine,
     merge_archive_program_update, program_copy_requires_repair,
-    program_launch_files_match_baseline, program_package_path_filter,
+    program_launch_files_match_baseline, program_package_path_filter, program_startup_files_match,
     program_update_retained_paths, record_library_program_baseline,
     record_library_program_baseline_with_progress, record_verified_library_program_baseline,
     record_verified_library_program_baseline_with_progress,

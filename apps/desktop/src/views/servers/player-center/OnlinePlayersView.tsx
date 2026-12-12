@@ -99,6 +99,8 @@ export function OnlinePlayersView(props: OnlinePlayersViewProps) {
   // 手动查询 exists for manual-ID actions and for any writable roster (its add/remove buttons take the ID).
   const canManual = Boolean(props.manualActions) || fields.some((field) => isPlayerRosterCapability(field));
   const manualTab = canManual && activeListKey === "manual";
+  const stoppedDragonwildsBan = dragonwilds && nativeUnban && props.instanceDetails?.summary.status === "Stopped"
+    && !props.runtimeAvailable && props.declaredActions.some((action) => action.id === "ban_player");
   // Enshrouded's native unban and its ban-roster removal are one operation: the backend unbans natively while the
   // server runs and edits the saved roster while it is stopped. One 解封 button replaces both.
   const mergedUnbanField = props.moduleId === "enshrouded" && props.declaredActions.some((action) => action.id === "unban_player")
@@ -118,7 +120,7 @@ export function OnlinePlayersView(props: OnlinePlayersViewProps) {
   const activeKey = manualTab ? "manual" : bannedTab ? bannedTabKey : extraList?.key ?? activeField?.key ?? "online";
   const saving = Boolean(props.access?.busyFieldKey) || nativeUnbanBusy;
   // The lookup stays usable while any list can take the ID; live-only targets need a running, writable server.
-  const manualInputDisabled = saving || ((props.readOnly || !props.runtimeAvailable || props.snapshot?.status === "stopped")
+  const manualInputDisabled = saving || ((props.readOnly || !stoppedDragonwildsBan && (!props.runtimeAvailable || props.snapshot?.status === "stopped"))
     && (Boolean(props.access?.disabled) || !fields.some((field) => isPlayerRosterCapability(field))));
   const tabs = [{ key: "online", title: props.t("servers.playerCenter.online.title", undefined, "Online members") },
     ...(nativeBans ? [{ key: bannedTabKey, title: selectBanText("封禁列表", "Ban list") }] : []),
@@ -144,7 +146,7 @@ export function OnlinePlayersView(props: OnlinePlayersViewProps) {
   }, [bans.roster, bans.stale, selectedBannedAccountId, selectedBan]);
   async function refreshAfterModeration() {
     const results = await Promise.allSettled([
-      ...(props.moduleId === "squad" && !props.runtimeAvailable ? [] : [props.onRefresh()]),
+      ...((props.moduleId === "squad" || dragonwilds) && !props.runtimeAvailable ? [] : [props.onRefresh()]),
       ...(nativeBans ? [bans.refreshAfterMutation()] : [])
     ]);
     const failed = results.find((result) => result.status === "rejected");
@@ -202,7 +204,7 @@ export function OnlinePlayersView(props: OnlinePlayersViewProps) {
     ? resolveSelectedRosterIdentity(selectedPlayer, nativeBanField)?.identity
       ?? (selectedRoster?.field.key === nativeBanField.key ? selectedRoster.entry.key : null) : null;
   const selectedPlayerBanned = selectedBanIdentity && nativeBanField?.entries.some((entry) => entry.key === selectedBanIdentity);
-  const actionIds = declaredPlayerActionIds;
+  const actionIds = manualTab && stoppedDragonwildsBan ? declaredPlayerActionIds.filter((id) => id !== "ban_player") : declaredPlayerActionIds;
   const managementUnavailableReason = props.moduleId === "enshrouded"
     ? enshroudedPlayerManagementUnavailableReason(props.snapshot?.issue, props.locale, props.t) : null;
   const moderationOnlyReason = props.snapshot?.issue?.code === "moderation_unavailable" ? managementUnavailableReason : null;
@@ -442,7 +444,9 @@ export function OnlinePlayersView(props: OnlinePlayersViewProps) {
         {nativeUnban && props.instanceDetails && props.moduleId ? <NativeBanRosterActions key={props.instanceDetails.summary.id} instanceId={props.instanceDetails.summary.id} moduleId={props.moduleId}
           entry={unbanEntry} hasSelection={Boolean(selectedPlayer || manualTab && manualTarget)} state={bans}
           manualUnban={manualUnban}
-          readOnly={Boolean(props.readOnly)} running={props.runtimeAvailable} locale={props.locale}
+          stoppedBanTarget={manualTab && stoppedDragonwildsBan ? manualTarget : undefined}
+          readOnly={Boolean(props.readOnly)} running={props.runtimeAvailable}
+          stopped={props.instanceDetails.summary.status === "Stopped"} locale={props.locale}
           onBusyChange={setNativeUnbanBusy} onCompleted={refreshAfterModeration} /> : null}
         {/* Identity actions sit with every other action; they need a 手动查询 target and stay disabled otherwise. */}
         {props.manualActions && !(dragonwilds && nativeUnban) ? <div className="player-center-manual-host" ref={setManualActionsHost} /> : null}

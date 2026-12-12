@@ -38,7 +38,7 @@ fn states(bin: &Path) -> Result<Vec<&'static str>, String> {
 
 pub(super) fn available(bin: &Path, owned: &Ownership) -> Result<bool, String> {
     for path in [PLUGIN, INFO, NOTICES] {
-        if owned.files.contains_key(path) && files::read(bin, path)?.is_some() {
+        if owned.files.contains_key(path) && files::present(bin, path)? {
             return Ok(true);
         }
     }

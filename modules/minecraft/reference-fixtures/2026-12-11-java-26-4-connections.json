@@ -1,0 +1,40 @@
+{
+  "verified_at": "2026-12-11",
+  "module_id": "minecraft",
+  "environment": "Windows x64, dedicated test instance and saves, no connected players",
+  "version": "26.4",
+  "server_jar_sha1": "61082a6d523bb729ae1e775a0c3c74bdee576c27",
+  "java_major": 25,
+  "native_defaults": {
+    "allowed-connection-ids": "",
+    "status-contact-details": "",
+    "enable-legacy-status": true,
+    "key-rotation-period-seconds": 60
+  },
+  "native_property_count": 73,
+  "typed_settings": {
+    "allowed_connection_ids": "room-a,room-b",
+    "status_contact_details": "Server 测试 = general\\contact",
+    "enable_legacy_status": false,
+    "key_rotation_period_seconds": 0,
+    "status_version": "26.4",
+    "missing_and_wrong_id_disconnected": true,
+    "legacy_ping_replied": false,
+    "native_exit": 0
+  },
+  "existing_extra_properties": {
+    "contact_readback": "raw existing contact",
+    "empty_id_list_accepts_unqualified_status": true,
+    "legacy_ping_replied": true,
+    "rotation_period_readback_seconds": 17,
+    "custom_property_retained": true,
+    "score_after_reopen": "TestPlayer has 1211 [adapttest]",
+    "native_exit": 0
+  },
+  "scope": "The production configuration writer and launcher ran the official server. Status was queried over TCP, RCON saved the world and stopped both runs. Rotation intervals were read from the native server properties.",
+  "public_legacy_disabled": {
+    "modern_status_without_id": "26.4",
+    "legacy_ping_replied": false,
+    "native_exit": 0
+  }
+}

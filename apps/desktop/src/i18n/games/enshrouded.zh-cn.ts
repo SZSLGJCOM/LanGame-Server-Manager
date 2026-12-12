@@ -1,6 +1,8 @@
 import type { MessageCatalog } from "../../i18n-config";
 
 export const ZH_CN_ENSHROUDED_MESSAGES: MessageCatalog = {
+  "settings.schema.enshrouded.takaro_local_management.title": "用 Takaro 预览版在本机管理玩家",
+  "settings.schema.enshrouded.takaro_local_management.description": "启动或更新实例时，LGSM 会为专服 27235125 准备已验证的插件。优先复用数据目录 extensions/enshrouded 中的官方 ZIP，缺包时从发布方下载。管理操作使用本机 TCP 端口 18890，并关闭云端连接。",
   "enshrouded.settings.customPresetRequirement": "在「世界节奏」中将「难度预设」设为「自定义」后，这些玩法参数才会生效。",
   "enshrouded.settings.sections.communication": "通信",
   "enshrouded.settings.sections.communicationDescription": "语音与文字聊天规则。",

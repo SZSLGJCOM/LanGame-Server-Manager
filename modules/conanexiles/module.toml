@@ -89,11 +89,10 @@ protocol = "a2s_info"
 port_names = ["query"]
 
 [runtime.shutdown]
-grace_period_ms = 120000
+grace_period_ms = 240000
 
 [[runtime.shutdown.commands]]
 transport = "source_rcon"
-fallback_transport = "console_ctrl_c"
 command = "shutdown"
 port_name = "rcon"
 password_setting_key = "rcon_password"

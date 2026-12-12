@@ -148,11 +148,18 @@ impl SmokeManifest {
             .map_err(|_| "module has no readable smoke.toml contract")?;
         let value: Self =
             toml::from_str(&content).map_err(|error| format!("invalid smoke contract: {error}"))?;
+        // A longer observation window needs a matching, validated module startup budget.
+        let max_readiness_ms = descriptor
+            .runtime
+            .startup_readiness
+            .as_ref()
+            .map_or(0, |startup| startup.timeout_ms)
+            .max(600_000);
         if value.schema_version != 1
             || value.module_id != descriptor.summary.id
             || value.probes.is_empty()
             || value.probe_mode != "all"
-            || !(1..=600_000).contains(&value.readiness_timeout_ms)
+            || !(1..=max_readiness_ms).contains(&value.readiness_timeout_ms)
             || !(50..=5_000).contains(&value.poll_interval_ms)
             || value.stability_window_ms > value.readiness_timeout_ms
         {

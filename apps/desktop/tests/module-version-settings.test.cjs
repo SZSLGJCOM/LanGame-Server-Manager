@@ -55,7 +55,32 @@ function issuesFor(schema, key, value) {
     .filter((issue) => issue.fieldKey === key);
 }
 
-test("Rust optional overrides, population controls, navmesh default and performance controls behave independently", () => {
+test("Minecraft 26.4 exposes status and connection settings in both locales", () => {
+  const expectedGroups = {
+    allowed_connection_ids: ["access", "eula-auth", ""],
+    key_rotation_period_seconds: ["access", "eula-auth", 60],
+    status_contact_details: ["network", "remote", ""],
+    enable_legacy_status: ["network", "remote", true],
+  };
+  const definition = resolveSettingsModuleDefinition("minecraft");
+  for (const locale of ["en-US", "zh-CN"]) {
+    const { schema, t, catalog } = parsed("minecraft", locale);
+    for (const [key, [section, group, defaultValue]] of Object.entries(expectedGroups)) {
+      const field = schema.fields.find((entry) => entry.key === key);
+      assert.equal(readGuidedFieldValue(field, {}), defaultValue, key);
+      assert.ok(catalog["settings.schema.minecraft." + key + ".title"], key);
+      assert.ok(catalog["settings.schema.minecraft." + key + ".description"], key);
+      const fields = schema.fields.filter((entry) => entry.sectionId === section);
+      assert.ok(definition.buildFieldGroups(section, fields, locale, t)
+        .find((entry) => entry.id === group)?.fields.some((entry) => entry.key === key), key);
+    }
+    assert.equal(issuesFor(schema, "key_rotation_period_seconds", 0).length, 0);
+    assert.ok(issuesFor(schema, "key_rotation_period_seconds", -1).length);
+    assert.ok(issuesFor(schema, "key_rotation_period_seconds", 0.5).length);
+  }
+});
+
+test("Rust optional overrides, population controls, retired navigation setting and performance controls behave independently", () => {
   const { schema, t } = parsed("rust");
   const rustDefinition = resolveSettingsModuleDefinition("rust");
   const pad = schema.fields.find((entry) => entry.key === "vehicle_pad_repairs_required");
@@ -90,16 +115,7 @@ test("Rust optional overrides, population controls, navmesh default and performa
   assert.deepEqual(gamemodeGroups.find((group) => group.id === "heavy-fuse-decay").fields.map((field) => field.key),
     ["powergrid_fuse_decay_low_pop", "powergrid_fuse_decay_high_pop", "powergrid_fuse_decay_low_pop_scale"]);
 
-  const navmesh = schema.fields.find((entry) => entry.key === "use_new_navmesh");
-  assert.equal(isOptionalBooleanOverride(navmesh), false);
-  assert.equal(navmesh.defaultValue, true);
-  assert.equal(readGuidedFieldValue(navmesh, {}), true);
-  const renderNav = (settings) => renderToStaticMarkup(React.createElement(ConfigurationField, {
-    field: navmesh, value: readGuidedFieldValue(navmesh, settings), settings, onPatch() {},
-    copy: { concealSecret: "Hide", revealSecret: "Show", restartScopes: {} }
-  }));
-  assert.match(renderNav({}), /type="checkbox"[^>]*checked=""/);
-  assert.doesNotMatch(renderNav({ use_new_navmesh: false }), /checked=""/);
+  assert.ok(!schema.fields.some((field) => field.key === "use_new_navmesh"));
 
   const performanceKeys = ["network_position_lod", "network_position_lod_players", "batch_packets", "player_update_jobs"];
   for (const key of performanceKeys) {

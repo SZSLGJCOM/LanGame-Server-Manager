@@ -49,6 +49,52 @@
       "x-lsgm-source-key": "enable-status",
       "x-lsgm-source-surface": "config_file"
     },
+    "allowed_connection_ids": {
+      "type": "string",
+      "title": "Allowed connection IDs",
+      "description": "Comma-separated connection IDs for status queries and login. Leave empty to accept any ID. Players can enter id@host in the server address.",
+      "default": "",
+      "x-lsgm-section": "access",
+      "x-lsgm-order": 87,
+      "x-lsgm-source": "mojang_release_26_4",
+      "x-lsgm-source-key": "allowed-connection-ids",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "status_contact_details": {
+      "type": "string",
+      "title": "Status contact details",
+      "description": "Contact information sent to clients in the status response. Leave empty to omit it.",
+      "default": "",
+      "x-lsgm-section": "network",
+      "x-lsgm-order": 392,
+      "x-lsgm-source": "mojang_release_26_4",
+      "x-lsgm-source-key": "status-contact-details",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "enable_legacy_status": {
+      "type": "boolean",
+      "title": "Enable legacy status queries",
+      "description": "Answer server list pings from clients older than 1.7. Enable Status must also be on.",
+      "default": true,
+      "x-lsgm-section": "network",
+      "x-lsgm-order": 391,
+      "x-lsgm-source": "mojang_release_26_4",
+      "x-lsgm-source-key": "enable-legacy-status",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "key_rotation_period_seconds": {
+      "type": "integer",
+      "title": "Connection key rotation interval (seconds)",
+      "description": "Minimum time between rotations of the key used for new connections. Set to 0 to generate a separate key for every connection.",
+      "default": 60,
+      "minimum": 0,
+      "maximum": 2147483647,
+      "x-lsgm-section": "access",
+      "x-lsgm-order": 88,
+      "x-lsgm-source": "mojang_release_26_4",
+      "x-lsgm-source-key": "key-rotation-period-seconds",
+      "x-lsgm-source-surface": "config_file"
+    },
     "hide_online_players": {
       "type": "boolean",
       "title": "Hide Online Players",
@@ -950,7 +996,7 @@
     "extra_properties": {
       "type": "string",
       "title": "Extra server.properties Lines",
-      "description": "Additional raw server.properties lines for new Minecraft versions or plugin/server-fork keys.",
+      "description": "Enter one native key=value pair per line. A repeated key here overrides its form value.",
       "default": "",
       "format": "textarea",
       "x-lsgm-section": "advanced",

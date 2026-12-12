@@ -20,7 +20,6 @@ args_template = [
   "+server.identity",
   "{{instance.id}}",
   "{{rust.world_configfile_args}}",
-  "{{rust.use_new_navmesh_flag}}",
   "{{rust.insecure_flag}}",
   "+server.port",
   "{{ports.game.port}}",

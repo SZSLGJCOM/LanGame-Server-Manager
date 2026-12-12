@@ -1,5 +1,5 @@
-//! Read-only startup proof over the existing ownership record and actual
-//! enabled payloads. Caller owns instance/program/storage-context leases.
+//! The live ownership record selects packages; file observations can only
+//! accelerate comparison. Publication also verifies the original bytes.
 use super::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,50 +29,53 @@ impl ThunderstoreStartPlan {
         publication_root: &Path,
         replacements: &HashSet<PathBuf>,
     ) -> Result<(), String> {
-        let original = self.original_files();
-        let relative = self
+        let mut original = self.original_files(publication_root)?;
+        let record = self
             .record_path
             .strip_prefix(publication_root)
             .map_err(|_| "Thunderstore ownership record belongs to another publication root")?;
-        if fingerprint_tree(&backup.join(relative))? != self.record {
+        let actual = StartupDigests::backup_tree(backup)?;
+        if actual.get(&manual_mod_relative_path_key(record)?) != self.record.get("") {
             return Err("Thunderstore original ownership record changed during publication; recovery files were retained".into());
         }
-        for (relative, hash) in fingerprint_tree(backup)? {
-            if original.get(&publication_root.join(relative)) != Some(&hash) {
+        for (relative, hash) in actual {
+            if original.remove(&relative) != Some(hash.as_str()) {
                 return Err("Thunderstore operator data changed during publication; original recovery files were retained".into());
             }
         }
         for relative in replacements {
-            let source = publication_root.join(relative);
-            let expected = original
-                .iter()
-                .filter_map(|(path, hash)| {
-                    path.strip_prefix(&source).ok().map(|relative| {
-                        (relative.to_string_lossy().replace('\\', "/"), hash.clone())
-                    })
-                })
-                .collect::<BTreeMap<_, _>>();
-            if !expected.is_empty() && fingerprint_tree(&backup.join(relative))? != expected {
+            let key = manual_mod_relative_path_key(relative)?;
+            let prefix = format!("{key}/");
+            if original.contains_key(&key)
+                || original
+                    .range(prefix.clone()..)
+                    .next()
+                    .is_some_and(|(path, _)| path.starts_with(&prefix))
+            {
                 return Err("Thunderstore original payload changed during publication; recovery files were retained".into());
             }
         }
         Ok(())
     }
-    fn original_files(&self) -> BTreeMap<PathBuf, String> {
+    fn original_files(&self, publication_root: &Path) -> Result<BTreeMap<String, &str>, String> {
         let mut files = BTreeMap::new();
         for (path, entries) in &self.snapshots {
+            let relative_root = path
+                .strip_prefix(publication_root)
+                .map_err(|_| "Thunderstore snapshot belongs to another publication root")?;
+            let prefix = manual_mod_relative_path_key(relative_root)?;
             for (relative, hash) in entries {
-                files.insert(
-                    if relative.is_empty() {
-                        path.clone()
-                    } else {
-                        path.join(relative)
-                    },
-                    hash.clone(),
-                );
+                let name = if prefix.is_empty() {
+                    relative.clone()
+                } else if relative.is_empty() {
+                    prefix.clone()
+                } else {
+                    format!("{prefix}/{relative}")
+                };
+                files.insert(name, hash.as_str());
             }
         }
-        files
+        Ok(files)
     }
     pub(in crate::commands) fn item_ids(&self) -> Vec<String> {
         self.packages
@@ -87,29 +90,60 @@ impl ThunderstoreStartPlan {
         if fingerprint_tree(&target.target_path.join(ONLINE_MOD_MANIFEST))? != self.record {
             return Err("Thunderstore Mod ownership or version intent changed during startup; retry after confirming the Mod selection".into());
         }
+        let mut actual = StartupDigests::default();
         for (path, expected) in &self.snapshots {
-            if fingerprint_tree(path)? != *expected {
+            if actual.tree(path)? != *expected {
                 return Err("Thunderstore actual Mod payload or operator data changed during the update; automatic publication and cached startup were refused".into());
             }
         }
         Ok(())
+    }
+
+    pub(in crate::commands) fn same_payload(&self, other: &Self) -> bool {
+        self.record == other.record && self.snapshots == other.snapshots
     }
 }
 
 pub(in crate::commands) fn inspect_thunderstore_startup(
     target: &ResolvedManualModTarget,
 ) -> Result<ThunderstoreStartPlan, String> {
+    inspect_thunderstore_startup_with_cache(target, None)
+}
+
+fn verify_routed_files(
+    package: &InstalledPackage,
+    patchers: Option<&BTreeMap<String, String>>,
+) -> Result<(), String> {
+    if package.routed_files.is_empty() {
+        return Ok(());
+    }
+    let patchers =
+        patchers.ok_or("Native Thunderstore packages cannot own BepInEx runtime files")?;
+    for (relative, hash) in &package.routed_files {
+        if let Some(name) = relative.strip_prefix("BepInEx/patchers/")
+            && patchers.get(&name.to_lowercase()) != Some(hash)
+        {
+            return Err(format!("Managed patcher is missing or changed: {relative}"));
+        }
+    }
+    Ok(())
+}
+
+pub(in crate::commands) fn inspect_thunderstore_startup_with_cache(
+    target: &ResolvedManualModTarget,
+    cache_path: Option<&Path>,
+) -> Result<ThunderstoreStartPlan, String> {
     validate_manual_mod_target_path(&target.target_path)?;
     management::ensure_no_pending_recovery(&target.target_path)?;
-    let manifest = read_manifest(&target.target_path.join(ONLINE_MOD_MANIFEST))
+    let record_path = target.target_path.join(ONLINE_MOD_MANIFEST);
+    let (manifest, source) = read_manifest_with_source(&record_path)
         .map_err(|_| "Cannot verify this instance's managed Mod ownership record".to_owned())?;
-    management::validate_management_manifest(&manifest)?;
     let active = manifest
         .packages
         .iter()
         .filter(|(key, package)| package.enabled && key.starts_with("thunderstore-"))
         .collect::<Vec<_>>();
-    if active.len() > 128 {
+    if active.len() > MAX_START_PACKAGES {
         return Err("Thunderstore startup exceeds its 128-package bound".into());
     }
     let mut result = ThunderstoreStartPlan {
@@ -117,8 +151,11 @@ pub(in crate::commands) fn inspect_thunderstore_startup(
         packages: Vec::new(),
         source_required: Vec::new(),
         snapshots: BTreeMap::new(),
-        record: fingerprint_tree(&target.target_path.join(ONLINE_MOD_MANIFEST))?,
-        record_path: target.target_path.join(ONLINE_MOD_MANIFEST),
+        record: source
+            .map(|bytes| (String::new(), digest_hex(&sha2::Sha256::digest(bytes))))
+            .into_iter()
+            .collect(),
+        record_path,
     };
     if active.is_empty() {
         return Ok(result);
@@ -138,28 +175,49 @@ pub(in crate::commands) fn inspect_thunderstore_startup(
         root,
         &target.target_path,
     )?;
+    let mut digests = cache_path.map(StartupDigests::load).unwrap_or_default();
     if game.loader.is_some() && runtime_loader_requires_archive(&target.module_id, root)? {
         return Err("Thunderstore startup requires this instance's verified compatible loader; install or verify it in the Mod page".into());
     }
-    result.snapshots.insert(
-        target.target_path.clone(),
-        fingerprint_tree(&target.target_path)?,
-    );
+    for (key, package) in &active {
+        digests.select_package(key, package, &target.target_path, root)?;
+    }
+    let plugins = digests.tree(&target.target_path)?;
+    if plugins.get(ONLINE_MOD_MANIFEST) != result.record.get("") {
+        return Err("Thunderstore Mod ownership changed during startup verification".into());
+    }
     if game.loader.is_some() {
         for relative in ["BepInEx/config", "BepInEx/patchers"] {
             let path = root.join(relative);
-            result
-                .snapshots
-                .insert(path.clone(), fingerprint_tree(&path)?);
+            result.snapshots.insert(path.clone(), digests.tree(&path)?);
         }
     }
     let mut roots = Vec::new();
     for (key, package) in &active {
         let project = thunderstore_project(key)?;
         let path = target.target_path.join(&package.target_name);
-        let current = fingerprint_tree(&path)?;
-        management::validate_exclusive_payload(package, &path)?;
-        management::verify_package_files(package, &path)?;
+        let package_name = package.target_name.to_lowercase();
+        let prefix = format!("{package_name}/");
+        let mut current: BTreeMap<String, String> = plugins
+            .range(prefix.clone()..)
+            .take_while(|(key, _)| key.starts_with(&prefix))
+            .map(|(key, value)| (key[prefix.len()..].to_owned(), value.clone()))
+            .collect();
+        if let Some(hash) = plugins.get(&package_name) {
+            current.insert(String::new(), hash.clone());
+        }
+        // Management uses the spelling from the ownership record. Windows finds
+        // the same installed file after an operator changes only its case.
+        for name in package.files.keys() {
+            let key = name.to_lowercase();
+            if key != *name
+                && let Some(hash) = current.remove(&key)
+            {
+                current.insert(name.clone(), hash);
+            }
+        }
+        management::validate_exclusive_files(package, &current)?;
+        management::verify_package_hashes(package, &current)?;
         for (relative, hash) in &package.files {
             if (!protected_operator_mod_file(relative)
                 || relative.eq_ignore_ascii_case("ModManifest.json"))
@@ -171,14 +229,10 @@ pub(in crate::commands) fn inspect_thunderstore_startup(
         if target.module_id == "corekeeper" {
             crate::commands::commands_mods::mod_online::validate_corekeeper_native_payload(&path)?;
         }
-        routed::verify_patchers(package, &target.target_path, None)?;
-        result.snapshots.insert(path, current);
-        for relative in package.routed_files.keys() {
-            let path = root.join(relative);
-            result
-                .snapshots
-                .insert(path.clone(), fingerprint_tree(&path)?);
-        }
+        verify_routed_files(
+            package,
+            result.snapshots.get(&root.join("BepInEx/patchers")),
+        )?;
         let version = package.version.as_deref().filter(|version| {
             crate::commands::commands_mods::mod_online::valid_thunderstore_version(version)
         });
@@ -209,14 +263,20 @@ pub(in crate::commands) fn inspect_thunderstore_startup(
             Some(ThunderstoreInstallIntent::Dependency) => {}
         }
     }
-    management::verify_recorded_dependencies(
-        target,
+    result.snapshots.insert(target.target_path.clone(), plugins);
+    // Every enabled package and its patchers were compared in the same scan.
+    management::check_dependency_graph(
         &manifest,
         &active
             .iter()
             .map(|(key, _)| (*key).clone())
             .collect::<Vec<_>>(),
-        None,
+        |name, version| {
+            Ok(game
+                .loader
+                .is_some_and(|loader| loader.supports_dependency(name, version)))
+        },
+        |_| Ok(()),
     )?;
     let mut reached = HashSet::new();
     let mut pending = roots;
@@ -249,6 +309,11 @@ pub(in crate::commands) fn inspect_thunderstore_startup(
     result.source_required.dedup();
     if result.references.len() > 32 {
         return Err("Thunderstore startup exceeds its 32-root-request bound".into());
+    }
+    if let Some(path) = cache_path
+        && let Err(error) = digests.save(path)
+    {
+        eprintln!("Could not persist the Thunderstore startup cache: {error}");
     }
     Ok(result)
 }

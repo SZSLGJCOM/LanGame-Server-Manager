@@ -42,6 +42,13 @@ if ($Module -eq 'corekeeper') {
             $expected['CoreKeeperServer_Data/Managed/PugMod.SDK.Runtime.dll']='9bfd90a44be0deee7611447d956a4a20c2d788f9cd5415240198efbf7898dbc1'
             $expected[$groups]='3bb28694146109d84eedda2c2304e48bf34cad8c03f252dead8ef1ea50a5582f'
         }
+        '3345ee780cf91988cf189d57e2f9efb98c1aba5a70c3a9d0d23793ce27fde709' {
+            $expected[$primary]=$primaryDigest
+            $expected[$entities]='81d2778e6a89cbbe033c56a2dd89a2d96331729e59491a862b43be028ef00d6d'
+            $expected[$components]='546a070f9bbe87c4749a06d6c17dfd91f97fa45412228f8bc6ee1aaff1901eaa'
+            $expected['CoreKeeperServer_Data/Managed/PugMod.SDK.Runtime.dll']='149fbe2991ea37912a15e256953c14a0d9065515afa7f18d27c77ee9df39aaa8'
+            $expected[$groups]='85d56b8bb091b8b3cb7e84d17972207903751eebd945da0dc220f0b675a1009f'
+        }
         default {throw 'Unsupported Core Keeper native package.'}
     }
     $source='CoreKeeperSave.cs'; $assembly='LanGame.CoreKeeper.Save.dll'

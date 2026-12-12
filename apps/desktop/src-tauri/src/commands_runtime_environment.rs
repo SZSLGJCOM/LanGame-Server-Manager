@@ -100,15 +100,22 @@ pub(super) async fn prepare(
         let initial_plans =
             build_process_launch_plans_for_instance(&storage.settings, &module, instance)?;
         let initial_executables = runtime_executables(&module, &root, &initial_plans);
+        let policy = app_core::InstanceProgramUpdatePolicy::from_settings(
+            settings.as_object().ok_or("实例设置必须是 JSON 对象。")?,
+        )?;
+        let runtime_request = app_steamcmd::RuntimePreparation {
+            settings: &storage.settings,
+            module_id: &instance.summary.module_id,
+            executables: &initial_executables,
+            prefer_installed: policy == app_core::InstanceProgramUpdatePolicy::Fast,
+        };
         // Java/.NET host probes can themselves need VC++. Prepare the native
         // dependencies first, rather than misdiagnosing a load failure as a
         // damaged bundled runtime.
         app_steamcmd::prepare_windows_runtime_dependencies(
             &state.install_locks,
-            &storage.settings,
-            &instance.summary.module_id,
+            runtime_request,
             uses_tmodloader,
-            &initial_executables,
             cancellation.clone(),
             &mut on_progress,
         )
@@ -116,10 +123,8 @@ pub(super) async fn prepare(
         .map_err(|error| error.to_string())?;
         let portable = app_steamcmd::prepare_portable_runtime(
             &state.install_locks,
-            &storage.settings,
-            &instance.summary.module_id,
+            runtime_request,
             &root,
-            &initial_executables,
             cancellation.clone(),
             &mut on_progress,
         )
@@ -151,10 +156,11 @@ pub(super) async fn prepare(
         if !new_executables.is_empty() {
             app_steamcmd::prepare_windows_runtime_dependencies(
                 &state.install_locks,
-                &storage.settings,
-                &instance.summary.module_id,
+                app_steamcmd::RuntimePreparation {
+                    executables: &new_executables,
+                    ..runtime_request
+                },
                 true, // The original vanilla XNA requirement was already checked.
-                &new_executables,
                 cancellation.clone(),
                 &mut on_progress,
             )

@@ -165,6 +165,11 @@ pub(super) fn read(bin: &Path, relative: &str) -> Result<Option<Vec<u8>>, String
     read_regular(&bin.join(relative))
 }
 
+pub(super) fn present(bin: &Path, relative: &str) -> Result<bool, String> {
+    let mut pins = Vec::new();
+    Ok(pin_parent(bin, relative, &mut pins)? && regular_file_present(&bin.join(relative))?)
+}
+
 pub(super) fn pin_parent(bin: &Path, relative: &str, pins: &mut Vec<File>) -> Result<bool, String> {
     if !safe_relative(relative) {
         return Err("Invalid ARK extension file path".into());
@@ -223,9 +228,9 @@ impl LockedFile {
     }
 }
 
-pub(super) fn lock_regular(path: &Path, mutate: bool) -> Result<Option<LockedFile>, String> {
+fn regular_file_present(path: &Path) -> Result<bool, String> {
     let metadata = match fs::symlink_metadata(path) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(e) => return Err(e.to_string()),
         Ok(m) => m,
     };
@@ -234,6 +239,13 @@ pub(super) fn lock_regular(path: &Path, mutate: bool) -> Result<Option<LockedFil
             "Unsafe or oversized ARK extension file: {}",
             path.display()
         ));
+    }
+    Ok(true)
+}
+
+pub(super) fn lock_regular(path: &Path, mutate: bool) -> Result<Option<LockedFile>, String> {
+    if !regular_file_present(path)? {
+        return Ok(None);
     }
     let mut options = OpenOptions::new();
     options.read(true);

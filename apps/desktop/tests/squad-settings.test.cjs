@@ -14,7 +14,8 @@ require.extensions[".css"] = (module) => module._compile("", module.filename);
 const {
   parseGuidedSettingsSchema,
   readGuidedFieldValue,
-  validateGuidedSettingsObject
+  validateGuidedSettingsObject,
+  writeGuidedFieldValue
 } = require("../src/views/settings/guided-settings.ts");
 const { translate } = require("../src/i18n.tsx");
 const { EN_US_MESSAGES } = require("../src/i18n-messages.ts");
@@ -24,6 +25,32 @@ const moduleDetails = {
   schema_json: fs.readFileSync(path.resolve(__dirname, "../../../modules/squad/schema.json"), "utf8")
 };
 const schema = parseGuidedSettingsSchema(moduleDetails, "en-US");
+
+test("Squad distinguishes an untouched native order, an explicit clear, and an unset travel interval", () => {
+  const order = schema.fields.find((field) => field.key === "mod_load_order");
+  const travel = schema.fields.find((field) => field.key === "force_non_seamless_travel_interval_seconds");
+  assert.ok(order && travel);
+  assert.equal(order.inheritsExistingNativeValue, true);
+  assert.equal(travel.inheritsExistingNativeValue, true);
+  assert.equal(readGuidedFieldValue(travel, {}), "");
+  assert.equal(readGuidedFieldValue(order, {}), "");
+
+  const interval = writeGuidedFieldValue({}, travel, "21600");
+  assert.deepEqual(interval, { force_non_seamless_travel_interval_seconds: 21600 });
+  assert.deepEqual(writeGuidedFieldValue(interval, travel, ""), {});
+
+  const configured = writeGuidedFieldValue({}, order, "00Blue, Alpha-X");
+  assert.deepEqual(configured, { mod_load_order: "00Blue, Alpha-X" });
+  assert.deepEqual(writeGuidedFieldValue(configured, order, ""), { mod_load_order: "" });
+  const issues = (value) => validateGuidedSettingsObject(schema, { mod_load_order: value })
+    .filter((issue) => issue.fieldKey === order.key);
+  for (const value of ["", "00Blue, Alpha-X", "community.example/mod-07"]) {
+    assert.deepEqual(issues(value), []);
+  }
+  for (const value of ["A,,B", ",B", "A, ", "A\nModLoadOrder=B", "A\0B", "A=B"]) {
+    assert.ok(issues(value).length, JSON.stringify(value));
+  }
+});
 
 for (const locale of ["en-US", "zh-CN"]) {
   test(`Squad ${locale} distinguishes maps, layers, factions and rotation order`, () => {

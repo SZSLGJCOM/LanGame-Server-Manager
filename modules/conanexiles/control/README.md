@@ -52,6 +52,48 @@ Every pending poll republishes the exact original nonce, operation, timestamp an
 
 ## Native acceptance
 
+The 2026-12-12 test used public Windows build **27317456**. The publisher
+launcher took 183.272 seconds to exit after one authenticated RCON shutdown.
+The launcher and Shipping process both returned **777003**. An independent
+close request to the game's own Windows control window completed teardown
+and returned the same code after 103.732 seconds. Both stopped databases
+passed SQLite `quick_check`. The exception stack for the earlier build is
+in the December 11 record below. [Shutdown evidence](../reference-fixtures/2026-12-12-shutdown_build_27317456.json) · [Funcom launcher window control](https://forums.funcom.com/t/shutting-down-a-server-thats-running-as-a-background-service/70478/3)
+
+The Conan module now allows **240 seconds** for normal shutdown. Using the
+stock shutdown checkpoint, the managed desktop reopened all 108 saved actor
+identity records. Its regular stop action reached the server over RCON.
+Windows reported the Shipping process exit 108.977 seconds later, and LGSM
+recorded 777003, the crash flag, the stop timestamp and zero active runs. The
+database still contained all 108 records after stopping. [Managed desktop and SQLite results](../reference-fixtures/2026-12-12-shutdown_build_27317456.json)
+
+Stock RCON listed 25 commands and rejected `SaveAll`. The authenticated
+server console exported 284 commands and 7,633 variables. It acknowledged
+`exec SaveAll` and an unknown command with the same generic receipt. SQLite
+showed no change during two observation windows per command. On-demand
+whole-world saving remains unavailable on this build. [Command inventories and SQLite observations](../reference-fixtures/2026-12-12-shutdown_build_27317456.json) · [Enhanced Dev Kit](https://exiles-enhanced.inflexion.io/modding/)
+
+On 2026-12-11, a fresh anonymous SteamCMD query still returned
+Windows build 27294868. Stock RCON listed 25 commands. Its save filter returned
+no matching command, and its SQL interface could read the 29 tables already in
+the test database. The Enhanced Dev Kit documents mod persistence and
+administration. Its published guidance does not identify a command to flush
+every loaded subsystem during play. Whole-world manual save remains
+unavailable on this build. [Dedicated server documentation](https://www.conanexiles.com/dedicated-servers/) · [Enhanced Dev Kit](https://exiles-enhanced.inflexion.io/modding/)
+
+The authenticated server console exported 284 registered commands and 7,631
+variables on this build. On a test database with 108 actor positions, two
+attempts to run `SaveAll` through that console returned the same generic
+acknowledgement as an unknown command. The SQLite change counter and WAL length
+stayed constant across all four observation intervals. The test database
+passed `quick_check` after shutdown.
+
+The same executable exited with 777003 through both the publisher launcher
+and the managed desktop. Normal shutdown reached game teardown before a fault
+in the executable's exit callbacks. The stopped test databases passed SQLite
+checks. Funcom's December FLS announcement covers its identity-service
+migration. [Build and shutdown evidence](../reference-fixtures/2026-12-11-shutdown_build_27294868.json) · [Funcom migration announcement](https://forums.funcom.com/t/conan-exiles-enhanced-planned-fls-migration/304484)
+
 On 2026-12-02, Enhanced **3.2.0** (Steam build **27042000**) passed two stock RCON startup and shutdown cycles. The second process opened the database written by the first. The bundled immediate-save extension remains unavailable for this executable. The stock RCON command list has no immediate world-save command. [Package identities and native results](../reference-fixtures/2026-12-02-stock_rcon_build_27042000.json)
 
 On 2026-11-16, build **26672347** passed the strict manual-save acceptance and a separate four-cycle standard lifecycle on the same immutable manager build. The strict run confirmed one owned SQL save, restored the exact pre-stop SQLite checkpoint after normal shutdown and loaded it in a fresh process without a second save; both processes exited with code zero. The standard lifecycle confirmed four saves and four normal exits, restored 13 backup files, preserved 16 save files and one native config during library uninstall, and recovered an interrupted archive commit. The final records bind all source files, the test binary, full logs and zero-process cleanup. Earlier failed trials and partial successes remain recorded in the [2026-11-16 contract and acceptance record](../reference-fixtures/2026-11-16-native_contract_build_26672347.json).

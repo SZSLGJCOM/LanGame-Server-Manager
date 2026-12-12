@@ -4,11 +4,15 @@ LanGame 使用独立的 `LgsmPlayerQuery` Lua 扩展读取专服当前连接名�
 
 ## 自动准备
 
+2026-12-11 验证了当晚发布的 Windows build `27267061`（`1.1.0.2`）。管理器支持新的专服程序哈希，可以读取当前名单、请求立即保存，并在重新开服时载入保存的世界。另用上一版本的测试存档验证了停服封禁与解封，两次新进程分别读到封禁与解封后的状态。运行中的封禁、解封均返回 `api_unavailable`，游戏的原生名单保留原值。[27267061 原生验证记录](../native-evidence/2026-12-11-public-build-27267061-native.json)
+
+同日也验证了 Windows build `27119874`。使用测试世界两次开服，每次均取得两次完整的空服名单。手动保存后取得的新存档在下一次开服时成功加载。服务器拒绝了不存在的踢人目标。另用游戏已记录的合成 EOS 账号验证停服封禁和解封。管理器两次都保留了原始 INI，下一次开服分别读到该账号已封禁、已解封，对照账号始终保持封禁。该版本的在线封禁与解封桥不可用。[27119874 原生验证记录](../native-evidence/2026-12-11-public-build-27119874-native.json)
+
 2026-11-22 的 build `26670300`（`1.0.2.2` / `++dominion+hotfix-CL-261625`）已完成静态 PE 契约核对（92 项断言、与 build `26574459` 的 8 个完整 unwind 函数归一化等价及三版实机 PE 只读回归），并在隔离 Windows 测试机的普通交互会话完成全套实服复验：生产加载器两轮启动均取得两次完整空名单并拒绝停服进程；当前唯一内嵌控制 DLL（`206336` 字节，`1f8bc0f3...`）通过合成 EOS 账号封禁（`false->true`）、新进程解封（`true->false`）、第三次新进程读回（`false->false`），三个进程树均经原生控制台 `quit` 正常退出 0；正式管理流程的四轮启停（耗时 `271.69s`）、备份和归档中断恢复以及停前精确手动存档检查点跨重启原生回读也全部通过，产品保存回执仍为“已请求”。详见[2026-11-22 静态记录](../native-evidence/2026-11-22-public-build-26670300-static.json)、[2026-11-22 原生证据](../native-evidence/2026-11-22-public-build-26670300-native.json)与 [evidence.json](evidence.json)；这些检查使用独立新世界，不覆盖真实玩家认证、踢出、封禁后连接或旧世界迁移。
 
 2026-11-14 的 build `26574459` 已在隔离 Windows 测试机的普通用户会话复验：生产加载器两轮启动均取得两次完整空名单；当前内嵌控制 DLL 通过合成 EOS 账号封禁、新进程解封、第三次启动读回，三个进程树均正常退出 0。正式管理流程的四轮启动与停止、备份和归档恢复也通过，并独立验证了手动保存时截取的存档在新进程中加载；产品保存回执仍为“已请求”。详见[当前原生证据](../native-evidence/2026-11-14-public-build-26574459-native.json)。这些检查使用独立新世界，不覆盖真实玩家认证、踢出、封禁后连接或旧世界迁移。
 
-点击启动后，加载器在游戏进程启动前准备，阶段和失败原因显示在启动日志。已运行的服务器不热装加载器，单独刷新玩家列表也不安装；下次正常停止并启动后生效。只处理独立运行副本，加载器接受 build `25811348`、`25991736`、`26087591`、`26161880`、`26419371`、`26574459`、`26670300` 的固定 Shipping 程序哈希；各玩家操作仍有独立的能力与版本检查。未知版本跳过自动安装，已归 LanGame 管理且哈希未改的旧代理会停用，游戏仍可原生启动；此时玩家查询、手动保存及依赖同一加载器的玩家操作不可用。不改动用户自己的加载器。
+点击启动后，加载器在游戏进程启动前准备，阶段和失败原因显示在启动日志。已运行的服务器不热装加载器，单独刷新玩家列表也不安装；下次正常停止并启动后生效。只处理独立运行副本，加载器接受 build `25811348`、`25991736`、`26087591`、`26161880`、`26419371`、`26574459`、`26670300`、`27119874`、`27267061` 的固定 Shipping 程序哈希。各玩家操作仍有独立的能力与版本检查。未知版本跳过自动安装，已归 LanGame 管理且哈希未改的旧代理会停用，游戏仍可原生启动；此时玩家查询、手动保存及依赖同一加载器的玩家操作不可用。不改动用户自己的加载器。
 
 构建时由 `scripts/build_ue4ss_runtime.ps1` 获取固定官方资产，或通过 `LANGAME_UE4SS_ARCHIVE` 复用已校验的本地归档。两种输入均核对准确长度和 SHA-256，应用启动不再访问下载源；固定资产及哈希见 [SOURCE.md](SOURCE.md)。安装只取核心、许可证和必要 SDK backend，不启用官方示例 Mod、调试工具或其他扩展。代理随应用构建并内嵌，构建入口为 `scripts/build_dragonwilds_player_query.ps1`，源码缓存与产物位于 Cargo `OUT_DIR`。
 
@@ -110,9 +114,15 @@ Write-Output ('解压目录：' + $extractRoot)
 
 ## 玩家操作
 
-同一次启动准备还会安装单独归属的 `LgsmPlayerControl` 脚本和原生桥。它复用上面的固定加载器，不改只读 `LgsmPlayerQuery`。玩家页选中当前在线账号后可踢出或封禁；切换“被封禁”名单，选择离线或在线账号即可解除封禁，也可手工输入完整 32 位小写十六进制 EOS 账号 ID。管理员身份仍由游戏内管理。
+同一次启动准备还会安装单独归属的 `LgsmPlayerControl` 脚本和原生桥，复用只读名单扩展的固定加载器。玩家页可对当前在线账号执行踢出。支持原生封禁桥的版本还可以封禁当前在线账号，或通过“被封禁”名单或完整的 32 位小写十六进制 EOS 账号 ID 解除封禁。管理员身份由游戏内管理。
 
-“被封禁”名单只读本实例实际运行目录的 `RSDragonwilds/Saved/Config/WindowsServer/DedicatedServer.ini`，列出 `KnownPlayerList` 中 `bIsBanned=True` 的账号，重启后仍可读取。停服时可查看名单；解除封禁需要服务器运行且控制扩展就绪，继续由原生接口同时更新内存和保存文件。名单刷新失败会保留上次条目并禁用操作，成功刷新后才恢复。不会通过配置保存覆盖游戏维护的整份名单。
+“封禁列表”读取本实例运行目录的 `RSDragonwilds/Saved/Config/WindowsServer/DedicatedServer.ini`，列出 `KnownPlayerList` 中 `bIsBanned=True` 的账号。运行中解封依赖当前版本的原生控制扩展。停止独立实例后，可在“手动查询”输入已在此服务器出现过的完整 EOS 账号，选择“下次启动时封禁”。解除封禁可以选择名单中的账号操作。两种持久变更均在下次启动时生效。管理器将原始 INI 备份到实例的 `config/native-ban-recovery`，只更改游戏已有记录的封禁标志，原子替换并读回。未知账号无法添加封禁，已有的权限和名称由游戏维护。名单刷新失败时，已显示的条目仅供查看。
+
+在 build `27119874` 中，服主可通过游戏内管理页对已知玩家执行封禁和解封。实测发现该管理页通过玩家控制器提交管理请求，空服中没有玩家控制器。对已封禁合成账号发起管理器在线解封时，原生扩展返回 `api_unavailable`，两条测试账号的标志在正常关服后仍与原值一致。Jagex 说明运行中编辑配置会丢失。[官方架服指南](https://runescapedragonwilds.help.jagex.com/hc/en-gb/articles/45365343055249-Dedicated-Servers-How-to-Guide) · [实测记录](../native-evidence/2026-12-11-public-build-27119874-native.json)
+
+在这个 Windows 构建上，游戏的 `OnPlayerLoggedIn` 广播只传入已登录玩家，没有拒绝参数。引擎允许在 C++ 的 `PreLogin` 阶段拒绝连接，但专服和固定 UE4SS 加载器未向 Lua 开放这一入口。Redpoint 文档中的 `RESTRICT_GAME_ACCESS` 需要 Epic 产品级制裁权限。管理器因此沿用游戏自己的封禁名单，运行中踢出只影响当次连接。[引擎准入契约](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Engine/AGameModeBase/PreLogin?application_version=5.6) · [UE4SS 动态委托](https://github.com/UE4SS-RE/RE-UE4SS/blob/527a483b63b4dd0104fe1ca1a3934a06b87fcfb2/docs/lua-api/classes/multicastdelegateproperty.md) · [Redpoint 网络认证](https://github.com/RedpointGames/docs/blob/main/docs/setup/networking/authentication.mdx#preventing-banned-players-from-connecting-to-servers)
+
+Windows 第三方扩展 World Warden 2.1.12 公开了本机 HTTP 和 RCON 接口。作者说明各命令入口按角色解析目标、按 PSN 授权，安装步骤会替换管理器现有加载器占用的 `version.dll`。作者文档未说明独立服务账号能否按已保存的离线 EOS ID 操作，本次也未取得可实测的发布包。Takaro 的龙之荒野扩展仅支持 Linux，公开验证对应 build `27119874`。[World Warden 发布页](https://www.nexusmods.com/runescapedragonwilds/mods/795) · [Takaro 平台说明](https://takaro.io/docs/supported-games/official/dragonwilds)
 
 控制扩展绑定当前服务器启动、连接、会话令牌和账号，在游戏线程调用原生接口。踢出需确认连接消失；封禁需同时确认离线、原生 `KnownPlayerList` 和实际 INI 标志；解封需确认两份名单标志。原生派发回执本身不表示成功。超时或结果未知时先刷新，不自动重发。
 

@@ -1,6 +1,27 @@
 status = "best_effort_verified"
-last_verified = "2026-11-07"
-notes = "The November review identifies isolated app 258550 build 26498655 and verifies the current navigation flag plus four optional performance controls. After correcting WebRCON connection admission, the production lifecycle passed four start/save/quit cycles with same-run native value readback, backup restore and interrupted archive recovery; detailed scope and exit-code evidence are recorded below. The formal manual-save receipt remains Requested. The lifecycle does not test a fresh download, client join or performance. Earlier July public build 24090743/cached build 23476634 and September local build 25129933 observations remain historical evidence. LanGame-owned server/<instance-id>/cfg materialization remains the config boundary."
+last_verified = "2026-12-11"
+notes = "The December review of build 27241826 confirmed removal of the old navigation system. The November review identifies isolated app 258550 build 26498655 and verifies the current navigation flag plus four optional performance controls. After correcting WebRCON connection admission, the production lifecycle passed four start/save/quit cycles with same-run native value readback, backup restore and interrupted archive recovery; detailed scope and exit-code evidence are recorded below. The formal manual-save receipt remains Requested. The lifecycle does not test a fresh download, client join or performance. Earlier July public build 24090743/cached build 23476634 and September local build 25129933 observations remain historical evidence. LanGame-owned server/<instance-id>/cfg materialization remains the config boundary."
+
+[[sources]]
+id = "native_skin_deep_navigation"
+kind = "runtime_probe"
+path = "reference-fixtures/2026-12-11-skin-deep-navigation.json"
+authority = "Facepunch Windows dedicated build 27241826"
+description = "The production launcher started and reopened a test world with the persisted legacy setting disabled and neither old switch in its arguments. WebRCON read back the seed, world size and player limit. Each native Quit returned -1 after saving."
+
+[[sources]]
+id = "skin_deep_navigation"
+kind = "documentation"
+path = "https://rust.facepunch.com/news/skin-deep"
+authority = "Facepunch Rust December 2026 release notes and Windows dedicated build 27241826"
+description = "The old navigation system was removed. The Windows dedicated assembly no longer contains the old switch or its selector. Saved instance navigation choices no longer add an argument."
+
+[[sources]]
+id = "historical_november_navmesh_fixture"
+kind = "documentation"
+path = "reference-fixtures/2026-11-07-facepunch_november_2026.json"
+authority = "retained_historical_native_configuration_fixture"
+description = "November build 26498655 supported a legacy navigation opt-out. The dated fixture retains the expected argument for that build."
 
 [[sources]]
 id = "facepunch_skin_deep_player_capacity"
@@ -51,11 +72,10 @@ path = "https://rust.facepunch.com/news/printed_and_polished"
 authority = "facepunch_official_november_2026_release_notes"
 description = "Published 2026-11-05, reviewed 2026-11-07. The new navigation mesh is the default and the old implementation is selected with -useOldNavmesh until its planned removal in the next patch. The existing use_new_navmesh setting keeps saved choices: false selects the old implementation, true or unset uses the new default. Its schema default is now true so an unset UI control accurately shows the new implementation; stored false values remain unchanged. The publisher documents net.position_lod and net.position_lod_players modes 0/1/2, with an initial limited official-server rollout. The four optional performance controls do not inject defaults. This source is documentation evidence; native package and runtime checks are recorded separately."
 
-[[items]]
+[[exclusions]]
 source = "facepunch_november_2026"
 key = "-useOldNavmesh"
-schema_key = "use_new_navmesh"
-surface = "launch_arg"
+reason = "Historical navigation selection switch. The December 2026 server uses a single implementation."
 
 [[items]]
 source = "native_november_build_26498655"
@@ -755,7 +775,7 @@ id = "historical_september_navmesh_fixture"
 kind = "documentation"
 path = "reference-fixtures/2026-09-28-native_september_configuration_build_25129933.json"
 authority = "retained_historical_native_configuration_fixture"
-description = "The September opt-in fixture is retained unchanged as historical evidence. The November current-output fixture now checks the same nondefault upkeep values and the current -useOldNavmesh opt-out contract; the September artifact is no longer executed as a current launch expectation."
+description = "The September opt-in fixture is retained unchanged as historical evidence. The December acceptance fixture checks the same nondefault upkeep values after removal of the old navigation switch."
 
 [[sources]]
 id = "native_september_configuration_build_25129933"
@@ -830,11 +850,10 @@ key = "decay.upkeep_lock_min_users"
 schema_key = "upkeep_lock_min_users"
 surface = "config_file"
 
-[[items]]
+[[exclusions]]
 source = "facepunch_september_2026"
 key = "-useNewNavmesh"
-schema_key = "use_new_navmesh"
-surface = "launch_arg"
+reason = "Historical navigation selection switch. The December 2026 server uses a single implementation."
 
 [[exclusions]]
 source = "native_september_configuration_build_25129933"

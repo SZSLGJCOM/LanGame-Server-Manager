@@ -457,6 +457,32 @@ mod tests {
     }
 
     #[test]
+    fn dragonwilds_control_unban_distinguishes_unavailable_from_uncertain_effect() {
+        let id = "a".repeat(32);
+        let request = Request {
+            protocol: 1,
+            request_id: &id,
+            requested_at: 100,
+            action: "unban",
+            boot_id: &id,
+            session_id: "",
+            session_token: "",
+            account_id: &id,
+        };
+        let error = |code: &str, applied: bool| {
+            let body = serde_json::json!({"protocol":1,"request_id":id,"timestamp":100,"action":"unban",
+                "boot_id":id,"session_id":"","session_token":"","account_id":id,
+                "complete":false,"applied":applied,"error":code});
+            confirm(&serde_json::to_vec(&body).unwrap(), &request).unwrap_err()
+        };
+        for code in ["api_unavailable", "dispatcher_unavailable"] {
+            assert_eq!(error(code, false), "The native Dragonwilds moderation interface is unavailable.");
+            assert!(error(code, true).contains("outcome may be unknown"));
+        }
+        assert!(error("effect_unconfirmed", false).contains("outcome may be unknown"));
+    }
+
+    #[test]
     fn dragonwilds_control_receipt_requires_exact_operation_target_and_effect() {
         let id = "a".repeat(32);
         let request = Request {

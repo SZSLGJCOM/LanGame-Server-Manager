@@ -119,6 +119,7 @@ async fn check_policy_boundary(
                 instance: &instance,
                 install_guard: guard,
                 reservation: &reservation,
+                version_query: None,
                 context: PrestartUpdateLogContext {
                     source: "manual",
                     console_log_path: None,
@@ -133,7 +134,8 @@ async fn check_policy_boundary(
             .install_guard
             .ensure_scope("minecraft", &program)
             .unwrap();
-        assert!(outcome.warnings.is_empty());
+        assert!(outcome.report.warnings.is_empty());
+        assert!(!outcome.report.program_changed);
     });
     assert!(
         matches!(listener.accept(), Err(error) if error.kind() == std::io::ErrorKind::WouldBlock)
@@ -276,6 +278,74 @@ impl AutomaticPolicyFixture {
             library,
         })
     }
+}
+
+#[tokio::test]
+async fn fast_prestart_uses_existing_program_without_a_clean_inventory_or_network()
+-> Result<(), Box<dyn std::error::Error>> {
+    let _serial = crate::commands::tests::command_smoke_lock().lock().await;
+    let listener = std::net::TcpListener::bind("127.0.0.1:0")?;
+    listener.set_nonblocking(true)?;
+    let mut fixture =
+        AutomaticPolicyFixture::new(format!("http://{}/latest", listener.local_addr()?)).await?;
+    fs::remove_file(fixture.program.join(".langame-clean-package.json"))?;
+    fs::write(
+        fixture.program.join("server.jar"),
+        b"operator-installed server",
+    )?;
+    let mut settings: Value = serde_json::from_str(&fixture.instance.settings_json)?;
+    settings["program_update"] = json!({"policy": "fast"});
+    settings["mod_update"] = json!({"policy": "automatic"});
+    fixture.instance.settings_json = settings.to_string();
+    let app = tauri::test::mock_builder()
+        .manage(DesktopState::default())
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))?;
+    let state = app.state::<DesktopState>();
+    state.app_state.write().unwrap().settings = fixture.storage.settings.clone();
+    let id = &fixture.instance.summary.id;
+    let RuntimeStartReservationAttempt::Reserved(reservation) =
+        state.try_reserve_runtime_start(id, "manual")?
+    else {
+        panic!("fixture start is already reserved");
+    };
+    let _instance_lock = state.acquire_instance_mutation(id).await;
+    let guard = app_steamcmd::acquire_game_install_lifecycle(
+        &state.install_locks,
+        "minecraft",
+        std::slice::from_ref(&fixture.program),
+    )
+    .await?;
+    let outcome = tokio::time::timeout(
+        Duration::from_secs(5),
+        run_prestart_update_if_needed(
+            &state,
+            &fixture.storage,
+            PrestartUpdateRequest {
+                descriptor: &fixture.descriptor,
+                module: &fixture.module,
+                instance: &fixture.instance,
+                install_guard: guard,
+                reservation: &reservation,
+                version_query: None,
+                context: PrestartUpdateLogContext {
+                    source: "manual",
+                    console_log_path: None,
+                },
+            },
+        ),
+    )
+    .await??;
+    assert!(outcome.report.warnings.is_empty());
+    assert!(!outcome.report.program_changed);
+    assert_eq!(
+        fs::read(fixture.program.join("server.jar"))?,
+        b"operator-installed server"
+    );
+    assert_eq!(
+        listener.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    Ok(())
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -427,6 +497,9 @@ async fn check_automatic_failure_or_cancellation(
     let _serial = crate::commands::tests::command_smoke_lock().lock().await;
     let mut source = local_prestart_source(cancel, failure).await?;
     let mut fixture = AutomaticPolicyFixture::new(source.url.clone()).await?;
+    let mut settings: Value = serde_json::from_str(&fixture.instance.settings_json)?;
+    settings["mod_update"] = json!({"policy": "fast"});
+    fixture.instance.settings_json = settings.to_string();
     if failure == PrestartSourceFailure::ArchiveBody {
         // Reuse the owned program and its verified original inventory. The next
         // release is a ZIP, so startup must reach acquisition rather than only a
@@ -484,6 +557,7 @@ async fn check_automatic_failure_or_cancellation(
             instance: &fixture.instance,
             install_guard: guard,
             reservation: &reservation,
+            version_query: None,
             context: PrestartUpdateLogContext {
                 source: "manual",
                 console_log_path: None,
@@ -528,8 +602,9 @@ async fn check_automatic_failure_or_cancellation(
         outcome
             .install_guard
             .ensure_scope("minecraft", &fixture.program)?;
-        assert_eq!(outcome.warnings.len(), 1);
-        let warning = &outcome.warnings[0];
+        assert!(!outcome.report.program_changed);
+        assert_eq!(outcome.report.warnings.len(), 1);
+        let warning = &outcome.report.warnings[0];
         assert_eq!(
             warning.code,
             app_core::RuntimeStartWarningCode::ProgramUpdateUsingInstalled

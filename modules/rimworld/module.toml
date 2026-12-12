@@ -1,7 +1,7 @@
 id = "rimworld"
 name = "RimWorld Together Server"
 version = "0.1.0"
-description = "RimWorld Together community server for RimWorld 1.7 unstable with the matching Together client mod."
+description = "RimWorld Together community server for stable RimWorld 1.7 with the matching Together client mod and Harmony."
 supported_platforms = ["windows"]
 
 [install]
@@ -21,7 +21,7 @@ args_template = [
 working_directory_template = "{{paths.install_root}}"
 window_policy = "background"
 host_surface = "managed_terminal"
-host_notes = "RimWorld Together 26.11.21.1 (1) targets RimWorld 1.7 unstable and requires the matching Together client mod and Harmony. Back up existing servers before upgrading. The November releases use player hashes for saves and backups, and the hotfix updates guild membership. Players on RimWorld 1.6 need Together 26.10.15.1."
+host_notes = "RimWorld Together 26.11.21.1 (1) targets stable RimWorld 1.7 and requires the matching Together client mod and Harmony. Back up existing servers before upgrading. The November releases use player hashes for saves and backups, and the hotfix updates guild membership. Players on RimWorld 1.6 need Together 26.10.15.1."
 
 [[default_ports]]
 name = "game"
@@ -37,7 +37,7 @@ supports_collections = false
 provider = "steam"
 label = "Steam Workshop"
 url = "https://steamcommunity.com/sharedfiles/filedetails/?id=3005289691"
-install_note = "Install Together 26.11.21.1 (1) with its matching client mod (Workshop 3005289691) and Harmony (2009463077) for RimWorld 1.7 unstable. For RimWorld 1.6, use Together 26.10.15.1."
+install_note = "Install Together 26.11.21.1 (1) with its matching client mod (Workshop 3005289691) and Harmony (2009463077) for stable RimWorld 1.7. For RimWorld 1.6, use Together 26.10.15.1."
 
 [runtime.player_query]
 protocol = "none"

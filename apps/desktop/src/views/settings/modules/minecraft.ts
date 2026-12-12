@@ -45,6 +45,8 @@ const MINECRAFT_GROUP_SPECS: Record<string, MinecraftFieldGroupSpec[]> = {
         "enable_code_of_conduct",
         "online_mode",
         "enforce_secure_profile",
+        "allowed_connection_ids",
+        "key_rotation_period_seconds",
         "prevent_proxy_connections",
         "op_permission_level",
         "function_permission_level",
@@ -125,6 +127,8 @@ const MINECRAFT_GROUP_SPECS: Record<string, MinecraftFieldGroupSpec[]> = {
       layoutClass: "minecraft-remote",
       keys: [
         "enable_query",
+        "enable_legacy_status",
+        "status_contact_details",
         "network_compression_threshold",
         "rate_limit",
         "use_native_transport",
@@ -172,7 +176,7 @@ const MINECRAFT_GROUP_SPECS: Record<string, MinecraftFieldGroupSpec[]> = {
     {
       id: "overrides",
       title: "Additional properties",
-      description: "Additional native server.properties entries, one key=value pair per line.",
+      description: "Enter one native key=value pair per line. A repeated key here overrides its form value.",
       layoutClass: "minecraft-overrides",
       keys: ["extra_properties"]
     }

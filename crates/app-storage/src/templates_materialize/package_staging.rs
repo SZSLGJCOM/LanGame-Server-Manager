@@ -7,7 +7,9 @@ use super::StorageError;
 
 #[path = "package_record.rs"]
 mod package_record;
-pub(crate) use package_record::{copy_package_file_with_record, validate_owned_target};
+pub(crate) use package_record::{
+    PakStamps, copy_package_file_with_record, reusable_pak, validate_owned_target,
+};
 #[cfg(test)]
 pub(crate) use package_record::{fail_next_publication_for_test, file_sha256};
 

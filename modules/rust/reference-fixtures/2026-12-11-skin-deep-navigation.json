@@ -1,0 +1,31 @@
+{
+  "verified_at": "2026-12-11",
+  "module_id": "rust",
+  "environment": "Windows x64, dedicated test instance and saves, no connected players",
+  "app_id": 258550,
+  "dedicated_build": 27241826,
+  "server_executable_sha256": "6d6ca0118167f6cb1a47cbed2ec4292bcafa13b7f73cb058704b1aec962c615e",
+  "launch": "The production settings normalizer, configuration writer and launch-plan builder loaded a persisted use_new_navmesh=false. The production host launched both runs without -useOldNavmesh or -useNewNavmesh.",
+  "web_rcon": {
+    "seed": 121104,
+    "world_size": 1000,
+    "max_players": 7,
+    "connected_players": 0,
+    "save_command": "server.save",
+    "stop_command": "quit"
+  },
+  "first_save": {
+    "name": "proceduralmap.1000.121104.291.sav",
+    "bytes": 74028,
+    "sha256": "ce9b471377203ed8c676b5d406ca2ff25d35a8b0133568c889dbc09dcebd9a83"
+  },
+  "reopened_save": {
+    "name": "proceduralmap.1000.121104.291.sav",
+    "bytes": 74262,
+    "sha256": "ccb04408c4b3c945bf59eb8ade77de6321048e65dc4283240ec71d4da2f6c16a"
+  },
+  "native_exit_codes": [
+    -1,
+    -1
+  ]
+}

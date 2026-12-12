@@ -24,7 +24,8 @@ fn packet() -> serde_json::Value {
         "write_confirmed":false,"error":null,"launch_token":LAUNCH})
 }
 
-fn check_lua_host_receipt_contract(lua: &mlua::Lua, confirmed_save: bool) {
+fn check_lua_host_receipt_contract(lua: &mlua::Lua, game: Game) {
+    let confirmed_save = game == Game::Conan;
     for action in ["PROBE", "SAVE"] {
         let request_text: String = lua
             .globals()
@@ -53,7 +54,9 @@ fn check_lua_host_receipt_contract(lua: &mlua::Lua, confirmed_save: bool) {
                 creation_time: 123456789012345678,
             },
         };
-        validate_native_identity(&reply, Some(&native)).unwrap();
+        let expected_native =
+            matches!(game, Game::Nightingale | Game::Conan | Game::Scum).then_some(&native);
+        validate_native_identity(&reply, expected_native).unwrap();
         assert!(reply.ready);
         assert_eq!(reply.write_confirmed, action == "SAVE" && confirmed_save);
         assert_eq!(reply.invoked, action == "SAVE");
@@ -81,6 +84,11 @@ fn check_lua_host_receipt_contract(lua: &mlua::Lua, confirmed_save: bool) {
                     .unwrap()
                     .contains("completed successfully")
             );
+        } else if action == "SAVE" {
+            assert_eq!(
+                classify_completion(game, Ok(reply)).unwrap().1,
+                WorldSaveCompletion::Requested
+            );
         }
     }
 }
@@ -102,6 +110,7 @@ fn unreal_world_save_lua_runs_both_actual_bundled_payloads() {
             .load(include_str!("unreal_save_fixture.lua"))
             .eval()
             .unwrap();
+        check_lua_host_receipt_contract(&lua, game);
         assert_eq!(
             cases, 23,
             "each real game policy must exercise every native-save fixture"
@@ -126,7 +135,7 @@ fn native_world_save_policies_run_real_nightingale_and_conan_payloads() {
             ))
             .eval()
             .unwrap();
-        check_lua_host_receipt_contract(&lua, game == Game::Conan);
+        check_lua_host_receipt_contract(&lua, game);
         assert_eq!(
             cases,
             if game == Game::Conan { 41 } else { 26 },
@@ -151,7 +160,7 @@ fn native_scum_policy_requests_one_save_without_claiming_completion() {
         ))
         .eval()
         .unwrap();
-    check_lua_host_receipt_contract(&lua, false);
+    check_lua_host_receipt_contract(&lua, Game::Scum);
     assert_eq!(
         cases, 31,
         "every actual persistent-state policy case must run"

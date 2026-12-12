@@ -136,6 +136,87 @@ fn complete_cache_requires_actual_sha_and_identity_metadata_not_directory_or_siz
 }
 
 #[test]
+fn unchanged_packages_reuse_stamps_and_a_new_revision_rechecks_matching_metadata() {
+    let fixture = Fixture::new();
+    let item = "Author-Plugin";
+    fixture.install(&[fixture.source(
+        item,
+        "1.0.0",
+        Some(ThunderstoreInstallIntent::Root { version: None }),
+        &[],
+    )]);
+    let target = fixture.target();
+    let cache = fixture.root.join("cache/receipt.json");
+    let inspect = || inspect_thunderstore_startup_with_cache(&target, Some(&cache));
+    #[cfg(windows)]
+    {
+        let renamed = target.target_path.join("THUNDERSTORE-AUTHOR-PLUGIN");
+        let staging = target.target_path.join("renaming");
+        fs::rename(fixture.plugin(), &staging).unwrap();
+        fs::rename(&staging, &renamed).unwrap();
+    }
+    inspect().unwrap();
+    let plugin = fixture.plugin().join("Plugin.dll");
+    let stamp = fs::metadata(&plugin).unwrap().modified().unwrap();
+    fs::write(&plugin, b"XX1.0.0").unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&plugin)
+        .unwrap()
+        .set_modified(stamp)
+        .unwrap();
+    fs::write(fixture.plugin().join("Config/user.ini"), b"changed setting").unwrap();
+    // An unchanged size and timestamp on the DLL allow the other edit to be
+    // checked independently. An offline or publication proof still reads it.
+    inspect().unwrap();
+    assert!(inspect_thunderstore_startup(&target).is_err());
+    let manifest_path = target.target_path.join(ONLINE_MOD_MANIFEST);
+    let mut manifest = read_manifest(&manifest_path).unwrap();
+    manifest
+        .packages
+        .get_mut("thunderstore-Author-Plugin")
+        .unwrap()
+        .version = Some("2.0.0".into());
+    fs::write(manifest_path, serde_json::to_vec(&manifest).unwrap()).unwrap();
+    assert!(inspect().is_err());
+    fs::write(plugin, b"MZ1.0.0").unwrap();
+    assert_eq!(inspect().unwrap().packages[0].version, "2.0.0");
+}
+
+#[test]
+fn patcher_paths_follow_windows_names_and_native_packages_cannot_claim_them() {
+    let fixture = Fixture::new();
+    fixture.install(&[fixture.source("Author-Plugin", "1.0.0", None, &[])]);
+    let target = fixture.target();
+    let record = target.target_path.join(ONLINE_MOD_MANIFEST);
+    let mut manifest = read_manifest(&record).unwrap();
+    let package = manifest
+        .packages
+        .get_mut("thunderstore-Author-Plugin")
+        .unwrap();
+    let dir = fixture.root.join("BepInEx/patchers");
+    fs::create_dir_all(dir.join("Managed")).unwrap();
+    let file = dir.join("Managed/HOOK.DLL");
+    fs::write(&file, b"owned patcher").unwrap();
+    package.routed_files.insert(
+        "BepInEx/patchers/managed/Hook.dll".into(),
+        digest_hex(&sha2::Sha256::digest(b"owned patcher")),
+    );
+    let tree = || StartupDigests::default().tree(&dir).unwrap();
+    verify_routed_files(package, Some(&tree())).unwrap();
+    fs::write(&file, b"changed patcher").unwrap();
+    assert!(verify_routed_files(package, Some(&tree())).is_err());
+    fs::write(&record, serde_json::to_vec(&manifest).unwrap()).unwrap();
+    assert!(
+        inspect_thunderstore_startup(&target)
+            .err()
+            .unwrap()
+            .contains("cannot own BepInEx")
+    );
+    assert_eq!(fs::read(file).unwrap(), b"changed patcher");
+}
+
+#[test]
 fn roots_keep_pins_dependencies_stay_dependencies_and_missing_dependency_blocks() {
     let fixture = Fixture::new();
     fixture.install(&[
@@ -489,4 +570,42 @@ fn missing_original_ownership_record_prevents_cleanup_and_cached_start_authoriza
         b"MZ2.0.0"
     );
     assert!(proof.verify_unchanged(&target).is_err());
+}
+
+#[test]
+fn backup_covers_each_replaced_package_and_rejects_unknown_or_missing_originals() {
+    let fixture = Fixture::new();
+    fixture.install(&[
+        fixture.source(
+            "Author-Plugin",
+            "1.0.0",
+            Some(ThunderstoreInstallIntent::Root { version: None }),
+            &["Author-Library-1.0.0"],
+        ),
+        fixture.source(
+            "Author-Library",
+            "1.0.0",
+            Some(ThunderstoreInstallIntent::Dependency),
+            &[],
+        ),
+    ]);
+    let target = fixture.target();
+    let proof = inspect_thunderstore_startup(&target).unwrap();
+    let backup = fixture.root.join("moved");
+    fs::rename(&target.target_path, &backup).unwrap();
+    let plugin = PathBuf::from("thunderstore-Author-Plugin");
+    let library = PathBuf::from("thunderstore-Author-Library");
+    let replacements = HashSet::from([plugin.clone(), library.clone()]);
+    let verify = || proof.verify_backup(&backup, &target.target_path, &replacements);
+    verify().unwrap();
+    let added = backup.join("operator-note.txt");
+    fs::write(&added, b"preserve me").unwrap();
+    assert!(verify().is_err());
+    fs::remove_file(added).unwrap();
+    fs::remove_file(backup.join(&library).join("Config/user.ini")).unwrap();
+    assert!(verify().is_err());
+    fs::remove_dir_all(backup.join(library)).unwrap();
+    proof
+        .verify_backup(&backup, &target.target_path, &HashSet::from([plugin]))
+        .unwrap();
 }

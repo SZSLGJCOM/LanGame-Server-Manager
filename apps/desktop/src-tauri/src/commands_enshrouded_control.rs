@@ -6,10 +6,12 @@ use app_core::{InstanceDetails, RuntimePlayerExtensionStatus};
 use app_storage::{InstanceProgramMode, ProgramInstallScope, StorageBootstrap};
 use serde::{Deserialize, Serialize};
 
+use super::commands_program_extensions::ManagedExtensionSync;
 use crate::live_players::enshrouded_native::io;
+use crate::live_players::enshrouded_native::takaro;
 
 const DLL: &str = "dbghelp.dll";
-const MAX_DLL: usize = 1024 * 1024;
+const MAX_DLL: usize = crate::enshrouded_extension::takaro_package::DLL_SIZE;
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -24,37 +26,22 @@ pub(super) async fn prepare(
     storage: &StorageBootstrap,
     instance: &InstanceDetails,
     log_path: Option<&str>,
+    program_changed: bool,
 ) -> Result<bool, String> {
     if instance.summary.module_id != "enshrouded" {
         return Ok(true);
     }
-    let binding = app_storage::read_instance_program_install(&storage.paths, &instance.summary.id)
-        .await
-        .map_err(|error| error.to_string());
-    let worker_storage = storage.clone();
-    let worker_instance = instance.clone();
-    let log_path = log_path.map(str::to_owned);
-    let (executable, installed) = tokio::task::spawn_blocking(move || {
-        let result = prepare_local(
-            &worker_storage,
-            &worker_instance,
-            binding,
-            log_path.as_deref(),
-        );
-        if let Err(error) = &result {
-            report_preparation_failure(
-                &worker_storage,
-                &worker_instance.summary.id,
-                log_path.as_deref(),
-                error,
-            );
-        }
-        result
-    })
-    .await
-    .map_err(
-        |_| "The Enshrouded extension worker failed; its inactive state could not be verified.",
-    )??;
+    if takaro::selected(instance)? {
+        prepare_files(storage, instance, log_path, program_changed).await?;
+        // Startup uses this flag for immediate saving.
+        return Ok(false);
+    }
+    if program_changed {
+        return Ok(synchronize(storage, instance, log_path)
+            .await?
+            .is_prepared());
+    }
+    let (executable, installed) = prepare_files(storage, instance, log_path, false).await?;
     let updater_storage = storage.clone();
     let instance_id = instance.summary.id.clone();
     crate::enshrouded_extension::start_refresh(
@@ -92,7 +79,107 @@ pub(super) async fn prepare(
             );
         },
     );
-    Ok(installed)
+    Ok(installed.is_prepared())
+}
+
+pub(super) async fn synchronize_after_update(
+    storage: &StorageBootstrap,
+    instance: &InstanceDetails,
+) -> Result<ManagedExtensionSync, String> {
+    synchronize(storage, instance, None).await
+}
+
+async fn synchronize(
+    storage: &StorageBootstrap,
+    instance: &InstanceDetails,
+    log_path: Option<&str>,
+) -> Result<ManagedExtensionSync, String> {
+    let (executable, installed) = prepare_files(storage, instance, log_path, true).await?;
+    if takaro::selected(instance)? {
+        return Ok(installed);
+    }
+    let refresh = crate::enshrouded_extension::refresh_for_maintenance(
+        storage.paths.app_data_root.clone(),
+        executable,
+    )
+    .await;
+    finish_synchronization(
+        storage,
+        instance,
+        log_path,
+        installed.is_prepared(),
+        refresh,
+    )
+    .await
+}
+
+async fn finish_synchronization(
+    storage: &StorageBootstrap,
+    instance: &InstanceDetails,
+    log_path: Option<&str>,
+    installed: bool,
+    refresh: Result<crate::enshrouded_extension::RefreshResult, String>,
+) -> Result<ManagedExtensionSync, String> {
+    let installed = match refresh {
+        Ok(crate::enshrouded_extension::RefreshResult::Cached { .. }) => {
+            prepare_files(storage, instance, log_path, false)
+                .await?
+                .1
+                .is_prepared()
+        }
+        Ok(crate::enshrouded_extension::RefreshResult::Unsupported) => installed,
+        Err(error) => {
+            super::commands_runtime_supervision::append_desktop_app_log(
+                storage,
+                "warn",
+                "instance.enshrouded_extension.update_failed",
+                "Signed extension update check failed during stopped program maintenance",
+                serde_json::json!({ "instance_id": instance.summary.id, "update_issue": error,
+                    "using_verified_files": installed, "applies_on_next_start": false }),
+            );
+            return Ok(if installed {
+                ManagedExtensionSync::UsingVerifiedFiles
+            } else {
+                ManagedExtensionSync::Unavailable
+            });
+        }
+    };
+    Ok(if installed {
+        ManagedExtensionSync::Prepared
+    } else {
+        ManagedExtensionSync::Unavailable
+    })
+}
+
+async fn prepare_files(
+    storage: &StorageBootstrap,
+    instance: &InstanceDetails,
+    log_path: Option<&str>,
+    refresh_connector: bool,
+) -> Result<(String, ManagedExtensionSync), String> {
+    let binding = app_storage::read_instance_program_install(&storage.paths, &instance.summary.id)
+        .await
+        .map_err(|error| error.to_string());
+    let storage = storage.clone();
+    let instance = instance.clone();
+    let log_path = log_path.map(str::to_owned);
+    tokio::task::spawn_blocking(move || {
+        let result = prepare_local(
+            &storage,
+            &instance,
+            binding,
+            log_path.as_deref(),
+            refresh_connector,
+        );
+        if let Err(error) = &result {
+            report_preparation_failure(&storage, &instance.summary.id, log_path.as_deref(), error);
+        }
+        result
+    })
+    .await
+    .map_err(
+        |_| "The Enshrouded extension worker failed; its inactive state could not be verified.",
+    )?
 }
 
 fn report_preparation_failure(
@@ -124,7 +211,8 @@ fn prepare_local(
     instance: &InstanceDetails,
     binding: Result<Option<app_storage::InstanceProgramInstall>, String>,
     log_path: Option<&str>,
-) -> Result<(String, bool), String> {
+    refresh_connector: bool,
+) -> Result<(String, ManagedExtensionSync), String> {
     let instance_root = super::commands_program_storage::instance_root(instance)?;
     if app_storage::instance_program_mode(instance_root).map_err(|e| e.to_string())?
         != InstanceProgramMode::Independent
@@ -152,6 +240,50 @@ fn prepare_local(
         return Err("Enshrouded native control ownership does not match this instance.".into());
     }
     let _root_guard = io::pin_directory(&root)?;
+    if takaro::selected(instance)? {
+        let exe = io::executable_digest(&root.join("enshrouded_server.exe"))?;
+        use crate::enshrouded_extension::takaro_package as package;
+        if exe != package::GAME_SHA256 {
+            retire_owned_proxy(&root)?;
+            io::publish_manager_state(
+                &root,
+                &exe,
+                RuntimePlayerExtensionStatus::UnsupportedGameBuild,
+            )?;
+            return Ok((exe, ManagedExtensionSync::Unavailable));
+        }
+        let dll_path = root.join(DLL);
+        let current = if path_exists(&dll_path)? {
+            Some(io::read_regular(&dll_path, MAX_DLL)?)
+        } else {
+            None
+        };
+        if !current.as_deref().is_some_and(package::approved_dll) {
+            require_owned_destination(&root, current.as_deref())?;
+            let payload = package::load(&storage.paths.app_data_root, false)?;
+            if io::executable_digest(&root.join("enshrouded_server.exe"))? != exe {
+                return Err(
+                    "The Enshrouded executable changed while preparing the connector.".into(),
+                );
+            }
+            install_managed_payload(&root, &payload, ControlSource::Takaro)?;
+        }
+        takaro::prepare(&root, &exe)?;
+        let status = if refresh_connector {
+            refresh_owned_takaro(storage, &instance.summary.id, &root, &exe)?
+        } else {
+            ManagedExtensionSync::Prepared
+        };
+        io::publish_manager_state(&root, &exe, RuntimePlayerExtensionStatus::Loading)?;
+        if let Some(path) = log_path {
+            let _ = super::commands_runtime_supervision::append_startup_console_line(
+                path,
+                "Using the selected local Takaro preview for player management.",
+                "The connector provides no independent save action.",
+            );
+        }
+        return Ok((exe, status));
+    }
     let executable = match io::executable_digest(&root.join("enshrouded_server.exe")) {
         Ok(digest) => digest,
         Err(error) => {
@@ -169,7 +301,7 @@ fn prepare_local(
         storage,
         if issue.is_some() { "warn" } else { "info" },
         "instance.enshrouded_extension.prepared",
-        "Selected locally verified Enshrouded player-management extension without waiting for updates",
+        "Selected locally verified Enshrouded player-management extension",
         serde_json::json!({ "instance_id": instance.summary.id, "executable_sha256": executable,
             "source": resolution.source, "extension_version": resolution.version, "extension_issue": issue }),
     );
@@ -177,13 +309,64 @@ fn prepare_local(
         let _ = super::commands_runtime_supervision::append_startup_console_line(
             path,
             &format!(
-                "Enshrouded player-management extension: {}; background updates apply on next start.",
+                "Enshrouded player-management extension: {}.",
                 resolution.source
             ),
             issue.as_deref().unwrap_or(""),
         );
     }
-    Ok((executable, installed))
+    Ok((
+        executable,
+        if installed {
+            ManagedExtensionSync::Prepared
+        } else {
+            ManagedExtensionSync::Unavailable
+        },
+    ))
+}
+
+fn refresh_owned_takaro(
+    storage: &StorageBootstrap,
+    instance_id: &str,
+    root: &Path,
+    executable: &str,
+) -> Result<ManagedExtensionSync, String> {
+    use crate::enshrouded_extension::takaro_package as package;
+    let installed = io::read_regular(&root.join(DLL), MAX_DLL)?;
+    let hash = io::digest(&installed);
+    if hash == package::preferred_hash() {
+        return Ok(ManagedExtensionSync::Prepared);
+    }
+    if !package::approved_dll(&installed) {
+        return Err("The installed connector changed during maintenance.".into());
+    }
+    let owner = require_owned_destination(root, None)?;
+    let issue = if owner.plugin_sha256.as_deref() == Some(hash.as_str())
+        || owner.pending_plugin_sha256.as_deref() == Some(hash.as_str())
+    {
+        match package::load(&storage.paths.app_data_root, true) {
+            Ok(payload) => {
+                if io::executable_digest(&root.join("enshrouded_server.exe"))? != executable {
+                    return Err(
+                        "The server executable changed during connector maintenance.".into(),
+                    );
+                }
+                install_managed_payload(root, &payload, ControlSource::Takaro)?;
+                return Ok(ManagedExtensionSync::Prepared);
+            }
+            Err(error) => error,
+        }
+    } else {
+        "The compatible connector was installed outside LanGame.".into()
+    };
+    super::commands_runtime_supervision::append_desktop_app_log(
+        storage,
+        "warn",
+        "instance.enshrouded_extension.using_verified_connector",
+        "Retained the installed compatible connector during stopped maintenance",
+        serde_json::json!({ "instance_id": instance_id, "installed_sha256": hash, "update_issue": issue }),
+    );
+    Ok(ManagedExtensionSync::UsingVerifiedFiles)
 }
 
 /// Compatibility misses are optional; local ownership, path and publication
@@ -301,8 +484,17 @@ fn install_payload(
     payload: &[u8],
     signed: Option<&crate::enshrouded_extension::SignedPackage>,
 ) -> Result<bool, String> {
+    install_managed_payload(root, payload, ControlSource::LanGame(signed))
+}
+
+enum ControlSource<'a> {
+    LanGame(Option<&'a crate::enshrouded_extension::SignedPackage>),
+    Takaro,
+}
+
+fn require_owned_destination(root: &Path, current: Option<&[u8]>) -> Result<Ownership, String> {
     let owner_path = root.join(io::OWNER);
-    let mut owner = if path_exists(&owner_path)? {
+    let owner = if path_exists(&owner_path)? {
         let owner: Ownership = serde_json::from_slice(&io::read_regular(&owner_path, 4096)?)
             .map_err(|_| "Invalid Enshrouded native control ownership record.")?;
         if owner.schema != 1 || owner.module_id != "enshrouded" {
@@ -317,17 +509,33 @@ fn install_payload(
             pending_plugin_sha256: None,
         }
     };
-    let dll_path = root.join(DLL);
-    if path_exists(&dll_path)? {
-        let current = io::digest(&io::read_regular(&dll_path, MAX_DLL)?);
+    if let Some(bytes) = current {
+        let current = io::digest(bytes);
         if owner.plugin_sha256.as_deref() != Some(current.as_str())
             && owner.pending_plugin_sha256.as_deref() != Some(current.as_str())
         {
             return Err("An unknown or modified Enshrouded dbghelp.dll was preserved; it cannot be safely replaced or disabled.".into());
         }
     }
+    Ok(owner)
+}
+
+fn install_managed_payload(
+    root: &Path,
+    payload: &[u8],
+    source: ControlSource<'_>,
+) -> Result<bool, String> {
+    let dll_path = root.join(DLL);
+    let current = if path_exists(&dll_path)? {
+        Some(io::read_regular(&dll_path, MAX_DLL)?)
+    } else {
+        None
+    };
+    let mut owner = require_owned_destination(root, current.as_deref())?;
+    let owner_path = root.join(io::OWNER);
     let directory = root.join(io::DIRECTORY);
-    if path_exists(&directory)?
+    if matches!(source, ControlSource::LanGame(_))
+        && path_exists(&directory)?
         && owner.plugin_sha256.is_none()
         && owner.pending_plugin_sha256.is_none()
     {
@@ -341,14 +549,37 @@ fn install_payload(
         &owner_path,
         &serde_json::to_vec(&owner).map_err(|_| "Cannot encode native control ownership.")?,
     )?;
-    match fs::create_dir(&directory) {
+    let directory_guard = match source {
+        ControlSource::LanGame(signed) => {
+            Some(prepare_langame_control_directory(&directory, signed)?)
+        }
+        ControlSource::Takaro => None,
+    };
+    io::publish(&dll_path, payload)?;
+    owner.plugin_sha256 = Some(payload_hash);
+    owner.pending_plugin_sha256 = None;
+    io::publish(
+        &owner_path,
+        &serde_json::to_vec(&owner).map_err(|_| "Cannot encode native control ownership.")?,
+    )?;
+    if directory_guard.is_some() {
+        io::publish(&directory.join("enable"), io::ENABLE)?;
+    }
+    Ok(true)
+}
+
+fn prepare_langame_control_directory(
+    directory: &Path,
+    signed: Option<&crate::enshrouded_extension::SignedPackage>,
+) -> Result<fs::File, String> {
+    match fs::create_dir(directory) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
             // The ownership intent above makes this a recoverable preparation.
         }
         Err(_) => return Err("Cannot create the Enshrouded control directory.".into()),
     }
-    let _directory_guard = io::pin_directory(&directory)?;
+    let directory_guard = io::pin_directory(directory)?;
     for name in ["players.json.tmp", "response.json.tmp", "status.json.tmp"] {
         let path = directory.join(name);
         match fs::symlink_metadata(&path) {
@@ -372,15 +603,8 @@ fn install_payload(
         }
     }
     if let Some(signed) = signed {
-        signed.publish_proof(&directory)?;
+        signed.publish_proof(directory)?;
     }
-    io::publish(&dll_path, payload)?;
-    owner.plugin_sha256 = Some(payload_hash);
-    owner.pending_plugin_sha256 = None;
-    io::publish(
-        &owner_path,
-        &serde_json::to_vec(&owner).map_err(|_| "Cannot encode native control ownership.")?,
-    )?;
     io::publish(
         &directory.join("LICENSE.txt"),
         include_bytes!(concat!(
@@ -388,10 +612,68 @@ fn install_payload(
             "/../../../modules/enshrouded/control/vendor/minhook/LICENSE.txt"
         )),
     )?;
-    io::publish(&directory.join("enable"), io::ENABLE)?;
-    Ok(true)
+    Ok(directory_guard)
 }
 
 #[cfg(test)]
 #[path = "commands_enshrouded_control_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+pub(super) async fn verify_selected_local_connector(
+    state: &tauri::State<'_, crate::state::DesktopState>,
+    running: &InstanceDetails,
+) -> Result<(), String> {
+    use app_core::{
+        ExecuteInstancePlayerActionInput, ModulePlayerListSource, RuntimeLivePlayerStatus,
+    };
+    if running.summary.module_id != "enshrouded" || !takaro::selected(running)? {
+        return Ok(());
+    }
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(40);
+    let snapshot = loop {
+        let snapshot =
+            super::refresh_instance_live_players(state.clone(), running.summary.id.clone()).await?;
+        if snapshot.source == Some(ModulePlayerListSource::HttpApi)
+            && snapshot.status == RuntimeLivePlayerStatus::Ready
+        {
+            break snapshot;
+        }
+        if tokio::time::Instant::now() >= deadline {
+            return Err(format!(
+                "The desktop did not collect the selected connector's live roster: {:?}",
+                snapshot.issue
+            ));
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    };
+    if !snapshot.complete
+        || snapshot.stale
+        || snapshot.current_players != Some(0)
+        || !snapshot.entries.is_empty()
+    {
+        return Err(
+            "The private Takaro test instance did not return a complete empty roster.".into(),
+        );
+    }
+    for action in ["kick_player", "ban_player"] {
+        let input = ExecuteInstancePlayerActionInput {
+            instance_id: running.summary.id.clone(),
+            snapshot_id: snapshot.snapshot_id.clone(),
+            player_key: "absent-synthetic-target".into(),
+            action_id: action.into(),
+        };
+        if super::execute_instance_player_action(state.clone(), input)
+            .await
+            .is_ok()
+        {
+            return Err(
+                "The desktop accepted an absent player from the empty connector roster.".into(),
+            );
+        }
+    }
+    println!(
+        "NATIVE_ENSHROUDED_TAKARO source=http_api complete=true current_players=0 absent_kick=rejected absent_ban=rejected"
+    );
+    Ok(())
+}

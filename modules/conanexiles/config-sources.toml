@@ -3,6 +3,22 @@ last_verified = "2026-09-28"
 notes = "The Engine.ini, Game.ini, and 229-key ServerSettings.ini inventory from Enhanced build 24080934 is crosswalked to typed settings or precise generated/derived exclusions. RCON startup and command responses were rechecked against installed build 24922388: Game.ini owns enablement, while the true command-line override disables the listener. The official Enhanced settings reference is explicitly non-exhaustive, so status remains best_effort_verified. Official Enhanced INI documentation was rechecked on 2026-09-28. Thirty-five documented settings absent from the generated-file inventory now cover Maelstrom, siege creatures, Siptah events, player needs and persistence load policy. Their types, defaults and native output are covered by fixtures; gameplay effects have not been exercised on a newly updated server. Semantic review on 2026-09-30 checked all 292 fields against the official Enhanced settings page and the emitted INI inventory. Corrected duplicate weekday labels, damage direction, access/follower/survival classification and twelve documented float types. Fractional fixture values cover every corrected type through schema validation and native INI readback. The follow-up current-executable analysis below resolves the previously ambiguous decay/PvP/prediction units, corrects the new-instance knockout default while preserving explicit values, and adds two verified decay controls. The official settings page remains non-exhaustive."
 
 [[sources]]
+id = "shutdown_build_27317456"
+kind = "runtime_probe"
+path = "reference-fixtures/2026-12-12-shutdown_build_27317456.json"
+url = "https://forums.funcom.com/t/issues-regarding-character-loss-with-todays-fls-update/304597/40"
+authority = "official_windows_dedicated_server_and_managed_desktop"
+description = "Public build 27317456 returned Unreal CrashReporterCrashed (777003) after authenticated RCON shutdown through the publisher launcher and through the normal LGSM desktop stop. Closing the game's verified control window also returned 777003. The stock RCON cycle took 183.272 seconds. The updated 240-second module grace period allowed the managed desktop to record the original process error, its stop timestamp and zero active runs. The managed server reopened all 108 actor identity records from the stock shutdown checkpoint, and the 29-table database passed SQLite quick_check. Runtime exports identified 25 RCON commands, 284 console commands and 7633 console variables. The public controls yielded no confirmed on-demand whole-world write."
+
+[[sources]]
+id = "shutdown_build_27294868"
+kind = "runtime_probe"
+path = "reference-fixtures/2026-12-11-shutdown_build_27294868.json"
+url = "https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Core/ECrashExitCodes?application_version=5.8"
+authority = "official_windows_dedicated_server_and_unreal_engine_exit_codes"
+description = "The shipping server received authenticated shutdown and closed its log. The debugger observed a write access violation during CRT exit cleanup. Without a debugger the server returned 777003, Unreal's CrashReporterCrashed, through both the stock launcher and the manager's process host. The isolated database reopened and passed SQLite quick_check. Ctrl+C interrupted teardown. Neither database integrity nor an RCON delivery receipt proves a clean exit."
+
+[[sources]]
 id = "stock_rcon_build_27042000"
 kind = "runtime_probe"
 path = "reference-fixtures/2026-12-02-stock_rcon_build_27042000.json"

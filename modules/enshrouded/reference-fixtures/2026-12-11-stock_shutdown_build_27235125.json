@@ -1,0 +1,59 @@
+{
+  "verified_on": "2026-12-11",
+  "machine": "Windows test host",
+  "steam_app": 2278520,
+  "build": 27235125,
+  "windows_depot": 2278521,
+  "manifest": "377563699662457227",
+  "executable_sha256": "41bef0566eefafc2c40e44d40d3c95249c718958f11a4677980a063e9fa35ea3",
+  "configured_shutdown": {
+    "transport": "console_ctrl_c",
+    "grace_ms": 120000,
+    "wait_after_ms": 0
+  },
+  "stock_controls": {
+    "complete_package_files": 24,
+    "current_build_stop_seconds": 61.99,
+    "previous_build": 27094742,
+    "previous_build_stop_seconds": 74.87,
+    "exit_codes": [0, 0]
+  },
+  "isolated_world": {
+    "connected_clients": 0,
+    "a2s_ready": [true, true],
+    "effective_gameplay_settings": [37, 37],
+    "exit_codes": [0, 0],
+    "stop_seconds": [20.73, 34.52],
+    "file": "world0.ksd",
+    "first_stopped_sha256": "14e05fdfc528f068d33353b4a07797a84d5769e6ef825da21210117b0d96e179",
+    "second_prestart_sha256": "14e05fdfc528f068d33353b4a07797a84d5769e6ef825da21210117b0d96e179",
+    "fresh_process_found_saved_world": true,
+    "second_stopped_sha256": "48e5b999470f55708a5a2d551bec4dcdccfffb88d7829d1485f525c984bf5",
+    "world_bytes": [42865, 42865]
+  },
+  "complete_desktop_lifecycle": {
+    "test": "native_start_stop",
+    "test_exit": 0,
+    "native_exit": 0,
+    "crash_flag": false,
+    "instance_status": "stopped",
+    "active_run_count": 0,
+    "elapsed_seconds_including_startup": 142.14,
+    "log_sha256": "bfc882d48580ac8a1d3fdd4b279fecaaf8852acab79421e5f148aa36a3b20b0d"
+  },
+  "optional_control": {
+    "bundled_profile_through_build": 26430253,
+    "published_control_feed_http_status": 404,
+    "alternative_tested": "Enshwick 1.0.0-alpha.17",
+    "upstream_release": "https://github.com/enshwick/enshwick/releases/tag/v1.0.0-alpha.17",
+    "release_archive_sha256": "066a8c149570abf60157126b7258516a706c9687544e8a136d5835e75169eac5",
+    "official_release_signature_verified_by_loader": true,
+    "test_mod_initialized": true,
+    "game_version": 1321983,
+    "server_tick_events_available": false,
+    "world_saved_events_available": false,
+    "upstream_diagnostic": "E1005: server.player_slot_state",
+    "a2s_ready": true,
+    "exit_code": 0
+  }
+}

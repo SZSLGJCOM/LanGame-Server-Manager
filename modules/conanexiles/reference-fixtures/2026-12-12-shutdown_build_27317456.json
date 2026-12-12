@@ -1,0 +1,179 @@
+{
+  "verified_on": "2026-12-12",
+  "machine": "Windows test host",
+  "steam_app": 443030,
+  "build": 27317456,
+  "windows_depot": 443031,
+  "manifest": "2621795573662556060",
+  "engine": "5.8.2-2203659+++exilesenhanced+legacy_fls",
+  "shipping_sha256": "fae4a25c7458b0ea52c6f4738e53c2b979d89ccf682fc5eac80f8137a8daeeb8",
+  "launcher_sha256": "928b3dc4641a8a8240843395b0245988b6f003ec68ad661cd31c6b5090cbb6db",
+  "package": {
+    "branch": "public",
+    "anonymous_query_at": "2026-12-12T08:22:15.0236691+08:00",
+    "steam_response_sha256": "ad13b7ff7f00a33373448d559fefca1eed7c819e1aadd2cd1bf686b0001e427b",
+    "validated_at": "2026-12-12T08:37:19.4295612+08:00",
+    "previous_build": 27294868,
+    "previous_shipping_sha256": "6bfdefbd5b1d8902731230b52d0e714c61b18a93cbc55d90310566053ab8060e",
+    "download_bytes": 3500356944,
+    "validation_receipt_sha256": "516b41dc920b439b8240628ce5aef7d01d550727b43858da78dfca046b83a528"
+  },
+  "stock_rcon_shutdown": {
+    "test_world": "Copied, previously stopped ConanSandbox test database, zero characters and zero connected players.",
+    "input_sha256": "d77c11faf2629a6be3f31423ecc5c4e0cde960e1df8a151cda41b8a12993af50",
+    "rcon_and_a2s_ready_seconds": 28.809,
+    "world_loaded_actors": 92,
+    "shutdown_dispatches": 1,
+    "publisher_launcher_exit": 777003,
+    "shipping_child_exit": 777003,
+    "dispatch_to_launcher_exit_seconds": 183.272,
+    "engine_exit_request_to_log_close_seconds": 122.359,
+    "completed_log_signals": [
+      "WorldPersistenceDone",
+      "ConanSandboxStopped",
+      "LogExit: Exiting",
+      "Log file closed"
+    ],
+    "sqlite_quick_check": "ok",
+    "sqlite_tables": 29,
+    "input_actor_id_class_map_records": 108,
+    "retained_actor_id_class_map_records": 108,
+    "stopped_file_sha256": "6d6a1b88132e6609373d96c7a94570538c7d771ded28b65e55bb750dcd603977",
+    "portable_sqlite_checkpoint_sha256": "0c5723ba1b77b3aff4b967091ee0679dc947263d491e5e6b1a1b37a979ec33b9",
+    "native_log_sha256": "69aace8183ac724f95922f7ec78b671128f9e7640370a3683107c960a0539459",
+    "raw_receipt_sha256": "f5c5991067fb6515759ff7827bbc182ab995be98ba7ddb14fce4c751b103a729",
+    "actor_readback_receipt_sha256": "991da24de3b42cd22907b7644286207a32db059315493cf9dfa912b4f39148c5"
+  },
+  "publisher_window_shutdown": {
+    "control": "WM_CLOSE to the one top-level Conan Exiles Control Window from the verified Shipping process, using a fresh copy of the same test database.",
+    "input_sha256": "d77c11faf2629a6be3f31423ecc5c4e0cde960e1df8a151cda41b8a12993af50",
+    "registered_title": "Conan Exiles",
+    "registered_class": "Conan Exiles Control Window",
+    "accepted_engine_reason": "Win RequestExit",
+    "window_close_dispatches": 1,
+    "rcon_shutdown_dispatches": 0,
+    "publisher_launcher_exit": 777003,
+    "shipping_child_exit": 777003,
+    "dispatch_to_os_shipping_exit_seconds": 103.732,
+    "sqlite_quick_check": "ok",
+    "sqlite_tables": 29,
+    "native_teardown_logged": true,
+    "native_log_sha256": "687ed4127de7ff89fbfce23240107b3728ee21c3a714ac9155ab9f2427146c4e",
+    "raw_receipt_sha256": "38ba25a0d3eb2d4bfca8d69f1212bee3609f354ffe2604ae10716bb9d4b921c9",
+    "preliminary_discovery": "The preceding window-enumeration trial identified the game window. Its early-frame RCON cleanup timed out, and the SSH test job ended immediately before Windows reported exit zero. That trial contained no game teardown or closed log."
+  },
+  "desktop_normal_shutdown": {
+    "normal_entry": "Tauri native_start_stop using start_instance_process_after_reconcile and stop_instance_process.",
+    "source_program_sha256": "fae4a25c7458b0ea52c6f4738e53c2b979d89ccf682fc5eac80f8137a8daeeb8",
+    "reviewed_desktop_binary_sha256": "febea82d9c9441b38e6a019097fb5fbe2c9714b7eb716fe657be95c88515f920",
+    "module_descriptor_sha256": "bd23f096e4e8524714e18baeb07ce76366a634204f5ca04b7c0dd7f0312cc0f1",
+    "previous_grace_period_ms": 120000,
+    "grace_period_ms": 240000,
+    "verified_grace_in_desktop_module_catalogue": true,
+    "seeded_before_native_start": true,
+    "imported_checkpoint_sha256": "0c5723ba1b77b3aff4b967091ee0679dc947263d491e5e6b1a1b37a979ec33b9",
+    "native_ready": true,
+    "loaded_actors": 92,
+    "original_actor_id_class_map_records": 108,
+    "actor_records_reopened_live": 108,
+    "actor_records_readable_after_stop": 108,
+    "actor_identity_set_sha256": "e522323e80661647495231df7c670764e55551af1c10df734d2babe5e0cb72b1",
+    "sqlite_table_count": 29,
+    "sqlite_quick_check_during_play": "ok",
+    "sqlite_quick_check_after_stop": "ok",
+    "native_rcon_received_at": "2026-12-12T09:04:22.584+08:00",
+    "os_shipping_exit_at": "2026-12-12T09:06:11.5612032+08:00",
+    "rcon_receipt_to_os_child_exit_seconds": 108.977,
+    "os_exit_code": 777003,
+    "game_teardown_logged": true,
+    "history": {
+      "instance_status": "error",
+      "process_status": "error",
+      "exit_code": 777003,
+      "crash_flag": true,
+      "stopped_at_recorded": true,
+      "active_run_count": 0
+    },
+    "clean_stop_acceptance_exit": 101,
+    "independent_observer_exit": 0,
+    "remaining_fixture_game_processes": 0,
+    "host_io": {
+      "shutdown_samples": 9,
+      "program_world_log_drive": "C:",
+      "c_drive_queue_min_max": [
+        0,
+        0
+      ],
+      "e_drive_queue_min_max": [
+        1,
+        3
+      ]
+    },
+    "native_log_sha256": "b64eb205a5df23047ea324a0573ecb8b50844a607aff0c5fad5de4e679ad8036",
+    "harness_log_sha256": "a4dbc49e4733ba3a0b5ab3d919e62110cd87039849f507ab100c58cb282da419",
+    "readback_receipt_sha256": "c9fb974147c35e1745d65b92e5275f438479155353aa418ef32a27ca10294ab2",
+    "os_exit_receipt_sha256": "5cc26996bbc63b2a61dfb113d1534afb1f53b21494ad7fc1ef2142e583b1e327",
+    "host_io_receipt_sha256": "7de6bcdefd1177ea8147c5f9a4aa2171510f183b51495462e6beb347978d04d5",
+    "raw_receipt_sha256": "08a184a2a0514652e80afe615df8089a26e8a32ddd30c4542843365be16b9077"
+  },
+  "public_manual_save": {
+    "rcon_commands": 25,
+    "rcon_help_sha256": "d9c554a8b95abf7db9e5e04a332de04a1525827ca50dfd6b9b595d05c0e91be9",
+    "help_save_matches": 0,
+    "registered_console_commands": 284,
+    "registered_console_variables": 7633,
+    "console_command_names_changed_since_27294868": 0,
+    "added_console_variables": [
+      "dw.Account.DeleteBrokenAccounts",
+      "dw.Account.PlatformIdTakeover"
+    ],
+    "registered_world_save_commands": [],
+    "command_list_sha256": "544ccbac4a26da5f1987a55c05c2c78b969267d2a7cb11ff6b9f77eb886f6db2",
+    "variable_list_sha256": "43214c42e1e598184df74b28b0afe130394899d3ee8a116df2bbe1888ac51da1",
+    "positive_controls": [
+      "The authenticated server console exported its command and variable inventories as new CSV files.",
+      "Authenticated RCON SQL and a separate read-only SQLite connection both counted 108 persisted actor positions."
+    ],
+    "direct_saveall": "Rejected as an unknown RCON command.",
+    "console_comparison": "The authenticated secondary console echoed both SaveAll and an unknown command as successful execution. Two interleaved four-second windows per command each contained four stable one-second SQLite samples.",
+    "observed_data_version": 2,
+    "observed_wal_bytes": 659232,
+    "observed_actor_positions": 108,
+    "attributable_completion_observed": false,
+    "published_sdk_scope": "Funcom documents persistence for a mod controller's own fields. The reviewed Enhanced Dev Kit and server documentation identify no operation for a mod to request and confirm a complete live world flush."
+  },
+  "shutdown_diagnostics": {
+    "unreal_exit": "ECrashExitCodes::CrashReporterCrashed",
+    "current_windows_application_error_events": 0,
+    "current_native_crash_contexts": 0,
+    "current_exception_stack": "Unavailable in the Windows or game reports for this stock run.",
+    "previous_native_fault_fixture": "2026-12-11-shutdown_build_27294868.json",
+    "stock_host_io": "The game and database were on C:, the diagnostic log on E:. The C: queue was zero in four late samples. E: queue lengths were 16, 7, 105 and 108. Only the first sample still contained the two official game processes, with zero CPU and write throughput in that sample.",
+    "host_io_receipt_sha256": "cb27f709e901447f4ea3c19d334f4d6a3657edd3cf70ac73912acbd371d05265",
+    "windows_event_receipt_sha256": "7f88b12c1b044ace9d674a21e20d29908ee1f8fd9ab5195f12ed00f6655a9225"
+  },
+  "desktop_package_preflight": {
+    "first_attempt": "A single independent SteamCMD app_update fully installed the main game. Its appmanifest_228980.acf still contained zero installed shared depots, so the managed start reported module_not_ready / Incomplete before creating a game process.",
+    "first_attempt_harness_status": 101,
+    "first_attempt_harness_log_sha256": "a7394349195f564df01fb433f90b21126bb1b19ea6f285df8843df54434e5545",
+    "unpopulated_common_manifest_sha256": "3dec2692fc467496077fe86e90c0f7940208b95ced8aa1361b164b0ced994e38",
+    "recovery": "Repeated SteamCMD app_update 443030 validate, matching LGSM's established shared-dependency completion flow.",
+    "common_owner": 228980,
+    "verified_shared_depots": [
+      228985,
+      228986,
+      228989,
+      228990
+    ],
+    "populated_common_manifest_sha256": "7a5254bbb2c24d9473824bd629af03bc93131da394e806ca406f735965006b04",
+    "receipt_sha256": "0331a4061399e4468c59c4f671655cc743c3a3980662089a318460e97f5260ed"
+  },
+  "references": {
+    "publisher_patch": "https://forums.funcom.com/t/issues-regarding-character-loss-with-todays-fls-update/304597/40",
+    "publisher_dedicated_server": "https://www.conanexiles.com/dedicated-servers/",
+    "publisher_window_control": "https://forums.funcom.com/t/shutting-down-a-server-thats-running-as-a-background-service/70478/3",
+    "publisher_mod_sdk": "https://exiles-enhanced.inflexion.io/modding/",
+    "publisher_mod_persistence": "https://cdn.funcom.com/downloads/ConanExiles_TechManual.pdf#page=31",
+    "unreal_exit_codes": "https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Core/ECrashExitCodes?application_version=5.8"
+  }
+}

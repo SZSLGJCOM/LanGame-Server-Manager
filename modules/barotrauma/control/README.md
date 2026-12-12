@@ -23,12 +23,14 @@ The Windows extension checks both native assemblies against one release
 before initialization. The admitted versions are 1.13.4.0 (Steam build
 `23799137`, revision `6029cd01d7`), 1.13.5.0 (Steam build `26144270`,
 revision `0a9af9a7f0efeef46d63a4fe80103b4446a21dee`), 1.15.33.2 (Steam build
-`26920110`) and 1.15.34.1 (Steam build `27058213`). Both 1.15 builds require
+`26920110`), 1.15.34.1 (Steam build `27058213`) and 1.15.38.1 (Steam build
+`27259412`). The 1.15 builds require
 the primary campaign file to be rewritten before acknowledging the checkpoint.
 Package fingerprints and native readback are recorded for the
 [1.13 releases](../runtime-fixtures/2026-10-28-security-patch-native-save.json),
-[Companion Update](../runtime-fixtures/2026-11-27-companion-update-native-save.json)
-and [1.15.34.1 hotfix](../runtime-fixtures/2026-12-03-companion-hotfix-native-save.json).
+[Companion Update](../runtime-fixtures/2026-11-27-companion-update-native-save.json),
+[1.15.34.1 hotfix](../runtime-fixtures/2026-12-03-companion-hotfix-native-save.json)
+and [1.15.38.1 patch](../runtime-fixtures/2026-12-11-companion-patch-native-save.json).
 
 The reviewed public [CrossThread implementation](https://github.com/FakeFishGames/Barotrauma/blob/ca7f5976fe16de7b153585ac4f6a12bdccbbbf8e/Barotrauma/BarotraumaShared/SharedSource/Utils/CrossThread.cs)
 and [native save implementation](https://github.com/FakeFishGames/Barotrauma/blob/ca7f5976fe16de7b153585ac4f6a12bdccbbbf8e/Barotrauma/BarotraumaShared/SharedSource/Utils/SaveUtil.cs)

@@ -35,6 +35,8 @@ mod startup_probe;
 mod startup_readiness;
 #[path = "commands_startup_sources.rs"]
 mod startup_sources;
+#[path = "commands_startup_versions.rs"]
+mod startup_versions;
 use super::commands_native_status_readiness as startup_status;
 #[cfg(all(test, windows))]
 #[path = "commands_windrose_console_fixture.rs"]
@@ -151,7 +153,7 @@ pub(super) fn build_instance_launch_preview(
         == app_storage::InstanceProgramMode::Independent;
     plan.can_update_before_start = should_run_prestart_update(&module)
         && app_core::InstanceProgramUpdatePolicy::from_settings_json(&instance.settings_json)?
-            == app_core::InstanceProgramUpdatePolicy::Automatic;
+            != app_core::InstanceProgramUpdatePolicy::Pinned;
     Ok(plan)
 }
 
@@ -403,6 +405,26 @@ pub(super) async fn start_instance_process_after_reconcile_reserved(
         super::commands_program_storage::instance_root(&instance)?,
     )
     .map_err(|error| error.to_string())?;
+    if let Some(expected) = expected_instance
+        && serde_json::to_value(&instance).map_err(|error| error.to_string())?
+            != serde_json::to_value(&expected).map_err(|error| error.to_string())?
+    {
+        return Err(String::from(
+            "The server changed after the start operation was prepared. Request a new preview before starting.",
+        ));
+    }
+    let descriptors =
+        discover_modules(&storage.paths.modules_root).map_err(|error| error.to_string())?;
+    let descriptor = find_descriptor(&descriptors, &instance.summary.module_id)?;
+    let mut versions = Box::pin(startup_versions::query(
+        state,
+        storage,
+        descriptor,
+        &instance,
+        &program_root,
+        runtime_start_reservation,
+    ))
+    .await?;
     let program_roots = super::commands_save_startup::program_roots(&instance, &program_root)?;
     let shared_install_guard = Some(
         super::commands_runtime_prestart_update::acquire_prestart_program_roots(
@@ -430,14 +452,6 @@ pub(super) async fn start_instance_process_after_reconcile_reserved(
         app_storage::ensure_program_archive_dependencies(&storage.paths, &program)
             .await
             .map_err(|error| error.to_string())?;
-    }
-    if let Some(expected) = expected_instance
-        && serde_json::to_value(&instance).map_err(|error| error.to_string())?
-            != serde_json::to_value(&expected).map_err(|error| error.to_string())?
-    {
-        return Err(String::from(
-            "The server changed after the start operation was prepared. Request a new preview before starting.",
-        ));
     }
     // A queued start must observe file changes made by the previous mutation
     // lock owner. InstanceDetails alone does not include private Mod file bytes.
@@ -503,9 +517,6 @@ pub(super) async fn start_instance_process_after_reconcile_reserved(
     }
     check_terraria_world_before_start(&instance, runtime_start_reservation, fresh_world.as_deref())
         .await?;
-    let descriptors =
-        discover_modules(&storage.paths.modules_root).map_err(|error| error.to_string())?;
-    let descriptor = find_descriptor(&descriptors, &instance.summary.module_id)?;
     ensure_instance_bind_policy_allowed(&instance, &descriptor.runtime.bind_address)?;
     // Reject known network prerequisites before copying or updating the program.
     // Keep both guards with the worker until any settings CAS/render completes.
@@ -537,13 +548,16 @@ pub(super) async fn start_instance_process_after_reconcile_reserved(
         super::commands_save_startup::repair_shared_program_before_detach(
             state,
             storage,
-            descriptor,
-            &instance,
-            runtime_start_reservation,
             (instance_lock, shared_install_guard),
-            PrestartUpdateLogContext {
-                source,
-                console_log_path: prestart_update_log_path.as_deref(),
+            super::commands_save_startup::SharedProgramStart {
+                descriptor,
+                instance: &instance,
+                reservation: runtime_start_reservation,
+                version_query: &mut versions.program,
+                context: PrestartUpdateLogContext {
+                    source,
+                    console_log_path: prestart_update_log_path.as_deref(),
+                },
             },
         ),
     )
@@ -601,9 +615,9 @@ pub(super) async fn start_instance_process_after_reconcile_reserved(
     // Keep the installer state machine out of nested confirmation/start frames
     // so the default Windows thread stack can enter automatic update checks.
     let program_update = match update_before_detach {
-        Some(warnings) => PrestartUpdateOutcome {
+        Some(report) => PrestartUpdateOutcome {
             install_guard,
-            warnings,
+            report,
         },
         None => {
             Box::pin(run_prestart_update_if_needed(
@@ -615,6 +629,7 @@ pub(super) async fn start_instance_process_after_reconcile_reserved(
                     instance: &instance,
                     install_guard,
                     reservation: runtime_start_reservation,
+                    version_query: versions.program,
                     context: PrestartUpdateLogContext {
                         source,
                         console_log_path: prestart_update_log_path.as_deref(),
@@ -637,6 +652,7 @@ pub(super) async fn start_instance_process_after_reconcile_reserved(
             instance: &instance,
             install_guard,
             reservation: runtime_start_reservation,
+            revisions: versions.workshop,
             context: PrestartUpdateLogContext {
                 source,
                 console_log_path: prestart_update_log_path.as_deref(),
@@ -662,7 +678,8 @@ pub(super) async fn start_instance_process_after_reconcile_reserved(
     )
     .await?;
     program_guards.1 = Some(thunderstore_update.install_guard);
-    let mut start_warnings = program_update.warnings;
+    let mut start_warnings = program_update.report.warnings;
+    let program_changed = program_update.report.program_changed;
     start_warnings.extend(workshop_update.warnings);
     start_warnings.extend(thunderstore_update.warnings);
     let materialization_paths = storage.paths.clone();
@@ -677,7 +694,7 @@ pub(super) async fn start_instance_process_after_reconcile_reserved(
                 super::commands_ark_tools::refresh_owned_asa_proxy_for_start(&instance).await?;
                 Box::pin(super::commands_dragonwilds_player_query::prepare(
                     &instance,
-                    &query_reservation,
+                    query_reservation.storage_operation(),
                     query_log_path.as_deref().map(Path::new),
                 ))
                 .await?;
@@ -736,6 +753,7 @@ pub(super) async fn start_instance_process_after_reconcile_reserved(
                     &extension_storage,
                     &extension_instance,
                     extension_log_path.as_deref(),
+                    program_changed,
                 )
                 .await?;
                 Ok::<_, String>(forest_prepared && enshrouded_prepared)
@@ -756,6 +774,9 @@ pub(super) async fn start_instance_process_after_reconcile_reserved(
         prestart_update_log_path.as_deref(),
     ))
     .await?;
+    if instance.summary.module_id == "enshrouded" {
+        crate::live_players::enshrouded_native::takaro::configure_launch(&instance, &mut launch_plans)?;
+    }
     if instance.summary.module_id == "runescapedragonwilds" {
         crate::live_players::dragonwilds_control::validate_save_environment(
             launch_plans
@@ -3221,6 +3242,7 @@ where
 
         // Closing any remaining output owner joins its pipe/ConPTY reader.
         // Do not publish EOF while the producer can still append its crash tail.
+        let module_id = managed.summary.module_id.clone();
         spawn_blocking_storage_context_task(storage_context_lease, move || drop(managed))
             .await
             .map_err(|error| format!("managed output cleanup task failed: {error}"))?;
@@ -3229,7 +3251,8 @@ where
             if let Some(path) = process.log_path.as_deref() {
                 finish_runtime_log_stream_for_process(state, instance_id, path);
             }
-            let crash_reason = super::runtime_exit::windows_crash_exit_reason(process.exit_code);
+            let crash_reason =
+                super::runtime_exit::native_crash_exit_reason(&module_id, process.exit_code);
             mark_instance_process_stopped(
                 &storage.paths,
                 instance_id,

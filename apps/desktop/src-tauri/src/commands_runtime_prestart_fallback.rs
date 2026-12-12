@@ -7,7 +7,7 @@ use std::sync::atomic::AtomicBool;
 pub(super) fn permits_installed_program(error: &app_steamcmd::SteamCmdError) -> bool {
     use app_steamcmd::SteamCmdError as Error;
     matches!(
-        error,
+        error.original(),
         Error::HttpDownload { .. }
             | Error::HttpDownloadInterrupted { .. }
             | Error::OperationTimedOut { .. }
@@ -72,7 +72,10 @@ impl InstalledProgramFallback<'_> {
         Ok((
             PrestartUpdateOutcome {
                 install_guard: guard,
-                warnings: vec![warning],
+                report: PrestartProgramReport {
+                    warnings: vec![warning],
+                    program_changed: false,
+                },
             },
             message,
         ))

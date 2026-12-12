@@ -200,7 +200,14 @@ async function run() {
   await act(async () => { buttons[1].click(); });
   await click(".inline-confirm-submit");
   check(calls[4].command === "update_instance_program" && calls[4].args.instanceId === details.summary.id && calls[4].args.validate === true, "Independent verification targets only this instance");
-  await act(async () => { calls[4].operation.resolve({}); });
+  await act(async () => { calls[4].operation.resolve({ managed_extensions: "unavailable" }); });
+  check(notice().classList.contains("is-warning") && notice().textContent?.includes("compatible extension"),
+    "A verified server with unavailable companion extensions reports the remaining limitation");
+  await click(".instance-program-action");
+  await click(".inline-confirm-submit");
+  await act(async () => { calls[5].operation.resolve({ managed_extensions: "using_verified_files" }); });
+  check(notice().classList.contains("is-warning") && notice().textContent?.includes("could not confirm the latest version"),
+    "A compatible local extension stays usable when its update source cannot confirm the latest version");
   const automaticSettings = details.settings_json;
   details = { ...details, settings_json: JSON.stringify({ ...JSON.parse(automaticSettings), program_update: { policy: "pinned" } }) };
   await act(async () => { draw(); });
@@ -210,7 +217,7 @@ async function run() {
   check(pinnedHelp && document.getElementById(pinnedHelp)?.textContent?.includes("keeps its current version"),
     "Pinned maintenance explains the required policy change accessibly");
   await click(".instance-program-action");
-  check(calls.length === 5, "Disabled pinned maintenance dispatched an update");
+  check(calls.length === 6, "Pinned maintenance keeps its current program version");
   details = { ...details, settings_json: automaticSettings };
   await act(async () => { draw(); });
   check([...fixture.querySelectorAll<HTMLButtonElement>(".instance-program-action")].every((button) => !button.disabled),
@@ -231,16 +238,16 @@ async function run() {
     && fixture.textContent?.includes("Old settings, saves and mods are not inherited"),
     "Creation help explains automatic clean preparation and new instance data");
   await click('button[type="submit"]');
-  check(calls[5].args.programMode === "independent" && !("programSource" in calls[5].args), "Independent creation uses backend-owned clean preparation");
+  check(calls[6].args.programMode === "independent" && !("programSource" in calls[6].args), "Independent creation uses backend-owned clean preparation");
   check(mode.disabled, "Creating freezes the program ownership choice");
   check(notice().textContent?.includes("Repairs will download when needed"),
     "Independent creation automatically prepares clean originals when needed");
-  await act(async () => { calls[5].operation.resolve({}); });
+  await act(async () => { calls[6].operation.resolve({}); });
   await act(async () => { mode.value = "shared"; mode.dispatchEvent(new Event("change", { bubbles: true })); });
   check(fixture.querySelectorAll("select").length === 1, "Shared mode also requires no source choice");
   await click('button[type="submit"]');
-  check(calls[6].args.programMode === "shared" && !("programSource" in calls[6].args), "Shared creation retains backend-owned clean preparation");
-  await act(async () => { calls[6].operation.resolve({}); });
+  check(calls[7].args.programMode === "shared" && !("programSource" in calls[7].args), "Shared creation retains backend-owned clean preparation");
+  await act(async () => { calls[7].operation.resolve({}); });
   await act(async () => { await import("../../src/i18n-messages-zh-cn"); switchLocale("zh-CN"); });
   await waitFor("select");
   await act(async () => {
@@ -259,8 +266,8 @@ async function run() {
     && element(".library-program-inventory").textContent?.includes("归档保留程序：1 份"), "Archive help does not mislabel the library as installed");
   check(fixture.textContent?.includes("仍保留并占用磁盘空间") && fixture.textContent?.includes("服务器 → 归档"), "Archive retention and recovery location are visible");
   await click('button[type="submit"]');
-  check(!("programSource" in calls[7].args) && calls[7].args.programMode === "independent", "Archived programs use the same clean creation API");
-  await act(async () => { calls[7].operation.resolve({}); });
+  check(!("programSource" in calls[8].args) && calls[8].args.programMode === "independent", "Archived programs use the same clean creation API");
+  await act(async () => { calls[8].operation.resolve({}); });
   module = { ...module, summary: { ...module.summary, archived_program_count: 0 } };
   await act(async () => { draw(); });
   check(element<HTMLButtonElement>('button[type="submit"]').disabled, "A module with no stored program requires the explicit install action");

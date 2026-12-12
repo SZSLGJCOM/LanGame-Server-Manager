@@ -3,15 +3,19 @@
 use super::*;
 use serde_json::json;
 
-fn cluster_arguments(settings: &Value, saves: &Path, edition: &str) -> Vec<String> {
-    let instance: InstanceDetails = serde_json::from_value(json!({
+fn ark_test_instance(settings: &Value, edition: &str, bind_ip: &str) -> InstanceDetails {
+    serde_json::from_value(json!({
         "summary": { "id": "map-a", "name": "Map A", "module_id": edition,
-            "status": "Stopped", "bind_ip": "127.0.0.1", "port_count": 0, "autostart": false },
+            "status": "Stopped", "bind_ip": bind_ip, "port_count": 0, "autostart": false },
         "config_file_path": "config/settings.json", "saves_path": "saves",
         "auto_backup_on_stop": false, "backup_retention_count": 0,
         "settings_json": settings.to_string(), "ports": [], "active_run": null
     }))
-    .unwrap();
+    .unwrap()
+}
+
+fn cluster_arguments(settings: &Value, saves: &Path, edition: &str) -> Vec<String> {
+    let instance = ark_test_instance(settings, edition, "127.0.0.1");
     let context = TemplateContext {
         instance: &instance,
         settings,
@@ -105,26 +109,69 @@ fn ark_map_ini_overrides_cannot_be_redirected_by_shared_expert_flags() {
     }
 }
 
+fn ark_test_module(descriptors: &[app_modules::ModuleDescriptor], edition: &str) -> ModuleDetails {
+    let descriptor = descriptors
+        .iter()
+        .find(|module| module.summary.id == edition)
+        .unwrap();
+    ModuleDetails {
+        summary: descriptor.summary.clone(),
+        schema_json: descriptor.schema_json.clone(),
+        default_ports: descriptor.default_ports.clone(),
+        install: descriptor.install.clone(),
+        process: descriptor.process.clone(),
+        workshop: descriptor.workshop.clone(),
+        mods: None,
+        runtime: descriptor.runtime.clone(),
+    }
+}
+
+#[test]
+fn ark_launch_plans_use_edition_specific_multihome_for_the_selected_address() {
+    let descriptors =
+        app_modules::discover_modules(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../modules"))
+            .unwrap();
+    for (edition, selected_flag) in [
+        ("arksurvivalascended", "-MULTIHOME=192.0.2.43"),
+        ("arksurvivalevolved", "-MULTIHOME"),
+    ] {
+        let module = ark_test_module(&descriptors, edition);
+        for (address, expected_flag) in [
+            ("192.0.2.43", Some(selected_flag)),
+            ("0.0.0.0", None),
+            ("", None),
+        ] {
+            let mut instance = ark_test_instance(&json!({}), edition, address);
+            instance.ports = module.default_ports.clone();
+            let plan = build_launch_plan_with_override(
+                &AppSettings::default(),
+                &module,
+                &instance,
+                Some("C:/fixture/program"),
+            )
+            .unwrap();
+            let mut flags = plan
+                .args
+                .iter()
+                .map(String::as_str)
+                .filter(|arg| arg.starts_with("-MULTIHOME"));
+            assert_eq!(flags.next(), expected_flag, "{edition} {address}");
+            assert_eq!(flags.next(), None, "{edition} duplicate bind flag");
+            let url_address = plan.args[0]
+                .split('?')
+                .find_map(|option| option.strip_prefix("MultiHome="));
+            assert_eq!(url_address, expected_flag.map(|_| address));
+        }
+    }
+}
+
 #[test]
 fn ark_current_mod_map_targets_reach_native_launch_plans() {
     let descriptors =
         app_modules::discover_modules(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../modules"))
             .unwrap();
     for edition in ["arksurvivalascended", "arksurvivalevolved"] {
-        let descriptor = descriptors
-            .iter()
-            .find(|module| module.summary.id == edition)
-            .unwrap();
-        let module = ModuleDetails {
-            summary: descriptor.summary.clone(),
-            schema_json: descriptor.schema_json.clone(),
-            default_ports: descriptor.default_ports.clone(),
-            install: descriptor.install.clone(),
-            process: descriptor.process.clone(),
-            workshop: descriptor.workshop.clone(),
-            mods: None,
-            runtime: descriptor.runtime.clone(),
-        };
+        let module = ark_test_module(&descriptors, edition);
         let active_key = if edition == "arksurvivalascended" {
             "mod_ids_csv"
         } else {

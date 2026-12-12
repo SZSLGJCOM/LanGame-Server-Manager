@@ -44,7 +44,7 @@
     "exit_codes": [0, 0],
     "native_receipt_sha256": "074cd6bb5c51db70ff1786c2246ae95ff4c3e9140bccb063a2c35308829919bf"
   },
-  "physical_plap": {
+  "physical_host": {
     "test": "native_manual_save",
     "receipt_sha256": "6497e149246f54cf1187a4fb449a60a80c12e5d9ea3c815fd7f19200cc4fabd8",
     "manual_save": "confirmed",

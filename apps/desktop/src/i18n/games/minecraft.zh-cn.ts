@@ -1,9 +1,17 @@
 import type { MessageCatalog } from "../../i18n-config";
 
 export const ZH_CN_MINECRAFT_MESSAGES: MessageCatalog = {
+  "settings.schema.minecraft.key_rotation_period_seconds.title": "连接密钥轮换间隔（秒）",
+  "settings.schema.minecraft.key_rotation_period_seconds.description": "为新连接更换密钥的最短间隔。设为 0 时，每个连接单独生成一个密钥。",
+  "settings.schema.minecraft.enable_legacy_status.title": "允许旧版客户端查询状态",
+  "settings.schema.minecraft.enable_legacy_status.description": "响应 1.7 之前客户端的服务器列表查询。需要同时开启“允许服务器状态查询”。",
+  "settings.schema.minecraft.status_contact_details.title": "状态查询中的联系方式",
+  "settings.schema.minecraft.status_contact_details.description": "在服务器状态响应中公布的联系方式。留空则省略。",
+  "settings.schema.minecraft.allowed_connection_ids.title": "允许的连接 ID",
+  "settings.schema.minecraft.allowed_connection_ids.description": "用英文逗号分隔。列表非空时，状态查询和登录都需要匹配的 ID。玩家可用 ID@主机 连接。留空允许任意 ID。",
   "minecraft.settings.groups.resource-packs.title": "资源包与数据包",
   "minecraft.settings.groups.overrides.title": "补充原生属性",
-  "minecraft.settings.groups.overrides.description": "补充原生 server.properties 配置项，每行一个 key=value 键值对。",
+  "minecraft.settings.groups.overrides.description": "每行填写一个原生 key=value 条目。这里的同名键优先于表单值。",
   "minecraft.settings.groups.resource-packs.description": "资源包分发及创建世界时启用的数据包。",
   "settings.schema.minecraft.enable_status.title": "允许服务器状态查询",
   "settings.schema.minecraft.enable_status.description": "允许客户端查询服务器状态，并在多人游戏列表中显示在线信息。",
@@ -188,5 +196,5 @@ export const ZH_CN_MINECRAFT_MESSAGES: MessageCatalog = {
   "settings.schema.minecraft.region_file_compression.title": "区域文件压缩方式",
   "settings.schema.minecraft.region_file_compression.description": "保存区域文件时采用的压缩算法。",
   "settings.schema.minecraft.extra_properties.title": "额外 server.properties 条目",
-  "settings.schema.minecraft.extra_properties.description": "填写未纳入表单的原生属性行；避免重复表单已有的键。",
+  "settings.schema.minecraft.extra_properties.description": "每行填写一个原生 key=value 条目。这里的同名键优先于表单值。",
 };

@@ -5,6 +5,7 @@ import { MockLivePlayerStore, type MockLivePlayerContext } from "../../src/api-m
 import { I18nProvider, useI18n, type LocaleCode } from "../../src/i18n";
 import { createPlayerCenterState, derivePlayerCenterViewModel, reducePlayerCenterState } from "../../src/domain/live-player-state";
 import { OnlinePlayersView } from "../../src/views/servers/player-center/OnlinePlayersView";
+import { manualPlayerActionTargetError } from "../../src/views/servers/player-center/manual-player-action-model";
 import { useLivePlayers } from "../../src/views/servers/player-center/use-live-players";
 import type { DragonwildsBanEntry, DragonwildsBanRoster, ExecuteInstanceManualPlayerActionInput,
   ExecuteInstancePlayerActionInput, ExecuteInstancePlayerActionResult, InstanceDetails, RuntimeLivePlayerEntry } from "../../src/types";
@@ -36,10 +37,11 @@ const initialEntries: DragonwildsBanEntry[] = [{ account_id: accountA, display_n
   { account_id: accountB, display_name: "Same Name" }, { account_id: accountC, display_name: null }];
 let entries: DragonwildsBanEntry[] = [], rows: RuntimeLivePlayerEntry[] = [], store: MockLivePlayerStore;
 let readBehavior: "ready" | "failure" | "deferred" = "ready";
-let actionBehavior: "complete" | "failure" | "deferred" | "unknown-effect" = "complete";
+let actionBehavior: "complete" | "failure" | "unavailable" | "deferred" | "unknown-effect" = "complete";
 let running = true, liveFailure = false, liveStale = false, readCalls = 0, liveRefreshes = 0, mounts = 0;
 let finishRead: (() => void) | null = null, finishUnban: (() => void) | null = null;
 const unbanRequests: ExecuteInstanceManualPlayerActionInput[] = [], liveRequests: ExecuteInstancePlayerActionInput[] = [];
+const savedBanRequests: string[] = [];
 const context = (): MockLivePlayerContext => ({ instance_id: instance.summary.id, module_id: "runescapedragonwilds",
   running, player_list: moduleDetails.runtime.player_list ?? null, current_players: rows.length, max_players: null, settings: {} });
 
@@ -61,17 +63,35 @@ Object.assign(window, { isTauri: true, __TAURI_INTERNALS__: { invoke: async (com
     const snapshot = command === "refresh_instance_live_players" ? store.refresh(context()) : store.read(context());
     return { ...snapshot, stale: liveStale };
   }
+  if (command === "ban_stopped_dragonwilds_player") {
+    const id = String(args.accountId);
+    if (running || args.instanceId !== instance.summary.id) throw new Error("Unexpected stopped ban binding");
+    const row = initialEntries.find((entry) => entry.account_id === id);
+    if (!row) throw new Error("The game has no saved player record for this EOS account.");
+    if (entries.some((entry) => entry.account_id === id)) throw new Error("Duplicate fixture ban");
+    savedBanRequests.push(id);
+    entries.push(structuredClone(row));
+    return { action_id: "ban_player", status: "sent", executed_at_unix_ms: Date.now(), summary: "Saved for next start" };
+  }
+  if (command === "unban_instance_native_ban") {
+    if (running || args.instanceId !== instance.summary.id || !entries.some((entry) => entry.account_id === args.accountId)) {
+      throw new Error("Unexpected stopped-account unban binding");
+    }
+    entries = entries.filter((entry) => entry.account_id !== args.accountId);
+    return { action_id: "unban_player", status: "sent", executed_at_unix_ms: Date.now(), summary: "Saved for next start" };
+  }
   if (command === "execute_instance_manual_player_action") {
     const input = args.input as ExecuteInstanceManualPlayerActionInput;
     if (input.instance_id !== instance.summary.id || input.action_id !== "unban_player" || input.role
       || !/^[0-9a-f]{32}$/.test(input.target)) throw new Error("Unexpected EOS unban binding");
     unbanRequests.push(structuredClone(input));
     if (actionBehavior === "failure") throw new Error("Synthetic native unban failed");
+    if (actionBehavior === "unavailable") throw "The native Dragonwilds moderation interface is unavailable.";
     const apply = (): ExecuteInstancePlayerActionResult => {
       entries = entries.filter((entry) => entry.account_id !== input.target);
       return { action_id: input.action_id, status: "sent", executed_at_unix_ms: Date.now(), summary: "Synthetic unban confirmed" };
     };
-    if (actionBehavior === "unknown-effect") { apply(); throw new Error("Synthetic unban receipt timed out"); }
+    if (actionBehavior === "unknown-effect") { apply(); throw new Error("The native Dragonwilds moderation action was not confirmed; its outcome may be unknown. Refresh before another action."); }
     if (actionBehavior === "deferred") return new Promise<ExecuteInstancePlayerActionResult>((resolve) => {
       finishUnban = () => { finishUnban = null; resolve(apply()); };
     });
@@ -119,6 +139,13 @@ const bannedRows = () => fixture?.querySelectorAll("[data-banned-account]").leng
 async function choose(accountId: string) { await click(`[data-banned-account="${accountId}"]`); }
 async function confirm() { await click(".inline-confirm-submit"); }
 async function refresh() { await click(".player-center-list-pane .player-center-refresh-button"); }
+async function lookupStoppedAccount(account: string) {
+  const input = element<HTMLInputElement>(".player-center-manual-lookup input");
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  if (!setter || input.disabled) throw new Error("Stopped account lookup unavailable");
+  await act(async () => { setter.call(input, account); input.dispatchEvent(new Event("input", { bubbles: true })); });
+  await click(".player-center-manual-use");
+}
 function preserveActionInventory(locale: LocaleCode) {
   const controls = element<HTMLElement>(".player-center-controls");
   const heading = element<HTMLElement>(".player-center-controls > .player-center-member-header");
@@ -154,6 +181,9 @@ function NativeBanWorkspace({ readOnly }: { readOnly?: boolean }) {
     summary: { ...instance.summary, status: "Stopped", active_process_count: 0 }, active_run: null };
   return <section className="player-access-workbench"><OnlinePlayersView
     instanceDetails={details} moduleId="runescapedragonwilds" readOnly={readOnly}
+    manualActions={!running ? () => null : undefined}
+    manualTargetFormat={{ validate: (target) => manualPlayerActionTargetError("runescapedragonwilds",
+      moduleDetails.runtime.player_actions!.find((action) => action.id === "unban_player")!, target, locale), hint: null }}
     declaredActions={moduleDetails.runtime.player_actions ?? []}
     playerActionIds={moduleDetails.runtime.player_list?.player_action_ids ?? []}
     error={readOnly ? null : live.error} loading={!readOnly && live.loading}
@@ -295,6 +325,23 @@ async function run() {
     check(readCalls === beforeConcurrent + 1 && rosterCount() === "2" && !element<HTMLButtonElement>(unban).disabled,
       label("explicit refresh coalesces concurrent reads and restores authority"));
 
+    actionBehavior = "unavailable";
+    await click(unban); await confirm();
+    const unapplied = locale === "zh-CN" ? "本次未解封。" : "The unban was not applied.";
+    const advice = element(".dragonwilds-ban-actions .shell-activity-notice.is-error").textContent ?? "";
+    check(advice.includes(unapplied) && (locale === "zh-CN"
+      ? advice.includes("停服后") && advice.includes("封禁列表") && advice.includes("下次启动服务器时生效")
+      : advice.includes("Stop the server") && advice.includes("Ban list") && advice.includes("next server start"))
+      && entries.some((entry) => entry.account_id === accountA) && element<HTMLButtonElement>(unban).disabled,
+      label("unavailable live unban explains the stopped ban-list action and next-start effect"));
+    await refresh();
+    actionBehavior = "unknown-effect";
+    await click(unban); await confirm();
+    const unknown = element(".dragonwilds-ban-actions .shell-activity-notice.is-error").textContent ?? "";
+    check(unknown.includes("outcome may be unknown") && !unknown.includes(unapplied)
+      && !entries.some((entry) => entry.account_id === accountA) && element<HTMLButtonElement>(unban).disabled,
+      label("unconfirmed live unban retains its original outcome warning"));
+
     await draw(locale, { entries: [] }); await click(banTab);
     readBehavior = "deferred"; await refresh();
     await click(onlineTab); await click(".player-center-player-table .player-center-player-select");
@@ -320,11 +367,32 @@ async function run() {
       && fixture?.textContent?.includes(locale === "zh-CN" ? "只读" : "read-only"),
       label("read-only workspace permits inspection and refresh but never unban"));
     await draw(locale, { stopped: true }); await click(banTab); await choose(accountC);
-    preserveActionInventory(locale)("stopped banned selection", [false, false, false]);
-    check(rosterCount() === "3" && element<HTMLButtonElement>(unban).disabled
-      && !element<HTMLButtonElement>(".player-center-refresh-button").disabled
-      && fixture?.textContent?.includes(locale === "zh-CN" ? "启动后可解封" : "start it to unban"),
-      label("stopped server retains persisted bans and explains disabled unban"));
+    preserveActionInventory(locale)("stopped banned selection", [false, false, true]);
+    const previousLiveUnbans = unbanRequests.length;
+    await click(unban);
+    check(element<HTMLElement>(".inline-confirm-message").textContent?.includes(accountC)
+      && element<HTMLElement>(".inline-confirm-message").textContent?.includes(locale === "zh-CN" ? "重启后生效" : "after restart"),
+      label("stopped unban confirms the account and next-start effect"));
+    await confirm();
+    check(rosterCount() === "2" && !entries.some((entry) => entry.account_id === accountC)
+      && unbanRequests.length === previousLiveUnbans,
+      label("stopped unban changes the saved roster without issuing live moderation"));
+    await click('[role="tab"][data-list-key="manual"]');
+    await lookupStoppedAccount(accountC);
+    const beforeSaveBan = savedBanRequests.length;
+    await click(".dragonwilds-saved-ban");
+    const confirmation = element(".inline-confirm-message").textContent ?? "";
+    check(confirmation.includes(accountC) && confirmation.includes(locale === "zh-CN" ? "下次启动" : "next server start")
+      && savedBanRequests.length === beforeSaveBan, label("stopped ban confirms the exact known EOS and next-start effect"));
+    await confirm();
+    check(savedBanRequests.length === beforeSaveBan + 1 && savedBanRequests.at(-1) === accountC
+      && rosterCount() === "3" && element<HTMLButtonElement>(".dragonwilds-saved-ban").disabled
+      && !element<HTMLButtonElement>(unban).disabled && unbanRequests.length === previousLiveUnbans,
+      label("stopped ban persists the known account and exposes the reverse edit without live dispatch"));
+    await lookupStoppedAccount("e".repeat(32)); await click(".dragonwilds-saved-ban"); await confirm();
+    check(savedBanRequests.length === beforeSaveBan + 1 && Boolean(fixture?.textContent?.includes(
+      locale === "zh-CN" ? "没有此 EOS 账号" : "no saved player record")) && entries.length === 3,
+      label("stopped ban refuses unknown accounts without creating player metadata"));
     await draw(locale, { read: "failure" }); await click(banTab);
     check(!rosterCount() && !bannedRows() && Boolean(fixture?.querySelector('[role="alert"]'))
       && !fixture?.textContent?.includes(locale === "zh-CN" ? "暂无被封禁玩家" : "No banned players"),

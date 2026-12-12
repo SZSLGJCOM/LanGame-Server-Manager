@@ -1,0 +1,62 @@
+{
+  "module_id": "squad",
+  "verified_at": "2026-12-12",
+  "app_id": 403240,
+  "installed_build_id": "27284414",
+  "official_release": {
+    "version": "10.7",
+    "publisher_notice": "https://store.steampowered.com/news/app/393380/view/672887440046817647",
+    "published_utc": "2026-12-11T17:44:37Z"
+  },
+  "package": {
+    "steamcmd_exit": 0,
+    "validated_at": "2026-12-12T08:55:51+08:00",
+    "state_flags": 4,
+    "size_on_disk": 15610619782,
+    "installed_windows_depots": {
+      "1004": "7604377918839582995",
+      "403241": "6642239215744890226",
+      "1123920": "8509449628493661206"
+    },
+    "acf_sha256": "9057c32e216dd59f5e438dc8bf402d17691cc2d6bb181f33db70e751f181ab26",
+    "steamcmd_log_sha256": "23da4ea514fce298e802c5717266b25b856d8a867d7144444a310988dfa30e06",
+    "launcher_sha256": "8febc7295188e784a10bb537ca68d781a203d830f62eeeef04cedb1e62ea3ff8",
+    "dedicated_executable_sha256": "466eb0f8f0618cf48ea9dfcfe3132cf91e3f123ae5c909d90abf46836be20cca"
+  },
+  "native_configuration": {
+    "server_cfg_sha256": "409f74a61ac565f2863bfef7b4e7fbd9598def7d571fa49092572eea0b1af10b",
+    "server_keys_including_documented_options": 36,
+    "documented_optional_travel_interval": "ForceNonSeamlessTravelIntervalSeconds",
+    "example_seconds": 43200,
+    "older_template_key_absent_from_current_stock_text": "EnforceTeamBalance",
+    "rcon_cfg_sha256": "6cf50f57db2dbc692fc75e33edb2328cb03af274e79de5793313da9bcf5fe220",
+    "rcon_active_keys": 8,
+    "instance_rcon_address_key": "IP",
+    "mods_cfg_sha256": "14db23189253d4c350f29310cc6bce0ce25b90d651958b4b470c290ea85c7851",
+    "mods_cfg_bytes": 371,
+    "mods_cfg_assignment": "ModLoadOrder=",
+    "stock_mod_directory": "CanadianArmedForces",
+    "installed_native_mi_files": 0,
+    "stock_layer_voting_sha256": "0bca0bbb4ee929d0c978790e61e7a100406ae5b18e3b561af727ad6743c5a370"
+  },
+  "release_layers": {
+    "native_asset_manifest_sha256": "734f1ac2070d25206a4e8a20cf0d059efba5909f03d85db649fbc4264e706e4c",
+    "asset_directory": "SquadGame/Plugins/Expansions/OskilRiver/Content/Maps/GameplayLayerData",
+    "layers": [
+      "OskilRiver_AAS_v1",
+      "OskilRiver_AAS_v2",
+      "OskilRiver_RAAS_v1",
+      "OskilRiver_RAAS_v2",
+      "OskilRiver_Skirmish_v1",
+      "Oskil_Invasion_v1",
+      "Oskil_Invasion_v2",
+      "Oskil_Seed_v1",
+      "Oskil_Seed_v2"
+    ]
+  },
+  "historical_sources": {
+    "july_package": "reference-configs/server-config-files-build-23797339.txt",
+    "mod_order_listing": "https://steamdb.info/patchnotes/25594911/"
+  },
+  "stock_inventory_sha256": "40d97d19cfbb7ca6349f95782503478569793d8b6401f17a691e23230f9867b5"
+}

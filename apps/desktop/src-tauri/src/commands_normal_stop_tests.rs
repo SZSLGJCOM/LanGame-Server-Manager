@@ -17,6 +17,10 @@ struct Fixture {
 
 impl Fixture {
     async fn new() -> Self {
+        Self::for_module("fixture").await
+    }
+
+    async fn for_module(module_id: &str) -> Self {
         let root = std::env::temp_dir().join(format!("lg-normal-stop-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(&root).unwrap();
         let paths = app_storage::StoragePaths {
@@ -46,7 +50,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
     [Console]::WriteLine('received:' + $line)
     [Console]::Out.Flush()
     if ($line -eq 'release') { exit 0 }
-    if ($line.StartsWith('exit:')) { [Environment]::Exit([int]$line.Substring(5)) }
+    if ($line.StartsWith('exit:')) { exit ([int]$line.Substring(5)) }
 }
 "#,
         )
@@ -54,7 +58,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         let summary = InstanceSummary {
             id: "normal-stop-fixture".into(),
             name: "Normal stop fixture".into(),
-            module_id: "fixture".into(),
+            module_id: module_id.into(),
             status: InstanceStatus::Running,
             active_process_count: 1,
             bind_ip: "127.0.0.1".into(),
@@ -197,12 +201,14 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
             .connect_with(options)
             .await
             .unwrap();
-        sqlx::query("INSERT INTO modules (id, name, version) VALUES ('fixture', 'Fixture', '1')")
+        sqlx::query("INSERT INTO modules (id, name, version) VALUES (?1, 'Fixture', '1')")
+            .bind(&self.details.summary.module_id)
             .execute(&pool)
             .await
             .unwrap();
-        sqlx::query("INSERT INTO instances (id, name, module_id, data_path, config_path, logs_path, saves_path) VALUES (?1, 'Normal stop fixture', 'fixture', ?2, ?2, ?2, ?2)")
-            .bind(&self.details.summary.id).bind(self.root.to_string_lossy().as_ref())
+        sqlx::query("INSERT INTO instances (id, name, module_id, data_path, config_path, logs_path, saves_path) VALUES (?1, 'Normal stop fixture', ?2, ?3, ?3, ?3, ?3)")
+            .bind(&self.details.summary.id).bind(&self.details.summary.module_id)
+            .bind(self.root.to_string_lossy().as_ref())
             .execute(&pool).await.unwrap();
         pool.close().await;
         let process = &self.active.processes[0];
@@ -818,8 +824,12 @@ async fn normal_stop_rcon_response_failure_waits_full_grace_for_cooperative_exit
 
 #[tokio::test]
 async fn normal_stop_native_exception_is_persisted_as_crash_after_owned_tree_exit() {
-    for (code, status) in [(-2147483645, "0x80000003"), (-532462766, "0xE0434352")] {
-        let mut fixture = Fixture::new().await;
+    for (module, code, status) in [
+        ("fixture", -2147483645, "0x80000003"),
+        ("fixture", -532462766, "0xE0434352"),
+        ("conanexiles", 777_003, "Unreal Engine CrashReporterCrashed"),
+    ] {
+        let mut fixture = Fixture::for_module(module).await;
         fixture.persist_running().await;
         // Exercise native and CLR exception statuses through the same owned
         // process finalization without crashing the test runner or a game.
@@ -844,7 +854,7 @@ async fn normal_stop_native_exception_is_persisted_as_crash_after_owned_tree_exi
             .expect_err("an exited tree with an exception status is not a successful normal stop");
         assert!(
             error.contains("native_shutdown_crash") && error.contains(status),
-            "{error}"
+            "{module} exit {code}: {error}"
         );
         fixture.assert_finalized(code, true).await;
     }

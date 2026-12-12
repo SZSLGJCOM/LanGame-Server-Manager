@@ -14,6 +14,11 @@ impl Drop for Fixture {
 
 async fn fixture() -> Result<(Fixture, StorageBootstrap), Box<dyn std::error::Error>> {
     let root = crate::commands::tests::temp_test_dir("dragon-bans");
+    let storage = fixture_storage(&root).await?;
+    Ok((Fixture(root), storage))
+}
+
+async fn fixture_storage(root: &Path) -> Result<StorageBootstrap, Box<dyn std::error::Error>> {
     let workspace = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let storage = app_storage::bootstrap_storage_with_paths(app_storage::StoragePaths {
         app_data_root: root.join("app-data"),
@@ -29,7 +34,7 @@ async fn fixture() -> Result<(Fixture, StorageBootstrap), Box<dyn std::error::Er
     })?;
     app_storage::save_app_settings_with_paths(storage.settings.clone(), &storage.paths)?;
     initialize_database(&storage.paths).await?;
-    Ok((Fixture(root), storage))
+    Ok(storage)
 }
 
 async fn create(
@@ -88,6 +93,74 @@ async fn dragonwilds_bans_command_reads_stopped_instance_without_changing_saved_
             .active_run
             .is_none()
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn dragonwilds_native_ban_command_reads_back_the_stopped_edit_and_backup()
+-> Result<(), Box<dyn std::error::Error>> {
+    let (_fixture, storage) = fixture().await?;
+    let instance = create(&storage, "runescapedragonwilds").await?;
+    let id = instance.summary.id.clone();
+    let home = super::super::commands_program_storage::instance_root(&instance)?;
+    let root = app_storage::resolve_instance_runtime_root(home)?;
+    let ini = root.join("RSDragonwilds/Saved/Config/WindowsServer/DedicatedServer.ini");
+    fs::create_dir_all(ini.parent().unwrap())?;
+    let account = "cccccccccccccccccccccccccccccccc";
+    let saved = format!(
+        "[/Script/Dominion.DedicatedServerSettings]\r\nKnownPlayerList=(UserId={account},UserName=Fixture,Privileges=(PrivilegeMask=14),bIsBanned=True)\r\n"
+    );
+    fs::write(&ini, &saved)?;
+    let app = tauri::test::mock_builder()
+        .manage(DesktopState::from_storage(&storage))
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))?;
+    let state = app.state::<DesktopState>();
+    let mut running = instance.clone();
+    running.summary.status = app_core::InstanceStatus::Running;
+    let operation = state.begin_storage_context_operation("Dragonwilds offline unban test")?;
+    assert!(
+        set_stopped_ban(
+            &operation,
+            state.acquire_instance_mutation(&id).await,
+            storage.paths.clone(),
+            running,
+            account.into(),
+            false,
+        )
+        .await
+        .is_err()
+    );
+    assert_eq!(fs::read(&ini)?, saved.as_bytes());
+    let result = super::super::commands_native_bans::unban_instance_native_ban(
+        app.handle().clone(),
+        app.state::<DesktopState>(),
+        id.clone(),
+        account.into(),
+    )
+    .await?;
+    assert!(result.summary.contains("next server start"));
+    assert!(
+        read_instance_dragonwilds_bans(state, id.clone())
+            .await?
+            .entries
+            .is_empty()
+    );
+    assert_eq!(
+        fs::read_to_string(&ini)?,
+        saved.replace("bIsBanned=True", "bIsBanned=False")
+    );
+    let backups: Vec<_> =
+        fs::read_dir(home.join("config/native-ban-recovery"))?.collect::<Result<_, _>>()?;
+    assert_eq!(backups.len(), 1);
+    assert_eq!(fs::read(backups[0].path())?, saved.as_bytes());
+    let result = ban_stopped_dragonwilds_player(app.state::<DesktopState>(), id.clone(), account.into()).await?;
+    assert!(result.summary.contains("next server start"));
+    assert_eq!(fs::read(&ini)?, saved.as_bytes());
+    assert_eq!(read_instance_dragonwilds_bans(app.state::<DesktopState>(), id.clone()).await?.entries[0].account_id, account);
+    for invalid in [account.to_owned(), "e".repeat(32), "bad-id".into()] {
+        assert!(ban_stopped_dragonwilds_player(app.state::<DesktopState>(), id.clone(), invalid).await.is_err());
+    }
+    assert_eq!(fs::read(&ini)?, saved.as_bytes());
     Ok(())
 }
 
@@ -158,4 +231,54 @@ fn dragonwilds_bans_command_has_authenticated_bounded_runtime_registration() {
     assert_eq!(registration.execution, Execution::Runtime);
     assert_eq!(registration.lan, LanAccess::Allowed);
     assert_eq!(registration.completion, Completion::Bounded);
+    let saved = crate::command_registry::find("ban_stopped_dragonwilds_player").unwrap();
+    assert_eq!(saved.execution, Execution::Runtime);
+    assert_eq!(saved.lan, LanAccess::Allowed);
+    assert_eq!(saved.completion, Completion::Owned);
+}
+
+/// A marked private test directory lets successive native boots use the exact
+/// managed runtime that the normal ban and unban commands edit.
+#[cfg(windows)]
+#[tokio::test]
+#[ignore = "requires an isolated LGSM_DRAGONWILDS_BAN_PROBE_ROOT and a synthetic known account"]
+async fn isolated_dragonwilds_known_account_saved_ban() -> Result<(), Box<dyn std::error::Error>> {
+    let root = PathBuf::from(std::env::var_os("LGSM_DRAGONWILDS_BAN_PROBE_ROOT").ok_or("Missing isolated probe root")?);
+    assert!(root.is_absolute() && root.join(".lgsm-isolated-player-probe").is_file());
+    let step = std::env::var("LGSM_DRAGONWILDS_BAN_PROBE_STEP")?;
+    let storage = fixture_storage(&root.join("manager")).await?;
+    let identity = root.join("managed-instance-id.txt");
+    if step == "init" {
+        assert!(!identity.exists());
+        let details = create(&storage, "runescapedragonwilds").await?;
+        let home = super::super::commands_program_storage::instance_root(&details)?;
+        let runtime = app_storage::resolve_instance_runtime_root(home)?;
+        assert!(runtime.starts_with(root.join("manager/instances")));
+        fs::write(identity, details.summary.id.as_bytes())?;
+        println!("DRAGONWILDS_BAN_PROBE_RUNTIME {}", runtime.display());
+        return Ok(());
+    }
+    let id = fs::read_to_string(identity)?;
+    let details = read_instance_details(&storage.paths, &id).await?;
+    let home = super::super::commands_program_storage::instance_root(&details)?;
+    let runtime = app_storage::resolve_instance_runtime_root(home)?;
+    assert!(runtime.starts_with(root.join("manager/instances")) && runtime.join(".lgsm-isolated-player-probe").is_file());
+    let app = tauri::test::mock_builder().manage(DesktopState::from_storage(&storage))
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))?;
+    let account = "dddddddddddddddddddddddddddddddd".to_owned();
+    let state = app.state::<DesktopState>();
+    match step.as_str() {
+        "ban" => { ban_stopped_dragonwilds_player(state, id.clone(), account.clone()).await?; }
+        "unban" => { super::super::commands_native_bans::unban_instance_native_ban(app.handle().clone(), state, id.clone(), account.clone()).await?; }
+        "running_guard" => {
+            let refusal = ban_stopped_dragonwilds_player(state, id, account).await.unwrap_err();
+            assert!(refusal.contains("仍有游戏进程运行"), "{refusal}");
+            return Ok(());
+        }
+        _ => return Err("Expected init, ban, unban or running_guard".into()),
+    }
+    let list = read_instance_dragonwilds_bans(app.state::<DesktopState>(), id).await?;
+    assert_eq!(list.entries.iter().any(|row| row.account_id == account), step == "ban");
+    println!("DRAGONWILDS_SAVED_BAN action={step} verified=true effective=next_start");
+    Ok(())
 }

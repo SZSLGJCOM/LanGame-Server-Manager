@@ -1,7 +1,8 @@
 schema_version = 1
 module_id = "arksurvivalascended"
 primary_process_key = "main"
-readiness_timeout_ms = 300000
+# A fresh Dragontopia world took 696 seconds to advertise. Use the module's startup readiness budget.
+readiness_timeout_ms = 1800000
 poll_interval_ms = 1000
 stability_window_ms = 3000
 probe_mode = "all"

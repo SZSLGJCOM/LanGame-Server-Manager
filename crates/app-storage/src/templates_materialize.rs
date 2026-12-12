@@ -588,6 +588,9 @@ fn materialize_vrising_support_files(
     Ok(())
 }
 
+#[path = "templates_materialize/squad_cfg.rs"]
+mod squad_cfg;
+
 fn materialize_squad_support_files(
     context: &ModuleSupportMaterializationContext<'_>,
 
@@ -598,9 +601,16 @@ fn materialize_squad_support_files(
     }
 
     let target_root = context.install_root.join("SquadGame").join("ServerConfig");
+    for name in [SQUAD_SERVER_CFG_FILE, SQUAD_RCON_CFG_FILE] {
+        squad_cfg::merge(&context.config_dir.join(name), &target_root.join(name), files)?;
+    }
+    // An absent setting leaves an existing native order alone. An explicitly
+    // saved empty string clears the order through the same atomic merge.
+    if context.settings.contains_key("mod_load_order") {
+        let name = "ModsConfig.cfg";
+        squad_cfg::merge(&context.config_dir.join(name), &target_root.join(name), files)?;
+    }
     for file_name in [
-        SQUAD_SERVER_CFG_FILE,
-        SQUAD_RCON_CFG_FILE,
         SQUAD_ADMINS_CFG_FILE,
         SQUAD_CUSTOM_OPTIONS_CFG_FILE,
         SQUAD_EXCLUDED_FACTIONS_CFG_FILE,

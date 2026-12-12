@@ -225,13 +225,23 @@ pub(super) async fn record_validation(
     operation: &StorageContextOperationGuard,
     mutation: Arc<workshop_download::WorkshopMutation>,
     settings: app_core::AppSettings,
+    startup: app_steamcmd::workshop_start_cache::StartupCache,
     downloaded: SteamWorkshopDownloadResult,
     cancellation: app_steamcmd::InstallCancellation,
     progress: &mut super::progress::Progress<'_>,
-) -> Result<(), String> {
+) -> Result<
+    (
+        app_steamcmd::workshop_start_cache::CheckedSources,
+        app_steamcmd::VerifiedWorkshopCache,
+    ),
+    String,
+> {
     let result = progress
         .blocking(operation, move |mut report| {
-            app_steamcmd::record_validated_workshop_items_with_progress(
+            let captured = startup
+                .before_validation(&downloaded, &cancellation)
+                .map_err(|error| error.to_string())?;
+            let verified = app_steamcmd::record_validated_workshop_items_with_progress(
                 &downloaded,
                 mutation.install(),
                 mutation.steamcmd(),
@@ -239,7 +249,8 @@ pub(super) async fn record_validation(
                 &cancellation,
                 &mut report,
             )
-            .map_err(|error| steamcmd_error_message(&error))
+            .map_err(|error| steamcmd_error_message(&error))?;
+            Ok((captured, verified))
         })
         .await
         .map_err(|error| format!("Workshop validation receipt worker failed: {error}"))
@@ -270,26 +281,22 @@ pub(super) async fn deploy(
     let verified = integrity.verified;
     let mut baselines = integrity.baselines;
     let operation = reservation.storage_operation();
-    let downloaded = if instance.summary.module_id == "dontstarve" && verified.is_some() {
-        downloaded
-    } else {
-        dst_workshop::finish_download_with_progress(
-            instance,
-            operation,
-            mutation.clone(),
-            Ok(downloaded),
-            cancellation.clone(),
-            |shard, value| progress.shard(shard, value),
-        )
-        .await
-        .map_err(|error| super::policy::deployment_failure(error.message))?
-    };
+    let downloaded = dst_workshop::finish_download_with_progress(
+        instance,
+        operation,
+        mutation.clone(),
+        Ok(downloaded),
+        verified.clone(),
+        cancellation.clone(),
+        |shard, value| progress.shard(shard, value),
+    )
+    .await
+    .map_err(|error| super::policy::deployment_failure(error.message))?;
     if should_stage_downloaded_workshop_items(&descriptor.manifest_toml) {
         let target = resolve_manual_mod_target(storage, instance.summary.id.clone(), true).await?;
         let worker_mutation = mutation.clone();
         let worker_cancellation = cancellation.clone();
         let startup_cancelled = operation.cancellation_token();
-        let old_verified = verified.clone();
         let preserved = integrity.preserved;
         baselines=spawn_blocking_storage_context_task(operation, move || {
             let _mutation = worker_mutation;
@@ -312,7 +319,7 @@ pub(super) async fn deploy(
             }
             let mut publish=downloaded.clone();
             publish.items.retain(|item|!preserved.iter().any(|proof|proof.item_id()==item.item_id));
-            let already_current = publish.items.is_empty() || old_verified.as_ref().is_some_and(|verified| {
+            let already_current = publish.items.is_empty() || verified.as_ref().is_some_and(|verified| {
                 publish.items.iter().all(|item| {
                     verified
                         .verify_deployed_item(
@@ -341,7 +348,7 @@ pub(super) async fn deploy(
                     baseline.accept_publication(Path::new(&item.expected_path),&target.target_path.join(&item.item_id),&worker_cancellation).map_err(|error|error.to_string())?;
                 }
             }
-            if let Some(verified) = old_verified {
+            if let Some(verified) = verified {
                 for item in &verified.download_result().items {
                     if preserved.iter().any(|proof|proof.item_id()==item.item_id) { continue; }
                     verified
@@ -352,7 +359,7 @@ pub(super) async fn deploy(
                         )
                         .map_err(|error| {
                             format!(
-                                "恢复的 Workshop 模组 {} 未通过实际加载目录校验：{error}",
+                                "Workshop 模组 {} 的实际加载目录未通过文件校验：{error}",
                                 item.item_id
                             )
                         })?;
@@ -364,67 +371,6 @@ pub(super) async fn deploy(
         .await
         .map_err(|error| format!("Workshop deployment worker failed: {error}"))??;
     }
-    if instance.summary.module_id == "dontstarve"
-        && let Some(verified) = verified
-    {
-        let ugc_root = Path::new(&instance.config_file_path)
-            .parent()
-            .and_then(Path::parent)
-            .ok_or_else(|| "无法确定饥荒实例的模组目录".to_owned())?
-            .join("data/ugc");
-        crate::commands::commands_install_progress::run_storage_task_with_progress(
-            operation,
-            move |report| {
-                let _mutation = mutation;
-                for shard in app_core::dst_shards::DST_SHARDS {
-                    for item in &verified.download_result().items {
-                        repair_dst_item(
-                            &verified,
-                            &ugc_root.join(shard.directory),
-                            item,
-                            &cancellation,
-                            &mut |value| report((shard.directory, value)),
-                        )?;
-                    }
-                }
-                Ok::<_, String>(())
-            },
-            |(shard, value)| progress.shard(shard, value),
-        )
-        .await
-        .map_err(|error| format!("DST Workshop recovery validation worker failed: {error}"))?
-        .map_err(super::policy::deployment_failure)?;
-    }
     progress.finish_section(Ok(()))?;
     Ok(baselines)
-}
-
-fn repair_dst_item(
-    verified: &app_steamcmd::VerifiedWorkshopCache,
-    shard: &Path,
-    item: &app_steamcmd::SteamWorkshopDownloadItemResult,
-    cancellation: &app_steamcmd::InstallCancellation,
-    on_progress: &mut impl FnMut(app_core::InstallVerificationProgress),
-) -> Result<(), String> {
-    let target = shard.join("content/322330").join(&item.item_id);
-    if cancellation.is_cancelled() {
-        return Err("启动前模组更新已取消，实例未启动。".into());
-    }
-    let source = Path::new(&item.expected_path)
-        .parent()
-        .and_then(Path::parent)
-        .and_then(Path::parent)
-        .ok_or("饥荒 Workshop 缓存路径无效")?;
-    app_steamcmd::deploy_verified_dst_workshop_cache_with_progress(
-        source,
-        shard,
-        std::slice::from_ref(&item.item_id),
-        verified,
-        cancellation,
-        on_progress,
-    )
-    .map_err(|error| error.to_string())?;
-    verified
-        .verify_deployed_item_with_progress(&item.item_id, &target, cancellation, on_progress)
-        .map_err(|error| error.to_string())
 }

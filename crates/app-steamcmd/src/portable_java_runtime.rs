@@ -5,6 +5,7 @@ pub(super) async fn prepare(
     context: &InstallLockContext,
     tools: &Path,
     install: &Path,
+    prefer_installed: bool,
     deadline: InstallDeadline,
     progress: &mut impl FnMut(InstallProgressUpdate),
 ) -> Result<PortableRuntime, SteamCmdError> {
@@ -14,6 +15,7 @@ pub(super) async fn prepare(
         tools,
         major,
         &install.join("jre"),
+        prefer_installed,
         deadline,
         progress,
     )
@@ -25,12 +27,23 @@ pub(super) async fn prepare_major(
     tools: &Path,
     major: u16,
     bundled: &Path,
+    prefer_installed: bool,
     deadline: InstallDeadline,
     progress: &mut impl FnMut(InstallProgressUpdate),
 ) -> Result<PortableRuntime, SteamCmdError> {
     let root = tools.join("runtimes/java").join(major.to_string());
     let _guard =
         acquire_runtime_root(context, &root, &format!("portable-java-{major}"), deadline).await?;
+    if prefer_installed
+        && let Some(candidate) = compatible_runtime(
+            java_candidates(&root, bundled),
+            deadline,
+            |path, deadline| async move { valid_java(&path, major, deadline).await },
+        )
+        .await?
+    {
+        return Ok(runtime(candidate));
+    }
     progress(InstallProgressUpdate::stage(
         InstallPhase::Preparing,
         format!("Checking Temurin Java {major} runtime updates..."),
@@ -135,11 +148,9 @@ async fn reuse_existing_runtime(
     if !source_unavailable(&error) {
         return Err(error);
     }
-    let mut candidates = cache_roots(root, "java");
-    candidates.push(bundled.to_owned());
     reuse_checked_runtime(
         error,
-        candidates,
+        java_candidates(root, bundled),
         major,
         deadline,
         progress,
@@ -148,13 +159,19 @@ async fn reuse_existing_runtime(
     .await
 }
 
+fn java_candidates(root: &Path, bundled: &Path) -> Vec<PathBuf> {
+    let mut candidates = cache_roots(root, "java");
+    candidates.push(bundled.to_owned());
+    candidates
+}
+
 async fn reuse_checked_runtime<P, Fut>(
     error: SteamCmdError,
     candidates: Vec<PathBuf>,
     major: u16,
     deadline: InstallDeadline,
     progress: &mut impl FnMut(InstallProgressUpdate),
-    mut probe: P,
+    probe: P,
 ) -> Result<PortableRuntime, SteamCmdError>
 where
     P: FnMut(PathBuf, InstallDeadline) -> Fut,
@@ -163,17 +180,13 @@ where
     if !source_unavailable(&error) {
         return Err(error);
     }
+    let candidate = compatible_runtime(candidates, deadline, probe).await?;
+    let Some(candidate) = candidate else {
+        return Err(error);
+    };
+    degraded(progress, &format!("Java {major}"), &error);
     deadline.check_cancelled()?;
-    for candidate in candidates {
-        let healthy = probe(candidate.clone(), deadline).await?;
-        deadline.check_cancelled()?;
-        if healthy {
-            degraded(progress, &format!("Java {major}"), &error);
-            deadline.check_cancelled()?;
-            return Ok(runtime(candidate));
-        }
-    }
-    Err(error)
+    Ok(runtime(candidate))
 }
 
 fn required_major(install: &Path) -> Result<u16, SteamCmdError> {

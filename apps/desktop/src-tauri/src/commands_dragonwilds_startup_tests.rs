@@ -77,7 +77,12 @@ impl Startup {
             other => panic!("unexpected reservation: {other:?}"),
         };
         let log = self.root.join("startup.log");
-        commands_dragonwilds_player_query::prepare(&self.details, &reservation, Some(&log)).await?;
+        commands_dragonwilds_player_query::prepare(
+            &self.details,
+            reservation.storage_operation(),
+            Some(&log),
+        )
+        .await?;
         commands_dragonwilds_player_control::prepare(&self.details, Some(&log)).await?;
         commands_save_startup::ensure_for_start(
             &self.storage,

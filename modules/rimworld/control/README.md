@@ -6,7 +6,7 @@ server API. The public `save_world` action remains `rimworld_save`/`save` as a
 closed manager operation.
 
 The pinned [26.11.21.1 (1) release](https://github.com/RimWorld-Together/Rimworld-Together/releases/tag/26.11.21.1_%281%29)
-requires **RimWorld 1.7 unstable**, the matching Together client mod (Workshop
+requires **stable RimWorld 1.7**, the matching Together client mod (Workshop
 3005289691) and Harmony (2009463077). Players on 1.6 need the
 [26.10.15.1 release](https://github.com/RimWorld-Together/Rimworld-Together/releases/tag/26.10.15.1).
 Upstream notes recommend backing up existing servers before upgrading to

@@ -209,3 +209,203 @@
   }
 }
 ```
+
+## `2026-12-12-mods_cfg.json`
+
+- Evidence: `best_effort_verified` at `2026-12-12` (build `Steam app 403240 build 27284414. The synthetic native files match the saved outputs of a previously configured instance. Both optional form values are absent on the next configuration pass.`)
+- Sources: `mods_cfg`, `squad_config_build_27284414`
+- Coverage: editable `2`, specialized `0`, derived `0`, generated `0`, excluded `1`
+
+### Initial native files
+
+```json
+{
+  "files": [
+    {
+      "content": "// Room order\r\nModLoadOrder=00Blue,Alpha-X\r\nFutureOption=keep\r\n",
+      "path": "SquadGame/ServerConfig/ModsConfig.cfg",
+      "root": "install"
+    },
+    {
+      "content": "FutureServerOption=keep\r\nForceNonSeamlessTravelIntervalSeconds=21600\r\n",
+      "path": "SquadGame/ServerConfig/Server.cfg",
+      "root": "install"
+    }
+  ]
+}
+```
+
+### Settings
+
+```json
+{}
+```
+
+### Expected outputs
+
+```json
+{
+  "files": [
+    {
+      "format": "text",
+      "fragments": [
+        "// Room order\r\nModLoadOrder=00Blue,Alpha-X\r\nFutureOption=keep\r\n"
+      ],
+      "path": "SquadGame/ServerConfig/ModsConfig.cfg",
+      "root": "install"
+    },
+    {
+      "format": "text",
+      "fragments": [
+        "FutureServerOption=keep\r\nForceNonSeamlessTravelIntervalSeconds=21600\r\n"
+      ],
+      "path": "SquadGame/ServerConfig/Server.cfg",
+      "root": "install"
+    },
+    {
+      "format": "text",
+      "fragments": [
+        "IP=0.0.0.0"
+      ],
+      "path": "SquadGame/ServerConfig/Rcon.cfg",
+      "root": "install"
+    }
+  ],
+  "launch": {
+    "arguments": [
+      "RCONPORT=21114"
+    ],
+    "executable_suffix": "SquadGameServer.exe"
+  }
+}
+```
+
+## `2026-12-12-native_runtime_build_27284414.json`
+
+- Evidence: `best_effort_verified` at `2026-12-12` (build `Steam app 403240 build 27284414. Clearing the saved form value updates the isolated native file while retaining its host comment and unrelated assignment. The IDs are synthetic.`)
+- Sources: `native_runtime_build_27284414`, `mods_cfg`
+- Coverage: editable `1`, specialized `0`, derived `0`, generated `0`, excluded `0`
+
+### Initial native files
+
+```json
+{
+  "files": [
+    {
+      "content": "// Room order\r\nModLoadOrder=00Blue,Alpha-X\r\nFutureOption=keep\r\n",
+      "path": "SquadGame/ServerConfig/ModsConfig.cfg",
+      "root": "install"
+    }
+  ]
+}
+```
+
+### Settings
+
+```json
+{
+  "mod_load_order": ""
+}
+```
+
+### Expected outputs
+
+```json
+{
+  "files": [
+    {
+      "format": "text",
+      "fragments": [
+        "// Room order\r\nModLoadOrder=\r\nFutureOption=keep\r\n"
+      ],
+      "path": "SquadGame/ServerConfig/ModsConfig.cfg",
+      "root": "install"
+    }
+  ],
+  "launch": {
+    "arguments": [
+      "RCONPORT=21114"
+    ],
+    "executable_suffix": "SquadGameServer.exe"
+  }
+}
+```
+
+## `2026-12-12-squad_config_build_27284414.json`
+
+- Evidence: `best_effort_verified` at `2026-12-12` (build `Validated Steam app 403240 build 27284414. Synthetic host settings exercise explicit mod order, optional map travel and the instance RCON bind.`)
+- Sources: `squad_config_build_27284414`, `mods_cfg`
+- Coverage: editable `2`, specialized `0`, derived `0`, generated `0`, excluded `1`
+
+### Initial native files
+
+```json
+{
+  "files": [
+    {
+      "content": "// Existing room mods\r\nModLoadOrder=Existing-A,00Old\r\nFutureOption=keep\r\n",
+      "path": "SquadGame/ServerConfig/ModsConfig.cfg",
+      "root": "install"
+    },
+    {
+      "content": "// Existing host settings\r\nFutureServerOption=keep\r\nForceNonSeamlessTravelIntervalSeconds=3000\r\n",
+      "path": "SquadGame/ServerConfig/Server.cfg",
+      "root": "install"
+    },
+    {
+      "content": "// Existing RCON host settings\r\nFutureRconOption=keep\r\n",
+      "path": "SquadGame/ServerConfig/Rcon.cfg",
+      "root": "install"
+    }
+  ]
+}
+```
+
+### Settings
+
+```json
+{
+  "force_non_seamless_travel_interval_seconds": 21600,
+  "mod_load_order": "00Blue, Alpha-X"
+}
+```
+
+### Expected outputs
+
+```json
+{
+  "files": [
+    {
+      "format": "text",
+      "fragments": [
+        "// Existing room mods\r\nModLoadOrder=00Blue,Alpha-X\r\nFutureOption=keep\r\n"
+      ],
+      "path": "SquadGame/ServerConfig/ModsConfig.cfg",
+      "root": "install"
+    },
+    {
+      "format": "text",
+      "fragments": [
+        "FutureServerOption=keep\r\nForceNonSeamlessTravelIntervalSeconds=21600\r\n"
+      ],
+      "path": "SquadGame/ServerConfig/Server.cfg",
+      "root": "install"
+    },
+    {
+      "format": "text",
+      "fragments": [
+        "FutureRconOption=keep",
+        "IP=0.0.0.0"
+      ],
+      "path": "SquadGame/ServerConfig/Rcon.cfg",
+      "root": "install"
+    }
+  ],
+  "launch": {
+    "arguments": [
+      "RCONPORT=21114"
+    ],
+    "executable_suffix": "SquadGameServer.exe"
+  }
+}
+```

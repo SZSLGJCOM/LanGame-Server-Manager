@@ -64,6 +64,10 @@ Modify these source artifacts rather than the generated documents under `docs/ga
 6. **Generate records.** Regenerate provenance and acceptance documents from the reviewed sources.
 7. **Verify and review.** Run deterministic checks, inspect the complete diff, and record the sanitized test environment and any real-server smoke result.
 
+For each dedicated-server update, review the game's bundled LanGame plugins and every third-party loader or plugin integrated by the module alongside the server package. Record the server build, plugin source and version, the result of installation or upgrade in a stopped instance, and the actions that still work on that combination. Use a disposable save for native checks. For immediate saving, retain a checkpoint before shutdown and reopen it. For moderation, verify the target's state after the operation and after restart where persistence is expected. Track unavailable actions individually until a compatible implementation passes those checks.
+
+When a publisher replaces assets under a rolling release tag, verify first installation with an empty package cache as well as repair from the retained original archive. Record the archive digest and the installed plugin digest. A working installation from yesterday's archive does not establish that the first-install URL still works.
+
 ### Join and player capability rules
 
 A `runtime.join` profile is optional. The current `steam_connect` profile is valid only when:
@@ -193,6 +197,10 @@ See [Development](development.md#change-and-verification) for focused components
 5. **分别增加可选能力。**查询、加入、玩家操作、模组和创意工坊支持分别需要协议与生命周期证据。
 6. **生成记录。**根据已评审源文件重新生成来源和验收文档。
 7. **验证并评审。**执行确定性检查，检查完整差异，并记录已脱敏的测试环境和真实服务器烟测结果。
+
+每次更新专服，同时核对该游戏随 LGSM 提供的自研插件，以及模块已适配的第三方插件和加载器。记录专服构建、插件来源与版本、停服实例上的安装或升级结果，以及各项动作在此组合上的实际表现。实服验收使用隔离测试档。立即保存要在停服前截取存档并重开读回。封禁类操作要核对目标状态，需要持久化时再跨重启复查。尚未适配的动作逐项记录，待兼容实现通过同样的检查再恢复支持。
+
+第三方采用滚动发布标签时，分别验证空缓存首次安装和复用原包修复，记录原包和已安装插件的哈希。首次安装应实际访问当前下载地址。
 
 ### 加入与玩家能力规则
 

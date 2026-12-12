@@ -1,21 +1,25 @@
 use super::*;
-use app_core::InstanceProgramUpdatePolicy;
+use app_core::InstanceUpdatePolicies;
 
-/// The caller retains its instance mutation lock before acquiring this lease.
-/// Shared startups hold only their own instance lock, so policy changes also
-/// need the shared install lease until the new setting is durably saved.
+/// The caller holds the instance mutation lock through the save. Changes to
+/// program policy also take the install lease used by other instances sharing it.
 pub(super) async fn acquire_policy_change(
     state: &DesktopState,
     storage: &StorageBootstrap,
     current: &InstanceDetails,
     incoming_settings_json: &str,
 ) -> Result<Option<app_steamcmd::GameInstallLifecycleGuard>, String> {
-    let previous = InstanceProgramUpdatePolicy::from_settings_json(&current.settings_json)?;
-    let next = InstanceProgramUpdatePolicy::from_settings_json(incoming_settings_json)?;
+    let previous = InstanceUpdatePolicies::from_settings_json(&current.settings_json)?;
+    let next = InstanceUpdatePolicies::from_settings_json(incoming_settings_json)?;
     if previous == next {
         return Ok(None);
     }
     ensure_instance_idle(state, storage, current).await?;
+    // Mod policy only affects this instance's next start, which reads settings under
+    // the same instance mutation lock. Only program policy can protect a shared install.
+    if previous.program == next.program {
+        return Ok(None);
+    }
     let root = app_storage::resolve_instance_runtime_root(
         super::super::commands_program_storage::instance_root(current)?,
     )
@@ -68,7 +72,7 @@ async fn ensure_instance_idle(
         || state.pending_runtime_start_instance_ids()?.contains(id)
     {
         return Err(String::from(
-            "请先停止实例并取消待启动操作，再更改程序更新策略。",
+            "请先停止实例并取消待启动操作，再更改启动更新策略。",
         ));
     }
     Ok(())

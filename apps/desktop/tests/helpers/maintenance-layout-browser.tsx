@@ -314,17 +314,29 @@ async function run() {
   check(!fixture.querySelector('.server-file-panel--paths, .server-file-path-list'), "A second local directory panel remains");
   await maintenanceSection("runtime");
   const policyChips = [...select(".runtime-policies__grid").querySelectorAll<HTMLElement>(":scope > .maintenance-chip")];
-  check(!isolation.querySelector("details") && policyChips.length === 5
+  check(!isolation.querySelector("details") && policyChips.length === 6
     && policyChips.every((chip) => chip.querySelector(".maintenance-chip__value")?.textContent), "Runtime policies must collapse into chips that show their current value");
   const chipColumns = new Set(policyChips.map((chip) => Math.round(chip.getBoundingClientRect().left))).size;
   check(chipColumns === (select(".runtime-policies__grid").getBoundingClientRect().width > 560 ? 2 : 1), "Policy chips must form a balanced grid");
+  const programChip = select(".runtime-policies__grid > .server-program-policy");
+  const modChip = select(".runtime-policies__grid > .server-mod-policy");
+  check(programChip.nextElementSibling === modChip, "Server and Mod update policies must be consecutive settings");
+  const programBox = programChip.getBoundingClientRect();
+  const modBox = modChip.getBoundingClientRect();
+  if (chipColumns === 2) {
+    check(Math.abs(programBox.top - modBox.top) <= 1 && programBox.right <= modBox.left + 1,
+      "Server and Mod update policies must share a row in the wide workspace");
+  } else {
+    check(Math.abs(programBox.left - modBox.left) <= 1 && programBox.bottom <= modBox.top + 1,
+      "The compact workspace must stack Mod update policy below server update policy");
+  }
   check(isolation.querySelector(".runtime-status-tag")?.textContent === "已停止" && isolation.querySelectorAll(".maintenance-group__heading").length === 2,
     "Runtime header must show the instance status and group headings");
   const autostartCheckbox = select<HTMLInputElement>(".server-autostart-chip input[type=checkbox]");
   check(!autostartCheckbox.checked && autostartCheckbox.closest(".maintenance-chip__summary.settings-toggle-card")
     && !fixture.querySelector(".server-autostart-chip [aria-expanded]")
     && !fixture.querySelector(".server-autostart-chip .maintenance-chip__panel"), "Autostart must be a checkbox chip (shared toggle dot), not a popover");
-  for (const chip of ["server-resource-policy", "server-runtime-recovery-chip", "server-daily-maintenance-chip", "server-program-policy"]) {
+  for (const chip of ["server-resource-policy", "server-runtime-recovery-chip", "server-daily-maintenance-chip", "server-program-policy", "server-mod-policy"]) {
     await verifyAnchoredPopover(chip, ".runtime-policies");
   }
   checks++;

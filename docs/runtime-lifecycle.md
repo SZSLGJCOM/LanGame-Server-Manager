@@ -16,6 +16,8 @@ React 页面和 hooks 通过 `api.ts` / `api-transport.ts` 调用 Tauri。桌面
 
 启动先核对实例和程序归属、目录冲突、未完成恢复及程序安装状态。游戏更新遵循实例的固定版本或更新策略；更新之后检查运行环境和扩展，再创建游戏进程。扩展准备完成与游戏世界加载完成是不同状态。
 
+停服实例手动更新或校验程序后，管理器会在同一操作内按新程序版本准备实例的托管插件文件。结果会标明缺少兼容包、使用本地已验证插件但未能确认最新版，以及已选装的方舟工具需要重新准备等情况。共享程序的各实例在各自下次启动时准备插件。运行中的命令仍按实际游戏版本、已加载世界和对应功能的回执判断。
+
 ASTRONEER 沿用统一的“玩家连接地址”入口，选择地址时一并保存原生 PublicIP 与内部地址来源，不再提供额外联机方式选择。启动在复制或更新程序前检查地址：空值自动选址优先使用唯一可用的 Radmin 地址，无 Radmin 时才通过 ipify 和 AWS HTTPS 共用八秒预算查询出口 IPv4；多个 Radmin 候选需在同一地址入口选择。已保存的 Radmin 地址会重新校验本机网卡归属，失效时提前报错，不回退公网。已有显式地址不会自动更换。管理器允许显式局域网、VPN（包括 RFC1918 和 100.64/10）及公网 IPv4；公网查询结果仍须为公网地址。这只验证配置条件，不表示原生注册或玩家可达已经验证。
 
 卡片、复制和邀请只使用已保存的公布地址及游戏 UDP 端口；未配置时不拿其他网卡地址代替，草稿未保存时禁止复制。联网要求保留在气泡中：原生服务仍需访问官方在线服务，出口地址发现和世界就绪均不等于玩家已进入。2026-11-09 已完成原生 1.45.1.0 的 Radmin 手工配置对照验证：公布地址对齐后官方目录有记录，Steam PC 客户端成功进入，原生查询报告一名在线玩家；见[验证记录](../modules/astroneer/reference-fixtures/2026-11-09-radmin-client-join.json)。这不代表离线局域网、任意 VPN 或其他平台已经验证。
@@ -79,6 +81,8 @@ React views and hooks call Tauri through `api.ts` / `api-transport.ts`. The desk
 ### Startup and optional capabilities
 
 Startup checks ownership, conflicting paths, incomplete recovery and installation state. It applies the instance's update policy, checks runtime prerequisites and extensions, then creates the game process. A prepared extension does not establish world readiness.
+
+When a stopped instance updates or validates its program, the same operation prepares its managed extension files for that program version. The result identifies a missing compatible package, a verified local extension whose latest release could not be confirmed, or an installed ARK tool that needs preparation. Instances sharing a program prepare their own extensions at their next start. Runtime actions still depend on the game version, world state and operation-specific acknowledgements.
 
 ASTRONEER uses the common Player join address control, saving native PublicIP and internal source metadata together without a separate connection-mode selector. Before copying or updating programs, an empty automatic address selects the unique active Radmin address; without Radmin it uses ipify and AWS HTTPS under one eight-second budget. Multiple Radmin addresses require a choice in the same address control. Saved Radmin addresses are checked against fresh host adapters and fail before startup if unavailable, without public fallback. Existing explicit addresses are never automatically replaced. The manager accepts explicit LAN, VPN (including RFC1918 and 100.64/10), and public IPv4 endpoints; Internet discovery must still return a public address. These configuration checks do not establish native registration or client reachability.
 

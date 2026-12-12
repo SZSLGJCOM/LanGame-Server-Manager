@@ -50,7 +50,7 @@
     "previous_profile_code_regions": 8,
     "matching_regions_at_the_reviewed_locations": 0
   },
-  "physical_plap": {
+  "physical_host": {
     "receipt_sha256": "6616d7b6711bea11ad819ab7df5dab21bf7c7e04bea4d467560f624f2d661dc0",
     "stock_a2s_ready_runs": 2,
     "authenticated_rcon": ["listplayers", "listbans", "help save"],

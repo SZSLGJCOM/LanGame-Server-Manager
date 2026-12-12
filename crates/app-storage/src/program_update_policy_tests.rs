@@ -32,6 +32,23 @@ async fn program_update_policy_persists_and_rejects_invalid_or_stale_saves() {
         );
     }
 
+    let mut draft: Value = serde_json::from_str(&baseline.settings_json).unwrap();
+    draft["mod_update"] = json!({"policy": "fast"});
+    baseline = update_instance_if_current(
+        &fixture.paths,
+        fixture.input(&baseline, draft),
+        &baseline.settings_json,
+    )
+    .await
+    .unwrap();
+    let disk: Value =
+        serde_json::from_slice(&fs::read(&baseline.config_file_path).unwrap()).unwrap();
+    let saved: Value = serde_json::from_str(&fixture.details().await.settings_json).unwrap();
+    for settings in [&disk["settings"], &saved] {
+        assert_eq!(settings["program_update"]["policy"], "pinned");
+        assert_eq!(settings["mod_update"]["policy"], "fast");
+    }
+
     let saved_bytes = fs::read(&baseline.config_file_path).unwrap();
     for invalid in [json!(null), json!("pinned"), json!({"policy": "latest"})] {
         let mut draft: Value = serde_json::from_str(&baseline.settings_json).unwrap();
@@ -74,24 +91,28 @@ async fn program_update_policy_changes_require_idle_instance_but_unchanged_polic
         fixture.status(status).await;
         let baseline = fixture.details().await;
         let saved_bytes = fs::read(&baseline.config_file_path).unwrap();
-        let mut draft: Value = serde_json::from_str(&baseline.settings_json).unwrap();
-        draft["program_update"] = json!({"policy": "pinned"});
-        let error = update_instance_if_current(
-            &fixture.paths,
-            fixture.input(&baseline, draft.clone()),
-            &baseline.settings_json,
-        )
-        .await
-        .expect_err("an active instance must not change update policy");
-        assert!(
-            matches!(error, StorageError::InvalidModuleSetting { field, .. }
-            if field == "program_update.policy")
-        );
-        assert_eq!(fs::read(&baseline.config_file_path).unwrap(), saved_bytes);
+        for (section, policy) in [("program_update", "pinned"), ("mod_update", "fast")] {
+            let mut draft: Value = serde_json::from_str(&baseline.settings_json).unwrap();
+            draft[section] = json!({"policy": policy});
+            let error = update_instance_if_current(
+                &fixture.paths,
+                fixture.input(&baseline, draft),
+                &baseline.settings_json,
+            )
+            .await
+            .expect_err("an active instance must not change either update policy");
+            assert!(
+                matches!(error, StorageError::InvalidModuleSetting { field, .. }
+                if field == format!("{section}.policy"))
+            );
+            assert_eq!(fs::read(&baseline.config_file_path).unwrap(), saved_bytes);
+        }
 
         // Explicitly saving the existing default is not a policy change and
         // must not restrict the existing live configuration-save behavior.
+        let mut draft: Value = serde_json::from_str(&baseline.settings_json).unwrap();
         draft["program_update"] = json!({"policy": "automatic"});
+        draft["mod_update"] = json!({"policy": "automatic"});
         update_instance_if_current(
             &fixture.paths,
             fixture.input(&baseline, draft),

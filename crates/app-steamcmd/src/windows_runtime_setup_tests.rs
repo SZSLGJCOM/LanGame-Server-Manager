@@ -105,29 +105,37 @@ fn only_missing_dependencies_or_a_proven_v14_upgrade_need_an_installer() {
     };
     for version in [None, Some("unreadable")] {
         assert_eq!(
-            package_action(rolling, &probe(true, version)),
+            package_action(rolling, &probe(true, version), false),
             PackageAction::UseInstalled
         );
         assert_eq!(
-            package_action(rolling, &probe(false, version)),
+            package_action(rolling, &probe(false, version), false),
             PackageAction::InstallMissing
         );
     }
     let registered = Some("v14.51.36247.00");
     assert_eq!(
-        package_action(rolling, &probe(false, registered)),
-        PackageAction::InstallMissing
-    );
-    assert_eq!(
-        package_action(catalog::XNA, &probe(true, None)),
+        package_action(rolling, &probe(true, registered), true),
         PackageAction::UseInstalled
     );
     assert_eq!(
-        package_action(catalog::XNA, &probe(false, None)),
+        package_action(rolling, &probe(false, registered), true),
+        PackageAction::InstallMissing
+    );
+    assert_eq!(
+        package_action(rolling, &probe(false, registered), false),
+        PackageAction::InstallMissing
+    );
+    assert_eq!(
+        package_action(catalog::XNA, &probe(true, None), false),
+        PackageAction::UseInstalled
+    );
+    assert_eq!(
+        package_action(catalog::XNA, &probe(false, None), false),
         PackageAction::InstallMissing
     );
     let PackageAction::CheckForUpdate(installed) =
-        package_action(rolling, &probe(true, registered))
+        package_action(rolling, &probe(true, registered), false)
     else {
         panic!("a registered and loadable v14 runtime must still check official updates");
     };
@@ -289,7 +297,7 @@ async fn a_missing_dll_can_be_installed_but_an_invalid_game_local_copy_must_be_r
     assert_eq!(missing.unavailable, vec![filename]);
     let package = catalog::package(request.family, request.architecture);
     assert_eq!(
-        package_action(package, &missing),
+        package_action(package, &missing, false),
         PackageAction::InstallMissing
     );
 

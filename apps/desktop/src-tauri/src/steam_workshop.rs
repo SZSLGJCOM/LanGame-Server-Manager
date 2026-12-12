@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -74,6 +74,49 @@ pub async fn lookup_public_workshop_items(
     }
 
     lookup_workshop_items(&ids, preference).await
+}
+
+/// SteamPipe exposes its immutable item manifest as hcontent_file. Legacy,
+/// unavailable and foreign-app items still require their individual native check.
+pub(crate) async fn startup_manifests(app: u32, ids: &[String]) -> HashMap<String, u64> {
+    static QUERIES: OnceLock<app_steamcmd::startup_queries::StartupQueries<String, (u32, u64)>> =
+        OnceLock::new();
+    let queries = QUERIES.get_or_init(Default::default);
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
+    let limit = std::num::NonZeroUsize::new(LOOKUP_CHUNK_SIZE).expect("Steam lookup batch size");
+    queries
+        .query_batched(ids, limit, move |ids, cancellation| async move {
+            static REQUESTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(4);
+            let request = async {
+                let _permit = REQUESTS.acquire().await.ok()?;
+                let client = workshop_client().ok()?;
+                fetch_published_file_map(&client, &ids, app_steamcmd::host_source_preference())
+                    .await
+                    .ok()
+            };
+            let details = tokio::select! {
+                biased;
+                _ = cancellation.cancelled() => None,
+                result = tokio::time::timeout_at(deadline, request) => result.ok().flatten(),
+            };
+            details
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|(id, item)| {
+                    if extract_u64_field(&item, "result") != Some(1) {
+                        return None;
+                    }
+                    let owner = extract_u32_field(&item, "consumer_app_id")?;
+                    let revision = extract_u64_field(&item, "hcontent_file")
+                        .filter(|id| *id != 0 && *id != u64::MAX)?;
+                    Some((id, (owner, revision)))
+                })
+                .collect::<BTreeMap<_, _>>()
+        })
+        .await
+        .into_iter()
+        .filter_map(|(id, (owner, revision))| (owner == app).then_some((id, revision)))
+        .collect()
 }
 
 async fn lookup_workshop_items(

@@ -23,7 +23,10 @@ impl Drop for Fixture {
 }
 
 impl Fixture {
-    async fn new() -> Result<Self, Box<dyn std::error::Error>> {
+    async fn new(
+        program_policy: &str,
+        mod_policy: Option<&str>,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
         let root = std::env::temp_dir().join(format!(
             "lgsm-workshop-start-{}",
             uuid::Uuid::new_v4().simple()
@@ -92,7 +95,10 @@ impl Fixture {
         );
         let mut settings: Value = serde_json::from_str(&instance.settings_json)?;
         settings["mod_package_names"] = json!("FixtureMod");
-        settings["program_update"] = json!({"policy":"pinned"});
+        settings["program_update"] = json!({"policy":program_policy});
+        if let Some(mod_policy) = mod_policy {
+            settings["mod_update"] = json!({"policy":mod_policy});
+        }
         let instance = app_storage::update_instance(
             &storage.paths,
             UpdateInstanceInput {
@@ -174,6 +180,7 @@ public static class WorkshopStartFixture {
     if (index < 0) return 0;
     string script = File.ReadAllText(NativePath(args[index+1]));
     File.WriteAllText("captured-script", script);
+    File.AppendAllText("native-calls", "download\n");
     if (!script.Contains("workshop_download_item 1623730 123456789 validate")) return 81;
     string workshop = Path.Combine(NativePath(File.ReadAllText("install-root")), "steamapps", "workshop");
     string item = Path.Combine(workshop, "content", "1623730", "123456789");
@@ -227,9 +234,24 @@ public static class WorkshopStartFixture {
     Ok(())
 }
 
+async fn published_manifests(app: u32, ids: &[String]) -> std::collections::HashMap<String, u64> {
+    assert_eq!(app, 1623730);
+    assert_eq!(ids, [ITEM]);
+    std::collections::HashMap::from([(ITEM.to_owned(), 2)])
+}
+
 async fn exercise(fault: &str, cancel: bool) -> Result<(), Box<dyn std::error::Error>> {
+    exercise_with_policies(fault, cancel, "pinned", None).await
+}
+
+async fn exercise_with_policies(
+    fault: &str,
+    cancel: bool,
+    program_policy: &str,
+    mod_policy: Option<&str>,
+) -> Result<(), Box<dyn std::error::Error>> {
     let _serial = crate::commands::tests::command_smoke_lock().lock().await;
-    let fixture = Fixture::new().await?;
+    let fixture = Fixture::new(program_policy, mod_policy).await?;
     let app = tauri::test::mock_builder()
         .manage(DesktopState::from_storage(&fixture.storage))
         .build(tauri::test::mock_context(tauri::test::noop_assets()))?;
@@ -392,7 +414,7 @@ async fn exercise(fault: &str, cancel: bool) -> Result<(), Box<dyn std::error::E
     let enablement_before = fs::read(&enablement_path)?;
     let guard = fixture.guard(&state).await?;
     let console_path = fixture.root.join("startup-console.log");
-    let mut update = Box::pin(update_before_start(
+    let mut update = Box::pin(update_with_manifest_lookup(
         &state,
         &fixture.storage,
         WorkshopStartRequest {
@@ -400,12 +422,14 @@ async fn exercise(fault: &str, cancel: bool) -> Result<(), Box<dyn std::error::E
             instance: &fixture.instance,
             install_guard: guard,
             reservation: &reservation,
+            revisions: None,
             context:
                 super::super::super::commands_runtime_prestart_update::PrestartUpdateLogContext {
                     source: "manual",
                     console_log_path: console_path.to_str().filter(|_| fault.is_empty()),
                 },
         },
+        published_manifests,
     ));
     if cancel || fault == "late-config" {
         tokio::time::timeout(Duration::from_secs(10), async {
@@ -544,12 +568,31 @@ async fn exercise(fault: &str, cancel: bool) -> Result<(), Box<dyn std::error::E
         }
     } else if fault == "unchanged-user-data" {
         let outcome = result?;
-        assert!(
-            outcome.warnings.is_empty(),
-            "unexpected cache fallback: {:?}; job: {job:?}",
-            outcome.warnings
+        assert_eq!(outcome.warnings.len(), 1);
+        let warning = &outcome.warnings[0];
+        assert_eq!(
+            warning.code,
+            app_core::RuntimeStartWarningCode::ModUpdateUsingCache
         );
-        assert!(matches!(job.status, JobStatus::Completed));
+        assert_eq!(
+            warning.reason,
+            Some(app_core::RuntimeModUpdateReason::Response)
+        );
+        assert_eq!(warning.item_ids, [ITEM]);
+        assert_eq!(job.warnings, outcome.warnings);
+        assert!(matches!(job.status, JobStatus::Failed));
+        let receipt =
+            super::super::super::commands_program_storage::instance_root(&fixture.instance)?
+                .join(".langame-workshop-startup/1623730")
+                .join(format!("{ITEM}.json"));
+        let record: Value = serde_json::from_slice(&fs::read(receipt)?)?;
+        assert_eq!(record["manifest"].as_u64(), Some(1));
+        assert_eq!(
+            fs::read_to_string(fixture.storage.paths.steamcmd_root.join("native-calls"))?
+                .lines()
+                .count(),
+            1
+        );
         assert_eq!(
             fs::read_to_string(fixture.target.join(format!("{ITEM}/old.pak")))?,
             "cached"
@@ -668,14 +711,69 @@ async fn exercise(fault: &str, cancel: bool) -> Result<(), Box<dyn std::error::E
             .is_none()
     );
     assert!(!state.runtime_supervisor.lock().unwrap().is_tracked(id));
+    if fault.is_empty() && !cancel {
+        let script = fixture.storage.paths.steamcmd_root.join("captured-script");
+        fs::remove_file(&script)?;
+        let outcome = update_with_manifest_lookup(
+            &state,
+            &fixture.storage,
+            WorkshopStartRequest {
+                descriptor: &fixture.descriptor,
+                instance: &fixture.instance,
+                install_guard: fixture.guard(&state).await?,
+                reservation: &reservation,
+                revisions: None,
+                context: super::super::super::commands_runtime_prestart_update::PrestartUpdateLogContext {
+                    source: "manual",
+                    console_log_path: None,
+                },
+            },
+            published_manifests,
+        ).await?;
+        assert!(outcome.warnings.is_empty());
+        assert!(
+            !script.exists(),
+            "an unchanged Workshop item should not run another native update"
+        );
+        assert_eq!(
+            fs::read(fixture.target.join(ITEM).join("new.pak"))?,
+            b"latest"
+        );
+    }
     let _next = tokio::time::timeout(Duration::from_secs(3), fixture.guard(&state)).await??;
     Ok(())
+}
+
+#[tokio::test]
+async fn prepared_workshop_versions_only_query_items_added_during_preparation() {
+    let lookup = async |app, ids: &[String]| {
+        assert_eq!(app, 123);
+        assert_eq!(ids, ["new"]);
+        HashMap::from([("new".into(), 3)])
+    };
+    let prepared = WorkshopRevisions {
+        app: 123,
+        requested: ["known", "unavailable", "removed"].map(String::from).into(),
+        manifests: HashMap::from([("known".into(), 1), ("removed".into(), 2)]),
+    };
+    let selection = ["unavailable", "known", "new"].map(String::from);
+    let result = versions_for_items(123, &selection, Some(prepared), lookup).await;
+    assert_eq!(result.get("known"), Some(&1));
+    assert_eq!(result.get("new"), Some(&3));
+    assert!(!result.contains_key("unavailable"));
+    assert!(!result.contains_key("removed"));
 }
 
 #[tokio::test]
 async fn pinned_program_refreshes_cached_workshop_and_deploys_latest_without_changing_enablement()
 -> Result<(), Box<dyn std::error::Error>> {
     exercise("", false).await
+}
+
+#[tokio::test]
+async fn fast_program_still_updates_workshop_mods_with_their_automatic_policy()
+-> Result<(), Box<dyn std::error::Error>> {
+    exercise_with_policies("", false, "fast", Some("automatic")).await
 }
 
 #[tokio::test]
@@ -738,7 +836,7 @@ async fn workshop_download_window_configuration_change_blocks_both_publish_and_c
 async fn no_active_mods_and_other_providers_do_not_start_workshop_jobs()
 -> Result<(), Box<dyn std::error::Error>> {
     let _serial = crate::commands::tests::command_smoke_lock().lock().await;
-    let mut fixture = Fixture::new().await?;
+    let mut fixture = Fixture::new("pinned", None).await?;
     let app = tauri::test::mock_builder()
         .manage(DesktopState::from_storage(&fixture.storage))
         .build(tauri::test::mock_context(tauri::test::noop_assets()))?;
@@ -760,6 +858,7 @@ async fn no_active_mods_and_other_providers_do_not_start_workshop_jobs()
         let outcome = update_before_start(&state, &fixture.storage, WorkshopStartRequest {
             descriptor: &descriptor, instance: &fixture.instance,
             install_guard: fixture.guard(&state).await?, reservation: &reservation,
+            revisions: None,
             context: super::super::super::commands_runtime_prestart_update::PrestartUpdateLogContext {
                 source: "manual", console_log_path: None,
             },
@@ -782,6 +881,54 @@ async fn no_active_mods_and_other_providers_do_not_start_workshop_jobs()
     assert_eq!(
         fs::read_to_string(fixture.target.join(format!("{ITEM}/old.pak")))?,
         "cached"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn fast_start_uses_the_installed_workshop_mod_without_steamcmd()
+-> Result<(), Box<dyn std::error::Error>> {
+    let _serial = crate::commands::tests::command_smoke_lock().lock().await;
+    let fixture = Fixture::new("automatic", Some("fast")).await?;
+    let app = tauri::test::mock_builder()
+        .manage(DesktopState::from_storage(&fixture.storage))
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))?;
+    let state = app.state::<DesktopState>();
+    let reservation =
+        match state.try_reserve_runtime_start(&fixture.instance.summary.id, "manual")? {
+            RuntimeStartReservationAttempt::Reserved(reservation) => reservation,
+            other => panic!("unexpected reservation: {other:?}"),
+        };
+    let outcome = update_with_manifest_lookup(
+        &state,
+        &fixture.storage,
+        WorkshopStartRequest {
+            descriptor: &fixture.descriptor,
+            instance: &fixture.instance,
+            install_guard: fixture.guard(&state).await?,
+            reservation: &reservation,
+            revisions: None,
+            context:
+                super::super::super::commands_runtime_prestart_update::PrestartUpdateLogContext {
+                    source: "manual",
+                    console_log_path: None,
+                },
+        },
+        async |_, _: &[String]| panic!("local Mod startup queried Steam for versions"),
+    )
+    .await?;
+    assert!(outcome.warnings.is_empty());
+    assert!(
+        !fixture
+            .storage
+            .paths
+            .steamcmd_root
+            .join("captured-script")
+            .exists()
+    );
+    assert_eq!(
+        fs::read(fixture.target.join(ITEM).join("old.pak"))?,
+        b"cached"
     );
     Ok(())
 }

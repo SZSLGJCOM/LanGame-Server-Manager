@@ -1,6 +1,20 @@
 status = "best_effort_verified"
-last_verified = "2026-11-10"
-notes = "Public 1.0.2 build 26419371 passed isolated loader/current-empty-roster, production save-request/exact-checkpoint restart, custom-world rule/autosave/AutoStop backup/restart and synthetic native ban/unban persistence checks. The production save receipt remains Requested. Its new Normal-world save also passed production conversion to Custom, one rule edit, exact original backup and byte-preserving reversal. No pre-1.0.2 save was available, so cross-version migration remains unverified. Real players, owner authorization, native A2S and GUI remain outside this evidence. Earlier evidence retains its original build and scope."
+last_verified = "2026-12-11"
+notes = "Public Windows build 27267061 (1.1.0.2) passed current empty roster reads, formal manual save with exact checkpoint reload, and stopped ban and unban of a known account. Two fresh servers imported the respective flags. It loaded a synthetic world from build 27119874. The SPUD 8 settings codec read, edited, backed up and exactly reversed a rule change on both versions. Manager live ban and unban returned api_unavailable on 27267061. The production save receipt remains Requested. Authenticated multiplayer enforcement and migration of other worlds remain unverified."
+
+[[sources]]
+id = "public_build_27267061_native_compatibility_20261211"
+kind = "runtime_probe"
+path = "native-evidence/2026-12-11-public-build-27267061-native.json"
+authority = "official_steam_depot_and_isolated_windows_production_manager_with_native_readback"
+description = "SteamCMD validated Windows depot 4019831 manifest 1858471782356652564. Build 27267061 changed both executables. A Windows test verified the new Shipping image with the managed loader. The production start/save/stop/restart flow loaded the exact manual checkpoint. A separate synthetic world from 27119874 loaded and retained its SPUD 8 settings format. The same known EOS account imported banned then unbanned across two native processes, while the control account remained banned. Live ban and unban returned api_unavailable with applied=false."
+
+[[sources]]
+id = "public_build_27119874_native_compatibility_20261211"
+kind = "runtime_probe"
+path = "native-evidence/2026-12-11-public-build-27119874-native.json"
+authority = "official_windows_dedicated_server_and_production_manager_paths"
+description = "Build 27119874 returned two complete empty rosters in each of two fresh native processes. A new process loaded the exact checkpoint copied after a manual save request and before shutdown. For an existing synthetic EOS account, the manager's stopped ban and unban commands each backed up the original INI and changed only that account's flag. Two fresh native servers imported true then false, retained the control account's existing ban, and exited 0. The occupied-process guard blocked a stopped edit while running. The live unban returned api_unavailable with applied=false and the native flag still true."
 
 [[sources]]
 id = "public_build_26670300_native_compatibility_20261122"

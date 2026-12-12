@@ -1,0 +1,162 @@
+{
+  "verified_on": "2026-12-11",
+  "module_id": "scum",
+  "machine": "Windows test host",
+  "instance": "stock Windows server, private synthetic world and zero connected clients",
+  "public_release": {
+    "official_name": "SCUM Server",
+    "build": "27055135",
+    "branch_update_utc": "2026-12-08T14:59:15+00:00",
+    "windows_depot": "3792581",
+    "gid": "1495141613810745700"
+  },
+  "release_checked_utc": "2026-12-11T12:28:04.224517+00:00",
+  "stock_executable_sha256": "fc5f704c0ebf4fcb02e186360482f7c9ed4de7c253c847c74e1e0748970d6ed5",
+  "stock_management": {
+    "pid": 26996,
+    "seconds_to_ready": 443.33,
+    "owned_udp": [
+      {
+        "LocalAddress": "0.0.0.0",
+        "LocalPort": 61761
+      },
+      {
+        "LocalAddress": "0.0.0.0",
+        "LocalPort": 46735
+      },
+      {
+        "LocalAddress": "127.0.0.1",
+        "LocalPort": 46731
+      },
+      {
+        "LocalAddress": "127.0.0.1",
+        "LocalPort": 46730
+      }
+    ],
+    "owned_listening_tcp": [
+      {
+        "LocalAddress": "127.0.0.1",
+        "LocalPort": 46732
+      }
+    ],
+    "generated_server_settings_rcon_keys": [],
+    "native_command_catalogue": {
+      "requested": "standard Unreal -ExecCmds=DumpConsoleCommands",
+      "matching_log_lines": 0,
+      "complete_inventory_verified": false
+    },
+    "clean_shutdown": "Windows console Ctrl+C",
+    "native_exit": 0,
+    "seconds_to_exit": 17.01
+  },
+  "sqlite_online_backup": {
+    "api": "sqlite3_backup from a read-only connection to the live SCUM.db",
+    "source_server_still_running": true,
+    "bytes": 3932160,
+    "sha256": "212d27176d741fbaeb73a0ccb4fe29fcbafa485f208f90db73411cb10f321929",
+    "sqlite_quick_check": "ok",
+    "schema_version": 79,
+    "table_count": 172
+  },
+  "stopped_world": {
+    "sqlite_quick_check": "ok",
+    "user_version": 79,
+    "table_count": 172,
+    "bytes": 4538368,
+    "sha256": "c9d7c334cabd8de316a25be6e02be17c7c17e5361c39d1e37081eaf6ea620a63"
+  },
+  "stock_host_console": {
+    "seed": "Private schema-79 world with 3730 entity rows, 3721 item rows, four vehicle rows and no player rows",
+    "native_entities_loaded": 3729,
+    "ready_seconds": 77.139,
+    "stock_server_settings_keys": 437,
+    "settings_keys_matching_save_persist_rcon_backup_flush_checkpoint": [],
+    "loopback_game_udp": 47140,
+    "loopback_tcp_listeners": [47142],
+    "input_transport": "Windows console keyboard events on a private console shared only by the probe and its game process",
+    "input_control": "#ListPlayers (documented in-game administrator chat command)",
+    "candidate": "SaveWorld (published by a third-party manager for its separately installed RCON mod)",
+    "keyboard_events_written": [26, 20],
+    "both_command_lines_still_queued_before_stop": true,
+    "candidate_observation_seconds": 65,
+    "receipt_from_game": false,
+    "entity_system_timestamp_before_input": 9.612892903387547,
+    "entity_system_timestamp_before_stop": 100.80058727413416,
+    "native_autosave_with_unread_input": {
+      "objects": 0,
+      "relative_transforms": 20
+    },
+    "entity_system_timestamp_after_ctrl_c": 126.98577859252691,
+    "native_shutdown_autosave": {
+      "objects": 0,
+      "relative_transforms": 44
+    },
+    "native_exit": 0,
+    "shutdown_seconds": 11.206,
+    "sqlite_quick_check": "ok",
+    "native_log_sha256": "d14bb538a5b189e203d9cb55e3b17f938cb56f33be39e10748838aa388c76ef0"
+  },
+  "no_input_control": {
+    "initial_database_sha256": "c4199b6225549e45941e00d7a6c006763ea8c983d49b3ccd5c255a9b1e7d61fb",
+    "same_initial_database_and_metadata_as_console_test": true,
+    "operator_commands": [],
+    "native_entities_loaded": 3729,
+    "natural_entity_autosave_relative_transforms": 6,
+    "entity_system_timestamp_at_start": 9.612892903387547,
+    "entity_system_timestamp_at_live_checkpoint": 99.8677819147706,
+    "entity_system_timestamp_after_separate_shutdown": 115.66990699619055,
+    "native_exit": 0,
+    "native_log_sha256": "df704b881dde399f69788d7ced56703a83e3d6a25b062c0ef0e74aa905507c7d",
+    "online_checkpoint": {
+      "api": "SQLite online backup through a read-only connection",
+      "process_alive_before_and_after_copy": true,
+      "database_bytes": 4632576,
+      "database_sha256": "329447c6b024d6d90c9e1ddb8347ec82accd44e0e4d90bd4966c8d213b9dc269",
+      "metadata_sha256": "0340179e10b09538704db06ee0bd63fcda7491cbec0218ab79771f081c0bdd09",
+      "schema_version": 79,
+      "sqlite_quick_check": "ok",
+      "entity_rows": 3780,
+      "vehicle_rows": 49
+    }
+  },
+  "reload_from_live_checkpoint": {
+    "restored_files": ["SaveFiles/SCUM.db", "Metadata.json"],
+    "both_files_match_captured_sha256": true,
+    "original_pid": 17080,
+    "preliminary_reload_pid": 19128,
+    "preliminary_check": "A total entity-row equality assertion failed after native startup. The three missing snapshot IDs exactly matched entity_to_delete_on_startup. The native server exited 0 and the original input was retained.",
+    "verified_reload_pid": 26048,
+    "operator_commands": [],
+    "ready_seconds": 78.992,
+    "native_entities_loaded": 3777,
+    "native_autosaves_before_readback": 0,
+    "entity_system_timestamp_at_readback": 99.8677819147706,
+    "entity_ids_in_snapshot_startup_deletion_queue": [10001, 10002, 10003],
+    "persistent_identity_readback": [
+      {"table": "entity", "keys": ["id", "class", "entity_system_id"], "snapshot_rows": 3780, "startup_removals": 3, "matched_original_keys": 3777, "new_keys": 6},
+      {"table": "item_entity", "keys": ["entity_id"], "snapshot_rows": 3726, "startup_removals": 2, "matched_original_keys": 3724, "new_keys": 2},
+      {"table": "vehicle_entity", "keys": ["entity_id"], "snapshot_rows": 49, "startup_removals": 0, "matched_original_keys": 49, "new_keys": 3},
+      {"table": "entity_component", "keys": ["id", "entity_id", "name", "class"], "snapshot_rows": 1025, "startup_removals": 1, "matched_original_keys": 1024, "new_keys": 1}
+    ],
+    "native_exit": 0,
+    "shutdown_seconds": 11.912,
+    "sqlite_quick_check": "ok",
+    "native_log_sha256": "853555ff3e3411aa7ddfe917e31108bc09d4e9b06925ab8734b78bff5af5942b"
+  },
+  "scope": "A verified older LanGame build acknowledged dispatch of a native persistent-entity save request. Build 27055135 left both host-console commands unread through the live observation. The server itself committed entity changes during the run and again on shutdown. An operator-triggered entity save and an immediate whole-world flush remain unverified on this build.",
+  "sources": {
+    "gamepires_mod_support": "https://store.steampowered.com/news/app/513710/view/674006995886409021",
+    "current_game_release": "https://steamcommunity.com/games/513710/announcements/detail/694278903563291544",
+    "sqlite_backup_api": "https://www.sqlite.org/backup.html",
+    "scumsa_management_api": "https://scumsa.com/docs/dev/manage-api",
+    "scumsa_plugin_api": "https://scumsa.com/docs/dev/plugin-backend",
+    "third_party_saveworld_setup": "https://github.com/AMURKA-PVE-SCUM/scum-server-manager/blob/main/RCON_SETUP.md",
+    "ggcon_requirements": "https://ggcon.gghost.games/docs/getting-started",
+    "admin_chat_control": "https://scum.wiki.gg/wiki/Admin_Commands",
+    "scum_rcon_maintenance_status": "https://github.com/herbie96x/SCUM-RCON",
+    "oxygen_server_api": "https://docs.oxymod.com/api/server-methods",
+    "oxygen_command_catalog": "https://docs.oxymod.com/guide/admin-commands",
+    "oxygen_read_only_database": "https://docs.oxymod.com/guide/database",
+    "scumsa_bridge_persistence": "https://scumsa.com/docs/dev/ssa-bridge-protocol"
+  }
+}

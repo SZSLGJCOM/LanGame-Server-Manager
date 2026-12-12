@@ -734,7 +734,6 @@ async fn run_native_package(
         std::env::var("LANGAME_NATIVE_ARK_MAPS").ok().as_deref(),
     )?;
     let bind_ip = if module_id == "arksurvivalascended"
-        && std::env::var("LANGAME_NATIVE_GM_TOOLS").as_deref() == Ok("true")
         && std::env::var("LANGAME_NATIVE_ARK_LOOPBACK").as_deref() == Ok("true")
     {
         "127.0.0.1"

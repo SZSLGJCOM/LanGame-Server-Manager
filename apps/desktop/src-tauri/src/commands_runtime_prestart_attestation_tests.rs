@@ -128,6 +128,7 @@ async fn check_official_repair_attestation(case: RepairAttestation) -> TestResul
                     instance: &fixture.instance,
                     install_guard: guard,
                     reservation: &reservation,
+                    version_query: None,
                     context: PrestartUpdateLogContext {
                         source: "manual",
                         console_log_path: None,
@@ -150,7 +151,8 @@ async fn check_official_repair_attestation(case: RepairAttestation) -> TestResul
             outcome
                 .install_guard
                 .ensure_scope("valheim", &fixture.program)?;
-            assert!(outcome.warnings.is_empty());
+            assert!(outcome.report.warnings.is_empty());
+            assert!(outcome.report.program_changed);
             assert!(matches!(jobs[0].status, JobStatus::Completed));
             ensure_module_installed_for_start(&fixture.module())?;
             assert_eq!(fs::read(fixture.program.join("x.bin"))?, b"abc");

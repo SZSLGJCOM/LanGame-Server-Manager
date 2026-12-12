@@ -2,6 +2,8 @@
 use super::workshop_start_plan::collect_start_workshop_item_ids;
 use super::*;
 use crate::steam_workshop_account_sessions::SteamAccountLoginTarget;
+use app_steamcmd::workshop_start_cache::{CheckedSources, LoadingRoots, StartupCache};
+use std::collections::{HashMap, HashSet};
 
 #[path = "commands_workshop_start_cache.rs"]
 mod cache;
@@ -23,7 +25,87 @@ pub(in crate::commands) struct WorkshopStartRequest<'a> {
     pub instance: &'a InstanceDetails,
     pub install_guard: app_steamcmd::GameInstallLifecycleGuard,
     pub reservation: &'a RuntimeStartReservationLease,
+    pub revisions: Option<WorkshopRevisions>,
     pub context: super::super::commands_runtime_prestart_update::PrestartUpdateLogContext<'a>,
+}
+
+pub(in crate::commands) struct WorkshopRevisions {
+    app: u32,
+    requested: HashSet<String>,
+    manifests: HashMap<String, u64>,
+}
+
+async fn selected_items(
+    storage: &StorageBootstrap,
+    reservation: &RuntimeStartReservationLease,
+    instance: &InstanceDetails,
+    settings: &Value,
+) -> Result<(Vec<String>, Option<ManualModInventoryResult>), String> {
+    let module = &instance.summary.module_id;
+    let inventory = if matches!(module.as_str(), "palworld" | "squad") {
+        Some(
+            read_manual_mod_inventory_inner(
+                storage,
+                reservation.storage_operation(),
+                instance.summary.id.clone(),
+            )
+            .await?,
+        )
+    } else {
+        None
+    };
+    let ids = collect_start_workshop_item_ids(module, settings, inventory.as_ref())?;
+    Ok((ids, inventory))
+}
+
+/// Only discover public versions here. The locked deployment checks its actual
+/// load list again after program repair, detachment and any inventory recovery.
+pub(in crate::commands) async fn query_revisions(
+    storage: &StorageBootstrap,
+    descriptor: &ModuleDescriptor,
+    instance: &InstanceDetails,
+    reservation: &RuntimeStartReservationLease,
+) -> Option<WorkshopRevisions> {
+    let spec = descriptor
+        .workshop
+        .as_ref()
+        .filter(|spec| spec.provider.eq_ignore_ascii_case("steam"))?;
+    let app = spec.consumer_app_id.filter(|app| *app > 0)?;
+    let settings = serde_json::from_str(&instance.settings_json).ok()?;
+    let (ids, _) = selected_items(storage, reservation, instance, &settings)
+        .await
+        .ok()?;
+    if ids.is_empty() {
+        return None;
+    }
+    let manifests = crate::steam_workshop::startup_manifests(app, &ids).await;
+    Some(WorkshopRevisions {
+        app,
+        requested: ids.into_iter().collect(),
+        manifests,
+    })
+}
+
+async fn versions_for_items(
+    app: u32,
+    ids: &[String],
+    prepared: Option<WorkshopRevisions>,
+    lookup: impl AsyncFn(u32, &[String]) -> HashMap<String, u64>,
+) -> HashMap<String, u64> {
+    let Some(mut revisions) = prepared.filter(|revisions| revisions.app == app) else {
+        return lookup(app, ids).await;
+    };
+    let missing: Vec<_> = ids
+        .iter()
+        .filter(|id| !revisions.requested.contains(*id))
+        .cloned()
+        .collect();
+    if !missing.is_empty() {
+        revisions.manifests.extend(lookup(app, &missing).await);
+    }
+    ids.iter()
+        .filter_map(|id| revisions.manifests.remove_entry(id))
+        .collect()
 }
 
 fn report(
@@ -57,6 +139,21 @@ pub(in crate::commands) async fn update_before_start(
     storage: &StorageBootstrap,
     request: WorkshopStartRequest<'_>,
 ) -> Result<WorkshopStartOutcome, String> {
+    update_with_manifest_lookup(
+        state,
+        storage,
+        request,
+        crate::steam_workshop::startup_manifests,
+    )
+    .await
+}
+
+async fn update_with_manifest_lookup(
+    state: &tauri::State<'_, DesktopState>,
+    storage: &StorageBootstrap,
+    request: WorkshopStartRequest<'_>,
+    lookup: impl AsyncFn(u32, &[String]) -> std::collections::HashMap<String, u64>,
+) -> Result<WorkshopStartOutcome, String> {
     let Some(workshop) = request
         .descriptor
         .workshop
@@ -74,6 +171,9 @@ pub(in crate::commands) async fn update_before_start(
         .ok_or("Steam Workshop module is missing its consumer app ID")?;
     let settings: Value = serde_json::from_str(&request.instance.settings_json)
         .map_err(|error| format!("Cannot read Workshop startup settings: {error}"))?;
+    let prefer_installed =
+        app_core::InstanceUpdatePolicies::from_settings_json(&request.instance.settings_json)?.mods
+            == app_core::InstanceModUpdatePolicy::Fast;
     let root = PathBuf::from(
         super::super::commands_runtime_lifecycle::private_runtime_install_root(request.instance)?,
     );
@@ -86,26 +186,8 @@ pub(in crate::commands) async fn update_before_start(
     install_guard
         .ensure_scope(&request.instance.summary.module_id, &root)
         .map_err(|error| steamcmd_error_message(&error))?;
-    let inventory = if matches!(
-        request.instance.summary.module_id.as_str(),
-        "palworld" | "squad"
-    ) {
-        Some(
-            read_manual_mod_inventory_inner(
-                storage,
-                request.reservation.storage_operation(),
-                request.instance.summary.id.clone(),
-            )
-            .await?,
-        )
-    } else {
-        None
-    };
-    let mut ids = collect_start_workshop_item_ids(
-        &request.instance.summary.module_id,
-        &settings,
-        inventory.as_ref(),
-    )?;
+    let (mut ids, inventory) =
+        selected_items(storage, request.reservation, request.instance, &settings).await?;
     let mut early_steamcmd = None;
     if request.instance.summary.module_id == "palworld"
         && let Some(inventory) = &inventory
@@ -160,20 +242,6 @@ pub(in crate::commands) async fn update_before_start(
             warnings: Vec::new(),
         });
     }
-    // Mod commands normally detach shared programs. Startup must preserve the
-    // confirmed program identity, so shared bindings must be detached explicitly.
-    if super::super::commands_program_storage::program_mode(request.instance)?
-        != app_core::InstanceProgramMode::Independent
-        && !app_storage::instance_uses_exclusive_program(
-            super::super::commands_program_storage::instance_root(request.instance)?,
-        )
-        .map_err(|error| error.to_string())?
-    {
-        return Err("启动前模组更新需要独立程序；请先在程序管理中将此实例切换为独立程序。".into());
-    }
-    app_storage::ensure_program_archive_dependencies(&storage.paths, &root)
-        .await
-        .map_err(|error| format!("启动前模组更新受归档版本保护：{error}"))?;
     let job_id = new_background_job_id("instance-workshop-update", &request.instance.summary.id);
     let lease = InstallationJobLease::begin(state, job_id.clone())?;
     insert_background_job(
@@ -183,7 +251,7 @@ pub(in crate::commands) async fn update_before_start(
             id: job_id.clone(),
             kind: JobKind::DownloadWorkshop,
             label: format!(
-                "启动前更新 {} 的创意工坊模组",
+                "启动前检查 {} 的创意工坊模组",
                 request.instance.summary.name
             ),
             status: JobStatus::Running,
@@ -202,15 +270,21 @@ pub(in crate::commands) async fn update_before_start(
         request.instance,
         &request.context,
         "started",
-        &format!(
-            "正在检查并更新 {} 个创意工坊模组（包括已有缓存）…",
-            ids.len()
-        ),
+        &format!("正在检查 {} 个已启用的创意工坊模组…", ids.len()),
     );
     let cancellation = lease.cancellation();
     let operation = request.reservation.storage_operation();
     let account_target = SteamAccountLoginTarget::Instance(request.instance.summary.id.clone());
     let update = async {
+        let remote = if prefer_installed {
+            None
+        } else {
+            tokio::select! {
+                biased;
+                _ = cancellation.cancelled() => return Err("启动前模组检查已取消，实例未启动。".into()),
+                revisions = versions_for_items(consumer_app_id, &ids, request.revisions, lookup) => Some(Arc::new(revisions)),
+            }
+        };
         let steamcmd = if let Some(steamcmd) = early_steamcmd {
             Arc::try_unwrap(steamcmd).map_err(|_| {
                 "Workshop cache inspection has not released its SteamCMD lease".to_owned()
@@ -231,16 +305,6 @@ pub(in crate::commands) async fn update_before_start(
                 })?,
                 steamcmd,
             ));
-        let mut account_name = state
-            .steam_workshop_account_sessions
-            .workshop_download_account(
-                &account_target,
-                &storage.paths.steamcmd_root,
-                &storage.paths.app_data_root,
-            )?;
-        // Freeze and hash both native cache locations before SteamCMD can write
-        // in place. Only packages with native file hashes or a previous native
-        // validation receipt can authorize continuing after an update failure.
         let fallback_names = if request.instance.summary.module_id == "palworld" {
             Some(super::workshop_start_plan::enabled_palworld_package_names(
                 &settings,
@@ -258,6 +322,107 @@ pub(in crate::commands) async fn update_before_start(
             } else {
                 None
             };
+        let instance_root =
+            super::super::commands_program_storage::instance_root(request.instance)?;
+        let loading = if let Some(target) = &manual_target {
+            LoadingRoots::Staged(target.clone())
+        } else if request.instance.summary.module_id == "dontstarve" {
+            LoadingRoots::Dst(instance_root.join("data/ugc"))
+        } else {
+            LoadingRoots::EngineManaged
+        };
+        let startup = StartupCache::new(
+            consumer_app_id,
+            instance_root.into(),
+            root.clone(),
+            &storage.settings,
+            loading,
+        );
+        let total = ids.len();
+        let (ids, backfilled) = {
+            let check = startup.clone();
+            let guard = mutation.clone();
+            let cancel = cancellation.clone();
+            let revisions = remote.clone();
+            let checked = spawn_blocking_storage_context_task(operation, move || {
+                let _guard = guard;
+                check
+                    .pending(&ids, revisions.as_deref(), &cancel)
+                    .map_err(|error| error.to_string())
+            })
+            .await
+            .map_err(|error| format!("Workshop startup inspection failed: {error}"))??;
+            if checked.rechecked_files > 0 {
+                report(
+                    storage,
+                    request.instance,
+                    &request.context,
+                    "rechecked",
+                    &format!(
+                        "已按内容摘要复核 {} 个修改时间变化的工坊文件。",
+                        checked.rechecked_files
+                    ),
+                );
+            }
+            if checked.backfilled_items > 0 {
+                report(
+                    storage,
+                    request.instance,
+                    &request.context,
+                    "backfilled",
+                    &format!(
+                        "已按可信清单原地校验 {} 个工坊模组，并补全启动记录。",
+                        checked.backfilled_items
+                    ),
+                );
+            }
+            (checked.pending_items, checked.backfilled_items)
+        };
+        let skipped = total - ids.len() - backfilled;
+        if skipped > 0 {
+            let detail = if prefer_installed {
+                format!(
+                    "已使用 {skipped} 个本地工坊模组，{} 个需要安装或部署。",
+                    ids.len()
+                )
+            } else {
+                format!(
+                    "{skipped} 个工坊模组的版本和本地文件未变化，{} 个需要验证或更新。",
+                    ids.len()
+                )
+            };
+            report(
+                storage,
+                request.instance,
+                &request.context,
+                "reused",
+                &detail,
+            );
+        }
+        if ids.is_empty() {
+            if cancellation.is_cancelled() || request.reservation.is_cancelled() {
+                return Err("启动前模组检查已取消，实例未启动。".into());
+            }
+            return Ok(WorkshopStartOutcome {
+                install_guard: Arc::try_unwrap(mutation)
+                    .map_err(|_| "Workshop inspection still owns the installation lease")?
+                    .into_locked_install()?,
+                warnings: Vec::new(),
+            });
+        }
+        // Mutation requires a private program. Already usable packages above are read-only.
+        if super::super::commands_program_storage::program_mode(request.instance)?
+            != app_core::InstanceProgramMode::Independent
+            && !app_storage::instance_uses_exclusive_program(instance_root)
+                .map_err(|error| error.to_string())?
+        {
+            return Err(
+                "启动前模组更新需要独立程序；请先在程序管理中将此实例切换为独立程序。".into(),
+            );
+        }
+        app_storage::ensure_program_archive_dependencies(&storage.paths, &root)
+            .await
+            .map_err(|error| format!("启动前模组更新受归档版本保护：{error}"))?;
         let mut progress =
             progress::Progress::open(&lease, storage, request.context.console_log_path)?;
         let protection = cache::prepare(
@@ -329,52 +494,90 @@ pub(in crate::commands) async fn update_before_start(
                 });
             }
         };
-        // Native SteamCMD checks the latest item manifest even for a complete
-        // local cache. Only changed content needs transferring; never missing_only.
-        let downloaded = loop {
-            let result =
-                app_steamcmd::download_workshop_items_with_login_and_cancellation_and_progress(
-                    &storage.settings,
-                    app_steamcmd::SteamWorkshopDownloadRequest {
-                        consumer_app_id,
-                        install_root: &root,
-                        ids: &ids,
-                        account_name: account_name.as_deref(),
-                    },
-                    mutation.install(),
-                    mutation.steamcmd(),
-                    cancellation,
-                    &mut |update| progress.update(update),
-                )
-                .await;
-            match result {
-                Ok(result) => break Ok(result),
-                Err(error)
-                    if account_name.is_none()
-                        && matches!(
-                            error,
-                            app_steamcmd::SteamCmdError::WorkshopAccountRequired { .. }
-                        )
-                        && !cancellation.is_cancelled()
-                        && !request.reservation.is_cancelled() =>
-                {
-                    account_name = match state
-                        .steam_workshop_account_sessions
-                        .workshop_download_account(
-                            &account_target,
-                            &storage.paths.steamcmd_root,
-                            &storage.paths.app_data_root,
-                        ) {
-                        Ok(account) => account,
-                        Err(error) => break Err(UpdateFailure::from(error)),
-                    };
-                    if account_name.is_none() {
-                        break Err(download_failure(error));
-                    }
-                }
-                Err(error) => break Err(download_failure(error)),
+        if prefer_installed && let Some(verified) = transaction.verified_cache().cloned() {
+            let local = cache::deploy(
+                storage,
+                &deployment_target,
+                mutation.clone(),
+                verified.download_result().clone(),
+                cache::DeploymentIntegrity {
+                    verified: Some(verified),
+                    preserved,
+                    baselines,
+                },
+                cancellation.clone(),
+                &mut progress,
+            )
+            .await;
+            cache::commit(operation, mutation.clone(), transaction, &mut progress).await?;
+            local.map_err(|error| error.message)?;
+            check_palworld_deployment(storage, operation, request.instance, &settings)
+                .await
+                .map_err(|error| error.message)?;
+            if cancellation.is_cancelled() || request.reservation.is_cancelled() {
+                return Err("启动前模组检查已取消，实例未启动。".into());
             }
-        };
+            return Ok(WorkshopStartOutcome {
+                install_guard: Arc::try_unwrap(mutation)
+                    .map_err(|_| "Workshop deployment still owns the installation lease")?
+                    .into_locked_install()?,
+                warnings: Vec::new(),
+            });
+        }
+        let downloaded = async {
+            let mut account_name = state
+                .steam_workshop_account_sessions
+                .workshop_download_account(
+                    &account_target,
+                    &storage.paths.steamcmd_root,
+                    &storage.paths.app_data_root,
+                )?;
+            loop {
+                let result =
+                    app_steamcmd::download_workshop_items_with_login_and_cancellation_and_progress(
+                        &storage.settings,
+                        app_steamcmd::SteamWorkshopDownloadRequest {
+                            consumer_app_id,
+                            install_root: &root,
+                            ids: &ids,
+                            account_name: account_name.as_deref(),
+                        },
+                        mutation.install(),
+                        mutation.steamcmd(),
+                        cancellation,
+                        &mut |update| progress.update(update),
+                    )
+                    .await;
+                match result {
+                    Ok(result) => break Ok(result),
+                    Err(error)
+                        if account_name.is_none()
+                            && matches!(
+                                error,
+                                app_steamcmd::SteamCmdError::WorkshopAccountRequired { .. }
+                            )
+                            && !cancellation.is_cancelled()
+                            && !request.reservation.is_cancelled() =>
+                    {
+                        account_name = match state
+                            .steam_workshop_account_sessions
+                            .workshop_download_account(
+                                &account_target,
+                                &storage.paths.steamcmd_root,
+                                &storage.paths.app_data_root,
+                            ) {
+                            Ok(account) => account,
+                            Err(error) => break Err(UpdateFailure::from(error)),
+                        };
+                        if account_name.is_none() {
+                            break Err(download_failure(error));
+                        }
+                    }
+                    Err(error) => break Err(download_failure(error)),
+                }
+            }
+        }
+        .await;
         let progress_error = progress.finish_section(Ok(())).err();
         if let Err(failure) = &downloaded
             && !failure.recovery_safe
@@ -394,12 +597,13 @@ pub(in crate::commands) async fn update_before_start(
             cache::rollback(operation, mutation.clone(), transaction, &mut progress).await?;
             return Err("启动前模组更新已取消，实例未启动。".into());
         }
-        let attempt: Result<(), UpdateFailure> = async {
+        let attempt: Result<CheckedSources, UpdateFailure> = async {
             let downloaded = downloaded?;
-            cache::record_validation(
+            let (mut checked, verified) = cache::record_validation(
                 operation,
                 mutation.clone(),
                 storage.settings.clone(),
+                startup.clone(),
                 downloaded.clone(),
                 cancellation.clone(),
                 &mut progress,
@@ -408,7 +612,7 @@ pub(in crate::commands) async fn update_before_start(
             .map_err(policy::deployment_failure)?;
             lease.update(|job| {
                 begin_install_deployment(job);
-                job.detail = Some("正在将最新模组部署到当前实例…".into());
+                job.detail = Some("正在将已验证的模组部署到当前实例…".into());
             })?;
             baselines = cache::deploy(
                 storage,
@@ -416,7 +620,7 @@ pub(in crate::commands) async fn update_before_start(
                 mutation.clone(),
                 downloaded,
                 cache::DeploymentIntegrity {
-                    verified: None,
+                    verified: Some(verified.clone()),
                     preserved: preserved.clone(),
                     baselines: baselines.clone(),
                 },
@@ -425,7 +629,19 @@ pub(in crate::commands) async fn update_before_start(
             )
             .await?;
             check_palworld_deployment(storage, operation, request.instance, &settings).await?;
-            Ok(())
+            let cache = startup.clone();
+            let cancel = cancellation.clone();
+            let guard = mutation.clone();
+            let accepted = baselines.clone();
+            spawn_blocking_storage_context_task(operation, move || {
+                let _guard = guard;
+                cache
+                    .after_deployment(&mut checked, &verified, &accepted, &cancel)
+                    .map_err(|error| policy::deployment_failure(error.to_string()))?;
+                Ok(checked)
+            })
+            .await
+            .map_err(|error| format!("Workshop startup receipt worker failed: {error}"))?
         }
         .await;
         if cancellation.is_cancelled() || request.reservation.is_cancelled() {
@@ -433,12 +649,49 @@ pub(in crate::commands) async fn update_before_start(
             return Err("启动前模组更新已取消，实例未启动。".into());
         }
         let warnings = match attempt {
-            Ok(()) => {
+            Ok(checked) => {
                 cache::commit(operation, mutation.clone(), transaction, &mut progress).await?;
                 if cancellation.is_cancelled() || request.reservation.is_cancelled() {
                     return Err("启动前模组更新已取消，实例未启动。".into());
                 }
-                Vec::new()
+                let differing = remote
+                    .as_deref()
+                    .map_or_else(Vec::new, |published| checked.differing_revisions(published));
+                let cancel = cancellation.clone();
+                let guard = mutation.clone();
+                let written = spawn_blocking_storage_context_task(operation, move || {
+                    let _guard = guard;
+                    startup.publish(checked, &cancel)
+                })
+                .await
+                .map_err(|error| error.to_string())
+                .and_then(|result| result.map_err(|error| error.to_string()));
+                if let Err(error) = written {
+                    report(
+                        storage,
+                        request.instance,
+                        &request.context,
+                        "receipt_unavailable",
+                        &format!(
+                            "本次工坊模组已验证，启动缓存记录写入失败，下次将重新检查：{error}"
+                        ),
+                    );
+                }
+                if differing.is_empty() {
+                    Vec::new()
+                } else {
+                    vec![app_core::RuntimeStartWarning {
+                        message: format!(
+                            "{} 个工坊模组的安装修订与 Steam 公布的修订不同。已验证本地文件，将使用已安装版本继续启动，最新版本尚未确认。",
+                            differing.len()
+                        ),
+                        ..cache_warning(
+                            &differing,
+                            app_core::RuntimeModUpdateReason::Response,
+                            request.context.console_log_path,
+                        )
+                    }]
+                }
             }
             Err(failure) => {
                 let verified =
@@ -507,7 +760,7 @@ pub(in crate::commands) async fn update_before_start(
             lease.update(|job| {
                 if outcome.warnings.is_empty() {
                     complete_install_progress(job);
-                    job.detail = Some("创意工坊模组已确认并更新，继续启动。".into());
+                    job.detail = Some("创意工坊模组已就绪，继续启动。".into());
                 } else {
                     fail_install_progress(job, 1.0);
                     job.detail = Some(outcome.warnings[0].message.clone());
@@ -527,7 +780,7 @@ pub(in crate::commands) async fn update_before_start(
                     .warnings
                     .first()
                     .map(|warning| warning.message.as_str())
-                    .unwrap_or("创意工坊模组已确认并更新，继续启动。"),
+                    .unwrap_or("创意工坊模组已就绪，继续启动。"),
             );
             Ok(outcome)
         }

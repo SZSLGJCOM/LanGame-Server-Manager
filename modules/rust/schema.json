@@ -1026,17 +1026,6 @@
       "x-lsgm-source": "native_november_build_26498655",
       "x-lsgm-source-key": "server.useplayerupdatejobs",
       "x-lsgm-source-surface": "materializer"
-    },
-    "use_new_navmesh": {
-      "type": "boolean",
-      "title": "Use new navigation mesh",
-      "description": "The November update uses the new navigation mesh by default. Enabled or unset follows that default; disabled adds -useOldNavmesh on the next start. The old implementation is scheduled for removal in the next game update.",
-      "default": true,
-      "x-lsgm-section": "advanced",
-      "x-lsgm-order": 810,
-      "x-lsgm-source": "facepunch_november_2026",
-      "x-lsgm-source-key": "-useOldNavmesh",
-      "x-lsgm-source-surface": "launch_arg"
     }
   },
   "required": [

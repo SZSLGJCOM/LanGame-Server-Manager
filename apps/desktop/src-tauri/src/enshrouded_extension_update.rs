@@ -18,6 +18,19 @@ pub(crate) enum RefreshResult {
     Unsupported,
 }
 
+/// Explicit maintenance includes the wait for another cache publisher in its budget.
+pub(crate) async fn refresh_for_maintenance(
+    cache_root: PathBuf,
+    executable: String,
+) -> Result<RefreshResult, String> {
+    tokio::time::timeout(Duration::from_secs(20), async {
+        let lease = Arc::new(UPDATE_LOCK.clone().lock_owned().await);
+        refresh(cache_root, executable, &lease).await
+    })
+    .await
+    .map_err(|_| "The signed Enshrouded extension check timed out.".to_owned())?
+}
+
 /// Does not await, queue behind other updates, or receive a runtime directory.
 /// Later normal instance starts may check again after this attempt finishes.
 pub(crate) fn start_refresh(
@@ -70,29 +83,7 @@ async fn refresh(
         let executable = executable.clone();
         blocking(lease, move || cached(&directory, &executable, &key()?)).await?
     };
-    let client = reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(4))
-        .timeout(Duration::from_secs(8))
-        .user_agent("LanGame-Enshrouded-Control/1")
-        .redirect(reqwest::redirect::Policy::custom(|attempt| {
-            let url = attempt.url();
-            if attempt.previous().len() < 4
-                && url.scheme() == "https"
-                && url.username().is_empty()
-                && url.password().is_none()
-                && url.port().is_none()
-                && matches!(
-                    url.host_str(),
-                    Some("github.com" | "release-assets.githubusercontent.com")
-                )
-            {
-                attempt.follow()
-            } else {
-                attempt.stop()
-            }
-        }))
-        .build()
-        .map_err(|_| "Cannot create the extension updater client.")?;
+    let client = github_client(Duration::from_secs(8))?;
     let proof_url = format!("{FEED}.minisig");
     let (bytes, proof) = tokio::try_join!(
         download(&client, FEED, MAX_MANIFEST),
@@ -141,14 +132,63 @@ async fn refresh(
     .await
 }
 
-async fn download(client: &reqwest::Client, url: &str, limit: usize) -> Result<Vec<u8>, String> {
-    let mut response = client
+pub(super) fn github_client(request_timeout: Duration) -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(4))
+        .timeout(request_timeout)
+        .user_agent("LanGame-Enshrouded-Control/1")
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            let url = attempt.url();
+            if attempt.previous().len() < 4
+                && url.scheme() == "https"
+                && url.username().is_empty()
+                && url.password().is_none()
+                && url.port().is_none()
+                && matches!(
+                    url.host_str(),
+                    Some("github.com" | "release-assets.githubusercontent.com")
+                )
+            {
+                attempt.follow()
+            } else {
+                attempt.stop()
+            }
+        }))
+        .build()
+        .map_err(|_| "Cannot create the extension updater client.".to_owned())
+}
+
+pub(super) async fn download(
+    client: &reqwest::Client,
+    url: &str,
+    limit: usize,
+) -> Result<Vec<u8>, String> {
+    download_if_published(client, url, limit)
+        .await?
+        .ok_or_else(|| "The extension update file was removed from its release.".to_owned())
+}
+
+pub(super) async fn download_if_published(
+    client: &reqwest::Client,
+    url: &str,
+    limit: usize,
+) -> Result<Option<Vec<u8>>, String> {
+    let response = client
         .get(url)
         .send()
         .await
-        .map_err(|_| "Extension update source is unavailable.")?
-        .error_for_status()
-        .map_err(|_| "Extension update source returned an error.")?;
+        .map_err(|_| "Extension update source is unavailable.")?;
+    let status = response.status();
+    if matches!(status.as_u16(), 404 | 410) {
+        return Ok(None);
+    }
+    if !status.is_success() {
+        return Err(format!(
+            "Extension update source returned HTTP {}.",
+            status.as_u16()
+        ));
+    }
+    let mut response = response;
     if response
         .content_length()
         .is_some_and(|size| size > limit as u64)
@@ -156,17 +196,19 @@ async fn download(client: &reqwest::Client, url: &str, limit: usize) -> Result<V
         return Err("Extension update download exceeds its size limit.".into());
     }
     let mut bytes = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| "Extension update download was interrupted.")?
-    {
+    while let Some(chunk) = response.chunk().await.map_err(|error| {
+        if error.is_timeout() {
+            "Extension update download timed out."
+        } else {
+            "Extension update download was interrupted."
+        }
+    })? {
         if bytes.len().saturating_add(chunk.len()) > limit {
             return Err("Extension update download exceeds its size limit.".into());
         }
         bytes.extend_from_slice(&chunk);
     }
-    Ok(bytes)
+    Ok(Some(bytes))
 }
 
 #[cfg(test)]
@@ -181,6 +223,16 @@ mod tests {
             "f".repeat(64),
             |_| panic!("a skipped check must not run or invoke its callback"),
         ));
+        let mut maintenance = Box::pin(refresh_for_maintenance(
+            PathBuf::from("unused"),
+            "f".repeat(64),
+        ));
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), &mut maintenance)
+                .await
+                .is_err()
+        );
+        drop(maintenance);
         drop(guard);
         // The gate does not remember attempts permanently. A later normal
         // start may check for a newly published compatible package.

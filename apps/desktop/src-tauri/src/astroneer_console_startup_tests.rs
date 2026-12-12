@@ -30,42 +30,6 @@ fn only_proven_descriptive_tokens_are_encoded_without_changing_the_name() {
     assert!(new_game_command(&"a".repeat(129)).is_err());
 }
 
-#[test]
-fn peer_ownership_requires_the_server_direction_and_entire_four_tuple() {
-    let client = SocketAddrV4::new(Ipv4Addr::LOCALHOST, 41001);
-    let server = SocketAddrV4::new(Ipv4Addr::LOCALHOST, 1234);
-    let row = Row {
-        state: 5,
-        local_address: u32::from_ne_bytes([127, 0, 0, 1]),
-        local_port: u16::to_be(1234) as u32,
-        remote_address: u32::from_ne_bytes([127, 0, 0, 1]),
-        remote_port: u16::to_be(41001) as u32,
-        pid: 42,
-    };
-    assert!(peer_row(row, client, server, 42));
-    assert!(!peer_row(row, client, server, 43));
-    assert!(!peer_row(row, server, client, 42));
-    assert!(!peer_row(Row { state: 2, ..row }, client, server, 42));
-    assert!(!peer_row(
-        Row {
-            remote_port: u16::to_be(41002) as u32,
-            ..row
-        },
-        client,
-        server,
-        42
-    ));
-    assert!(!peer_row(
-        Row {
-            local_address: 0,
-            ..row
-        },
-        client,
-        server,
-        42
-    ));
-}
-
 #[cfg(windows)]
 fn current_identity() -> ProcessIdentity {
     app_runtime::inspect_process_identity(std::process::id())

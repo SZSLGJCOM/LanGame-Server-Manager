@@ -4,7 +4,7 @@
 //! exit may make batch cleanup safe, but never changes failed stop acceptance.
 use super::super::{ExistingClient, InstanceDetails, InstanceRuntimeOverview, read, selection};
 use super::{IdentityOutcome, StartedScope, identity_outcome};
-use crate::commands::runtime_exit::windows_crash_exit_reason;
+use crate::commands::runtime_exit::native_crash_exit_reason;
 use crate::runtime_service::{
     STOP_ERROR_CATEGORIES as CATEGORIES, STOP_ERROR_PREFIX as ERROR_PREFIX,
     redact_backend_stop_error,
@@ -174,7 +174,7 @@ fn finalized(
             stopped_at: process.stopped_at.clone(),
             status: process.status.clone(),
             crash_flag: process.crash_flag,
-            native_crash_reason: windows_crash_exit_reason(process.exit_code),
+            native_crash_reason: native_crash_exit_reason(&scope.module_id, process.exit_code),
         })
         .collect();
     let processes: BTreeSet<_> = run

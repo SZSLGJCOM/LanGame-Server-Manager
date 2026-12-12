@@ -7,7 +7,8 @@ import { useInstanceSettingsSaveCoordinator } from "../settings/InstanceSettings
 import { normalizeConfigurationSaveError } from "../settings/configuration-save-error";
 import { parseSettingsObject, serializeSettingsObject } from "../settings/guided-settings";
 import { MaintenanceChip, MaintenanceHelp } from "./MaintenanceToolbar";
-import { mergeProgramUpdatePolicy, readProgramUpdatePolicy, supportsProgramUpdates, type ProgramUpdatePolicy } from "./program-update-policy";
+import { mergeStartupUpdatePolicy, readStartupUpdatePolicies, supportsModUpdates, supportsProgramUpdates,
+  updatePolicyOptions, type ProgramUpdatePolicy, type StartupUpdatePolicies, type UpdatePolicyScope } from "./program-update-policy";
 
 interface Props {
   details: InstanceDetails;
@@ -17,116 +18,160 @@ interface Props {
   onSaveSettings?(input: UpdateInstanceInput, options?: SaveInstanceSettingsOptions): Promise<InstanceDetails | undefined>;
 }
 
-const SAVE_OWNER = "program:update-policy";
+const saveOwners = { program: "program:update-policy", mods: "mods:update-policy" };
 
 export function ProgramUpdatePolicyEditor(props: Props) {
-  return <PolicyForm key={props.details.summary.id} {...props} />;
+  return <PolicyEditors key={props.details.summary.id} {...props} />;
 }
 
-function PolicyForm({ details, moduleDetails, t, readOnly, onSaveSettings }: Props) {
+function PolicyEditors({ details, moduleDetails, t, readOnly, onSaveSettings }: Props) {
   const coordinator = useInstanceSettingsSaveCoordinator();
-  const mounted = useRef(true);
   const pending = useRef(false);
-  const [draft, setDraft] = useState<{ baseline: string; policy: ProgramUpdatePolicy } | null>(null);
-  const [confirmed, setConfirmed] = useState<{ observed: string; saved: string } | null>(null);
-  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "failed">("idle");
-  const [error, setError] = useState<string | null>(null);
-  const controlId = useId();
-  const latestJson = confirmed?.observed === details.settings_json ? confirmed.saved : details.settings_json;
+  const [saving, setSaving] = useState<UpdatePolicyScope | null>(null);
+  // Both editors use the last confirmed write until the parent refresh delivers a new snapshot.
+  const [snapshot, setSnapshot] = useState({ observed: details.settings_json, latest: details.settings_json });
+  const latestJson = snapshot.observed === details.settings_json ? snapshot.latest : details.settings_json;
+  if (snapshot.observed !== details.settings_json) {
+    setSnapshot({ observed: details.settings_json, latest: details.settings_json });
+  }
   const parsed = parseSettingsObject(latestJson, t);
-  let policy: ProgramUpdatePolicy | null = null;
+  let policies: StartupUpdatePolicies | null = null;
   let readError = parsed.error;
   if (parsed.value) {
-    try { policy = readProgramUpdatePolicy(parsed.value); }
+    try { policies = readStartupUpdatePolicies(parsed.value); }
     catch { readError = t("servers.programPolicy.invalid"); }
   }
   const ready = moduleDetails?.summary.id === details.summary.module_id;
-  const supported = ready && supportsProgramUpdates(moduleDetails);
   const idle = ["stopped", "error"].includes(details.summary.status.toLowerCase())
     && details.active_run == null && details.summary.active_process_count === 0;
-  const saving = status === "saving";
-  const disabled = Boolean(readOnly) || !supported || !idle || saving || Boolean(readError) || !onSaveSettings;
-  const value = draft?.policy ?? policy ?? "";
-  const dirty = Boolean(draft && draft.policy !== policy);
 
-  useEffect(() => {
-    mounted.current = true;
-    if (!readOnly && !readError) void coordinator.runOperation(details.summary.id, async () => undefined, SAVE_OWNER);
-    return () => { mounted.current = false; };
-  }, [coordinator, details.summary.id, readOnly]);
-
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (disabled || pending.current || !dirty || !draft || !parsed.value || !onSaveSettings) return;
+  async function persist(scope: UpdatePolicyScope, baselineJson: string, policy: ProgramUpdatePolicy): Promise<boolean> {
+    if (pending.current || !parsed.value || !onSaveSettings) return false;
     const latestSettings = parsed.value;
     pending.current = true;
-    setStatus("saving"); setError(null);
+    setSaving(scope);
     try {
-      let savedJson = "";
       await coordinator.runOperation(details.summary.id, async () => {
-        const baseline = parseSettingsObject(draft.baseline, t);
+        const baseline = parseSettingsObject(baselineJson, t);
         if (!baseline.value) throw new Error(baseline.error ?? t("servers.programPolicy.invalid"));
-        const next = mergeProgramUpdatePolicy(latestSettings, baseline.value, draft.policy);
+        const next = mergeStartupUpdatePolicy(latestSettings, baseline.value, scope, policy);
         const result = await onSaveSettings({ id: details.summary.id, settings_json: serializeSettingsObject(next),
           bind_ip: details.summary.bind_ip, ports: details.ports,
           auto_backup_on_stop: details.auto_backup_on_stop, backup_retention_count: details.backup_retention_count
         }, { expectedSettingsJson: latestJson, silent: true, throwOnError: true });
         const persisted = result && parseSettingsObject(result.settings_json, t).value;
-        if (!result || result.summary.id !== details.summary.id || !persisted
-          || readProgramUpdatePolicy(persisted) !== draft.policy) throw new Error(t("servers.programPolicy.saveFailed"));
-        savedJson = result.settings_json;
-      }, SAVE_OWNER);
-      if (!mounted.current) return;
-      // Only hide the pre-save snapshot; a later refresh remains authoritative.
-      setConfirmed({ observed: latestJson, saved: savedJson });
-      setDraft(null); setStatus("saved");
+        if (!result || result.summary.id !== details.summary.id || !persisted) throw new Error(t("servers.programPolicy.saveFailed"));
+        const expected = readStartupUpdatePolicies(next);
+        const saved = readStartupUpdatePolicies(persisted);
+        if (saved.program !== expected.program || saved.mods !== expected.mods) throw new Error(t("servers.programPolicy.saveFailed"));
+        setSnapshot((current) => current.latest === latestJson ? { ...current, latest: result.settings_json } : current);
+      }, saveOwners[scope]);
+      return true;
+    } finally {
+      pending.current = false;
+      setSaving(null);
+    }
+  }
+
+  const shared = { instanceId: details.summary.id, latestJson, readError, t, readOnly: Boolean(readOnly),
+    idle, saving, canSave: Boolean(onSaveSettings), persist };
+  return <>
+    <PolicyForm {...shared} scope="program" policy={policies?.program} availability={
+      !ready ? "loading" : supportsProgramUpdates(moduleDetails) ? "ready" : "manual"} />
+    {ready && supportsModUpdates(moduleDetails) && <PolicyForm {...shared} scope="mods" policy={policies?.mods} availability="ready" />}
+  </>;
+}
+
+interface PolicyFormProps {
+  scope: UpdatePolicyScope;
+  availability: "loading" | "manual" | "ready";
+  policy?: ProgramUpdatePolicy;
+  instanceId: string;
+  latestJson: string;
+  readError: string | null;
+  readOnly: boolean;
+  idle: boolean;
+  saving: UpdatePolicyScope | null;
+  canSave: boolean;
+  t: TranslateFn;
+  persist(scope: UpdatePolicyScope, baselineJson: string, policy: ProgramUpdatePolicy): Promise<boolean>;
+}
+
+function PolicyForm({ scope, availability, policy, instanceId, latestJson, readError, readOnly, idle, saving, canSave, t, persist }: PolicyFormProps) {
+  const coordinator = useInstanceSettingsSaveCoordinator();
+  const mounted = useRef(true);
+  const [draft, setDraft] = useState<{ baseline: string; policy: ProgramUpdatePolicy } | null>(null);
+  const [status, setStatus] = useState<"idle" | "saved" | "failed">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const controlId = useId();
+  const value = draft?.policy ?? policy ?? "";
+  const dirty = Boolean(draft && draft.policy !== policy);
+  const disabled = readOnly || availability !== "ready" || !idle || saving !== null || Boolean(readError) || !canSave;
+  const isProgram = scope === "program";
+  const prefix = isProgram ? "servers.programPolicy" : "servers.modPolicy";
+  const owner = saveOwners[scope];
+  const summary = availability === "manual" ? t("servers.maintenance.programManual")
+    : availability === "ready" && policy ? t(`${prefix}.${policy}`) : undefined;
+
+  useEffect(() => {
+    mounted.current = true;
+    if (!readOnly && !readError) void coordinator.runOperation(instanceId, async () => undefined, owner);
+    return () => { mounted.current = false; };
+  }, [coordinator, instanceId, readOnly, owner]);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (disabled || !dirty || !draft) return;
+    setError(null);
+    try {
+      if (await persist(scope, draft.baseline, draft.policy) && mounted.current) {
+        setDraft(null); setStatus("saved");
+      }
     } catch (cause) {
       if (!mounted.current) return;
       const failure = normalizeConfigurationSaveError(cause);
-      setError(failure.state === "conflict" || cause instanceof Error && cause.message === "program_update_conflict"
+      setError(failure.state === "conflict" || cause instanceof Error && cause.message === "update_policy_conflict"
         ? t("servers.programPolicy.conflict") : failure.message);
       setStatus("failed");
-    } finally { pending.current = false; }
+    }
   }
 
-  const summary = !ready ? undefined : !supported ? t("servers.maintenance.programManual")
-    : policy ? t(`servers.programPolicy.${policy}`) : undefined;
-  return <MaintenanceChip icon="settings" label={t("servers.programPolicy.title")} value={summary}
-    className="server-program-policy" help={t("servers.programPolicy.sharedHint")}>
-    <form className="server-save-policy-editor" onSubmit={(event) => void save(event)} aria-busy={saving}>
+  return <MaintenanceChip icon={isProgram ? "settings" : "package"} label={t(`${prefix}.title`)} value={summary}
+    className={isProgram ? "server-program-policy" : "server-mod-policy"}
+    help={t(isProgram ? "servers.programPolicy.sharedHint" : "servers.modPolicy.scopeHint")}>
+    <form className="server-save-policy-editor" onSubmit={(event) => void save(event)} aria-busy={saving === scope}>
       {readError && <ActivityNotice tone="error">{readError}</ActivityNotice>}
-      {!ready ? <p className="form-note" role="status">{t("servers.programPolicy.loading")}</p>
-        : !supported ? <p className="form-note">{t("servers.programPolicy.unsupported")}</p>
+      {availability === "loading" ? <p className="form-note" role="status">{t("servers.programPolicy.loading")}</p>
+        : availability === "manual" ? <p className="form-note">{t("servers.programPolicy.unsupported")}</p>
           : <>
             <label className="server-backup-policy-field" htmlFor={controlId}>
-              <MaintenanceHelp className="detail-label" help={t(value === "pinned" ? "servers.programPolicy.pinnedHint" : "servers.programPolicy.automaticHint")}>
+              <MaintenanceHelp className="detail-label" help={t(`${prefix}.${value || "automatic"}Hint`)}>
                 {t("servers.programPolicy.label")}</MaintenanceHelp>
-              <select id={controlId} name="programUpdatePolicy" className="settings-schema-input" value={value}
+              <select id={controlId} name={isProgram ? "programUpdatePolicy" : "modUpdatePolicy"} className="settings-schema-input" value={value}
                 disabled={disabled} aria-invalid={Boolean(readError)}
                 onChange={(event) => {
-                  if (disabled || pending.current) return;
-                  const next = event.target.value;
-                  if (next !== "automatic" && next !== "pinned") return;
+                  if (disabled) return;
+                  const next = updatePolicyOptions[scope].find((choice) => choice === event.target.value);
+                  if (!next) return;
                   setDraft({ baseline: draft?.baseline ?? latestJson, policy: next });
                   setStatus("idle"); setError(null);
                 }}>
                 {value === "" && <option value="" disabled>{t("servers.programPolicy.invalid")}</option>}
-                <option value="automatic">{t("servers.programPolicy.automatic")}</option>
-                <option value="pinned">{t("servers.programPolicy.pinned")}</option>
+                {updatePolicyOptions[scope].map((choice) => <option key={choice} value={choice}>{t(`${prefix}.${choice}`)}</option>)}
               </select>
             </label>
             {!idle && !readOnly && <p className="form-note" role="note">{t("servers.programPolicy.stopFirst")}</p>}
           </>}
       {error && <ActivityNotice tone="error">{error}</ActivityNotice>}
-      {!readOnly && supported && <div className="server-backup-policy-footer">
-        <ActivityNotice tone={saving ? "info" : "success"}>
-          {saving ? t("servers.backups.policySaving") : status === "saved" ? t("servers.backups.policySaved") : ""}
+      {!readOnly && availability === "ready" && <div className="server-backup-policy-footer">
+        <ActivityNotice tone={saving === scope ? "info" : "success"}>
+          {saving === scope ? t("servers.backups.policySaving") : status === "saved" ? t("servers.backups.policySaved") : ""}
         </ActivityNotice>
-        {(draft || status === "failed") && <button type="button" className="ghost-button" disabled={saving}
+        {(draft || status === "failed") && <button type="button" className="ghost-button" disabled={saving !== null}
           onClick={() => {
-            if (pending.current) return;
+            if (saving !== null) return;
             setDraft(null); setError(null); setStatus("idle");
-            if (!readError) void coordinator.runOperation(details.summary.id, async () => undefined, SAVE_OWNER);
+            if (!readError) void coordinator.runOperation(instanceId, async () => undefined, owner);
           }}>{t("servers.savePolicy.reload")}</button>}
         <ConfigurationActionHelp reason={!idle ? t("servers.programPolicy.stopFirst") : readError ? readError : !dirty ? t("servers.maintenance.noChanges") : null}><button type="submit" className="secondary-button" disabled={disabled || !dirty}>{t("servers.backups.policySave")}</button></ConfigurationActionHelp>
       </div>}

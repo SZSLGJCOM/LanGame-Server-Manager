@@ -21,6 +21,48 @@ The compiled profiles cover these exact official executable SHA256 digests:
 | 26430253 | `f0d824be7fcd48ebfe2458ff5c28da26060c2074e3ec1fcac587e5a1d508aeb2` | 1.0.1.2: player observation, world saving, kick, ban and offline unban; direct static ABI inspection and inert PE tests. |
 
 The release profile inventory is [supported-builds.json](supported-builds.json).
+On build **27235125** (server game version 1321983), the signed Enshwick
+alpha.17 loader initialized Admin Tools 0.2.0. Its startup log reported that
+the world-loaded event was unavailable, and Admin Tools never opened its RCON
+listener. A separate Luau mod read the active test world through the public
+SDK. Immediate save, kick, ban and unban each returned unavailable. The
+dedicated server still saved the world during normal shutdown. For this build
+the stock server documents moderation through the in-game Social tab and ban
+list edits while stopped. [Public API acceptance](../reference-fixtures/2026-12-11-public-admin-api-build-27235125.json)
+
+On this build operators can opt into **Use the local Takaro preview for player management**.
+During a stopped update, repair or startup, LanGame verifies the server build and the
+publisher's archive and connector hashes. It prepares the files in the private instance
+and records ownership. Disabling the option retires the connector installed by LanGame.
+A separately installed, matching connector can also be used. The preferred
+0.12.1 preview is `c5a75632`. LanGame also recognizes the earlier `099b6b89`
+and `2e8500a1` packages. It verifies and retains each original ZIP under
+`extensions/enshrouded` in its data directory for installation or repair
+across instances. Operators can seed that directory using the upstream filename.
+
+On first installation with an empty cache, if the publisher has removed the
+preferred asset (HTTP 404 or 410), LanGame tries the separately published
+`0.13.0-dev.58f3e1a` archive for the same game build. It checks the exact
+archive and DLL hashes and requires the local API to report the version of
+the installed DLL. Takaro labels this candidate for testing, replaces it on
+pull-request updates and removes it when the pull request closes. If both
+assets are removed, new installations need a retained original ZIP.
+[Upstream release candidate](https://github.com/gettakaro/connectors/releases/tag/pr-1072-enshrouded)
+
+Stopped updates and repairs also compare an already installed connector with
+the preferred reviewed revision. LanGame upgrades its own previous revision.
+If the newer package cannot be verified, the compatible installed copy stays
+available and the maintenance log records the reason. An externally installed
+compatible connector stays under the operator's control.
+
+The connector serves the player list and
+moderation through authenticated HTTP on `127.0.0.1:18890`. One instance per host can
+use that port. LanGame verifies the connected socket belongs to the selected game
+process before sending the instance's credential, and disables the connector's cloud
+connection. Live bans require a logged-in player. The connector can remove an existing
+ban when its account cache maps the native ban to the same Steam identity.
+The local HTTP API has no independent world-save command. [Candidate and stock acceptance](../reference-fixtures/2026-12-11-takaro-local-management.json)
+
 Adding a compiled profile is not publication or real-client acceptance: the
 independent release tool also requires the final DLL's moderation test receipt.
 On 26404334 and 26430253 the extension verifies the dispatcher entry and five additional
@@ -54,6 +96,12 @@ starts do not queue extra checks; after an attempt ends, a later normal start ma
 check again. Downloads only update the application cache. They cannot replace a
 live runtime DLL, restart a server, change game configuration or update the game.
 A downloaded compatible extension is prepared at the next normal stop/start.
+An explicit program update or validation on a stopped independent instance
+checks the signed feed, with a 20-second budget including any wait for another
+refresh. A start that actually updated or repaired the game also performs this
+check before launching it. The same operation installs any verified matching
+bundle. Explicit maintenance reports when it used a verified local bundle
+because the source was unavailable, or when no compatible bundle exists.
 An unknown executable disables native player-management actions and shows
 the reason beside the buttons; the server remains available for normal gameplay.
 Immediate saving also requires an admitted save profile. When preparation has

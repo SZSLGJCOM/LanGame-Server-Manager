@@ -1,0 +1,59 @@
+{
+  "module_id": "abioticfactor",
+  "steam_app_id": 2857200,
+  "steam_build_id": "27221851",
+  "game_version": "1.6.0.33428",
+  "verified_on": "2026-12-11",
+  "official_release_url": "https://store.steampowered.com/news/app/427410/view/705538537345256127",
+  "windows_depot_manifest": "327788124746919002",
+  "executable_sha256": "b8291d62d88d5a54b0058144b8fb8c1220dc532440bddabb0bb0e52f97c918b9",
+  "native_probe": {
+    "environment": "limited Windows user, private LAN-only dedicated server, zero connected clients",
+    "ue4ss_archive_sha256": "4f9762f812329a640c8cfa14444c2bb97ecc213b8320bd4c5433383c3eef48f7",
+    "proxy_sha256": "d4ea52e1629d3057eaf2a5bfd5525213783bcf2c97d12aa876130207015154d9",
+    "assembled_production_lua_sha256": "7c426427f38dea323dd6e247376a5af590fc27dfb8e1e1a60ecf450e2cf6dffe",
+    "empty_world_runs": 2,
+    "initialized_fixture_runs": 2,
+    "last_facility_match_state": "WaitingToStart",
+    "each_correlated_saveprobe": "world_unavailable",
+    "invoked": false,
+    "save_request_sent": false,
+    "exit_codes": [0, 0, 0, 0]
+  },
+  "initialized_fixture": {
+    "source": "https://github.com/ChristopherVR/AbioticEditor/tree/91073d69bdb6e147a16870b57a2be283cdf83ec8/tests/fixtures/SteamSaves",
+    "world": "Chrissie",
+    "files": "21 WorldSave_*.sav files, excluding player and account data",
+    "source_bytes": 8513193,
+    "native_startup": "The server reported UpgradeRequired, ran PerformVersionUpgrade for all 21 world files, then reported Playable. The independent restart reported Playable and performed no further upgrade.",
+    "bytes_after_conversion": 5491013,
+    "metadata_sha256_after_conversion": "498b28295d8c73eec7aa31cf598644f28bbb83df22672a170a0fbca55fda905f"
+  },
+  "ready_world_protocol_fixture": {
+    "environment": "project Lua 5.4, mock Unreal objects and EngineTick, assembled production Lua",
+    "cases_passed": 23,
+    "native_save_factory_calls_on_valid_request": 1,
+    "activate_calls_on_valid_request": 1,
+    "receipt": { "ready": true, "invoked": true, "call_returned": true, "write_confirmed": false },
+    "managed_save_completion": "requested"
+  },
+  "managed_no_client_guard": {
+    "environment": "limited Windows user, isolated Independent instance, fixed test package, zero connected clients",
+    "backend_test": "native_no_client_save_guard",
+    "backend_binary_sha256": "ba1ee5f25286fbd8ea05def2e3a7a63a70ec4dbd0ce8e12d55333814c2299f96",
+    "test_log_sha256": "29f92b965bfbca6ef38fe7fbd9969ad19d0387bf6ff15ab7bb0df8555919c8de",
+    "installed_loader_manifest_sha256": "416f469a9ff90dbe25d88a2c3983e667de4261853386f18cb281639097dd9b30",
+    "installed_save_manifest_sha256": "52f3a4213c22a17b9c50bb9fce86455e12e9e06d60d7698f55620a5add06389a",
+    "cycles": [
+      { "cycle": "initial", "run_id": 1, "probe_ms": 456, "native_error": "world_unavailable", "save_frame_published": false, "exit_code": 0 },
+      { "cycle": "restart", "run_id": 2, "probe_ms": 498, "native_error": "world_unavailable", "save_frame_published": false, "exit_code": 0 }
+    ],
+    "production_scope": "Pinned prestart, loader and Lua publication, native readiness, manual-save preflight, normal shutdown and fresh restart",
+    "disposable_instance_cleanup": "passed"
+  },
+  "native_checkpoint": {
+    "image_admitted": true,
+    "occupied_world_checkpoint_verified": false,
+    "outstanding": "In-game manual dispatch, a pre-stop checkpoint and independent readback of that checkpoint require an occupied test world."
+  }
+}

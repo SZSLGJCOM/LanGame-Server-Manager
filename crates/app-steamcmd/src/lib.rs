@@ -26,6 +26,7 @@ mod dst_workshop_cache_fs;
 mod dst_workshop_cache_publish;
 mod dst_workshop_cache_vdf;
 mod executable_resolution;
+mod host_source_preference;
 mod http_download;
 mod install_cancellation;
 mod install_operation;
@@ -44,6 +45,7 @@ mod package_revision;
 mod portable_runtime;
 mod program_update_check;
 mod retained_install_data;
+pub mod startup_queries;
 mod steam_app_access;
 pub mod steam_depot;
 mod steam_install_probe;
@@ -74,6 +76,7 @@ mod workshop_instance_membership;
 mod workshop_paths;
 mod workshop_prefetch;
 mod workshop_script;
+pub mod workshop_start_cache;
 
 use archive_install::{DirectDownloadInstallRequest, install_or_update_module_from_download};
 use discovery::{configured_steamcmd_root, require_steamcmd_ready};
@@ -84,6 +87,7 @@ pub use dst_workshop_cache::{
     deploy_verified_dst_workshop_cache_with_progress,
 };
 use executable_resolution::{normalized_relative_path, resolve_probe_process_executable};
+pub use host_source_preference::host_source_preference;
 use http_download::{DownloadIntegrity, fetch_json, http_client};
 pub use install_cancellation::InstallCancellation;
 pub use install_operation::InstallLockContext;
@@ -123,11 +127,18 @@ pub use ownership::SteamCmdOwnership;
 use ownership::{prepare_configured_steamcmd_root, validate_steamcmd_ownership};
 use package_revision::{begin_game_install_revision, complete_game_install_revision};
 pub use package_revision::{
-    program_install_revision_move_paths, read_game_install_revision, read_program_install_revision,
+    prepare_program_startup_receipt, program_install_revision_move_paths,
+    program_startup_receipt_location, read_game_install_revision, read_program_install_revision,
 };
 /// Prepare versioned startup runtimes without replacing installed game files.
-pub use portable_runtime::{PortableRuntime, prepare_portable_runtime, prepare_tmodloader_runtime};
-pub use program_update_check::current_program_version;
+pub use portable_runtime::{
+    PortableRuntime, RuntimePreparation, prepare_portable_runtime, prepare_tmodloader_runtime,
+};
+pub use program_update_check::{
+    CurrentProgramRelease, ProgramUpdateProvider, StartupProgramQuery, SteamStartupVersion,
+    current_program_release_with_query, current_program_version, local_program_install_is_complete,
+    program_update_provider,
+};
 pub use retained_install_data::{
     RETAINED_INSTALL_DATA_MARKER, has_retained_install_data, mark_retained_install_data,
 };
@@ -310,7 +321,7 @@ struct MinecraftLatestVersions {
     snapshot: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 struct MinecraftVersionManifestEntry {
     id: String,
     #[serde(rename = "type")]
@@ -348,6 +359,8 @@ struct MinecraftDownloadDescriptor {
 
 #[derive(Debug, Error)]
 pub enum SteamCmdError {
+    #[error(transparent)]
+    SharedVersionQuery(std::sync::Arc<SteamCmdError>),
     #[error("{operation} was cancelled")]
     InstallCancelled { operation: String },
     #[error("failed to stop {operation}: {detail}")]
@@ -794,6 +807,16 @@ pub async fn remove_managed_steamcmd(
             source: std::io::Error::other(format!("SteamCMD deletion worker failed: {source}")),
         })??;
     Ok(steamcmd_status(settings))
+}
+
+impl SteamCmdError {
+    /// Shared metadata workers preserve the provider's original error classification.
+    pub fn original(&self) -> &Self {
+        match self {
+            Self::SharedVersionQuery(error) => error.original(),
+            error => error,
+        }
+    }
 }
 
 fn operation_timeout(deadline: InstallDeadline) -> SteamCmdError {

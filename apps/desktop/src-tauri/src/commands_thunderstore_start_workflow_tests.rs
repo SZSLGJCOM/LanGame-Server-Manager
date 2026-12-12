@@ -259,7 +259,19 @@ async fn exercise(case: &str) -> Result<(), Box<dyn std::error::Error>> {
     } else {
         Some("follow_latest")
     };
-    let fixture = Fixture::new(policy).await?;
+    let mut fixture = Fixture::new(policy).await?;
+    if matches!(case, "fast" | "latest") {
+        let mut settings: serde_json::Value =
+            serde_json::from_str(&fixture.instance.settings_json)?;
+        let (program, mods) = if case == "fast" {
+            ("automatic", "fast")
+        } else {
+            ("fast", "automatic")
+        };
+        settings["program_update"] = serde_json::json!({"policy":program});
+        settings["mod_update"] = serde_json::json!({"policy":mods});
+        fixture.instance.settings_json = settings.to_string();
+    }
     let app = tauri::test::mock_builder()
         .manage(DesktopState::from_storage(&fixture.storage))
         .build(tauri::test::mock_context(tauri::test::noop_assets()))?;
@@ -351,7 +363,14 @@ async fn exercise(case: &str) -> Result<(), Box<dyn std::error::Error>> {
                     assert!(warnings.is_empty());
                 }
             }
+            if case == "fast" {
+                assert!(provider.queries.lock().unwrap().is_empty());
+                assert!(provider.downloads.lock().unwrap().is_empty());
+                assert_eq!(snapshot(&fixture.target.target_path)?, before);
+            }
             if matches!(case, "latest" | "orphan") {
+                assert!(!provider.queries.lock().unwrap().is_empty());
+                assert!(!provider.downloads.lock().unwrap().is_empty());
                 assert_eq!(fs::read(fixture.plugin().join("Plugin.dll"))?, b"MZ2.0.0");
             }
             if matches!(case, "pin" | "warm") {
@@ -386,7 +405,7 @@ async fn exercise(case: &str) -> Result<(), Box<dyn std::error::Error>> {
 #[tokio::test]
 async fn thunderstore_start_real_updater_checks_hot_cache_updates_roots_and_exact_dependencies_preserves_pins_and_data()
 -> Result<(), Box<dyn std::error::Error>> {
-    for case in ["latest", "warm", "pin", "orphan"] {
+    for case in ["latest", "warm", "fast", "pin", "orphan"] {
         exercise(case).await?;
     }
     Ok(())

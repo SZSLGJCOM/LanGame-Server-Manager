@@ -1049,6 +1049,8 @@ fn analyze_runtime_health(
 }
 
 fn enshrouded_session_state(line: &str) -> Option<bool> {
+    let line =
+        crate::runtime_log_diagnostics::enshrouded_after_steam_lock_delay(line).unwrap_or(line);
     let (transition, current) = line
         .trim()
         .strip_prefix("[Session] ")?

@@ -23,6 +23,7 @@ mod knowledge_runtime;
 mod lan_directory;
 mod lan_host;
 mod live_players;
+mod local_game_socket;
 mod media_cache;
 mod native_control_publish;
 mod nexus_browser;

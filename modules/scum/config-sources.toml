@@ -1,6 +1,21 @@
 status = "best_effort_verified"
-last_verified = "2026-11-12"
-notes = "The archived generated v7 baseline plus four official August 2026 additions defines 436 specialized controls and one generated version key. The 2026-11-12 build 26593814 world generated the same 437 keys and unchanged focused animal defaults; its unconfigured MaxPing=400 updates the old 200 default while explicit saved values retain precedence. The image requires new per-image save-state offsets and a strict schema-77 custom-zone pairing. Independent static, generated-world, registry and managed-lifecycle evidence have separate scopes below. Earlier build 26320224 save/checkpoint/reload and four managed cycles remain historical evidence, not automatic validation of the new image. Save completion remains requested; no blanket gameplay-default approval, populated-player behavior or every subsystem's durable completion is asserted. Three generated JSON contracts are structured. Player identity rosters remain in Player Access. Earlier elevation failures remain historical; RunAsInvoker preserves the caller's existing permissions."
+last_verified = "2026-12-11"
+notes = "Public Windows build 27055135 retained 437 generated setting keys and custom-zone schema 79. The manager edited a stopped test world's Outposts rule, verified the original backup and reopened the edited world in the vanilla server. Online manual save is unavailable for this image. The archived generated v7 baseline plus four official August 2026 additions defines 436 specialized controls and one generated version key. The 2026-11-12 build 26593814 world generated the same 437 keys and unchanged focused animal defaults; its unconfigured MaxPing=400 updates the old 200 default while explicit saved values retain precedence. That image requires per-image save-state offsets and a strict schema-77 custom-zone pairing. Independent static, generated-world, registry and managed-lifecycle evidence have separate scopes below. Earlier build 26320224 save/checkpoint/reload and four managed cycles remain historical evidence. Three generated JSON contracts are structured. Player identity rosters remain in Player Access. Earlier elevation failures remain historical; RunAsInvoker preserves the caller's existing permissions."
+
+[[sources]]
+id = "stock_management_build_27055135_20261211"
+kind = "runtime_probe"
+path = "reference-fixtures/2026-12-11-stock-management_build_27055135.json"
+url = "https://www.sqlite.org/backup.html"
+authority = "Valve public dedicated server, Gamepires and SQLite"
+description = "Valve SteamCMD selected public build 27055135. A Windows test verified a live SQLite snapshot on the stock server, and a separate populated test world retained both administrator and third-party command text unread in the host console. An independent run with no operator commands committed persistent entities on its native schedule. SQLite read back the committed state while the process was running. An operator-triggered entity save remains unverified on this build."
+
+[[sources]]
+id = "public_zone_editor_build_27055135_20261211"
+kind = "runtime_probe"
+path = "custom-zones/native-contract.json"
+authority = "official_windows_dedicated_server_and_production_storage_api"
+description = "Build 27055135 (1.3.6.4.182282) generated 437 setting keys. Its schema-79 zone tables and indexes matched build 27056127. On Windows, the manager changed Outposts from 586 to 154 on a stopped synthetic world, verified the backup, and left the source database and WAL intact. The vanilla server reopened the edited copy, retained all 32 expected damage rows, and exited 0 after Ctrl+C. The online save adapter rejected the current image."
 
 [[sources]]
 id = "vanilla_zone_reload_build_26864403_20261125"

@@ -59,6 +59,7 @@ import type {
   ManualModReferenceResolveResult,
   ModuleDetails,
   ModuleInstallResult,
+  InstanceProgramUpdateResult,
   ModuleUninstallResult,
   ModuleSummary,
   ProjectZomboidWorkshopModsSnapshot,
@@ -204,7 +205,7 @@ export const previewInstanceLaunch = (instanceId: string) => invokeOrMock<Launch
 export const installModule = (moduleId: string, validate = false) => invokeOrMock<ModuleInstallResult>(validate ? "validate_module_game" : "install_module_game", { moduleId });
 export const uninstallModule = (moduleId: string) => invokeOrMock<ModuleUninstallResult>("uninstall_module_game", { moduleId });
 export const updateInstanceProgram = (instanceId: string, validate: boolean) =>
-  invokeOrMock<ModuleInstallResult>("update_instance_program", { instanceId, validate });
+  invokeOrMock<InstanceProgramUpdateResult>("update_instance_program", { instanceId, validate });
 export const installAuthenticatedModule = (moduleId: string, validate: boolean, accountName: string,
   target: import("./steam-workshop-account-api").SteamWorkshopAccountTarget) => {
   if (!canUseLocalDesktopApi()) return Promise.reject(new Error(JSON.stringify({ code: "steam_account_interactive_unsupported", message: "Steam account downloads require the local desktop." })));
@@ -212,7 +213,7 @@ export const installAuthenticatedModule = (moduleId: string, validate: boolean, 
 };
 export const updateAuthenticatedInstanceProgram = (instanceId: string, validate: boolean, accountName: string) => {
   if (!canUseLocalDesktopApi()) return Promise.reject(new Error(JSON.stringify({ code: "steam_account_interactive_unsupported", message: "Steam account downloads require the local desktop." })));
-  return invokeOrMock<ModuleInstallResult>("update_authenticated_instance_program", { instanceId, validate, accountName });
+  return invokeOrMock<InstanceProgramUpdateResult>("update_authenticated_instance_program", { instanceId, validate, accountName });
 };
 export const prepareSteamWorkshopItems = (instanceId: string, ids: string[], attemptToken: string) =>
   invokeOrMock<SteamWorkshopPreparation>("prepare_steam_workshop_items", { instanceId, ids, attemptToken, locale: readPreferredLocale() });
@@ -400,6 +401,8 @@ export const readInstanceLivePlayers = (instanceId: string) =>
   });
 export const readInstanceDragonwildsBans = (instanceId: string) =>
   invokeOrMock<DragonwildsBanRoster>("read_instance_dragonwilds_bans", { instanceId });
+export const banStoppedDragonwildsPlayer = (instanceId: string, accountId: string) =>
+  invokeOrMock<ExecuteInstancePlayerActionResult>("ban_stopped_dragonwilds_player", { instanceId, accountId });
 export const readInstanceNativeBans = (instanceId: string) =>
   invokeOrMock<NativeBanRoster>("read_instance_native_bans", { instanceId });
 export const unbanInstanceNativeBan = (instanceId: string, accountId: string) =>

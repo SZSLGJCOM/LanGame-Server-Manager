@@ -9,6 +9,7 @@ fn barotrauma_save_admits_complete_packages_and_rejects_mixed_assemblies() {
         include_str!("../../../../modules/barotrauma/runtime-fixtures/2026-10-28-security-patch-native-save.json"),
         include_str!("../../../../modules/barotrauma/runtime-fixtures/2026-11-27-companion-update-native-save.json"),
         include_str!("../../../../modules/barotrauma/runtime-fixtures/2026-12-03-companion-hotfix-native-save.json"),
+        include_str!("../../../../modules/barotrauma/runtime-fixtures/2026-12-11-companion-patch-native-save.json"),
     ]
     .map(|json| serde_json::from_str::<serde_json::Value>(json).unwrap());
     let packages: std::collections::BTreeSet<_> = evidence

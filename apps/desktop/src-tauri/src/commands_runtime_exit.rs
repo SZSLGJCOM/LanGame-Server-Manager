@@ -1,10 +1,12 @@
-/// Windows process exit codes preserve the native exception's unsigned bits.
-/// Recognize documented crash statuses explicitly; arbitrary nonzero game codes
-/// (including ARK's -1) and STATUS_CONTROL_C_EXIT are not crash evidence.
-/// References: Microsoft's MS-ERREF NTSTATUS Values specification and
-/// https://learn.microsoft.com/en-us/shows/inside/e0434352 (CLR exceptions).
-pub(super) fn windows_crash_exit_reason(exit_code: Option<i32>) -> Option<&'static str> {
+/// Windows preserves exception codes as unsigned bits. Application-defined
+/// exit codes use the reporting game's own namespace.
+pub(super) fn native_crash_exit_reason(
+    module_id: &str,
+    exit_code: Option<i32>,
+) -> Option<&'static str> {
     match exit_code? as u32 {
+        // ECrashExitCodes in UE 5.8. The original exception requires a crash trace.
+        777_003 if module_id == "conanexiles" => Some("Unreal Engine CrashReporterCrashed"),
         0x8000_0001 => Some("STATUS_GUARD_PAGE_VIOLATION"),
         0x8000_0002 => Some("STATUS_DATATYPE_MISALIGNMENT"),
         0x8000_0003 => Some("STATUS_BREAKPOINT"),
@@ -38,16 +40,26 @@ pub(super) fn windows_crash_exit_reason(exit_code: Option<i32>) -> Option<&'stat
 
 #[cfg(test)]
 mod tests {
-    use super::windows_crash_exit_reason;
+    use super::native_crash_exit_reason;
+
+    #[test]
+    fn conan_crash_reporter_exit_is_classified_only_for_its_own_server() {
+        assert_eq!(
+            native_crash_exit_reason("conanexiles", Some(777_003)),
+            Some("Unreal Engine CrashReporterCrashed")
+        );
+        assert_eq!(native_crash_exit_reason("rust", Some(777_003)), None);
+        assert_eq!(native_crash_exit_reason("conanexiles", Some(0)), None);
+    }
 
     #[test]
     fn native_exit_classification_rejects_windows_crash_statuses() {
         assert_eq!(
-            windows_crash_exit_reason(Some(-2147483645)),
+            native_crash_exit_reason("fixture", Some(-2147483645)),
             Some("STATUS_BREAKPOINT")
         );
         assert_eq!(
-            windows_crash_exit_reason(Some(-532462766)),
+            native_crash_exit_reason("fixture", Some(-532462766)),
             Some("CLR_EXCEPTION")
         );
         for code in [
@@ -58,7 +70,7 @@ mod tests {
             0xC000_0602,
         ] {
             assert!(
-                windows_crash_exit_reason(Some(code as i32)).is_some(),
+                native_crash_exit_reason("fixture", Some(code as i32)).is_some(),
                 "0x{code:08X}"
             );
         }
@@ -74,7 +86,7 @@ mod tests {
             Some(-1073741510),
             Some(0x8000_0005_u32 as i32),
         ] {
-            assert_eq!(windows_crash_exit_reason(code), None, "{code:?}");
+            assert_eq!(native_crash_exit_reason("fixture", code), None, "{code:?}");
         }
     }
 }

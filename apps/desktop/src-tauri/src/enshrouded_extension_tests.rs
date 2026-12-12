@@ -19,9 +19,9 @@ fn fixture() -> SignedPackage {
     ).unwrap()
 }
 
-struct Scratch(std::path::PathBuf);
+pub(super) struct Scratch(pub(super) std::path::PathBuf);
 impl Scratch {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let path =
             std::env::temp_dir().join(format!("lgsm-extension-{}", uuid::Uuid::new_v4().simple()));
         fs::create_dir(&path).unwrap();

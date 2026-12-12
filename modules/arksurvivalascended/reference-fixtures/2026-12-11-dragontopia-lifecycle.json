@@ -1,0 +1,137 @@
+{
+  "verified_at": "2026-12-11",
+  "module_id": "arksurvivalascended",
+  "environment": "Windows x64, dedicated test instance and saves, no connected players",
+  "app_id": 2430930,
+  "dedicated_build": 27306884,
+  "game_version": "101.9",
+  "map_name": "Dragontopia_WP",
+  "server_executable_sha256": "319db409ecf37c276e663e473ab3149ddf48a24846d72aa58326406fe6459d6d",
+  "readiness_timeout_seconds": 1800,
+  "managed_instance_shutdown_grace_seconds": 180,
+  "fresh_world": {
+    "advertisement_seconds": 427.67,
+    "rcon_roster": "No Players Connected",
+    "save_reply": "World Saved",
+    "closing_log_to_native_exit_seconds": 111.69,
+    "native_exit": 0,
+    "sqlite_quick_check": "ok",
+    "game_table_rows": 151000,
+    "save_bytes": 150167552,
+    "save_sha256": "60c94b8db2c920e60ad101a66d773aa18418ad73a7dc22b58f20d345b2641717"
+  },
+  "reopened_world": {
+    "advertisement_seconds": 421.17,
+    "rcon_roster": "No Players Connected",
+    "save_reply": "World Saved",
+    "closing_log_to_native_exit_seconds": 60.41,
+    "native_exit": 0,
+    "sqlite_quick_check": "ok",
+    "game_table_rows": 154630,
+    "save_bytes": 156721152,
+    "save_sha256": "fcdbe5bcd0a3cb1c3c552c004248b60892c21fe04a47daa06447f00441fa6bfa"
+  },
+  "scope": "Production launch plans, private process host, log advertisement and native RCON commands on synthetic worlds. The first shutdown observer on the original fresh world reached its 100-second timeout. The same process then exited naturally with code 0. Shutdown timings cover normal instance stop and reopen. The independent address probes below observed the actual game without enforcing the desktop manager's strict address gate.",
+  "selected_loopback_probe": {
+    "method": "GetExtendedUdpTable UDP_TABLE_OWNER_PID (IPv4 and IPv6)",
+    "poll_interval_seconds": 0.5,
+    "requested_address": "127.0.0.1",
+    "strict_game_udp_bind_timeout_seconds": 300,
+    "startup_url_option": "?MultiHome=127.0.0.1",
+    "game_user_settings_section": "SessionSettings",
+    "settings_applied_at_launch": "MultiHome=127.0.0.1",
+    "previous_bare_flag_fresh_world": {
+      "native_pid": 28144,
+      "game_udp_port": 39240,
+      "first_pid_owned_endpoint_seconds": 112.582,
+      "second_identical_endpoint_seconds": 113.082,
+      "addresses": [
+        "0.0.0.0"
+      ],
+      "matches_selected_address": false,
+      "advertisement_seconds_from_native_creation": 696.197,
+      "native_peak_working_set_bytes": 14215413760,
+      "native_exit": 0,
+      "command_line_flag": "-MULTIHOME",
+      "previous_smoke_observer": {
+        "timeout_seconds": 600,
+        "outcome": "Timed out waiting for the advertisement marker. The native process continued and advertised later."
+      },
+      "post_advertisement_rcon": {
+        "ListPlayers": "No Players Connected",
+        "SaveWorld": "World Saved",
+        "DoExit": "Exiting..."
+      },
+      "closing_log_to_native_exit_seconds": 67.717,
+      "sqlite_quick_check": "ok",
+      "game_table_rows": 153627,
+      "save_bytes": 156540928,
+      "save_sha256": "e6d355f5295c46733fe8c7938e8d86f71ee2b1deb4fc1cecba14713b0d1115c1"
+    },
+    "valued_flag_same_world": {
+      "native_pid": 22228,
+      "game_udp_port": 39240,
+      "first_pid_owned_endpoint_seconds": 27.628,
+      "second_identical_endpoint_seconds": 28.128,
+      "addresses": [
+        "127.0.0.1"
+      ],
+      "matches_selected_address": true,
+      "advertisement_seconds_from_native_creation": 185.339,
+      "native_peak_working_set_bytes": 25309786112,
+      "native_exit": 0,
+      "command_line_flag": "-MULTIHOME=127.0.0.1",
+      "same_instance_input": true,
+      "same_server_executable": true,
+      "reopened_save_sha256": "e6d355f5295c46733fe8c7938e8d86f71ee2b1deb4fc1cecba14713b0d1115c1",
+      "rcon_roster": "No Players Connected",
+      "save_reply": "World Saved",
+      "sqlite_quick_check": "ok",
+      "game_table_rows": 152540,
+      "save_bytes": 154607616,
+      "save_sha256": "f5d98774df38412f542cec9da58e7b5d4d90f674c8e6c7d011658f7fd23a126d",
+      "stop_request_to_verified_exit_seconds": 52.11,
+      "steam_query_udp_address": "0.0.0.0"
+    }
+  },
+  "complete_desktop_lifecycle": {
+    "test": "native_start_stop",
+    "test_exit": 0,
+    "total_elapsed_seconds": 438.48,
+    "world": "Fresh Dragontopia_WP test world, no clients or mods",
+    "official_depot_files_sha1_verified": 159,
+    "official_depot_manifests": {
+      "1004": "7604377918839582995",
+      "2430931": "8434956305411319099"
+    },
+    "strict_address_preflight": {
+      "first_attempt": "Windows Firewall timeout before any game process was created",
+      "successful_attempt": "Non-elevated desktop verified four existing inbound rules scoped to this instance and 127.0.0.1",
+      "owned_rules_removed_after_stop": 4
+    },
+    "requested_game_udp_address": "127.0.0.1",
+    "game_udp_port": 7777,
+    "pid_owned_addresses": ["127.0.0.1"],
+    "first_owner_sample_seconds": 8.46,
+    "second_identical_sample_seconds": 8.961,
+    "advertisement_seconds_from_native_creation": 210.91,
+    "manual_save": {
+      "requests_sent": 1,
+      "matched_active_instance_run_and_session": true,
+      "response_bytes": 47,
+      "receipt": "requested"
+    },
+    "native_exit": 0,
+    "crash_flag": false,
+    "instance_status": "stopped",
+    "active_run_count": 0,
+    "stopped_world_check": {
+      "file": "Dragontopia_WP.ark",
+      "bytes": 117858304,
+      "sha256": "1d7fda987dad70557bad92be7b8831ff62fb75b78d7f35f0a364425dd625086f",
+      "sqlite_quick_check": "ok",
+      "game_table_rows": 118221
+    },
+    "log_sha256": "af1686a8a40790078f962abe3a887c6c348af5cf4221ec4c1c6bcbf20852ae6e"
+  }
+}

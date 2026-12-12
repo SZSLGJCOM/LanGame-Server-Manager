@@ -1,9 +1,17 @@
 import type { MessageCatalog } from "../../i18n-config";
 
 export const EN_US_MINECRAFT_MESSAGES: MessageCatalog = {
+  "settings.schema.minecraft.key_rotation_period_seconds.title": "Connection key rotation interval (seconds)",
+  "settings.schema.minecraft.key_rotation_period_seconds.description": "Minimum time between rotations of the key used for new connections. Set to 0 to generate a separate key for every connection.",
+  "settings.schema.minecraft.enable_legacy_status.title": "Enable legacy status queries",
+  "settings.schema.minecraft.enable_legacy_status.description": "Answer server list pings from clients older than 1.7. Enable Status must also be on.",
+  "settings.schema.minecraft.status_contact_details.title": "Status contact details",
+  "settings.schema.minecraft.status_contact_details.description": "Contact information sent to clients in the status response. Leave empty to omit it.",
+  "settings.schema.minecraft.allowed_connection_ids.title": "Allowed connection IDs",
+  "settings.schema.minecraft.allowed_connection_ids.description": "Comma-separated connection IDs for status queries and login. Leave empty to accept any ID. Players can enter id@host in the server address.",
   "minecraft.settings.groups.resource-packs.title": "Resource and data packs",
   "minecraft.settings.groups.overrides.title": "Additional properties",
-  "minecraft.settings.groups.overrides.description": "Additional native server.properties entries, one key=value pair per line.",
+  "minecraft.settings.groups.overrides.description": "Enter one native key=value pair per line. A repeated key here overrides its form value.",
   "minecraft.settings.groups.resource-packs.description": "Resource-pack delivery and the data packs enabled when creating a world.",
   "minecraft.settings.groups.access-lists.description": "Operators, whitelist players, and bans materialize into Minecraft's native JSON files.",
   "minecraft.settings.groups.access-lists.title": "Player lists",

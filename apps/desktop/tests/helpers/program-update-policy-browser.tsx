@@ -1,8 +1,9 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { bootstrapApp, readInstanceDetails, readModuleDetails } from "../../src/api";
-import { I18nProvider, useI18n } from "../../src/i18n";
+import { I18nProvider, useI18n, type LocaleCode } from "../../src/i18n";
 import { ProgramUpdatePolicyEditor } from "../../src/views/servers/ProgramUpdatePolicyEditor";
+import type { ProgramUpdatePolicy } from "../../src/views/servers/program-update-policy";
 import { InstanceSettingsSaveProvider, useInstanceSettingsSaveCoordinator } from "../../src/views/settings/InstanceSettingsSaveContext";
 import type { InstanceSettingsSaveCoordinator } from "../../src/views/settings/instance-settings-save-coordinator";
 import type { InstanceDetails, ModuleDetails, UpdateInstanceInput } from "../../src/types";
@@ -24,6 +25,7 @@ let root = createRoot(fixture);
 let details: InstanceDetails;
 let moduleDetails: ModuleDetails | null;
 let coordinator: InstanceSettingsSaveCoordinator;
+let switchLocale: (locale: LocaleCode) => void;
 let readOnly = false;
 let checks = 0;
 let attempts = 0;
@@ -37,9 +39,10 @@ function select<T extends Element>(selector: string): T {
   const value = fixture.querySelector<T>(selector); check(value, `Missing ${selector}`); return value;
 }
 function View() {
-  const { t } = useI18n();
+  const { t, setLocale } = useI18n();
+  switchLocale = setLocale;
   coordinator = useInstanceSettingsSaveCoordinator();
-  return <ProgramUpdatePolicyEditor details={details} moduleDetails={moduleDetails} t={t} readOnly={readOnly}
+  return <div className="runtime-policies__grid"><ProgramUpdatePolicyEditor details={details} moduleDetails={moduleDetails} t={t} readOnly={readOnly}
     onSaveSettings={async (input, options) => {
       attempts++;
       check(options?.expectedSettingsJson === details.settings_json, "Save lost compare-and-swap baseline");
@@ -51,20 +54,36 @@ function View() {
       localStorage.setItem(storageKey, input.settings_json);
       details = { ...details, settings_json: input.settings_json };
       return details;
-    }} />;
+    }} /></div>;
 }
 async function render() {
   await act(async () => root.render(<I18nProvider><InstanceSettingsSaveProvider><View /></InstanceSettingsSaveProvider></I18nProvider>));
 }
-async function change(value: "automatic" | "pinned") {
+type Scope = "program" | "mod";
+function control(scope: Scope) {
+  return select<HTMLSelectElement>(`.server-${scope}-policy select`);
+}
+async function open(scope: Scope) {
+  const button = select<HTMLButtonElement>(`.server-${scope}-policy .maintenance-chip__summary`);
+  if (button.getAttribute("aria-expanded") === "true") return;
   await act(async () => {
-    const control = select<HTMLSelectElement>("select");
-    control.value = value;
-    control.dispatchEvent(new Event("change", { bubbles: true }));
+    button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    button.click();
   });
 }
-async function save() { await act(async () => select<HTMLFormElement>("form").requestSubmit()); }
-async function discard() { await act(async () => select<HTMLButtonElement>("button.ghost-button").click()); }
+async function change(value: ProgramUpdatePolicy, scope: Scope = "program") {
+  await act(async () => {
+    const input = control(scope);
+    input.value = value;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+async function save(scope: Scope = "program") {
+  await act(async () => select<HTMLFormElement>(`.server-${scope}-policy form`).requestSubmit());
+}
+async function discard(scope: Scope = "program") {
+  await act(async () => select<HTMLButtonElement>(`.server-${scope}-policy button.ghost-button`).click());
+}
 async function waitFor(ready: () => boolean) {
   const deadline = performance.now() + 5000;
   while (!ready()) {
@@ -85,14 +104,15 @@ async function run() {
   await render(); await waitFor(() => Boolean(fixture.querySelector("select")));
   // The editor is a settings chip; open its popover to reach the controls.
   await act(async () => select<HTMLButtonElement>(".maintenance-chip__summary").click());
-  check(select<HTMLSelectElement>("select").value === "automatic", "Existing instance did not default to automatic");
+  check(control("program").value === "automatic" && control("mod").value === "automatic", "Existing instance did not default both policies to automatic");
   check(select<HTMLButtonElement>("button[type=submit]").disabled, "Unchanged policy can be submitted");
-  check(fixture.textContent?.includes("每次启动前检查官方版本"), "Automatic behavior is unclear"); checks++;
+  check(select(".server-program-policy").textContent?.includes("启动前检查服务端版本")
+    && select(".server-mod-policy").textContent?.includes("文件大小和修改时间"), "Automatic behavior is unclear"); checks++;
 
   await change("pinned");
   check(fixture.textContent?.includes("任一实例"), "Shared version protection is not explained");
   const hintId = select("label .maintenance-help").getAttribute("aria-describedby");
-  check(hintId && document.getElementById(hintId)?.textContent?.includes("启动时使用现有程序"), "Policy has no accessible explanation");
+  check(hintId && document.getElementById(hintId)?.textContent?.includes("固定服务端版本"), "Policy has no accessible explanation");
   await act(async () => select<HTMLSelectElement>("select").focus());
   await act(async () => {
     const response = await fetch(`/__reliability_key/${nonce}/Tab`, { method: "POST" });
@@ -141,7 +161,7 @@ async function run() {
   waitForSave = new Promise<void>((resolve) => { release = resolve; });
   const priorAttempts = attempts;
   await save(); await save();
-  check(attempts === priorAttempts + 1 && select<HTMLSelectElement>("select").disabled, "Pending save is not single-flight");
+  check(attempts === priorAttempts + 1 && control("program").disabled && control("mod").disabled, "Pending save did not exclude competing writes");
   let flushed = false;
   const flush = coordinator.flush(instance.id).then(() => { flushed = true; });
   await Promise.resolve(); check(!flushed, "Start barrier completed before the write");
@@ -185,13 +205,16 @@ async function run() {
 
   moduleDetails = { ...supportedModule, install: { ...supportedModule.install!, download_url_windows: "https://example.invalid/server.zip" } };
   await render();
-  check(!fixture.querySelector("select") && fixture.textContent?.includes("此安装源需手动维护"), "Unverified archive source incorrectly advertises automatic updates");
+  check(!fixture.querySelector(".server-program-policy select") && fixture.textContent?.includes("此安装源需手动维护")
+    && !control("mod").disabled, "Unverified server source must expose only its supported Mod policy");
   for (const moduleId of ["rimworld", "terraria"]) {
     moduleDetails = await readModuleDetails(moduleId);
     details = { ...details, summary: { ...details.summary, module_id: moduleId } };
     await render();
     check(moduleDetails.install?.download_integrity_windows && !select<HTMLSelectElement>("select").disabled,
       `${moduleId} official archive cannot change its update policy`);
+    check(Boolean(fixture.querySelector(".server-mod-policy")) === (moduleId === "terraria"),
+      `${moduleId} Mod policy does not match its server-side Workshop support`);
     const policy = select<HTMLSelectElement>("select").value === "pinned" ? "automatic" : "pinned";
     await change(policy); await save();
     check(JSON.parse(details.settings_json).program_update.policy === policy
@@ -203,19 +226,82 @@ async function run() {
   check(fixture.textContent?.includes("正在读取安装源"), "Loading source is not represented"); checks++;
 
   moduleDetails = supportedModule;
-  for (const settings_json of ['{"program_update":{"policy":"unrecognized"}}', '{"program_update":{"polciy":"pinned"}}']) {
+  await render(); await change("fast");
+  check(select(".server-program-policy").textContent?.includes("优先使用已安装的服务端程序"), "Fast startup does not explain which content it reuses");
+  await save();
+  details = { ...details, settings_json: localStorage.getItem(storageKey)! };
+  await render();
+  check(JSON.parse(details.settings_json).program_update.policy === "fast" && control("program").value === "fast"
+    && JSON.parse(details.settings_json).mod_update.policy === "automatic" && control("mod").value === "automatic",
+    "Changing the server to fast startup also changed the Mod policy"); checks++;
+
+  await open("mod"); await change("fast", "mod");
+  details = { ...details, settings_json: JSON.stringify({ ...JSON.parse(details.settings_json), program_update: { policy: "automatic" } }) };
+  await render(); await save("mod");
+  check(control("program").value === "automatic" && control("mod").value === "fast"
+    && JSON.parse(details.settings_json).program_update.policy === "automatic"
+    && JSON.parse(details.settings_json).mod_update.policy === "fast", "A Mod-only save overwrote a concurrent server setting"); checks++;
+
+  details = { ...details, settings_json: '{"program_update":{"policy":"fast"},"workshop_file_ids":"123"}' };
+  await render();
+  check(control("program").value === "fast" && control("mod").value === "fast", "Legacy fast startup lost its Mod behavior");
+  // The parent still supplies the legacy snapshot during both saves. Each chip must pick up the other's confirmed write.
+  await open("program"); await change("automatic"); await save();
+  check(control("program").value === "automatic" && control("mod").value === "fast", "Editing a legacy server changed its effective Mod policy");
+  await open("mod"); await change("automatic", "mod"); await save("mod");
+  const split = JSON.parse(details.settings_json);
+  check(split.program_update.policy === "automatic" && split.mod_update.policy === "automatic"
+    && split.workshop_file_ids === "123", "Switching editors reused a stale snapshot"); checks++;
+
+  await change("fast", "mod"); saveFailure = "fixture Mod write rejected"; await save("mod"); saveFailure = null;
+  await open("program"); await change("pinned"); await save();
+  let modFailureRetained = false;
+  try { await coordinator.flush(instance.id); } catch { modFailureRetained = true; }
+  check(modFailureRetained, "A successful server save cleared a failed Mod write from the startup barrier");
+  await open("mod"); await discard("mod"); await coordinator.flush(instance.id); checks++;
+
+  for (const settings_json of ['{"program_update":{"policy":"unrecognized"}}', '{"program_update":{"polciy":"pinned"}}',
+    '{"mod_update":{"policy":"pinned"}}', '{"mod_update":null}']) {
     details = { ...details, settings_json };
     await render();
-    check(select<HTMLSelectElement>("select").value === "" && select<HTMLSelectElement>("select").disabled,
+    check(control("program").value === "" && control("program").disabled && control("mod").value === "" && control("mod").disabled,
       "Malformed persisted policy silently enabled updates");
   }
   details = { ...details, settings_json: localStorage.getItem(storageKey)! };
   await render(); checks++;
 
-  fixture.style.width = "340px"; await render();
-  check(fixture.scrollWidth <= fixture.clientWidth + 1, "Narrow maintenance column overflows");
-  const box = select("select").getBoundingClientRect();
-  check(box.width > 100 && box.right <= fixture.getBoundingClientRect().right + 1, "Policy control is clipped");
+  for (const locale of ["zh-CN", "en-US"] as const) {
+    await act(async () => switchLocale(locale));
+    await waitFor(() => Boolean(fixture.querySelector(".server-mod-policy")) && fixture.textContent!.includes(
+      locale === "zh-CN" ? "Mod 更新策略" : "Mod update policy"));
+    fixture.style.width = "640px"; await render();
+    const programChip = select(".server-program-policy .maintenance-chip__summary");
+    const modChip = select(".server-mod-policy .maintenance-chip__summary");
+    const wideServer = programChip.getBoundingClientRect(), wideMod = modChip.getBoundingClientRect();
+    check(Math.abs(wideServer.top - wideMod.top) < 1 && wideServer.right <= wideMod.left, "Update policy controls are not side by side");
+    fixture.style.width = "320px"; await render(); await open("mod");
+    const narrowServer = programChip.getBoundingClientRect(), narrowMod = modChip.getBoundingClientRect();
+    check(narrowServer.bottom <= narrowMod.top && Math.abs(narrowServer.left - narrowMod.left) < 1, "Narrow controls do not stack in reading order");
+    const box = control("mod").getBoundingClientRect();
+    check(box.width > 100 && box.left >= fixture.getBoundingClientRect().left - 1 && box.right <= fixture.getBoundingClientRect().right + 1
+      && fixture.scrollWidth <= fixture.clientWidth + 1, "Narrow Mod editor is clipped");
+  }
+  fixture.style.width = "640px";
+  fixture.dir = "rtl";
+  await render();
+  const mirroredServer = select(".server-program-policy").getBoundingClientRect();
+  const mirroredMod = select(".server-mod-policy").getBoundingClientRect();
+  check(mirroredServer.left >= mirroredMod.right && Math.abs(mirroredServer.top - mirroredMod.top) < 1, "Policy chips do not mirror in RTL");
+  fixture.dir = "ltr";
+  fixture.style.width = "320px";
+  fixture.style.zoom = "2";
+  await render();
+  const enlargedServer = select(".server-program-policy .maintenance-chip__summary").getBoundingClientRect();
+  const enlargedMod = select(".server-mod-policy .maintenance-chip__summary").getBoundingClientRect();
+  const enlargedBounds = fixture.getBoundingClientRect();
+  check(enlargedServer.bottom <= enlargedMod.top && enlargedMod.right <= enlargedBounds.right + 1
+    && enlargedServer.left >= enlargedBounds.left - 1, "Scaled policy controls overflow or overlap");
+  fixture.style.zoom = "";
   fixture.style.width = "640px"; checks++;
   check(errors.length === 0, `Browser errors: ${errors.join("; ")}`); checks++;
   localStorage.removeItem(storageKey);

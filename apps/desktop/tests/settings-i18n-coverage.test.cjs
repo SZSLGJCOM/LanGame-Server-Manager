@@ -352,7 +352,8 @@ test("ARK Survival Ascended map field stays free-form while exposing official ma
     "Ragnarok_WP",
     "Valguero_WP",
     "Genesis_WP",
-    "LostColony_WP"
+    "LostColony_WP",
+    "Dragontopia_WP"
   ];
 
   assert.equal(mapField?.control, "text");
@@ -369,6 +370,7 @@ test("ARK Survival Ascended map field stays free-form while exposing official ma
   assert.equal(zhSuggestionLabels.get("Ragnarok_WP"), "仙境飞升 / 仙境 / Ragnarok");
   assert.equal(zhSuggestionLabels.get("Valguero_WP"), "瓦尔盖罗飞升 / 瓦尔盖罗 / Valguero");
   assert.equal(zhSuggestionLabels.get("LostColony_WP"), "失落殖民地 / Lost Colony");
+  assert.equal(zhSuggestionLabels.get("Dragontopia_WP"), "Dragontopia");
 });
 
 test("ARK Survival Evolved map field stays free-form while exposing all official map suggestions", () => {

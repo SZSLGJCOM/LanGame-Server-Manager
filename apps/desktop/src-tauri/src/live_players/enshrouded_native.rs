@@ -12,6 +12,8 @@ pub(crate) mod io;
 mod response;
 #[path = "enshrouded_native_transport.rs"]
 mod transport;
+#[path = "enshrouded_takaro.rs"]
+pub(crate) mod takaro;
 #[path = "enshrouded_native_save.rs"]
 mod world_save;
 pub(crate) use world_save::save_world;
@@ -113,19 +115,29 @@ pub(crate) async fn collect(
     observed_at: u64,
 ) -> LivePlayerCollectionResult {
     let instance_id = details.summary.id.clone();
+    let selection = takaro::selected(details);
+    let source = if matches!(selection, Ok(true)) {
+        app_core::ModulePlayerListSource::HttpApi
+    } else {
+        app_core::ModulePlayerListSource::FileIpc
+    };
     let failure = |message: String| {
         Box::new(failed_snapshot(
             &instance_id,
             request_id.to_owned(),
-            app_core::ModulePlayerListSource::FileIpc,
+            source,
             RuntimeLivePlayerIssueCode::ExtensionUnavailable,
             &message,
             false,
         ))
     };
+    let use_local_connector = selection.map_err(failure)?;
     let context = context(details).map_err(failure)?;
-    let extension_status =
-        io::extension_status(&context.root, context.pid, context.identity.creation_time);
+    let extension_status = if use_local_connector {
+        None
+    } else {
+        io::extension_status(&context.root, context.pid, context.identity.creation_time)
+    };
     let native_failure = |message: String| {
         let mut snapshot = failure(message);
         if let Some(issue) = &mut snapshot.issue {
@@ -138,12 +150,17 @@ pub(crate) async fn collect(
     };
     // Establish native availability before consuming the query. Name-only
     // fallback owns one query when the extension is absent or incompatible.
-    let packet = tokio::task::spawn_blocking(move || transport::read_packet(&context))
-        .await
-        .map_err(|_| native_failure("The native player collector worker failed.".into()))?
-        .map_err(native_failure)?;
-    let mut projected =
-        response::project(packet, &instance_id, request_id, observed_at).map_err(native_failure)?;
+    let mut projected = if use_local_connector {
+        takaro::collect(&context, &instance_id, request_id, observed_at)
+            .await
+            .map_err(failure)?
+    } else {
+        let packet = tokio::task::spawn_blocking(move || transport::read_packet(&context))
+            .await
+            .map_err(|_| native_failure("The native player collector worker failed.".into()))?
+            .map_err(native_failure)?;
+        response::project(packet, &instance_id, request_id, observed_at).map_err(native_failure)?
+    };
     let native_count = projected.public_snapshot.entries.len();
     let evidence =
         super::server_query::collect_a2s_player_evidence(details, query, request_id, observed_at)
@@ -169,6 +186,9 @@ pub(crate) async fn execute(details: &InstanceDetails, command: &str) -> Result<
     let parts: Vec<_> = command.split_ascii_whitespace().collect();
     if parts.len() != 2 {
         return Err("Invalid native moderation command.".into());
+    }
+    if takaro::selected(details)? {
+        return takaro::execute(&context, parts[0], parts[1]).await;
     }
     let action = match parts[0] {
         "kick" => "kick",

@@ -1125,6 +1125,10 @@ export interface ModuleInstallResult {
   output_excerpt?: string | null;
 }
 
+export interface InstanceProgramUpdateResult extends ModuleInstallResult {
+  managed_extensions?: "prepared" | "using_verified_files" | "unavailable" | "on_next_start" | "requires_tool_preparation";
+}
+
 export interface ProgramCleanupRetention {
   install_root: string;
   reason: string;

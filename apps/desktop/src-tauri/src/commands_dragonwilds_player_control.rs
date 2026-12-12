@@ -7,15 +7,15 @@ use crate::live_players::dragonwilds_control::{bundled_payload, installation};
 pub(super) async fn prepare(
     instance: &InstanceDetails,
     log_path: Option<&Path>,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     if instance.summary.module_id != "runescapedragonwilds" {
-        return Ok(());
+        return Ok(false);
     }
     let instance_root = super::commands_program_storage::instance_root(instance)?;
     if app_storage::instance_program_mode(instance_root).map_err(|error| error.to_string())?
         != app_storage::InstanceProgramMode::Independent
     {
-        return Ok(());
+        return Ok(false);
     }
     let root = app_storage::resolve_instance_runtime_root(instance_root)
         .map_err(|error| error.to_string())?;
@@ -37,7 +37,7 @@ pub(super) async fn prepare(
             "",
         )?;
     }
-    Ok(())
+    Ok(prepared)
 }
 
 pub(super) async fn execute(

@@ -104,7 +104,7 @@ test("ASA defaults offer official maps without advertising undownloaded mod maps
   const source = fs.readFileSync(path.resolve(__dirname, "../../../modules/arksurvivalascended/schema.json"), "utf8");
   const values = readArkMapSuggestions(source, "en-US").map((entry) => entry.value);
   for (const official of ["TheIsland_WP", "ScorchedEarth_WP", "TheCenter_WP", "Aberration_WP", "Extinction_WP",
-    "Astraeos_WP", "Ragnarok_WP", "Valguero_WP", "Genesis_WP", "LostColony_WP"]) {
+    "Astraeos_WP", "Ragnarok_WP", "Valguero_WP", "Genesis_WP", "LostColony_WP", "Dragontopia_WP"]) {
     assert.ok(values.includes(official), `Official map ${official} must remain available`);
   }
   for (const notDownloaded of ["Atlantis_WP", "Forglar_WP", "Svartalfheim_WP", "Appalachia_Official_WP", "Amissa_WP", "BobsMissions_WP"])

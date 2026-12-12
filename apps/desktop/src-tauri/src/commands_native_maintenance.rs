@@ -6,6 +6,9 @@ use std::io::{Read, Seek, SeekFrom, Write};
 
 #[path = "commands_native_dst_restore.rs"]
 mod dst_restore;
+#[cfg(windows)]
+#[path = "commands_native_stopped_program_update_tests.rs"]
+mod stopped_program_update_tests;
 
 type ProbeResult<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -329,7 +332,7 @@ pub(super) async fn verify_program_maintenance<R: tauri::Runtime>(
             .cleanup_allowed
             .store(true, Ordering::SeqCst);
     } else {
-        let updated = result?;
+        let updated = result?.program;
         runtime
             .package
             .cleanup_allowed
@@ -388,7 +391,7 @@ fn native_maintenance_requires_an_archive_baseline_and_respects_pinned_policy() 
         let expected = MaintenanceRefusal::expected(Pinned, missing_archive_baseline).unwrap();
         assert_eq!(expected, MaintenanceRefusal::Pinned);
         expected
-            .verify("实例“n”的当前版本已固定，请先切换到启动前更新，再更新它使用的服务器程序。")
+            .verify("实例“n”的当前版本已固定，请先选择“启动前更新”或“快速启动”，再更新服务器程序。")
             .unwrap();
         assert!(
             expected

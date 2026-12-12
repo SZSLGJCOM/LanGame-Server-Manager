@@ -284,7 +284,7 @@ function capabilitySupported(context: MockLivePlayerContext): boolean {
 
 export class MockLivePlayerStore {
   // Preview-only saved bans survive stopped snapshots, just as the native INI does.
-  private readonly dragonwildsBans = new Map<string, Map<string, DragonwildsBanEntry>>();
+  private readonly dragonwildsAccounts = new Map<string, Map<string, DragonwildsBanEntry & { banned: boolean }>>();
   private readonly snapshots = new Map<string, RuntimeLivePlayerSnapshot>();
   private readonly lastSuccessfulSnapshots = new Map<string, RuntimeLivePlayerSnapshot>();
   private readonly sequenceByInstance = new Map<string, number>();
@@ -338,10 +338,19 @@ export class MockLivePlayerStore {
 
     const collected = this.collector(clone(context));
     if (context.module_id === "runescapedragonwilds") {
-      const bans = this.dragonwildsBans.get(context.instance_id);
+      const accounts = this.dragonwildsAccounts.get(context.instance_id) ?? new Map<string, DragonwildsBanEntry & { banned: boolean }>();
+      if (collected.status === "ready" && collected.complete && !collected.truncated && context.player_list?.source === "file_ipc") {
+        for (const entry of collected.entries) {
+          const eos = entry.identifiers.find((id) => id.kind === "eos_id");
+          if (eos && dragonwildsRowAuthorized(entry, collected.entries) && !accounts.has(eos.value)) {
+            accounts.set(eos.value, { account_id: eos.value, display_name: entry.display_name || null, banned: false });
+          }
+        }
+        this.dragonwildsAccounts.set(context.instance_id, accounts);
+      }
       const previousCount = collected.entries.length;
       collected.entries = collected.entries.filter((entry) => !entry.identifiers.some(
-        (identity) => identity.kind === "eos_id" && bans?.has(identity.value)
+        (identity) => identity.kind === "eos_id" && accounts.get(identity.value)?.banned
       ));
       if (collected.current_players !== undefined && collected.current_players !== null) {
         collected.current_players = Math.max(0, collected.current_players - (previousCount - collected.entries.length));
@@ -436,9 +445,10 @@ export class MockLivePlayerStore {
       if (!accountId || !/^[0-9a-f]{32}$/.test(accountId)) {
         throw new Error("Dragonwilds bans require a verified EOS account ID.");
       }
-      const bans = this.dragonwildsBans.get(context.instance_id) ?? new Map<string, DragonwildsBanEntry>();
-      bans.set(accountId, { account_id: accountId, display_name: player.display_name || null });
-      this.dragonwildsBans.set(context.instance_id, bans);
+      const saved = this.dragonwildsAccounts.get(context.instance_id)?.get(accountId);
+      if (!saved) throw new Error("The game has no saved player record for this EOS account.");
+      saved.display_name = player.display_name || null;
+      saved.banned = true;
     }
     this.lastSuccessfulSnapshots.delete(context.instance_id);
     this.snapshots.set(context.instance_id, {
@@ -460,7 +470,7 @@ export class MockLivePlayerStore {
   }
 
   delete(instanceId: string): void {
-    this.dragonwildsBans.delete(instanceId);
+    this.dragonwildsAccounts.delete(instanceId);
     this.invalidate(instanceId);
   }
 
@@ -475,16 +485,26 @@ export class MockLivePlayerStore {
       throw new Error("The ban roster requires a Dragonwilds instance.");
     }
     return { instance_id: context.instance_id, observed_at_unix_ms: this.now(),
-      entries: clone([...this.dragonwildsBans.get(context.instance_id)?.values() ?? []]) };
+      entries: [...this.dragonwildsAccounts.get(context.instance_id)?.values() ?? []].filter((row) => row.banned)
+        .map(({ account_id, display_name }) => ({ account_id, display_name })) };
   }
 
-  unbanDragonwilds(context: MockLivePlayerContext, accountId: string): void {
-    if (context.module_id !== "runescapedragonwilds" || !context.running || !/^[0-9a-f]{32}$/.test(accountId)) {
+  banStoppedDragonwilds(context: MockLivePlayerContext, accountId: string): void {
+    if (context.module_id !== "runescapedragonwilds" || context.running) throw new Error("Stop the Dragonwilds instance before editing its saved bans.");
+    const saved = this.dragonwildsAccounts.get(context.instance_id)?.get(accountId);
+    if (!saved) throw new Error("The game has no saved player record for this EOS account.");
+    if (saved.banned) throw new Error("The selected account is already banned. Refresh the native roster.");
+    saved.banned = true;
+  }
+
+  unbanDragonwilds(context: MockLivePlayerContext, accountId: string, stopped = false): void {
+    if (stopped && context.running) throw new Error("Stop Dragonwilds before editing its saved bans.");
+    if (context.module_id !== "runescapedragonwilds" || (!stopped && !context.running) || !/^[0-9a-f]{32}$/.test(accountId)) {
       throw new Error("Dragonwilds unban requires a running server and a complete lowercase EOS account ID.");
     }
-    const bans = this.dragonwildsBans.get(context.instance_id);
-    if (!bans?.has(accountId)) throw new Error("The banned account is no longer current (target_changed).");
-    bans.delete(accountId);
+    const saved = this.dragonwildsAccounts.get(context.instance_id)?.get(accountId);
+    if (!saved?.banned) throw new Error("The banned account is no longer current (target_changed).");
+    saved.banned = false;
   }
 
   private readCapabilityState(context: MockLivePlayerContext): RuntimeLivePlayerSnapshot | null {

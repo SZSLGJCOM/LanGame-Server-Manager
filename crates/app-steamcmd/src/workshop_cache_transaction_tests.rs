@@ -95,6 +95,104 @@ impl Drop for Fixture {
 }
 
 #[test]
+fn legacy_native_manifest_verifies_in_place_and_only_changed_items_enter_recovery() {
+    use crate::workshop_start_cache::{LoadingRoots, StartupCache};
+
+    const CHANGED: &str = "123457";
+    let f = Fixture::new();
+    f.item(1, b"abc");
+    let acf = format!(
+        r#""AppWorkshop" {{ "appid" "7" "WorkshopItemsInstalled" {{ "{ID}" {{ "manifest" "9" "size" "3" }} "{CHANGED}" {{ "manifest" "12" "size" "3" }} }} }}"#
+    );
+    for (index, root) in f.roots.iter().enumerate() {
+        fs::write(f.manifest(index), &acf).unwrap();
+        fs::create_dir(root.join(CHANGED)).unwrap();
+        fs::write(root.join(CHANGED).join("old.bin"), b"old").unwrap();
+    }
+    // An external update can leave the manager's receipt one revision behind.
+    fs::write(f.manifest(0), acf.replace(r#""9""#, r#""8""#)).unwrap();
+    integrity::record_item(&f.roots[0], 7, ID, &InstallCancellation::new()).unwrap();
+    fs::write(f.manifest(0), &acf).unwrap();
+    fs::write(f.native.join("steamcmd.exe"), b"inert").unwrap();
+    let settings = app_core::AppSettings {
+        steamcmd_root: f.native.to_string_lossy().into_owned(),
+        ..Default::default()
+    };
+    let cache = StartupCache::new(
+        7,
+        f.root.join("instance"),
+        f.install.clone(),
+        &settings,
+        LoadingRoots::EngineManaged,
+    );
+    let ids = [ID.to_owned(), CHANGED.to_owned()];
+    let remote = HashMap::from([(ID.to_owned(), 9), (CHANGED.to_owned(), 13)]);
+    let cancel = InstallCancellation::new();
+    #[cfg(windows)]
+    let _unused_copy = {
+        use std::os::windows::fs::OpenOptionsExt;
+        fs::File::options()
+            .read(true)
+            .share_mode(0)
+            .open(f.payload(1))
+            .unwrap()
+    };
+    let first = cache.pending(&ids, Some(&remote), &cancel).unwrap();
+    assert_eq!(first.backfilled_items, 1);
+    assert_eq!(first.pending_items, [CHANGED]);
+    let mut tx = WorkshopCacheTransaction::capture(
+        7,
+        &f.install,
+        &f.native,
+        &f.roots,
+        &first.pending_items,
+        &cancel,
+    )
+    .unwrap();
+    for root in &f.roots {
+        assert!(
+            tx.entries
+                .iter()
+                .any(|entry| entry.path == root.join(CHANGED))
+        );
+        assert!(!tx.entries.iter().any(|entry| entry.path == root.join(ID)));
+    }
+    assert!(cache.pending(&ids, Some(&remote), &cancel).is_err());
+    fs::write(f.roots[0].join(CHANGED).join("old.bin"), b"bad").unwrap();
+    tx.rollback().unwrap();
+    assert_eq!(
+        fs::read(f.roots[0].join(CHANGED).join("old.bin")).unwrap(),
+        b"old"
+    );
+    fs::remove_file(f.native.join("depotcache/7_9.manifest")).unwrap();
+    fs::File::options()
+        .write(true)
+        .open(f.payload(0))
+        .unwrap()
+        .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(34))
+        .unwrap();
+    let touched = cache.pending(&ids, Some(&remote), &cancel).unwrap();
+    assert_eq!(touched.pending_items, [CHANGED]);
+    assert_eq!(touched.backfilled_items, 0);
+    assert_eq!(touched.rechecked_files, 1);
+    assert_eq!(
+        cache
+            .pending(&ids, Some(&remote), &cancel)
+            .unwrap()
+            .rechecked_files,
+        0
+    );
+    fs::write(f.payload(0), b"xyz").unwrap();
+    assert_eq!(
+        cache
+            .pending(&ids, Some(&remote), &cancel)
+            .unwrap()
+            .pending_items,
+        ids
+    );
+}
+
+#[test]
 fn workshop_failed_update_restores_verified_old_bytes_metadata_and_preserves_other_data() {
     let fixture = Fixture::new();
     let metadata = fs::read(fixture.manifest(0)).unwrap();

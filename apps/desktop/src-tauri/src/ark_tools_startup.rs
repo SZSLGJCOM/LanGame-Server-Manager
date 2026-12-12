@@ -11,21 +11,25 @@ pub(super) fn refresh_profile(
     profile: &Profile,
     embedded: EmbeddedArkTools,
 ) -> Result<(), String> {
-    let current = embedded_files(profile, embedded)?;
-    let expected = expected(profile, embedded)?;
     let (bin, _pins) = files::runtime(root, profile.executable)?;
     if transaction::pending(&bin)? || removal::pending(&bin)? {
         return Err("Recover the interrupted ARK extension operation before starting".into());
     }
-    let Some(owned) = files::ownership(&bin, profile, &expected)? else {
+    let Some(owner) = files::read(&bin, OWNER)? else {
         return Ok(());
     };
+    let expected = expected(profile, embedded)?;
+    let owned = files::decode_ownership(&owner, profile, &expected)?;
     // A full uninstall needs no action. A framework retained for other plugins
     // still needs the local-only loader, without resurrecting LanGame tools.
     let plugin_removed = !removal::available(&bin, &owned)?;
-    if plugin_removed && files::read(&bin, "version.dll")?.is_none() {
+    if plugin_removed && !files::present(&bin, "version.dll")? {
         return Ok(());
     }
+    let policy = ["version.dll", "config.json"];
+    let updating = policy
+        .iter()
+        .any(|path| owned.files[*path] != expected[*path]);
     let mut payload = BTreeMap::new();
     for (path, hash) in &owned.files {
         if plugin_removed && matches!(path.as_str(), PLUGIN | INFO | NOTICES) {
@@ -37,20 +41,18 @@ pub(super) fn refresh_profile(
         if digest(&bytes) != *hash {
             return Err(format!("Preserved a modified ARK extension file: {path}"));
         }
-        payload.insert(path.clone(), bytes);
+        if updating {
+            payload.insert(path.clone(), bytes);
+        }
     }
-    if ["version.dll", "config.json"]
-        .iter()
-        .all(|path| payload[*path] == current[*path])
-    {
+    if !updating {
         return Ok(());
     }
-    for path in ["version.dll", "config.json"] {
-        payload.insert(path.into(), current[path].clone());
-    }
+    let current = embedded_files(profile, embedded)?;
     let mut wanted = owned.files;
-    for (path, bytes) in &payload {
-        wanted.insert(path.clone(), digest(bytes));
+    for path in policy {
+        payload.insert(path.into(), current[path].clone());
+        wanted.insert(path.into(), expected[path].clone());
     }
     // The existing journal publishes the loader last and verifies originals
     // again before replacing them. Plugin/framework bytes remain unchanged.

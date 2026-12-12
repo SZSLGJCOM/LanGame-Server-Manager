@@ -10,7 +10,7 @@ const MAX_MANIFEST_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_PAYLOAD_ENTRIES: usize = 200_000;
 const MAX_PAYLOAD_DEPTH: usize = 64;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct InstalledItem {
     pub(super) manifest: u64,
     pub(super) bytes: u64,
@@ -360,7 +360,7 @@ fn plain_metadata(path: &Path) -> Result<Option<fs::Metadata>, SteamCmdError> {
     Ok(Some(metadata))
 }
 
-fn is_link(metadata: &fs::Metadata) -> bool {
+pub(super) fn is_link(metadata: &fs::Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;

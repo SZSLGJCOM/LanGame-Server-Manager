@@ -87,12 +87,27 @@ async fn program_update_policy_lease_serializes_program_writes_and_rejects_pendi
     drop(policy);
     let _updater = tokio::time::timeout(Duration::from_secs(5), update).await??;
 
+    let local_mods = r#"{"mod_update":{"policy":"fast"}}"#;
+    assert!(
+        tokio::time::timeout(
+            Duration::from_secs(5),
+            acquire_policy_change(&state, &storage, &current, local_mods)
+        )
+        .await??
+        .is_none(),
+        "this instance's mod setting can be saved while the shared program lease is held"
+    );
     let _pending = match state.try_reserve_runtime_start(&current.summary.id, "manual")? {
         RuntimeStartReservationAttempt::Reserved(lease) => lease,
         other => panic!("expected a pending start, got {other:?}"),
     };
     assert!(
         acquire_policy_change(&state, &storage, &current, pinned)
+            .await
+            .is_err()
+    );
+    assert!(
+        acquire_policy_change(&state, &storage, &current, local_mods)
             .await
             .is_err()
     );

@@ -28,28 +28,40 @@ pub(super) fn program_roots(
     Ok(roots)
 }
 
+pub(super) struct SharedProgramStart<'a> {
+    pub descriptor: &'a ModuleDescriptor,
+    pub instance: &'a InstanceDetails,
+    pub reservation: &'a RuntimeStartReservationLease,
+    pub version_query: &'a mut Option<app_steamcmd::StartupProgramQuery>,
+    pub context: PrestartUpdateLogContext<'a>,
+}
+
 /// Repair the shared source before detachment requires a complete clean copy.
 /// Healthy sources still detach first, avoiding unnecessary shared mutations.
 pub(super) async fn repair_shared_program_before_detach(
     state: &tauri::State<'_, DesktopState>,
     storage: &StorageBootstrap,
-    descriptor: &ModuleDescriptor,
-    instance: &InstanceDetails,
-    reservation: &RuntimeStartReservationLease,
     mut guards: super::commands_runtime_lifecycle::RuntimeProgramGuards,
-    context: PrestartUpdateLogContext<'_>,
+    request: SharedProgramStart<'_>,
 ) -> Result<
     (
         super::commands_runtime_lifecycle::RuntimeProgramGuards,
-        Option<Vec<app_core::RuntimeStartWarning>>,
+        Option<PrestartProgramReport>,
     ),
     String,
 > {
+    let SharedProgramStart {
+        descriptor,
+        instance,
+        reservation,
+        version_query,
+        context,
+    } = request;
     if !requires_private_program(&instance.summary.module_id)
         || super::commands_program_storage::program_mode(instance)?
             != app_storage::InstanceProgramMode::Shared
         || app_core::InstanceProgramUpdatePolicy::from_settings_json(&instance.settings_json)?
-            != app_core::InstanceProgramUpdatePolicy::Automatic
+            == app_core::InstanceProgramUpdatePolicy::Pinned
     {
         return Ok((guards, None));
     }
@@ -94,6 +106,7 @@ pub(super) async fn repair_shared_program_before_detach(
                 instance,
                 install_guard,
                 reservation,
+                version_query: version_query.take(),
                 context,
             },
             force_repair,
@@ -101,7 +114,7 @@ pub(super) async fn repair_shared_program_before_detach(
     )
     .await?;
     guards.1 = Some(outcome.install_guard);
-    Ok((guards, Some(outcome.warnings)))
+    Ok((guards, Some(outcome.report)))
 }
 
 pub(super) async fn ensure_private_program(
@@ -174,6 +187,19 @@ pub(super) struct SavePreparation {
     pub available: bool,
 }
 
+pub(super) async fn cleanup_retired_files<L: StorageContextTaskLease>(
+    instance: &InstanceDetails,
+    operation: &L,
+) -> Result<(), String> {
+    super::commands_managed_save_control::cleanup_for_start(instance, operation).await?;
+    let retired = instance.clone();
+    spawn_blocking_storage_context_task(operation, move || {
+        crate::live_players::file_ipc::unreal_world_save::cleanup_retired(&retired)
+    })
+    .await
+    .map_err(|error| format!("Retired Unreal save cleanup failed: {error}"))?
+}
+
 pub(super) async fn ensure_for_start<L: StorageContextTaskLease>(
     storage: &StorageBootstrap,
     instance: &InstanceDetails,
@@ -181,13 +207,7 @@ pub(super) async fn ensure_for_start<L: StorageContextTaskLease>(
     log_path: Option<&str>,
     native_extension_prepared: bool,
 ) -> Result<SavePreparation, String> {
-    super::commands_managed_save_control::cleanup_for_start(instance, operation).await?;
-    let retired = instance.clone();
-    spawn_blocking_storage_context_task(operation, move || {
-        crate::live_players::file_ipc::unreal_world_save::cleanup_retired(&retired)
-    })
-    .await
-    .map_err(|error| format!("Retired Unreal save cleanup failed: {error}"))??;
+    cleanup_retired_files(instance, operation).await?;
     let module = instance.summary.module_id.as_str();
     if !crate::unreal_loader::supported(module)
         && module != "runescapedragonwilds"
@@ -256,6 +276,26 @@ pub(super) async fn ensure_unreal<L: StorageContextTaskLease>(
     instance: &InstanceDetails,
     operation: &L,
 ) -> Result<Option<Vec<(String, String)>>, String> {
+    if !ensure_unreal_files(instance, operation).await? {
+        return Ok(None);
+    }
+    if instance.summary.module_id == "windrose" {
+        return Ok(Some(Vec::new()));
+    }
+    let details = instance.clone();
+    spawn_blocking_storage_context_task(operation, move || {
+        crate::live_players::file_ipc::unreal_world_save::startup_environment(&details)
+            .map(|environment| Some(environment.into_iter().collect()))
+    })
+    .await
+    .map_err(|error| format!("Save session preparation failed: {error}"))?
+}
+
+/// Updating a stopped program prepares compatible files without minting a run session.
+pub(super) async fn ensure_unreal_files<L: StorageContextTaskLease>(
+    instance: &InstanceDetails,
+    operation: &L,
+) -> Result<bool, String> {
     validate_unreal_environment(std::iter::empty())?;
     let details = instance.clone();
     let (root, preparation) = spawn_blocking_storage_context_task(operation, move || {
@@ -270,7 +310,7 @@ pub(super) async fn ensure_unreal<L: StorageContextTaskLease>(
     .await
     .map_err(|error| format!("Save loader inspection failed: {error}"))??;
     let prepared = match preparation {
-        crate::unreal_loader::StartupState::Unavailable => return Ok(None),
+        crate::unreal_loader::StartupState::Unavailable => return Ok(false),
         crate::unreal_loader::StartupState::Ready => None,
         crate::unreal_loader::StartupState::NeedsInstall => {
             Some(crate::unreal_loader::prepare(&instance.summary.module_id).await?)
@@ -291,12 +331,10 @@ pub(super) async fn ensure_unreal<L: StorageContextTaskLease>(
         }
         if details.summary.module_id == "windrose" {
             crate::live_players::file_ipc::windrose_world_save::ensure_prepared(&details)?;
-            Ok(Some(Vec::new()))
         } else {
             crate::live_players::file_ipc::unreal_world_save::ensure_prepared(&details)?;
-            crate::live_players::file_ipc::unreal_world_save::startup_environment(&details)
-                .map(|environment| Some(environment.into_iter().collect()))
         }
+        Ok(true)
     })
     .await
     .map_err(|error| format!("Automatic save loader installation failed: {error}"))?

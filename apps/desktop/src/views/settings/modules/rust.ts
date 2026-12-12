@@ -205,13 +205,6 @@ const RUST_GROUP_SPECS: Record<string, RustFieldGroupSpec[]> = {
   ],
   advanced: [
     {
-      id: "npc-navigation",
-      title: "NPC navigation",
-      description: "Choose the navigation implementation when the server starts.",
-      layoutClass: "rust-npc-navigation",
-      keys: ["use_new_navmesh"]
-    },
-    {
       id: "server-performance",
       title: "Server performance",
       description: "Optional network and player-processing overrides. Unset controls keep the game's settings.",

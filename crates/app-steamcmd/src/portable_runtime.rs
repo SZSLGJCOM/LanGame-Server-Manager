@@ -25,18 +25,30 @@ pub struct PortableRuntime {
     pub environment: BTreeMap<String, String>,
 }
 
+#[derive(Clone, Copy)]
+pub struct RuntimePreparation<'a> {
+    pub settings: &'a AppSettings,
+    pub module_id: &'a str,
+    pub executables: &'a [PathBuf],
+    pub prefer_installed: bool,
+}
+
 pub async fn prepare_portable_runtime<F>(
     lock_context: &InstallLockContext,
-    settings: &AppSettings,
-    module_id: &str,
+    request: RuntimePreparation<'_>,
     install_root: &Path,
-    executables: &[PathBuf],
     cancellation: InstallCancellation,
     mut on_progress: F,
 ) -> Result<Option<PortableRuntime>, SteamCmdError>
 where
     F: FnMut(InstallProgressUpdate),
 {
+    let RuntimePreparation {
+        settings,
+        module_id,
+        executables,
+        prefer_installed,
+    } = request;
     cancellation.scope(async {
         let deadline = InstallDeadline::new("preparing server runtime", PREPARATION_BUDGET);
         deadline.check_cancelled()?;
@@ -52,19 +64,39 @@ where
             let tools = tools_root(settings)?;
             on_progress(InstallProgressUpdate::stage(InstallPhase::Preparing,
                 format!("The game-provided Java runtime is damaged; preparing compatible Java {major} from its release metadata...")));
-            let runtime = java::prepare_major(lock_context, tools, major, &bundled_root, deadline, &mut on_progress).await?;
+            let runtime = java::prepare_major(lock_context, tools, major, &bundled_root, prefer_installed, deadline, &mut on_progress).await?;
             deadline.check_cancelled()?;
             return Ok(Some(runtime));
         }
         let runtime = if module_id == "minecraft" {
-            java::prepare(lock_context, tools_root(settings)?, install_root, deadline, &mut on_progress).await?
+            java::prepare(lock_context, tools_root(settings)?, install_root, prefer_installed, deadline, &mut on_progress).await?
         } else {
             let Some(requirement) = dotnet::discover(executables)? else { return Ok(None); };
-            dotnet::prepare(lock_context, tools_root(settings)?, requirement, deadline, &mut on_progress).await?
+            dotnet::prepare(lock_context, tools_root(settings)?, requirement, prefer_installed, deadline, &mut on_progress).await?
         };
         deadline.check_cancelled()?;
         Ok(Some(runtime))
     }).await
+}
+
+async fn compatible_runtime<P, Fut>(
+    candidates: Vec<PathBuf>,
+    deadline: InstallDeadline,
+    mut probe: P,
+) -> Result<Option<PathBuf>, SteamCmdError>
+where
+    P: FnMut(PathBuf, InstallDeadline) -> Fut,
+    Fut: std::future::Future<Output = Result<bool, SteamCmdError>>,
+{
+    deadline.check_cancelled()?;
+    for candidate in candidates {
+        let healthy = probe(candidate.clone(), deadline).await?;
+        deadline.check_cancelled()?;
+        if healthy {
+            return Ok(Some(candidate));
+        }
+    }
+    Ok(None)
 }
 
 fn tools_root(settings: &AppSettings) -> Result<&Path, SteamCmdError> {

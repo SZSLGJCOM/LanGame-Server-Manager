@@ -1,6 +1,8 @@
 /// Returns unresolved fatal diagnostics in their original log order.
 pub fn runtime_fatal_log_lines(module_id: &str, lines: &[String]) -> Vec<String> {
-    let is_dst = module_id.trim().eq_ignore_ascii_case("dontstarve");
+    let module_id = module_id.trim();
+    let is_dst = module_id.eq_ignore_ascii_case("dontstarve");
+    let is_enshrouded = module_id.eq_ignore_ascii_case("enshrouded");
     let mut generation_completed = false;
     let mut completed_retry = false;
     let mut failures = Vec::new();
@@ -21,7 +23,12 @@ pub fn runtime_fatal_log_lines(module_id: &str, lines: &[String]) -> Vec<String>
                 _ => {}
             }
         }
-        let normalized = line.to_ascii_lowercase();
+        let diagnostic = if is_enshrouded {
+            enshrouded_after_steam_lock_delay(line).unwrap_or(line)
+        } else {
+            line
+        };
+        let normalized = diagnostic.to_ascii_lowercase();
         if [
             "fatal",
             "unhandled exception",
@@ -38,6 +45,24 @@ pub fn runtime_fatal_log_lines(module_id: &str, lines: &[String]) -> Vec<String>
     }
     failures.reverse();
     failures
+}
+
+// SteamNetworkingSockets emits this timing warning through its assertion logger.
+// Its output can run directly into the next game message on a shared stream.
+pub(crate) fn enshrouded_after_steam_lock_delay(line: &str) -> Option<&str> {
+    let detail = line.trim_start().strip_prefix(
+        r"src\steamnetworkingsockets\clientlib\steamnetworkingsockets_socketthread.cpp (",
+    )?;
+    let (source_line, wait) =
+        detail.split_once(") : Assertion Failed: SteamnetworkingSockets service thread waited ")?;
+    let (milliseconds, trailing) = wait.split_once(concat!(
+        "ms for lock!  This directly adds to network latency!  ",
+        "It could be a bug, but it's usually caused by general performance problem such as ",
+        "thread starvation or a debug output handler taking too long.",
+    ))?;
+    source_line.parse::<u32>().ok()?;
+    milliseconds.parse::<u32>().ok()?;
+    Some(trailing)
 }
 
 #[derive(Clone, Copy)]

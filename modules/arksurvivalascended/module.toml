@@ -194,12 +194,9 @@ enabled_setting_key = "rcon_enabled"
 destructive = true
 
 [runtime.shutdown]
-# DoExit saves the world before engine and telemetry workers finish. Allow the
-# complete native process tree to exit after RCON closes its connection.
-# A current-build isolated restart naturally exited about 43s after stop began,
-# just beyond the former 5s save + 6s exit + 30s final allowance. Keep verifying
-# full-tree exit; the extended allowance itself does not confirm stopping.
-grace_period_ms = 45000
+# On build 27306884, Dragontopia saved before the process finished shutting down.
+# A fresh world took about 112 seconds to exit after DoExit.
+grace_period_ms = 180000
 
 [[runtime.shutdown.commands]]
 transport = "source_rcon"

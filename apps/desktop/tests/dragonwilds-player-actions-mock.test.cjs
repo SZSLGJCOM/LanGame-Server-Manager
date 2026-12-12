@@ -125,6 +125,14 @@ test("Dragonwilds preview unbans an offline account without requiring a current 
   store.unbanDragonwilds(ctx, accountId);
   assert.deepEqual(store.readDragonwildsBans({ ...ctx, running: false }).entries, []);
   assert.throws(() => store.unbanDragonwilds(ctx, accountId), /target_changed/);
+  const stopped = { ...ctx, running: false };
+  assert.throws(() => store.banStoppedDragonwilds(ctx, accountId), /Stop/);
+  assert.throws(() => store.banStoppedDragonwilds(stopped, "f".repeat(32)), /no saved player/);
+  store.banStoppedDragonwilds(stopped, accountId);
+  assert.equal(store.readDragonwildsBans(stopped).entries[0].account_id, accountId);
+  assert.throws(() => store.banStoppedDragonwilds(stopped, accountId), /already banned/);
+  store.unbanDragonwilds(stopped, accountId, true);
+  assert.deepEqual(store.readDragonwildsBans(stopped).entries, []);
   assert.throws(() => store.readDragonwildsBans({ ...ctx, module_id: "windrose" }), /Dragonwilds/);
 });
 

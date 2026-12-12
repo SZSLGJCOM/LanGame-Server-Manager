@@ -36,14 +36,20 @@ pub(crate) fn source_rcon_shutdown_exec(
     password: &str,
     command: &str,
 ) -> Result<String, RconCommandFailure> {
-    let mut stream =
-        DeadlineTcpStream::connect(endpoint, Duration::from_secs(3)).map_err(|error| {
-            RconCommandFailure::before_send(format!(
-                "failed to connect to RCON `{endpoint}`: {error}"
-            ))
-        })?;
+    let mut stream = if module_id == "conanexiles" {
+        conan::connect(endpoint)
+    } else {
+        DeadlineTcpStream::connect(endpoint, Duration::from_secs(3))
+            .map_err(|error| format!("failed to connect to RCON `{endpoint}`: {error}"))
+    }
+    .map_err(RconCommandFailure::before_send)?;
     let mut attempted = false;
-    let result = if module_id == "conanexiles" {
+    let result = if module_id == "conanexiles" && command.eq_ignore_ascii_case("shutdown") {
+        // Conan begins engine teardown on receipt. Leave its RCON thread free
+        // to close and let the lifecycle inspect the original process's exit.
+        conan::send_authenticated_command(&mut stream, password, command, &mut attempted)
+            .map(|()| String::new())
+    } else if module_id == "conanexiles" {
         conan::exchange_with_delivery(
             &mut stream,
             password,

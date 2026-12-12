@@ -28,16 +28,16 @@ pub struct WorkshopCacheScope<'a> {
 }
 
 #[derive(Debug, Clone)]
-struct VerifiedItem {
-    id: String,
-    path: PathBuf,
-    files: Files,
+pub(super) struct VerifiedItem {
+    pub(super) id: String,
+    pub(super) path: PathBuf,
+    pub(super) files: Files,
 }
 
 #[derive(Debug, Clone)]
 pub struct VerifiedWorkshopCache {
-    result: SteamWorkshopDownloadResult,
-    items: Vec<VerifiedItem>,
+    pub(super) result: SteamWorkshopDownloadResult,
+    pub(super) items: Vec<VerifiedItem>,
 }
 
 /// A complete original deployment containing additional operator/game files.
@@ -1029,7 +1029,7 @@ fn scoped_context(
     Ok((native, roots, ids))
 }
 
-fn require_no_unconfirmed_recovery(root: &Path) -> io::Result<()> {
+pub(super) fn require_no_unconfirmed_recovery(root: &Path) -> io::Result<()> {
     for (index, entry) in fs::read_dir(root)?.enumerate() {
         if index > 16_384 {
             return Err(steam_depot::invalid(

@@ -1,6 +1,27 @@
 status = "best_effort_verified"
-last_verified = "2026-10-25"
-notes = "Read-only review of installed app 403240 build 26005357, v10.6.3.694944.3212, confirms Server.cfg has 36 keys and Rcon.cfg has seven, exactly matching the typed templates. The clean-package-matching executable adds Party ID and Vehicle fields to ListPlayers; the parser consumes their native positions while keeping Steam/EOS action targets. This static review and synthetic parser regression do not establish a live populated roster, player join, moderation or lifecycle result. Earlier July configuration validation and September/October runtime observations remain separately dated below."
+last_verified = "2026-12-12"
+notes = "The validated public Windows build 27284414 ships 36 documented Server.cfg assignments, eight active Rcon.cfg keys and ModsConfig.cfg. LanGame supports the optional non-seamless map-travel interval, binds RCON to the instance address and applies explicitly saved .mi load order while preserving existing native files. The older EnforceTeamBalance form setting remains available for existing instances. The official gameplay asset manifest includes nine Oskil River layer definitions. Package identities, native observations and their test scope are recorded in native_runtime_build_27284414."
+
+[[sources]]
+id = "squad_config_build_27284414"
+kind = "config_file"
+path = "SquadGame/ServerConfig/Server.cfg / SquadGame/ServerConfig/Rcon.cfg"
+authority = "steamcmd_anonymous_validated_windows_package_403240"
+description = "Public build 27284414 documents ForceNonSeamlessTravelIntervalSeconds as an optional Server.cfg assignment. Its 43200-second value appears in a comment. Rcon.cfg actively assigns IP alongside its seven existing fields. The RCON-prefixed command-line examples appear in comments. LanGame derives IP from the configured instance address and preserves native flat-file comments and additional fields."
+
+[[sources]]
+id = "mods_cfg"
+kind = "config_file"
+path = "SquadGame/ServerConfig/ModsConfig.cfg"
+authority = "steamcmd_anonymous_validated_windows_package_403240"
+description = "The packaged ModLoadOrder field selects the execution order of extended mod features using the IDs from installed .mi files. Installed content can still load when its ID is absent. An untouched instance retains its native order. An explicit empty setting clears this assignment."
+
+[[sources]]
+id = "native_runtime_build_27284414"
+kind = "runtime_probe"
+path = "runtime-fixtures/2026-12-12-native-build-27284414.json"
+authority = "disposable_public_package_and_production_manager_commands"
+description = "Build, configuration, native console and lifecycle receipts from the isolated 10.7 dedicated server are recorded in the versioned runtime fixture."
 
 [[sources]]
 id = "list_players_build_26005357"
@@ -49,7 +70,7 @@ id = "installed_server_config_files"
 kind = "config_file"
 path = "SquadGame/ServerConfig/Server.cfg / SquadGame/ServerConfig/Rcon.cfg / SquadGame/ServerConfig/Admins.cfg / SquadGame/ServerConfig/LayerVoting.cfg / SquadGame/ServerConfig/CustomOptions.cfg / SquadGame/ServerConfig/LayerRotation.cfg / SquadGame/ServerConfig/LayerVotingLowPlayers.cfg / SquadGame/ServerConfig/LayerVotingNight.cfg / SquadGame/ServerConfig/LevelRotation.cfg / SquadGame/ServerConfig/MOTD.cfg / SquadGame/ServerConfig/RemoteBanListHosts.cfg / SquadGame/ServerConfig/VoteConfig.cfg / SquadGame/ServerConfig/ExcludedFactions.cfg / SquadGame/ServerConfig/ExcludedLayers.cfg / SquadGame/ServerConfig/ExcludedLevels.cfg"
 authority = "installed_squad_dedicated_server_package"
-description = "The validated public build includes first-party SquadGame/ServerConfig files. The current Server.cfg and Rcon.cfg key sets exactly match the typed LanGame templates; voting, rotation, MOTD, exclusion, custom-option, and remote-list files remain available through raw managed fields."
+description = "The July 2026 inventory records the first-party SquadGame/ServerConfig files in build 23797339. Voting, rotation, MOTD, exclusions, custom options, and remote lists use their respective native configuration files. The current Server.cfg and Rcon.cfg observations are recorded under squad_config_build_27284414."
 
 [[sources]]
 id = "server_cfg"
@@ -311,6 +332,23 @@ source = "custom_options_cfg"
 key = "CustomOptions.cfg lines"
 schema_key = "custom_options"
 surface = "config_file"
+
+[[items]]
+source = "squad_config_build_27284414"
+key = "ForceNonSeamlessTravelIntervalSeconds"
+schema_key = "force_non_seamless_travel_interval_seconds"
+surface = "config_file"
+
+[[items]]
+source = "mods_cfg"
+key = "ModLoadOrder"
+schema_key = "mod_load_order"
+surface = "config_file"
+
+[[exclusions]]
+source = "squad_config_build_27284414"
+key = "IP"
+reason = "The RCON listener uses the instance bind address exposed alongside the instance ports."
 
 [[items]]
 source = "layer_rotation_cfg"

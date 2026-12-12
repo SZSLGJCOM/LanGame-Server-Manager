@@ -111,28 +111,25 @@ pub fn relative(value: &str) -> Result<String> {
 
 pub fn check_plain(path: &Path, directory: bool) -> Result<()> {
     for ancestor in path.ancestors() {
-        let metadata = fs::symlink_metadata(ancestor)?;
-        #[cfg(windows)]
-        let linked = {
-            use std::os::windows::fs::MetadataExt;
-            metadata.file_attributes() & 0x400 != 0
-        };
-        #[cfg(not(windows))]
-        let linked = metadata.file_type().is_symlink();
-        if linked || metadata.file_type().is_symlink() || (ancestor != path && !metadata.is_dir()) {
-            return Err(invalid("linked or non-directory cache ancestor"));
-        }
-        if ancestor == path
-            && (if directory {
-                !metadata.is_dir()
-            } else {
-                !metadata.is_file()
-            })
-        {
-            return Err(invalid("unexpected cache entry type"));
-        }
+        plain_entry_metadata(ancestor, ancestor != path || directory)?;
     }
     Ok(())
+}
+
+/// Inspect a single entry under an already checked parent directory.
+pub fn plain_entry_metadata(path: &Path, directory: bool) -> Result<fs::Metadata> {
+    let metadata = fs::symlink_metadata(path)?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if metadata.file_attributes() & 0x400 != 0 {
+            return Err(invalid("linked cache entry"));
+        }
+    }
+    if (directory && !metadata.is_dir()) || (!directory && !metadata.is_file()) {
+        return Err(invalid("linked or unexpected cache entry type"));
+    }
+    Ok(metadata)
 }
 
 pub fn checked_root(root: &Path) -> Result<PathBuf> {

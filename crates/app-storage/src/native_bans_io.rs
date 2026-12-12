@@ -2,8 +2,8 @@
 //! or files. Windows handles reject links and prevent directory/file replacement.
 
 use std::fs::{self, File, OpenOptions};
-use std::io::Read;
-use std::path::{Component, Path};
+use std::io::{Read, Write};
+use std::path::{Component, Path, PathBuf};
 
 use crate::StorageError;
 use crate::instance_file_patch::io::{guard_directories, is_link};
@@ -14,6 +14,54 @@ pub(super) fn invalid(module: &str, path: &Path, message: impl Into<String>) -> 
         path: path.to_owned(),
         message: message.into(),
     }
+}
+
+pub(super) fn retain_original(
+    instance_root: &Path,
+    module: &str,
+    extension: &str,
+    bytes: &[u8],
+) -> Result<PathBuf, StorageError> {
+    let mut root = instance_root.to_owned();
+    let mut guards = guard_directories(&root)?;
+    for component in ["config", "native-ban-recovery"] {
+        root.push(component);
+        match fs::create_dir(&root) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(invalid(module, &root, error.to_string())),
+        }
+        guards.extend(guard_directories(&root)?);
+    }
+    for (index, entry) in fs::read_dir(&root)
+        .map_err(|error| invalid(module, &root, error.to_string()))?
+        .enumerate()
+    {
+        entry.map_err(|error| invalid(module, &root, error.to_string()))?;
+        if index >= 63 {
+            return Err(invalid(
+                module,
+                &root,
+                "Native ban recovery capacity is full (64 files); preserve reviewed recovery files before another edit.",
+            ));
+        }
+    }
+    let path = root.join(format!("{module}-{}.{extension}", uuid::Uuid::new_v4()));
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)
+        .map_err(|error| invalid(module, &path, error.to_string()))?;
+    file.write_all(bytes)
+        .and_then(|()| file.sync_all())
+        .map_err(|error| {
+            invalid(
+                module,
+                &path,
+                format!("Cannot retain original native bans: {error}"),
+            )
+        })?;
+    Ok(path)
 }
 
 /// Missing native optional directories are an empty observation. Existing

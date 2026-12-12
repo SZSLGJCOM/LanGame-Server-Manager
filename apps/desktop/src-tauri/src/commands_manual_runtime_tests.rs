@@ -2412,6 +2412,13 @@ pub(super) fn ensure_module_installed_for_start_uses_effective_preview_state() {
     assert!(!plan.ready_to_launch);
     assert_eq!(PathBuf::from(&plan.install_root), private_root);
 
+    let mut fast = instance.clone();
+    fast.settings_json = r#"{"program_update":{"policy":"fast"}}"#.into();
+    let plan = build_instance_launch_preview(&settings, descriptor, &fast)
+        .expect("fast startup can repair a missing private executable");
+    assert!(plan.can_update_before_start);
+    assert!(!plan.ready_to_launch);
+
     let mut pinned = instance.clone();
     pinned.settings_json = r#"{"program_update":{"policy":"pinned"}}"#.into();
     let plan = build_instance_launch_preview(&settings, descriptor, &pinned)

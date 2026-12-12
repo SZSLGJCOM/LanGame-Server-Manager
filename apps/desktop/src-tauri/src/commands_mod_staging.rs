@@ -9,9 +9,10 @@ pub(super) use game_boundaries::validate_game_mod_mutation;
 mod online_packages;
 pub(super) use online_packages::{
     CachedThunderstorePackage, ONLINE_MOD_MANIFEST, ThunderstoreInstallIntent,
-    ThunderstoreStartPlan, decorate_inventory, inspect_thunderstore_startup, manage_package,
-    protected_operator_mod_file, recover_management, root_thunderstore_intents_with_policy,
-    stage_online_mod_sources, untracked_loadable_mod_file,
+    ThunderstoreStartPlan, decorate_inventory, inspect_thunderstore_startup,
+    inspect_thunderstore_startup_with_cache, manage_package, protected_operator_mod_file,
+    recover_management, root_thunderstore_intents_with_policy, stage_online_mod_sources,
+    untracked_loadable_mod_file,
 };
 
 #[path = "commands_mod_thunderstore_layout.rs"]

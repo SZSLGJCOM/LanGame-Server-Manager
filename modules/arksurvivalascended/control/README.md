@@ -7,7 +7,22 @@ port, then restart after configuration changes.
 The manager validates every enabled running map before submission and sends
 once per map. A later failure reports already-submitted and unattempted targets;
 it does not replay earlier requests. Normal shutdown remains its separate
-native save-and-exit sequence.
+native save-and-exit sequence. The normal stop command allows 180 seconds for
+native exit. Tests measured 112 seconds for a fresh Dragontopia world and 60
+seconds after reopening its save. The separate desktop application exit
+watchdog allows 120 seconds for all shutdown work.
+
+Dragontopia startup uses the `advertising for join` log marker. The smoke check
+and runtime readiness check both allow 30 minutes. On Windows dedicated build
+27306884, a fresh test world advertised at 696 seconds, after the previous
+600-second smoke window had expired.
+
+For a selected address, the manager supplies the map URL option, the
+`GameUserSettings.ini` setting and a valued `-MULTIHOME` argument. On build 27306884,
+Windows reported that the bare flag opened the game port on `0.0.0.0`. Reopening
+the same world with `-MULTIHOME=127.0.0.1` bound the game port to loopback in 28
+seconds. The Steam query port still listened on `0.0.0.0`. The manager checks
+the selected address on the game UDP port before waiting for advertisement.
 
 Saving no longer installs or calls `LgsmWorldSave.Save/Query` or a request-bound
 writer-verification plugin. Existing ArkApi/AsaApi and LgsmArkTools used for other

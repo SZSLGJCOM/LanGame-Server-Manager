@@ -14,6 +14,7 @@ pub(super) async fn finish_download(
         operation,
         mutation,
         downloaded,
+        None,
         app_steamcmd::InstallCancellation::new(),
         |_, _| {},
     )
@@ -25,6 +26,7 @@ pub(super) async fn finish_download_with_progress(
     operation: &StorageContextOperationGuard,
     mutation: std::sync::Arc<workshop_download::WorkshopMutation>,
     downloaded: Result<SteamWorkshopDownloadResult, workshop_download::WorkshopDownloadFailure>,
+    verified: Option<app_steamcmd::VerifiedWorkshopCache>,
     cancellation: app_steamcmd::InstallCancellation,
     mut on_progress: impl FnMut(&'static str, app_core::InstallVerificationProgress),
 ) -> Result<SteamWorkshopDownloadResult, workshop_download::WorkshopDownloadFailure> {
@@ -54,13 +56,27 @@ pub(super) async fn finish_download_with_progress(
             for (source, ids) in sources {
                 for spec in app_core::dst_shards::DST_SHARDS {
                     let shard = spec.directory;
-                    let deployed = app_steamcmd::deploy_dst_workshop_cache_with_progress(
-                        &source,
-                        &ugc_root.join(shard),
-                        &ids,
-                        if published { &settle } else { &cancellation },
-                        &mut |value| report((shard, value)),
-                    )
+                    let target = ugc_root.join(shard);
+                    let cancel = if published { &settle } else { &cancellation };
+                    let mut update = |value| report((shard, value));
+                    let deployed = if let Some(proof) = &verified {
+                        app_steamcmd::deploy_verified_dst_workshop_cache_with_progress(
+                            &source,
+                            &target,
+                            &ids,
+                            proof,
+                            cancel,
+                            &mut update,
+                        )
+                    } else {
+                        app_steamcmd::deploy_dst_workshop_cache_with_progress(
+                            &source,
+                            &target,
+                            &ids,
+                            cancel,
+                            &mut update,
+                        )
+                    }
                     .map_err(|error| format!("饥荒 {shard} 模组部署失败：{error}"))?;
                     published |= !deployed.unchanged;
                     file_count += deployed.file_count;

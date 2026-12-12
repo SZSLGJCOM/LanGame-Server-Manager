@@ -49,9 +49,7 @@ pub fn archive_program_is_current(
     {
         return Ok(false);
     }
-    Ok(PackageVerifier::new(root, true, cancellation)
-        .verify(Some(&descriptor.summary.id), Some(manifest))?
-        .is_some())
+    startup::verify_startup_inventory(root, descriptor, manifest, &[], cancellation)
 }
 
 /// Merge into an installer-owned staging tree, after its official inventory

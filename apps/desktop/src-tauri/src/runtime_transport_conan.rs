@@ -1,17 +1,24 @@
 use std::io::{Read, Write};
-use std::time::Duration;
 
-use super::{DeadlineTcpStream, source_rcon_read_packet, source_rcon_write_packet};
+use super::{
+    DeadlineTcpStream, deadline::TRANSPORT_BUDGET, source_rcon_read_packet, source_rcon_write_packet,
+};
 
 pub(crate) fn conan_rcon_exec(
     endpoint: &str,
     password: &str,
     command: &str,
 ) -> Result<String, String> {
-    let mut stream = DeadlineTcpStream::connect(endpoint, Duration::from_secs(3))
-        .map_err(|error| format!("failed to connect to Conan RCON `{endpoint}`: {error}"))?;
+    let mut stream = connect(endpoint)?;
     let marker = format!("LgsmBoundary{}", uuid::Uuid::new_v4().simple());
     exchange(&mut stream, password, command, &marker)
+}
+
+pub(super) fn connect(endpoint: &str) -> Result<DeadlineTcpStream, String> {
+    // The game thread can stall for several seconds while loading a world.
+    // Authentication and all response frames share a single absolute deadline.
+    DeadlineTcpStream::connect(endpoint, TRANSPORT_BUDGET)
+        .map_err(|error| format!("failed to connect to Conan RCON `{endpoint}`: {error}"))
 }
 
 fn exchange<S: Read + Write>(
@@ -23,13 +30,12 @@ fn exchange<S: Read + Write>(
     exchange_with_delivery(stream, password, command, marker, &mut false)
 }
 
-pub(super) fn exchange_with_delivery<S: Read + Write>(
+pub(super) fn send_authenticated_command<S: Read + Write>(
     stream: &mut S,
     password: &str,
     command: &str,
-    marker: &str,
     command_may_have_been_sent: &mut bool,
-) -> Result<String, String> {
+) -> Result<(), String> {
     source_rcon_write_packet(stream, 14001, 3, password)?;
     let auth = source_rcon_read_packet(stream)?;
     if auth.id < 0 {
@@ -44,7 +50,17 @@ pub(super) fn exchange_with_delivery<S: Read + Write>(
     }
 
     *command_may_have_been_sent = true;
-    source_rcon_write_packet(stream, 14002, 2, command)?;
+    source_rcon_write_packet(stream, 14002, 2, command)
+}
+
+pub(super) fn exchange_with_delivery<S: Read + Write>(
+    stream: &mut S,
+    password: &str,
+    command: &str,
+    marker: &str,
+    command_may_have_been_sent: &mut bool,
+) -> Result<String, String> {
+    send_authenticated_command(stream, password, command, command_may_have_been_sent)?;
     let boundary = format!("Commands matching search string: {marker}").into_bytes();
     let mut response = Vec::new();
     for index in 0..64 {
