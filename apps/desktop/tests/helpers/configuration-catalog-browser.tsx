@@ -376,6 +376,8 @@ async function run() {
       "Concrete bans belong to Player Access");
     check(!model.actionableSectionIds.includes("moderation") && !schema.fields.some((field) => field.key === "banned_player_ids"),
       "Configuration must not duplicate the player ban editor");
+    check(schema.fields.find((field) => field.key === "takaro_local_management")?.sectionId === "access",
+      "The optional player management connector belongs with access settings");
     check(descriptor.mods?.source?.provider === "nexus" && descriptor.mods?.manual_staging?.target_label === "mods",
       "Enshrouded Mod staging belongs to the separate Mod workspace");
     let configurationFields = 0;

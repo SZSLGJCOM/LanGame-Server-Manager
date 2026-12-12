@@ -66,7 +66,7 @@ test("cluster backup and recovery commands stay out of the LAN dispatcher", () =
   }
 });
 
-test("save extensions are prepared only by server startup", () => {
+test("startup prepares save extensions without exposing a standalone preparation command", () => {
   assert.doesNotMatch(read("lan_host.rs"), /prepare_instance_world_save/);
   assert.doesNotMatch(read("command_registry.rs"), /prepare_instance_world_save/);
   assert.match(read("commands_runtime_lifecycle.rs"), /commands_save_startup::ensure_for_start\(/);

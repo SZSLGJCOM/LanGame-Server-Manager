@@ -1,23 +1,11 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const Module = require("node:module");
 const path = require("node:path");
 const vm = require("node:vm");
 const test = require("node:test");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
 
-for (const extension of [".ts", ".tsx"]) require.extensions[extension] = (module, filename) => {
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-};
-const resolveFilename = Module._resolveFilename;
-Module._resolveFilename = function resolveRaw(request, parent, isMain, options) {
-  return typeof request === "string" && request.endsWith("?raw")
-    ? `${resolveFilename.call(this, request.slice(0, -4), parent, isMain, options)}?raw`
-    : resolveFilename.call(this, request, parent, isMain, options);
-};
-require.extensions[".toml?raw"] = (module, filename) => {
-  module._compile(`module.exports = ${JSON.stringify(fs.readFileSync(filename.slice(0, -4), "utf8"))};`, filename);
-};
+require("./helpers/register-mock-imports.cjs");
 
 test("Valheim preparation API sends only the selected instance ID to the explicit command", async () => {
   const filename = path.resolve(__dirname, "../src/api.ts");

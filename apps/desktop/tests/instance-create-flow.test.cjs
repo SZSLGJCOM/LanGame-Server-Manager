@@ -1,41 +1,17 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const Module = require("node:module");
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
-const {
-  runTypeScriptCli,
-  transpileTypeScript
-} = require("../scripts/typescript_source_tools.cjs");
+const { runTypeScriptCli } = require("../scripts/typescript_source_tools.cjs");
 
 const desktopRoot = path.resolve(__dirname, "..");
 const repositoryRoot = path.resolve(desktopRoot, "..", "..");
 
-function registerTypeScriptRequireExtension(extension) {
-  require.extensions[extension] = function compileTypeScript(module, filename) {
-    const source = fs.readFileSync(filename, "utf8");
-    module._compile(transpileTypeScript(source, filename), filename);
-  };
-}
-
-registerTypeScriptRequireExtension(".ts");
-registerTypeScriptRequireExtension(".tsx");
+require("./helpers/register-mock-imports.cjs");
 // Browser-only styles can be imported by shared mock dependencies; they do not
 // participate in these API and state-transition contracts.
 require.extensions[".css"] = function ignoreStyles() {};
-const originalResolveFilename = Module._resolveFilename;
-Module._resolveFilename = function resolveRawImports(request, parent, isMain, options) {
-  if (typeof request === "string" && request.endsWith("?raw")) {
-    const resolved = originalResolveFilename.call(this, request.slice(0, -4), parent, isMain, options);
-    return `${resolved}?raw`;
-  }
-  return originalResolveFilename.call(this, request, parent, isMain, options);
-};
-require.extensions[".toml?raw"] = function compileRawToml(module, filename) {
-  const source = fs.readFileSync(filename.slice(0, -4), "utf8");
-  module._compile(`module.exports = ${JSON.stringify(source)};`, filename);
-};
 
 function readSource(...segments) {
   return fs.readFileSync(path.join(repositoryRoot, ...segments), "utf8");

@@ -1,19 +1,9 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const Module = require("node:module");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-for (const extension of [".ts", ".tsx"]) require.extensions[extension] = (loaded, filename) => {
-  loaded._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-};
+
+require("./helpers/register-mock-imports.cjs");
 require.extensions[".css"] = () => {};
-const resolveFilename = Module._resolveFilename;
-Module._resolveFilename = function(request, parent, isMain, options) {
-  return typeof request === "string" && request.endsWith("?raw")
-    ? `${resolveFilename.call(this, request.slice(0, -4), parent, isMain, options)}?raw`
-    : resolveFilename.call(this, request, parent, isMain, options);
-};
-require.extensions[".toml?raw"] = (loaded, filename) => { loaded.exports = fs.readFileSync(filename.slice(0, -4), "utf8"); };
+
 const { invokeMock } = require("../src/api-mock.ts");
 const map = (id, enabled = true) => ({ id, enabled, name: id, map_name: `${id}_Package` });
 

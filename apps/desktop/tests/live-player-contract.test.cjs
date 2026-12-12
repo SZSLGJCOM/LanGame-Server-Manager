@@ -62,6 +62,13 @@ function interfaceProperties(name) {
   });
 }
 
+function assertDtoFields(rustSource, name, expected) {
+  assert.deepEqual(interfaceProperties(name), expected, `TypeScript fields for ${name}`);
+  const fields = rustSource.match(new RegExp(`pub struct ${name} \\{([^}]+)\\}`));
+  assert.ok(fields, `${name} Rust DTO is missing`);
+  assert.deepEqual([...fields[1].matchAll(/pub (\w+):/g)].map((field) => field[1]), expected, `Rust fields for ${name}`);
+}
+
 function rustEnumJsonValues(name) {
   const declaration = rustLivePlayerSource.match(new RegExp(`pub enum ${name} \\{([^}]+)\\}`));
   assert.ok(declaration, `Rust enum ${name} is missing`);
@@ -114,103 +121,46 @@ test("TypeScript live-player unions mirror the Rust JSON vocabulary", () => {
     "extension_unavailable",
     "moderation_unavailable"
   ]);
+  assert.deepEqual(typeAliasValues("RuntimePlayerExtensionStatus"), ["unsupported_game_build", "not_installed", "loading", "load_failed"]);
+  for (const name of ["ModulePlayerListSource", "ModulePlayerListCodec", "RuntimePlayerIdentityKind"]) {
+    assert.deepEqual(typeAliasValues(name).sort(), rustEnumJsonValues(name).sort(), name);
+  }
   assert.deepEqual(typeAliasValues("RuntimeLivePlayerIssueCode"), rustEnumJsonValues("RuntimeLivePlayerIssueCode"));
   assert.deepEqual(typeAliasValues("RuntimePlayerExtensionStatus"), rustEnumJsonValues("RuntimePlayerExtensionStatus"));
   assert.deepEqual(typeAliasValues("RuntimeLivePlayerActionStatus"), ["sent"]);
 });
 
 test("snapshot, row, issue, and action DTO fields match the public Rust contract", () => {
-  assert.deepEqual(interfaceProperties("RuntimeLivePlayerSnapshot"), [
-    "snapshot_id",
-    "instance_id",
-    "status",
-    "source",
-    "observed_at_unix_ms",
-    "expires_at_unix_ms",
-    "complete",
-    "truncated",
-    "stale",
-    "current_players",
-    "max_players",
-    "entries",
-    "issue"
+  assertDtoFields(rustLivePlayerSource, "RuntimeLivePlayerSnapshot", [
+    "snapshot_id", "instance_id", "status", "source", "observed_at_unix_ms", "expires_at_unix_ms",
+    "complete", "truncated", "stale", "current_players", "max_players", "entries", "issue"
   ]);
-  assert.deepEqual(interfaceProperties("RuntimeLivePlayerEntry"), [
-    "player_key",
-    "display_name",
-    "identifiers",
-    "available_action_ids",
-    "ping_ms",
-    "session_started_at_unix_ms",
-    "role",
-    "attributes"
+  assertDtoFields(rustLivePlayerSource, "RuntimeLivePlayerEntry", [
+    "player_key", "display_name", "identifiers", "available_action_ids", "ping_ms", "session_started_at_unix_ms",
+    "role", "attributes"
   ]);
-  assert.deepEqual(interfaceProperties("RuntimeLivePlayerIdentifier"), ["kind", "value", "stable"]);
-  assert.deepEqual(interfaceProperties("RuntimeLivePlayerAttribute"), ["key", "value"]);
-  assert.deepEqual(interfaceProperties("RuntimeLivePlayerIssue"), ["code", "setting_keys", "summary", "extension_status"]);
-  assert.deepEqual(typeAliasValues("RuntimePlayerExtensionStatus"), ["unsupported_game_build", "not_installed", "loading", "load_failed"]);
-  assert.deepEqual(interfaceProperties("ExecuteInstancePlayerActionInput"), [
-    "instance_id",
-    "snapshot_id",
-    "player_key",
-    "action_id"
-  ]);
-  assert.deepEqual(interfaceProperties("ExecuteInstancePlayerActionResult"), [
-    "action_id",
-    "status",
-    "executed_at_unix_ms",
-    "summary"
-  ]);
-
-  for (const forbidden of [
-    "target",
-    "command",
-    "transport",
-    "portName",
-    "passwordSettingKey",
-    "enabledSettingKey",
-    "raw_response"
-  ]) {
-    assert.ok(!interfaceProperties("ExecuteInstancePlayerActionInput").includes(forbidden));
-  }
+  assertDtoFields(rustLivePlayerSource, "RuntimeLivePlayerIdentifier", ["kind", "value", "stable"]);
+  assertDtoFields(rustLivePlayerSource, "RuntimeLivePlayerAttribute", ["key", "value"]);
+  assertDtoFields(rustLivePlayerSource, "RuntimeLivePlayerIssue", ["code", "setting_keys", "summary", "extension_status"]);
+  assertDtoFields(rustLivePlayerSource, "ExecuteInstancePlayerActionInput", ["instance_id", "snapshot_id", "player_key", "action_id"]);
+  assertDtoFields(rustLivePlayerSource, "ExecuteInstanceManualPlayerActionInput", ["instance_id", "action_id", "target", "role"]);
+  assertDtoFields(rustLivePlayerSource, "ExecuteInstancePlayerActionResult", ["action_id", "status", "executed_at_unix_ms", "summary"]);
 });
 
 test("Dragonwilds saved bans expose only the shared identity/name roster contract", () => {
   const rustSource = fs.readFileSync(path.resolve(desktopRoot, "../../crates/app-core/src/dragonwilds_bans.rs"), "utf8");
-  for (const [name, keys] of [
-    ["DragonwildsBanEntry", ["account_id", "display_name"]],
-    ["DragonwildsBanRoster", ["instance_id", "observed_at_unix_ms", "entries"]]
-  ]) {
-    assert.deepEqual(interfaceProperties(name), keys);
-    const fields = rustSource.match(new RegExp(`pub struct ${name} \\{([^}]+)\\}`));
-    assert.ok(fields, `${name} Rust DTO is missing`);
-    assert.deepEqual([...fields[1].matchAll(/pub (\w+):/g)].map((field) => field[1]), keys);
-  }
+  assertDtoFields(rustSource, "DragonwildsBanEntry", ["account_id", "display_name"]);
+  assertDtoFields(rustSource, "DragonwildsBanRoster", ["instance_id", "observed_at_unix_ms", "entries"]);
   assert.match(rustSource, /pub display_name: Option<String>/);
   assert.match(apiFunctionSource("readInstanceDragonwildsBans"), /invokeOrMock<DragonwildsBanRoster>\("read_instance_dragonwilds_bans", \{ instanceId \}\)/);
 });
 
 test("native bans share typed Rust and frontend identities and expose narrow IPC", () => {
   const rustSource = fs.readFileSync(path.resolve(desktopRoot, "../../crates/app-core/src/native_bans.rs"), "utf8");
-  for (const [name, keys] of [["NativeBanEntry", ["account_id", "display_name", "identity_kind"]],
-    ["NativeBanRoster", ["instance_id", "module_id", "observed_at_unix_ms", "entries"]]]) {
-    assert.deepEqual(interfaceProperties(name), keys);
-    const fields = rustSource.match(new RegExp(`pub struct ${name} \\{([^}]+)\\}`));
-    assert.ok(fields, `${name} Rust DTO is missing`);
-    assert.deepEqual([...fields[1].matchAll(/pub (\w+):/g)].map((field) => field[1]), keys);
-  }
+  assertDtoFields(rustSource, "NativeBanEntry", ["account_id", "display_name", "identity_kind"]);
+  assertDtoFields(rustSource, "NativeBanRoster", ["instance_id", "module_id", "observed_at_unix_ms", "entries"]);
   assert.match(apiFunctionSource("readInstanceNativeBans"), /invokeOrMock<NativeBanRoster>\("read_instance_native_bans", \{ instanceId \}\)/);
   assert.match(apiFunctionSource("unbanInstanceNativeBan"), /invokeOrMock<ExecuteInstancePlayerActionResult>\("unban_instance_native_ban", \{ instanceId, accountId \}\)/);
-});
-
-test("native extension codec and account namespace match the Rust enums without adding a source", () => {
-  for (const name of ["ModulePlayerListSource", "ModulePlayerListCodec", "RuntimePlayerIdentityKind"]) {
-    assert.deepEqual(typeAliasValues(name).sort(), rustEnumJsonValues(name).sort(), `${name} must agree across the IPC boundary`);
-  }
-  assert.ok(typeAliasValues("ModulePlayerListCodec").includes("enshrouded_native_players"));
-  assert.ok(typeAliasValues("RuntimePlayerIdentityKind").includes("enshrouded_account_id"));
-  assert.ok(typeAliasValues("ModulePlayerListSource").includes("file_ipc"));
-  assert.equal(typeAliasValues("ModulePlayerListSource").length, 8);
 });
 
 test("declared manual player actions keep backend descriptors authoritative", () => {

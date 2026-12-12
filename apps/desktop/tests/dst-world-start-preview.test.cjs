@@ -1,25 +1,9 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const Module = require("node:module");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = function compileTypeScript(module, filename) {
-    module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-  };
-}
+require("./helpers/register-mock-imports.cjs");
 require.extensions[".css"] = (module) => module._compile("", module.filename);
-const originalResolveFilename = Module._resolveFilename;
-Module._resolveFilename = function resolveRawImports(request, parent, isMain, options) {
-  if (typeof request === "string" && request.endsWith("?raw")) {
-    return `${originalResolveFilename.call(this, request.slice(0, -4), parent, isMain, options)}?raw`;
-  }
-  return originalResolveFilename.call(this, request, parent, isMain, options);
-};
-require.extensions[".toml?raw"] = function compileRawToml(module, filename) {
-  module._compile(`module.exports = ${JSON.stringify(fs.readFileSync(filename.slice(0, -4), "utf8"))};`, filename);
-};
 
 const { invokeMock } = require("../src/api-mock.ts");
 test.before(async () => {

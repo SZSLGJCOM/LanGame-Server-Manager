@@ -1,41 +1,18 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const Module = require("node:module");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
 
 const root = path.resolve(__dirname, "..", "..", "..");
 const desktopRoot = path.join(root, "apps", "desktop");
 const modulesDir = path.join(root, "modules");
 
-function registerTypeScriptRequireExtension(extension) {
-  require.extensions[extension] = function compileTypeScript(module, filename) {
-    const source = fs.readFileSync(filename, "utf8");
-    const outputText = transpileTypeScript(source, filename);
-    module._compile(outputText, filename);
-  };
-}
-
-registerTypeScriptRequireExtension(".ts");
-registerTypeScriptRequireExtension(".tsx");
+require("./helpers/register-mock-imports.cjs");
 require.extensions[".css"] = function compileEmptyCss(module, filename) {
   module._compile("", filename);
 };
 require.extensions[".png"] = function compileImageAsset(module, filename) {
   module._compile(`module.exports = ${JSON.stringify(filename)};`, filename);
-};
-const originalResolveFilename = Module._resolveFilename;
-Module._resolveFilename = function resolveViteRawImports(request, parent, isMain, options) {
-  if (typeof request === "string" && request.endsWith("?raw")) {
-    const resolved = originalResolveFilename.call(this, request.slice(0, -4), parent, isMain, options);
-    return `${resolved}?raw`;
-  }
-  return originalResolveFilename.call(this, request, parent, isMain, options);
-};
-require.extensions[".toml?raw"] = function compileRawToml(module, filename) {
-  const source = fs.readFileSync(filename.slice(0, -4), "utf8");
-  module._compile(`module.exports = ${JSON.stringify(source)};`, filename);
 };
 
 const {

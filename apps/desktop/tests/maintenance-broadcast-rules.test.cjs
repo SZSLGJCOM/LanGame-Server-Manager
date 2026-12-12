@@ -14,21 +14,8 @@ loaded._compile(transpileTypeScript(
 ), filename);
 const { normalizeRules, normalizePolicy } = loaded.exports;
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, sourcePath) => {
-    module._compile(transpileTypeScript(fs.readFileSync(sourcePath, "utf8"), sourcePath), sourcePath);
-  };
-}
-const originalResolveFilename = Module._resolveFilename;
-Module._resolveFilename = function resolveRawImports(request, parent, isMain, options) {
-  if (typeof request === "string" && request.endsWith("?raw")) {
-    return `${originalResolveFilename.call(this, request.slice(0, -4), parent, isMain, options)}?raw`;
-  }
-  return originalResolveFilename.call(this, request, parent, isMain, options);
-};
-require.extensions[".toml?raw"] = (module, sourcePath) => {
-  module._compile(`module.exports = ${JSON.stringify(fs.readFileSync(sourcePath.slice(0, -4), "utf8"))};`, sourcePath);
-};
+require("./helpers/register-mock-imports.cjs");
+
 const { invokeMock } = require("../src/api-mock.ts");
 
 test("a zero-minute broadcast cooldown survives edit normalization and persisted policy loading", () => {
