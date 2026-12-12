@@ -54,12 +54,7 @@ pub(super) fn startup_failure(line: &str, nonce: &str) -> Option<String> {
 }
 
 fn log_body(line: &str) -> &str {
-    let line = line.trim();
-    if line.starts_with('[') {
-        line.split_once("]: ").map_or(line, |(_, body)| body.trim())
-    } else {
-        line
-    }
+    app_storage::native_dst_log_body(line).unwrap_or_else(|| line.trim())
 }
 
 /// Only native world-generation milestones extend startup, never console echoes,

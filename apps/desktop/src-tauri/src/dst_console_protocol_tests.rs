@@ -51,28 +51,29 @@ fn native_configuration_failures_cannot_be_reported_ready() {
 }
 
 #[test]
-fn console_echo_old_nonce_and_listener_do_not_confirm_ready_or_saved() {
-    for kind in ["READY", "SAVED"] {
-        assert!(!is_ack(
-            "[00:00:58]: Lan Server Started on port: 10999",
-            kind,
-            "abc"
-        ));
-        assert!(!is_ack(
-            &format!("[00:00:59]: RemoteCommandInput: print('[LGSM-DST-{kind}:abc]')"),
-            kind,
-            "abc"
-        ));
-        assert!(!is_ack(
-            &format!("[00:00:59]: [LGSM-DST-{kind}:old]"),
-            kind,
-            "abc"
-        ));
-        assert!(is_ack(
-            &format!("[00:01:10]: [LGSM-DST-{kind}:abc]\t"),
-            kind,
-            "abc"
-        ));
+fn native_acknowledgements_require_the_current_marker_and_exclude_console_echoes() {
+    for kind in ["PROBE", "READY", "SAVED"] {
+        let marker = format!("[LGSM-DST-{kind}:abc]");
+        for line in [
+            "[00:00:58]: Lan Server Started on port: 10999".to_string(),
+            format!("[00:00:59]: RemoteCommandInput: print('{marker}')"),
+            format!(
+                ".....10....20....30....40....50....60....70[00:00:08]: RemoteCommandInput: print('{marker}')"
+            ),
+            format!("[00:00:59]: [LGSM-DST-{kind}:old]"),
+            format!("[player]: {marker}"),
+            format!("[00:01:10]: [player]: {marker}"),
+            format!("user.[00:00:08]: {marker}"),
+            format!(".42[00:00:08]: {marker}"),
+            format!(".[00:60:08]: {marker}"),
+            format!(".[00:00:08]: {marker} trailing"),
+        ] {
+            assert!(!is_ack(&line, kind, "abc"), "{line}");
+        }
+        for prefix in ["", ".", ".....10....20....30....40....50....60....70"] {
+            let line = format!("{prefix}[00:00:08]: {marker}\t");
+            assert!(is_ack(&line, kind, "abc"), "{line}");
+        }
     }
 }
 

@@ -286,7 +286,7 @@ pub use runtime::{
     steam_player_query_visibility_restriction, supports_live_player_query_protocol,
     windrose_native_stage,
 };
-pub use runtime_log_diagnostics::runtime_fatal_log_lines;
+pub use runtime_log_diagnostics::{native_dst_log_body, runtime_fatal_log_lines};
 pub use save_paths::{InstanceSavePathContext, plan_instance_saves_dir};
 pub use settings::{
     bootstrap_storage, bootstrap_storage_at_user_root, bootstrap_storage_with_paths,

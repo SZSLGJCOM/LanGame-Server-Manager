@@ -85,11 +85,17 @@ pub(crate) fn dst_generation_event(line: &str) -> Option<DstGenerationEvent> {
     }
 }
 
-pub(crate) fn native_dst_log_body(line: &str) -> Option<&str> {
+/// DST writes world-generation progress without a newline. Console messages
+/// can split that sequence, leaving a fragment before the next timestamp.
+pub fn native_dst_log_body(line: &str) -> Option<&str> {
+    const PROGRESS: &str = ".....10....20....30....40....50....60....70....80....90....100";
     let line = line.trim();
-    let Some(timestamped) = line.strip_prefix('[') else {
+    let Some((prefix, timestamped)) = line.split_once('[') else {
         return Some(line);
     };
+    if !(prefix.is_empty() || prefix.starts_with('.') && PROGRESS.contains(prefix)) {
+        return Some(line);
+    }
     let (timestamp, body) = timestamped.split_once("]: ")?;
     let mut parts = timestamp.split(':');
     let hours = parts.next()?;
