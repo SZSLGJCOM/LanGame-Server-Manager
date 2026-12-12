@@ -2,10 +2,11 @@
 
 use super::*;
 
-#[tokio::test]
-async fn startup_cleanup_missing_owner_cannot_turn_an_exited_pid_into_cancellation_success() {
-    let root = crate::commands::tests::temp_test_dir("cancel-missing-owner");
-    fs::create_dir_all(&root).unwrap();
+fn spawn_fixture(
+    root: &Path,
+    key: &str,
+    script: &str,
+) -> (ProcessLaunchPlan, app_runtime::SpawnedProcess) {
     let executable = app_runtime::windows_system_directory()
         .unwrap()
         .join("WindowsPowerShell/v1.0/powershell.exe");
@@ -22,7 +23,7 @@ async fn startup_cleanup_missing_owner_cannot_turn_an_exited_pid_into_cancellati
         executable_exists: true,
         ready_to_launch: true,
         validation_issues: vec![],
-        args: vec!["-NoProfile".into(), "-Command".into(), "exit 0".into()],
+        args: vec!["-NoProfile".into(), "-Command".into(), script.into()],
         environment: Default::default(),
         command_line: "isolated cleanup fixture".into(),
         window_policy: ProcessWindowPolicy::Background,
@@ -33,21 +34,49 @@ async fn startup_cleanup_missing_owner_cannot_turn_an_exited_pid_into_cancellati
         performance_policy: Default::default(),
         performance_preview: Default::default(),
     };
-    let log_path = root.join("server.log");
-    let mut process = app_runtime::spawn_launch_plan(&launch_plan, &log_path).unwrap();
-    // Make the fixture safe before simulating a caller that lost its owner.
-    app_runtime::force_stop_spawned_process(&mut process).unwrap();
-    assert!(process.child.is_none());
-    assert!(!process_matches_identity(process.pid, &process.process_identity).unwrap());
-    let mut processes = vec![(
+    let log_path = root.join(format!("{key}.log"));
+    let process = app_runtime::spawn_launch_plan(&launch_plan, &log_path).unwrap();
+    (
         ProcessLaunchPlan {
-            process_key: "main".into(),
-            display_name: "Fixture".into(),
+            process_key: key.into(),
+            display_name: key.into(),
             log_path: log_path.to_string_lossy().into_owned(),
             launch_plan,
         },
         process,
-    )];
+    )
+}
+
+#[tokio::test]
+async fn startup_observes_secondary_exit_while_primary_is_still_in_grace_period() {
+    let root = crate::commands::tests::temp_test_dir("startup-secondary-exit");
+    fs::create_dir_all(&root).unwrap();
+    let mut processes = vec![
+        spawn_fixture(&root, "main", "Start-Sleep -Seconds 60"),
+        spawn_fixture(&root, "secondary", "exit 7"),
+    ];
+    let exit = tokio::time::timeout(
+        Duration::from_secs(10),
+        detect_startup_exit(&mut processes, Duration::from_secs(30)),
+    )
+    .await;
+    let report = force_stop_spawned_processes(&mut processes);
+    drop(processes);
+    fs::remove_dir_all(root).unwrap();
+    assert!(!report.has_survivors(), "{report:?}");
+    assert_eq!(exit.unwrap().unwrap(), Some((1, Some(7))));
+}
+
+#[tokio::test]
+async fn startup_cleanup_missing_owner_cannot_turn_an_exited_pid_into_cancellation_success() {
+    let root = crate::commands::tests::temp_test_dir("cancel-missing-owner");
+    fs::create_dir_all(&root).unwrap();
+    let (plan, mut process) = spawn_fixture(&root, "main", "exit 0");
+    // Make the fixture safe before simulating a caller that lost its owner.
+    app_runtime::force_stop_spawned_process(&mut process).unwrap();
+    assert!(process.child.is_none());
+    assert!(!process_matches_identity(process.pid, &process.process_identity).unwrap());
+    let mut processes = vec![(plan, process)];
     let state = DesktopState::default();
     let reservation = match state
         .try_reserve_runtime_start("cleanup-fixture", "manual")

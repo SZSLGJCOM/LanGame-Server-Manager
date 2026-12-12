@@ -7,22 +7,9 @@ const INITIALIZATION_POLL: Duration = Duration::from_millis(250);
 const INITIALIZATION_STOP_TIMEOUT: Duration = Duration::from_secs(20);
 const NATIVE_LOG: &str = "RSDragonwilds/Saved/Logs/RSDragonwilds.log";
 
-pub(super) enum BootstrapOutcome {
-    Ready,
-    CleanupPending(Box<PendingBootstrapCleanup>),
-}
-
-pub(super) struct PendingBootstrapCleanup {
-    pub plan: ProcessLaunchPlan,
-    pub spawned: app_runtime::SpawnedProcess,
-    pub guard: Option<DragonwildsBootstrap>,
-    pub message: String,
-}
-
-pub(super) struct BootstrapAdmission {
-    pub prepared: DragonwildsBootstrap,
-    pub program_guards: super::RuntimeProgramGuards,
-}
+use super::start_bootstrap::{
+    BootstrapAdmission, BootstrapGuard, BootstrapOutcome, PendingBootstrapCleanup,
+};
 
 /// The formal launch retains its arguments. Initialization uses the same native
 /// program and ports on loopback, with no operator command or log redirection.
@@ -74,7 +61,7 @@ pub(super) async fn initialize_if_required(
     primary: &ProcessLaunchPlan,
     reservation: &RuntimeStartReservationLease,
     resource_group: &app_runtime::RuntimeResourceGroup,
-    admission: BootstrapAdmission,
+    admission: BootstrapAdmission<DragonwildsBootstrap>,
 ) -> Result<(super::RuntimeProgramGuards, BootstrapOutcome), String> {
     let BootstrapAdmission {
         prepared,
@@ -296,7 +283,7 @@ async fn run_bootstrap(
             PendingBootstrapCleanup {
                 plan,
                 spawned,
-                guard: prepared,
+                guard: BootstrapGuard::Dragonwilds { _guard: prepared },
                 message,
             },
         )));

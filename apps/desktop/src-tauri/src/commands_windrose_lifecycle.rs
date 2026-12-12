@@ -47,22 +47,9 @@ pub(super) async fn prepare_if_required(
     }))
 }
 
-pub(super) enum BootstrapOutcome {
-    Ready,
-    CleanupPending(Box<PendingBootstrapCleanup>),
-}
-
-pub(super) struct PendingBootstrapCleanup {
-    pub plan: ProcessLaunchPlan,
-    pub spawned: app_runtime::SpawnedProcess,
-    pub guard: RetainedBootstrap,
-    pub message: String,
-}
-
-pub(super) struct BootstrapAdmission {
-    pub prepared: PreparedBootstrap,
-    pub program_guards: super::commands_runtime_lifecycle::RuntimeProgramGuards,
-}
+use super::start_bootstrap::{
+    BootstrapAdmission, BootstrapGuard, BootstrapOutcome, PendingBootstrapCleanup,
+};
 
 pub(super) async fn initialize_if_required(
     app_handle: Option<&tauri::AppHandle>,
@@ -71,7 +58,7 @@ pub(super) async fn initialize_if_required(
     primary: &ProcessLaunchPlan,
     reservation: &RuntimeStartReservationLease,
     resource_group: &app_runtime::RuntimeResourceGroup,
-    admission: BootstrapAdmission,
+    admission: BootstrapAdmission<PreparedBootstrap>,
 ) -> Result<
     (
         super::commands_runtime_lifecycle::RuntimeProgramGuards,
@@ -309,9 +296,11 @@ async fn run_bootstrap(
             PendingBootstrapCleanup {
                 plan,
                 spawned,
-                guard: RetainedBootstrap {
-                    _session: prepared,
-                    _permit: permit,
+                guard: BootstrapGuard::Windrose {
+                    _guard: RetainedBootstrap {
+                        _session: prepared,
+                        _permit: permit,
+                    },
                 },
                 message: format!(
                     "{cause}; Windrose initialization process-tree shutdown is unconfirmed: {}. The process remains registered for stop; generated data and recovery state are retained.",

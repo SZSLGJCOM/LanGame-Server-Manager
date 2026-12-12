@@ -66,10 +66,20 @@ test("cluster backup and recovery commands stay out of the LAN dispatcher", () =
   }
 });
 
-test("startup prepares save extensions without exposing a standalone preparation command", () => {
+test("startup validates the snapshot before updates and prepares configuration before launching processes", () => {
+  const stages = ["preflight", "update_program", "prepare_launch", "admit", "bootstrap", "launch_processes", "register"];
+  const calls = [...read("commands_runtime_lifecycle.rs").matchAll(/\bself\s*\.\s*(\w+)\s*\(/g)]
+    .map(([, method]) => method)
+    .filter((method) => stages.includes(method));
+  assert.deepEqual(calls, stages);
+});
+
+test("startup applies committed settings and prepares save extensions without a standalone command", () => {
   assert.doesNotMatch(read("lan_host.rs"), /prepare_instance_world_save/);
   assert.doesNotMatch(read("command_registry.rs"), /prepare_instance_world_save/);
-  assert.match(read("commands_runtime_lifecycle.rs"), /commands_save_startup::ensure_for_start\(/);
+  const preparation = read("commands_runtime_start_extensions.rs");
+  assert.match(preparation, /\bmaterialize_instance_configuration_for_start\s*\(/);
+  assert.match(preparation, /\bcommands_save_startup::ensure_for_start\s*\(/);
 });
 
 test("file Mod management forwards package identity and retains completion ownership", () => {

@@ -20,12 +20,6 @@ const materializerSource = [
 ].map((fileName) => read(storageRoot, "templates_materialize", fileName)).join("\n");
 const updaterSource = read(storageRoot, "templates_materialize", "windrose_updater.rs");
 const instancesSource = read(storageRoot, "instances.rs");
-const runtimeLifecycleSource = read(
-  desktopRoot,
-  "src-tauri",
-  "src",
-  "commands_runtime_lifecycle.rs"
-);
 const englishMessages = read(desktopRoot, "src", "i18n", "games", "windrose.en.ts");
 const chineseMessages = read(desktopRoot, "src", "i18n", "games", "windrose.zh-cn.ts");
 
@@ -131,27 +125,6 @@ test("save stages world changes and only the startup path runs the bounded updat
   assert.match(updaterSource, /child\.wait\(\)/);
   assert.match(updaterSource, /TerminationUnconfirmed/);
   assert.match(updaterSource, /creation_flags\(windrose_updater_creation_flags\(\)\)/);
-  assert.match(runtimeLifecycleSource, /materialize_instance_configuration_for_start/);
-  const startupStart = runtimeLifecycleSource.indexOf("start_instance_process_after_reconcile_reserved");
-  assert.notEqual(startupStart, -1);
-  const startupSource = runtimeLifecycleSource.slice(startupStart);
-  const materialization = startupSource.indexOf("materialize_runtime_start_configuration(");
-  const prestartUpdate = startupSource.indexOf("run_prestart_update_if_needed(");
-  const processSpawn = startupSource.indexOf("spawn_launch_plan_in_resource_group(");
-  assert.ok(
-    prestartUpdate >= 0 && prestartUpdate < materialization,
-    "program updates must finish before rendering settings and applying committed world changes"
-  );
-  assert.ok(
-    materialization >= 0 && materialization < processSpawn,
-    "a failed updater must return before the Windrose server can be spawned"
-  );
-  const materializationHelperStart = runtimeLifecycleSource.indexOf(
-    "async fn materialize_runtime_start_configuration"
-  );
-  assert.notEqual(materializationHelperStart, -1);
-  const materializationHelperSource = runtimeLifecycleSource.slice(materializationHelperStart);
-  assert.match(materializationHelperSource, /materialize_instance_configuration_for_start\(/);
 
   const policyStart = instancesSource.indexOf("async fn materialize_instance_configuration_with_policy");
   assert.notEqual(policyStart, -1);

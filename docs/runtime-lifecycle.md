@@ -14,6 +14,10 @@ React 页面和 hooks 通过 `api.ts` / `api-transport.ts` 调用 Tauri。桌面
 
 ### 启动、更新与扩展
 
+手动开服、自启动、维护重启和集群成员共用 [RuntimeStart](../apps/desktop/src-tauri/src/commands_runtime_lifecycle.rs)。等待世界预览许可或实例锁时可以直接取消排队。取得锁后重新读取实例和世界，拒绝已经失效的确认。写入或安装开始后由执行任务持锁，直到完成或清理结束。
+
+新增游戏优先在模块定义里声明进程、就绪依据和超时。程序更新与模组来源接入[启动前更新](../apps/desktop/src-tauri/src/commands_runtime_start_program.rs)，原生插件与启动环境接入[扩展准备](../apps/desktop/src-tauri/src/commands_runtime_start_extensions.rs)。仅在游戏必须先运行一次才能生成世界时使用[首次初始化](../apps/desktop/src-tauri/src/commands_runtime_start_bootstrap.rs)。初始化未能确认进程退出时，保留其运行身份供停止操作使用，不再启动第二份进程。
+
 启动先核对实例和程序归属、目录冲突、未完成恢复及程序安装状态。游戏更新遵循实例的固定版本或更新策略；更新之后检查运行环境和扩展，再创建游戏进程。扩展准备完成与游戏世界加载完成是不同状态。
 
 停服实例手动更新或校验程序后，管理器会在同一操作内按新程序版本准备实例的托管插件文件。结果会标明缺少兼容包、使用本地已验证插件但未能确认最新版，以及已选装的方舟工具需要重新准备等情况。共享程序的各实例在各自下次启动时准备插件。运行中的命令仍按实际游戏版本、已加载世界和对应功能的回执判断。
@@ -85,6 +89,10 @@ React views and hooks call Tauri through `api.ts` / `api-transport.ts`. The desk
 `command_registry.rs` declares command execution, access and completion policy. Tauri commands coordinate game definitions in `app-modules`, acquisition in `app-steamcmd`, process ownership in `app-runtime` and `app-platform-win`, and persistent data in `app-storage`. Workers retain storage, instance and installation leases until execution or cancellation cleanup actually finishes.
 
 ### Startup and optional capabilities
+
+Manual starts, autostart, maintenance restarts and cluster members share [RuntimeStart](../apps/desktop/src-tauri/src/commands_runtime_lifecycle.rs). A queued attempt can be cancelled while waiting for a world preview permit or the instance lock. Once admitted, it checks the latest instance and world against the confirmation. Workers retain their leases until writes, installation or cleanup finish.
+
+Declare processes, readiness evidence and deadlines in the module definition first. Route program and mod providers through [prestart updates](../apps/desktop/src-tauri/src/commands_runtime_start_program.rs) and native plugins through [extension preparation](../apps/desktop/src-tauri/src/commands_runtime_start_extensions.rs). Use [bootstrap](../apps/desktop/src-tauri/src/commands_runtime_start_bootstrap.rs) only for games that need a preliminary run to create a world. When bootstrap cannot confirm shutdown, registration preserves the remaining process for Stop and skips the formal launch.
 
 Startup checks ownership, conflicting paths, incomplete recovery and installation state. It applies the instance's update policy, checks runtime prerequisites and extensions, then creates the game process. A prepared extension does not establish world readiness.
 

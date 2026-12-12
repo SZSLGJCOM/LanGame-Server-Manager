@@ -1017,22 +1017,6 @@ pub(super) fn reserve_runtime_startup_slot(
     Ok(schedule)
 }
 
-pub(super) fn skipped_runtime_performance_application(pid: u32) -> RuntimePerformanceApplication {
-    let default_policy = RuntimePerformancePolicy::default();
-    RuntimePerformanceApplication {
-        pid,
-        priority_class: default_policy.priority_class,
-        cpu_affinity_mask: default_policy.cpu_affinity_mask,
-        apply_to_child_processes: default_policy.apply_to_child_processes,
-        targeted_process_count: 0,
-        priority_applied_count: 0,
-        affinity_applied_count: 0,
-        warnings: vec![String::from(
-            "Runtime performance policy was not applied because the process record was incomplete.",
-        )],
-    }
-}
-
 pub(super) fn derive_run_log_path(
     instance: &InstanceDetails,
     process_key: &str,
@@ -1979,20 +1963,42 @@ mod strict_bind_verification_tests {
     }
 }
 
-pub(super) fn detect_startup_exit(
+pub(super) async fn detect_startup_exit(
     spawned_processes: &mut [(ProcessLaunchPlan, app_runtime::SpawnedProcess)],
     grace_period: Duration,
 ) -> Result<Option<(usize, Option<i32>)>, String> {
-    for (index, (plan, spawned)) in spawned_processes.iter_mut().enumerate() {
-        if let Some(exit_code) =
-            stabilize_spawned_process(&plan.launch_plan.executable_path, spawned, grace_period)
-                .map_err(|error| error.to_string())?
-        {
-            return Ok(Some((index, Some(exit_code))));
-        }
-    }
+    use app_runtime::SpawnObservation;
 
-    Ok(None)
+    let started = Instant::now();
+    let interval = Duration::from_millis(200);
+    loop {
+        let elapsed = started.elapsed();
+        let mut pending = false;
+        for (index, (plan, spawned)) in spawned_processes.iter_mut().enumerate() {
+            match app_runtime::observe_spawned_process(
+                &plan.launch_plan.executable_path,
+                spawned,
+                elapsed,
+                grace_period,
+            )
+            .map_err(|error| error.to_string())?
+            {
+                SpawnObservation::Exited(code) => return Ok(Some((index, code))),
+                SpawnObservation::Running => {}
+                SpawnObservation::Pending => pending = true,
+            }
+        }
+        // After the shared grace period only an elevated helper can still be pending.
+        if elapsed >= grace_period && !pending {
+            return Ok(None);
+        }
+        let delay = if elapsed < grace_period {
+            interval.min(grace_period - elapsed)
+        } else {
+            interval
+        };
+        tokio::time::sleep(delay).await;
+    }
 }
 
 #[derive(Debug)]

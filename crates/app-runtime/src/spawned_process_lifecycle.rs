@@ -9,86 +9,108 @@ use crate::{
 #[cfg(windows)]
 use std::path::Path;
 
+#[derive(Debug, PartialEq, Eq)]
+pub enum SpawnObservation {
+    Pending,
+    Running,
+    Exited(Option<i32>),
+}
+
 pub fn stabilize_spawned_process(
     executable_path: &str,
     spawned: &mut SpawnedProcess,
     grace_period: Duration,
 ) -> Result<Option<i32>, RuntimeProcessError> {
+    let started_at = Instant::now();
+    loop {
+        match observe_spawned_process(executable_path, spawned, started_at.elapsed(), grace_period)?
+        {
+            SpawnObservation::Pending => std::thread::sleep(Duration::from_millis(200)),
+            SpawnObservation::Running => return Ok(None),
+            SpawnObservation::Exited(code) => return Ok(code),
+        }
+    }
+}
+
+/// Check once without sleeping. A process group supplies the same elapsed time
+/// to each child, including helpers still waiting for their workload.
+pub fn observe_spawned_process(
+    executable_path: &str,
+    spawned: &mut SpawnedProcess,
+    elapsed: Duration,
+    grace_period: Duration,
+) -> Result<SpawnObservation, RuntimeProcessError> {
     let root_pid = spawned
         .child
         .as_ref()
         .map(RuntimeChild::id)
         .unwrap_or(spawned.pid);
-    let started_at = Instant::now();
 
-    loop {
-        if spawned.uses_script_entrypoint {
-            #[cfg(windows)]
-            if let Some(descendant_pid) = find_windows_preferred_descendant_pid(
-                root_pid,
-                &spawned.root_process_identity,
-                spawned.requires_workload_handoff.then_some(executable_path),
-            )? && let Some(identity) = inspect_process_identity(descendant_pid)?
-            {
-                spawned.pid = descendant_pid;
-                spawned.process_identity = identity;
-            }
-        }
-
-        if let Some(child) = spawned.child.as_mut()
-            && let Some(exit_code) =
-                child
-                    .try_wait_code()
-                    .map_err(|source| RuntimeProcessError::WaitTrackedProcess {
-                        pid: spawned.pid,
-                        source,
-                    })?
+    if spawned.uses_script_entrypoint {
+        #[cfg(windows)]
+        if let Some(descendant_pid) = find_windows_preferred_descendant_pid(
+            root_pid,
+            &spawned.root_process_identity,
+            spawned.requires_workload_handoff.then_some(executable_path),
+        )? && let Some(identity) = inspect_process_identity(descendant_pid)?
         {
-            if spawned.pid != root_pid
-                && process_matches_identity(spawned.pid, &spawned.process_identity)?
-            {
-                if !child.has_owned_process_tree() {
-                    spawned.child = None;
-                }
-                return Ok(None);
-            }
-            child.finish_process_tree().map_err(|source| {
-                RuntimeProcessError::WaitTrackedProcess {
+            spawned.pid = descendant_pid;
+            spawned.process_identity = identity;
+        }
+    }
+
+    if let Some(child) = spawned.child.as_mut()
+        && let Some(exit_code) =
+            child
+                .try_wait_code()
+                .map_err(|source| RuntimeProcessError::WaitTrackedProcess {
                     pid: spawned.pid,
                     source,
-                }
+                })?
+    {
+        if spawned.pid != root_pid
+            && process_matches_identity(spawned.pid, &spawned.process_identity)?
+        {
+            if !child.has_owned_process_tree() {
+                spawned.child = None;
+            }
+            return Ok(SpawnObservation::Running);
+        }
+        child
+            .finish_process_tree()
+            .map_err(|source| RuntimeProcessError::WaitTrackedProcess {
+                pid: spawned.pid,
+                source,
             })?;
-            return Ok(exit_code);
-        }
-
-        if started_at.elapsed() >= grace_period {
-            // Elevated launches own a helper handle first. Do not persist that
-            // helper as the server if process creation exceeds the grace period.
-            #[cfg(windows)]
-            if spawned.requires_workload_handoff && spawned.pid == root_pid {
-                if started_at.elapsed() >= grace_period.max(Duration::from_secs(30)) {
-                    return Err(RuntimeProcessError::WorkloadStartupTimedOut {
-                        pid: root_pid,
-                        path: executable_path.to_owned(),
-                    });
-                }
-                std::thread::sleep(Duration::from_millis(200));
-                continue;
-            }
-
-            #[cfg(windows)]
-            if is_windows_batch_script(Path::new(executable_path))
-                && spawned.pid != root_pid
-                && !process_matches_identity(spawned.pid, &spawned.process_identity)?
-            {
-                return Ok(Some(1));
-            }
-
-            return Ok(None);
-        }
-
-        std::thread::sleep(Duration::from_millis(200));
+        return Ok(SpawnObservation::Exited(exit_code));
     }
+
+    if elapsed >= grace_period {
+        // Elevated launches own a helper handle first. Do not persist that
+        // helper as the server if process creation exceeds the grace period.
+        #[cfg(windows)]
+        if spawned.requires_workload_handoff && spawned.pid == root_pid {
+            if elapsed >= grace_period.max(Duration::from_secs(30)) {
+                return Err(RuntimeProcessError::WorkloadStartupTimedOut {
+                    pid: root_pid,
+                    path: executable_path.to_owned(),
+                });
+            }
+            return Ok(SpawnObservation::Pending);
+        }
+
+        #[cfg(windows)]
+        if is_windows_batch_script(Path::new(executable_path))
+            && spawned.pid != root_pid
+            && !process_matches_identity(spawned.pid, &spawned.process_identity)?
+        {
+            return Ok(SpawnObservation::Exited(Some(1)));
+        }
+
+        return Ok(SpawnObservation::Running);
+    }
+
+    Ok(SpawnObservation::Pending)
 }
 
 pub fn stop_spawned_process(

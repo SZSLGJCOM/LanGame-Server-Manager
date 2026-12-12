@@ -1,6 +1,9 @@
 #![cfg(test)]
 
 use super::*;
+use std::future::{Future, poll_fn};
+use std::task::Poll;
+use tauri::Manager;
 
 fn reserve(state: &DesktopState, instance_id: &str, source: &str) -> RuntimeStartReservationLease {
     match state
@@ -320,8 +323,8 @@ async fn runtime_start_cancellation_interrupts_a_scheduled_delay() {
         .unwrap();
 }
 
-#[tokio::test]
-async fn runtime_start_cancellation_survives_failed_shutdown_without_blocking_new_starts() {
+fn cancellation_storage() -> StorageBootstrap {
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let root = std::env::temp_dir().join(format!(
         "langame-start-cancellation-{}",
         uuid::Uuid::new_v4().simple(),
@@ -331,18 +334,137 @@ async fn runtime_start_cancellation_survives_failed_shutdown_without_blocking_ne
         settings_path: root.join("settings.json"),
         database_path: root.join("db/lgs.db"),
         logs_root: root.join("logs"),
-        modules_root: root.join("modules"),
-        migrations_root: root.join("migrations"),
+        modules_root: workspace.join("modules"),
+        migrations_root: workspace.join("migrations"),
         steamcmd_root: root.join("steamcmd"),
         games_root: root.join("games"),
         instances_root: root.join("instances"),
         archives_root: root.join("instances").join(".trash"),
     };
-    let storage = StorageBootstrap {
+    StorageBootstrap {
         settings: paths.settings(),
         storage_status: paths.probe_status(),
         paths,
-    };
+    }
+}
+
+#[tokio::test]
+async fn runtime_start_cancellation_interrupts_instance_lock_wait() {
+    let storage = cancellation_storage();
+    let app = tauri::test::mock_builder()
+        .manage(DesktopState::from_storage(&storage))
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        .unwrap();
+    let state = app.state::<DesktopState>();
+    let owner = state.acquire_instance_mutation("server").await;
+    let reservation = reserve_attempt(&state, "server", "queued");
+    let mut start = Box::pin(start_instance_process_after_reconcile_reserved(
+        None,
+        &state,
+        &storage,
+        "server".into(),
+        "manual",
+        &reservation,
+        RuntimeStartPreconditions::default(),
+    ));
+    assert!(poll_fn(|cx| Poll::Ready(start.as_mut().poll(cx).is_pending())).await);
+    let receipt = state
+        .request_runtime_start_cancellation_for_attempt("server", Some("queued"))
+        .unwrap()
+        .unwrap();
+    let error = tokio::time::timeout(Duration::from_secs(1), start)
+        .await
+        .expect("cancellation must not wait for the current instance lock owner")
+        .unwrap_err();
+    let error: serde_json::Value = serde_json::from_str(&error).unwrap();
+    assert_eq!(error["code"], "runtime_start_cancelled");
+    assert_eq!(error["instance_id"], "server");
+    drop(reservation);
+    receipt.wait_until_settled(Duration::ZERO).await.unwrap();
+    drop(owner);
+}
+
+#[tokio::test]
+async fn dst_start_rechecks_world_after_waiting_for_instance_lock()
+-> Result<(), Box<dyn std::error::Error>> {
+    use crate::commands::commands_dst_import_validation::dontstarve_cluster_root_from_config_file_path;
+    use crate::commands::commands_dst_world_state::preview_dontstarve_world_start;
+    use crate::commands::tests::prepare_fake_registered_program;
+
+    let storage = app_storage::bootstrap_storage_with_paths(cancellation_storage().paths)?;
+    let paths = &storage.paths;
+    initialize_database(paths).await?;
+    let modules = discover_modules(&paths.modules_root)?;
+    let descriptor = find_descriptor(&modules, "dontstarve")?;
+    sync_modules(paths, std::slice::from_ref(descriptor)).await?;
+    prepare_fake_registered_program(paths, descriptor).await?;
+    let created = create_instance(
+        paths,
+        descriptor,
+        CreateInstanceInput {
+            name: "Queued DST start".into(),
+            module_id: "dontstarve".into(),
+        },
+    )
+    .await?;
+    let id = created.summary.id;
+    let config = &created.config_file_path;
+    let mut document: Value = serde_json::from_slice(&fs::read(config)?)?;
+    document["settings"]["program_update"] = json!({"policy": "fast"});
+    document["settings"]["mod_update"] = json!({"policy": "fast"});
+    document["settings"]["enable_caves"] = json!(true);
+    fs::write(config, serde_json::to_vec(&document)?)?;
+    let cluster = dontstarve_cluster_root_from_config_file_path(config);
+    fs::create_dir_all(&cluster)?;
+    let ini = cluster.join("cluster.ini");
+    fs::write(&ini, "[GAMEPLAY]\nmax_players = 7\n")?;
+    let app = tauri::test::mock_builder()
+        .manage(DesktopState::from_storage(&storage))
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))?;
+    let state = app.state::<DesktopState>();
+    let preview = preview_dontstarve_world_start(state.clone(), id.clone()).await?;
+    let owner = state.acquire_instance_mutation(&id).await;
+    let reservation = reserve_attempt(&state, &id, "queued");
+    let mut start = Box::pin(start_instance_process_after_reconcile_reserved(
+        None,
+        &state,
+        &storage,
+        id.clone(),
+        "manual",
+        &reservation,
+        RuntimeStartPreconditions {
+            world_start: Some(WorldStartConfirmation::DontStarve(preview)),
+            ..Default::default()
+        },
+    ));
+    assert!(poll_fn(|cx| Poll::Ready(start.as_mut().poll(cx).is_pending())).await);
+    // A restore completes while the reviewed start is queued behind it.
+    let save = cluster.join("Caves/save");
+    let session = save.join("session/A1B2C3D4E5F60789");
+    fs::create_dir_all(&session)?;
+    fs::write(
+        save.join("shardindex"),
+        "return { session_id = 'A1B2C3D4E5F60789' }",
+    )?;
+    fs::write(session.join("0000000001"), b"\0snapshot")?;
+    fs::write(session.join("0000000001.meta"), b"\0metadata")?;
+    drop(owner);
+
+    let error = tokio::time::timeout(Duration::from_secs(5), start)
+        .await?
+        .unwrap_err();
+    let error: Value = serde_json::from_str(&error)?;
+    assert_eq!(error["code"], "dst_world_start_changed");
+    assert_eq!(fs::read_to_string(ini)?, "[GAMEPLAY]\nmax_players = 7\n");
+    assert!(read_active_instance_run(paths, &id).await?.is_none());
+    drop(reservation);
+    fs::remove_dir_all(&paths.app_data_root)?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn runtime_start_cancellation_survives_failed_shutdown_without_blocking_new_starts() {
+    let storage = cancellation_storage();
     let state = DesktopState::default();
     let pending = [
         ("manual-start", "manual"),
@@ -370,5 +492,5 @@ async fn runtime_start_cancellation_survives_failed_shutdown_without_blocking_ne
     ensure_runtime_start_allowed(&state, &storage, "manual-start", "manual", &next)
         .expect("a new request after failed shutdown should be admitted");
     drop(next);
-    std::fs::remove_dir_all(root).unwrap();
+    std::fs::remove_dir_all(storage.paths.app_data_root).unwrap();
 }

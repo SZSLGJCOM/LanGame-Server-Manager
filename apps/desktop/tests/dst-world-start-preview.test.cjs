@@ -1,5 +1,4 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
 
 require("./helpers/register-mock-imports.cjs");
@@ -77,18 +76,12 @@ test("mock start rejects confirmed settings or world state that changed after re
   await assert.rejects(invokeMock("start_instance_process", { instanceId, expectedWorldStart: incorrectSettings }), /dst_world_start_changed/);
   const stopped = await invokeMock("read_instance_details_from_storage", { instanceId });
   assert.equal(stopped.summary.status, "Stopped");
+  assert.deepEqual(await preview(instanceId), expectedWorldStart, "rejected settings must not generate any shard");
   await invokeMock("start_instance_process", { instanceId, expectedWorldStart });
   await invokeMock("stop_instance_process", { instanceId });
+  const generatedWorld = await preview(instanceId);
+  assert.notDeepEqual(generatedWorld.shards, expectedWorldStart.shards);
   await assert.rejects(invokeMock("start_instance_process", { instanceId, expectedWorldStart }), /dst_world_start_changed/);
+  assert.deepEqual(await preview(instanceId), generatedWorld, "a stale preview must leave existing shards intact");
   await invokeMock("delete_instance_record", { instanceId });
-});
-
-test("native confirmation is validated under the instance lock before materialization", () => {
-  const source = fs.readFileSync(require("node:path").join(__dirname, "../src-tauri/src/commands_runtime_lifecycle.rs"), "utf8");
-  const start = source.slice(source.indexOf("pub(super) async fn start_instance_process_after_reconcile_reserved"));
-  const lock = start.indexOf("state.acquire_instance_mutation(&instance_id)");
-  const read = start.indexOf("read_instance_details(&storage.paths, &instance_id)");
-  const validate = start.indexOf("validate_dst_world_start_confirmation");
-  const materialize = start.indexOf("materialize_runtime_start_configuration");
-  assert.ok(lock >= 0 && read > lock && validate > read && materialize > validate);
 });

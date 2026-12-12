@@ -57,8 +57,8 @@ pub use windows_runtime_requirements::{
 };
 #[cfg(all(test, windows))]
 mod windows_resource_limits_tests;
-pub use spawned_process_lifecycle::force_stop_spawned_process;
 pub use spawned_process_lifecycle::{
+    SpawnObservation, force_stop_spawned_process, observe_spawned_process,
     stabilize_spawned_process, stop_spawned_process, stop_spawned_process_gracefully,
     stop_spawned_unreal_process_gracefully,
 };
