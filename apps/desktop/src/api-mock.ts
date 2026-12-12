@@ -888,8 +888,9 @@ function buildMockLaunchPlan(instanceId: string): LaunchPlan {
         ]
     : isArkSurvivalAscended
       ? [
-          `${readStringSetting("map_name", "TheIsland_WP")}?AltSaveDirectoryName=${details.summary.id}?QueryPort=${portByName("query", 27015)}?MaxPlayers=${readNumberSetting("max_players", 30)}${bindIpEnabled ? `?MultiHome=${bindIp}` : ""}?SessionName=${readStringSetting("server_name", details.summary.name)}${readStringSetting("admin_password", "") ? `?ServerAdminPassword=${readStringSetting("admin_password", "")}` : ""}${readBooleanSetting("rcon_enabled", true) ? `?RCONEnabled=true?RCONPort=${portByName("rcon", 27020)}` : ""}`,
+          `${readStringSetting("map_name", "TheIsland_WP")}?AltSaveDirectoryName=${details.summary.id}?QueryPort=${portByName("query", 27015)}?MaxPlayers=${readNumberSetting("max_players", 30)}?SessionName=${readStringSetting("server_name", details.summary.name)}${readBooleanSetting("rcon_enabled", true) ? `?RCONEnabled=true?RCONPort=${portByName("rcon", 27020)}` : ""}`,
           `-port=${portByName("game", 7777)}`,
+          ...(bindIpEnabled ? [`-MULTIHOME=${bindIp}`] : []),
           `-WinLiveMaxPlayers=${String(readNumberSetting("max_players", 30))}`,
           "-server",
           "-log",

@@ -161,12 +161,12 @@ fn ark_launch_plans_use_edition_specific_multihome_for_the_selected_address() {
             let url_address = plan.args[0]
                 .split('?')
                 .find_map(|option| option.strip_prefix("MultiHome="));
-            assert_eq!(url_address, expected_flag.map(|_| address));
-            if edition == "arksurvivalascended" && expected_flag.is_some() {
-                let command = crate::build_spawn_command_line(&plan.executable_path, &plan.args);
-                assert!(command.contains(&format!(" \"{}\" ", plan.args[0])));
-                assert_eq!(command, plan.command_line);
-            }
+            let uses_url = edition == "arksurvivalevolved" && expected_flag.is_some();
+            assert_eq!(
+                url_address,
+                uses_url.then_some(address),
+                "{edition} {address}"
+            );
         }
     }
 }

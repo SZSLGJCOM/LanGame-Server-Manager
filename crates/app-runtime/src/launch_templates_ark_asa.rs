@@ -19,11 +19,8 @@ pub(super) fn render_ark_ascended_server_url(context: &TemplateContext<'_>) -> S
         max_players.trim()
     );
 
-    let bind_ip = context.instance.summary.bind_ip.trim();
-    if !bind_ip.is_empty() && bind_ip != "0.0.0.0" {
-        server_url.push_str("?MultiHome=");
-        server_url.push_str(bind_ip);
-    }
+    // Keep the address in -MULTIHOME. ASA 101.9 can ignore it when the
+    // map URL repeats MultiHome and the session name has no spaces.
     // Passwords are materialized in GameUserSettings.ini. ARK records the full
     // startup URL in its native log, so it must not duplicate those secrets.
     append_non_empty_url_setting(

@@ -17,12 +17,12 @@ and runtime readiness check both allow 30 minutes. On Windows dedicated build
 27306884, a fresh test world advertised at 696 seconds, after the previous
 600-second smoke window had expired.
 
-For a selected address, the manager supplies the map URL option, the
-`GameUserSettings.ini` setting and a valued `-MULTIHOME` argument. On build 27306884,
-Windows reported that the bare flag opened the game port on `0.0.0.0`. Reopening
-the same world with `-MULTIHOME=127.0.0.1` bound the game port to loopback in 28
-seconds. The Steam query port still listened on `0.0.0.0`. The manager checks
-the selected address on the game UDP port before waiting for advertisement.
+For a selected address, the manager sets `MultiHome` in `GameUserSettings.ini`
+and passes `-MULTIHOME=<address>`. On build 27306884, repeating the address
+in the map URL caused The Island to listen on all interfaces with a single-word
+session name. Omitting the URL option restored the requested loopback binding
+on the same save. The Steam query port still listened on `0.0.0.0`. The manager
+checks the selected address on the game UDP port before waiting for advertisement.
 
 Saving no longer installs or calls `LgsmWorldSave.Save/Query` or a request-bound
 writer-verification plugin. Existing ArkApi/AsaApi and LgsmArkTools used for other
