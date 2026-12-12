@@ -1,11 +1,27 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { recordTree, readHostEvidence } = require("../scripts/verify_desktop_reliability.cjs");
+const { processSnapshot, recordTree, readHostEvidence } = require("../scripts/verify_desktop_reliability.cjs");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 
 const processRow = (ProcessId, ParentProcessId, Created) => ({ ProcessId, ParentProcessId, Created });
+
+test("desktop monitoring resamples only a silent empty pipe and never accepts missing process evidence", async () => {
+  const rows = [processRow(42, 1, "100")];
+  const responses = ["", JSON.stringify(rows)];
+  assert.deepEqual(await processSnapshot(async () => ({ stdout: responses.shift(), stderr: "" })), rows);
+  for (const [stdout, stderr, reason, attempts] of [
+    ["", "", /two empty samples/, 2],
+    ["", "CIM unavailable", /CIM unavailable/, 1],
+    ["[", "", /Invalid Win32_Process JSON/, 1],
+    ["[]", "", /Invalid Win32_Process snapshot size/, 1],
+  ]) {
+    let calls = 0;
+    await assert.rejects(processSnapshot(async () => { calls++; return { stdout, stderr }; }), reason);
+    assert.equal(calls, attempts);
+  }
+});
 
 test("native cleanup still observes children first sampled after their owner exits", () => {
   const observed = new Map();

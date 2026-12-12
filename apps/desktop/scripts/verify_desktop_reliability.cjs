@@ -21,13 +21,24 @@ async function deadline(promise, ms, label) {
   } finally { clearTimeout(timer); }
 }
 
-async function processSnapshot() {
-  const { stdout } = await execFileAsync("powershell.exe", [
+async function processSnapshot(execute = execFileAsync) {
+  const signal = AbortSignal.timeout(10000);
+  const sample = () => execute("powershell.exe", [
     "-NoProfile", "-NonInteractive", "-Command",
-    "@(Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,@{Name='Created';Expression={$_.CreationDate.ToUniversalTime().Ticks.ToString()}}) | ConvertTo-Json -Compress",
-  ], { windowsHide: true, timeout: 10000, maxBuffer: 4 * 1024 * 1024 });
-  const rows = JSON.parse(stdout);
-  assert.ok(Array.isArray(rows) && rows.length > 0 && rows.length < 20000);
+    "$rows = @(Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,CreationDate -ErrorAction Stop | " +
+    "Select-Object ProcessId,ParentProcessId,@{Name='Created';Expression={$_.CreationDate.ToUniversalTime().Ticks.ToString()}}); " +
+    "ConvertTo-Json -InputObject $rows -Compress",
+  ], { windowsHide: true, signal, maxBuffer: 4 * 1024 * 1024 });
+  let { stdout, stderr } = await sample();
+  // Only a silent, empty pipe can be sampled again within the original deadline.
+  if (!stdout.trim() && !stderr.trim()) ({ stdout, stderr } = await sample());
+  if (!stdout.trim()) throw new Error(`Win32_Process returned no JSON: ${stderr.trim() || "two empty samples"}`);
+  let rows;
+  try { rows = JSON.parse(stdout); }
+  catch (error) {
+    throw new Error(`Invalid Win32_Process JSON (${Buffer.byteLength(stdout)} bytes): ${error.message}`, { cause: error });
+  }
+  assert.ok(Array.isArray(rows) && rows.length > 0 && rows.length < 20000, "Invalid Win32_Process snapshot size");
   return rows;
 }
 
@@ -268,7 +279,7 @@ async function run(executable, output) {
   assert.equal(report.status, "passed", report.failures.join("; "));
 }
 
-module.exports = { recordTree, readHostEvidence };
+module.exports = { processSnapshot, recordTree, readHostEvidence };
 if (require.main === module) {
   const args = process.argv.slice(2);
   if (args.length !== 4 || args[0] !== "--executable" || args[2] !== "--output") {
