@@ -139,7 +139,7 @@ impl Drop for PendingFile {
             use windows_sys::Win32::Storage::FileSystem::{
                 FILE_DISPOSITION_INFO, FileDispositionInfo, SetFileInformationByHandle,
             };
-            let information = FILE_DISPOSITION_INFO { DeleteFile: true };
+            let information = FILE_DISPOSITION_INFO { DeleteFile: 1 };
             // SAFETY: our CREATE_NEW handle still excludes peer writes/deletes.
             // Cleanup cannot delete a replacement at its former temporary name.
             let _ = unsafe {

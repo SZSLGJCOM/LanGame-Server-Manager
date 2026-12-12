@@ -182,12 +182,12 @@ for package_id, vcs_sha1 in (
         sources=[audited("spdx-apache-2.0")],
     )
 add_rule(
-    "libappindicator-sys@0.9.0",
+    "libappindicator-sys@0.10.0",
     declared_license="Apache-2.0 OR MIT",
     selected_license="Apache-2.0",
     repository=None,
-    vcs_sha1="eafd1e3682a1247f595410266091e9684021cb6f",
-    sources=[sibling("libappindicator@0.9.0", "LICENSE-APACHE")],
+    vcs_sha1="d9cfa26a20f9f1f91869d0253acd7d5adeda9999",
+    sources=[sibling("libappindicator@0.10.0", "LICENSE-APACHE")],
 )
 add_rule(
     "mlua-sys@0.14.0",
@@ -314,25 +314,21 @@ add_rule(
     vcs_sha1="252e25161a91af476cbea620e29d277592d27ec7",
     sources=[sibling("rustls-platform-verifier@0.7.1", "LICENSE-APACHE")],
 )
-for package_id, vcs_sha1 in (
-    ("selectors@0.38.0", "572ecba2d1600e7c3d490586692a209faf703baa"),
-    ("selectors@0.41.0", "34d25f741765a0bdb894f8271852e633299352d8"),
-):
-    add_rule(
-        package_id,
-        declared_license="MPL-2.0",
-        selected_license="MPL-2.0",
-        repository="https://github.com/servo/stylo",
-        vcs_sha1=vcs_sha1,
-        sources=[audited("spdx-mpl-2.0")],
-    )
 add_rule(
-    "tauri-plugin@2.7.1",
+    "selectors@0.41.0",
+    declared_license="MPL-2.0",
+    selected_license="MPL-2.0",
+    repository="https://github.com/servo/stylo",
+    vcs_sha1="34d25f741765a0bdb894f8271852e633299352d8",
+    sources=[audited("spdx-mpl-2.0")],
+)
+add_rule(
+    "tauri-plugin@2.8.0",
     declared_license="Apache-2.0 OR MIT",
     selected_license="Apache-2.0",
     repository="https://github.com/tauri-apps/tauri",
-    vcs_sha1="30da1fd6e17de6107ecc850c95dfb16b5729f2dd",
-    sources=[sibling("tauri-build@2.7.6", "LICENSE-APACHE-2.0")],
+    vcs_sha1="9379ff12ec0d87b969bb3e845acc5e34f19f5b31",
+    sources=[sibling("tauri-build@2.8.0", "LICENSE-APACHE-2.0")],
 )
 for package_id, vcs_sha1 in (
     ("webview2-com@0.39.1", "edc2caf886175ccaebe86078c9cfe1ae2a187328"),

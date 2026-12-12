@@ -75,9 +75,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-Package / 软件包: @tauri-apps/api@2.12.5
+Package / 软件包: @tauri-apps/api@2.13.0
 Declared license / 声明许可证: Apache-2.0 OR MIT
-Locked source / 锁定来源: https://registry.npmjs.org/@tauri-apps/api/-/api-2.12.5.tgz
+Locked source / 锁定来源: https://registry.npmjs.org/@tauri-apps/api/-/api-2.13.0.tgz
 License source / 许可证来源: npm package file: LICENSE-APACHE-2.0
 SHA-256: 0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594
 --------------------------------------------------------------------------------
