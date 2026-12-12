@@ -141,7 +141,8 @@ fn ark_launch_plans_use_edition_specific_multihome_for_the_selected_address() {
             ("0.0.0.0", None),
             ("", None),
         ] {
-            let mut instance = ark_test_instance(&json!({}), edition, address);
+            let mut instance =
+                ark_test_instance(&json!({"server_name":"Island"}), edition, address);
             instance.ports = module.default_ports.clone();
             let plan = build_launch_plan_with_override(
                 &AppSettings::default(),
@@ -161,6 +162,11 @@ fn ark_launch_plans_use_edition_specific_multihome_for_the_selected_address() {
                 .split('?')
                 .find_map(|option| option.strip_prefix("MultiHome="));
             assert_eq!(url_address, expected_flag.map(|_| address));
+            if edition == "arksurvivalascended" && expected_flag.is_some() {
+                let command = crate::build_spawn_command_line(&plan.executable_path, &plan.args);
+                assert!(command.contains(&format!(" \"{}\" ", plan.args[0])));
+                assert_eq!(command, plan.command_line);
+            }
         }
     }
 }

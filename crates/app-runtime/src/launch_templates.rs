@@ -1821,14 +1821,17 @@ pub(super) fn is_script_entrypoint(_executable_path: &Path, _args: &[String]) ->
 }
 
 pub(super) fn quote_launch_argument(executable: &Path, argument: &str) -> String {
-    let ark = executable
+    let name = executable
         .file_name()
         .and_then(|name| name.to_str())
-        .is_some_and(|name| {
-            name.eq_ignore_ascii_case("ArkAscendedServer.exe")
-                || name.eq_ignore_ascii_case("ShooterGameServer.exe")
-        });
-    if ark
+        .unwrap_or_default();
+    let ascended = name.eq_ignore_ascii_case("ArkAscendedServer.exe");
+    // ASA 101.9 can bind all interfaces when the map URL's MultiHome
+    // option is unquoted, even with a separate -MULTIHOME address.
+    if ascended && !argument.starts_with('-') && argument.contains("?MultiHome=") {
+        return quote_command_segment_with_mode(argument, true);
+    }
+    if (ascended || name.eq_ignore_ascii_case("ShooterGameServer.exe"))
         && let Some((key, value)) = argument.split_once('=')
         && (key.eq_ignore_ascii_case("-GameINI")
             || key.eq_ignore_ascii_case("-GameUserSettingsINI"))
@@ -1838,11 +1841,7 @@ pub(super) fn quote_launch_argument(executable: &Path, argument: &str) -> String
         // Native FParse also stops unquoted values at commas and parentheses.
         return format!("{key}={}", quote_command_segment_with_mode(value, true));
     }
-    let abiotic = executable
-        .file_name()
-        .and_then(|name| name.to_str())
-        .is_some_and(|name| name.eq_ignore_ascii_case("AbioticFactorServer-Win64-Shipping.exe"));
-    if abiotic
+    if name.eq_ignore_ascii_case("AbioticFactorServer-Win64-Shipping.exe")
         && let Some((key, value)) = argument.split_once('=')
         && [
             "-ModsDir",
