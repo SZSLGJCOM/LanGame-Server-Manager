@@ -11,6 +11,7 @@ function compile(module, filename) {
 require.extensions[".ts"] = compile;
 require.extensions[".tsx"] = compile;
 const errors = require("../src/server-start-error.ts");
+const stopErrors = require("../src/server-stop-error.ts");
 const { resolveUiMessage } = require("../src/app-ui.ts");
 const { translate } = require("../src/i18n.tsx");
 const catalogs = {
@@ -89,6 +90,7 @@ test("start rejection refreshes installation state, keeps the localized error an
     "../install-state-presentation": {},
     "../instance-panel-loader": {},
     "../server-start-error": errors,
+    "../server-stop-error": stopErrors,
     "../views/settings/InstanceSettingsSaveContext": { useInstanceSettingsSaveCoordinator: () => ({ flush: async () => {} }) }
   };
   const exports = {};
@@ -128,7 +130,7 @@ test("ASA query rejection stays localized and never reports startup success", as
     "./useSteamCmdActions": { useSteamCmdActions: () => assert.fail("instance actions must not start library hooks") },
     "../installation-cancellation": {}, "../steam-installation-account": {},
     "../i18n": { useI18n: () => ({ t: (key) => key }) },
-    "../install-state-presentation": {}, "../instance-panel-loader": {}, "../server-start-error": errors,
+    "../install-state-presentation": {}, "../instance-panel-loader": {}, "../server-start-error": errors, "../server-stop-error": stopErrors,
     "../views/settings/InstanceSettingsSaveContext": { useInstanceSettingsSaveCoordinator: () => ({ flush: async () => {} }) }
   };
   const exports = {};
@@ -171,7 +173,7 @@ for (const [code, provider, itemIds, activityKey] of [
     "./useSteamCmdActions": { useSteamCmdActions: () => assert.fail("instance actions must not start library hooks") },
     "../installation-cancellation": {}, "../steam-installation-account": {},
     "../i18n": { useI18n: () => ({ t: (key) => key }) },
-    "../install-state-presentation": {}, "../instance-panel-loader": {}, "../server-start-error": errors,
+    "../install-state-presentation": {}, "../instance-panel-loader": {}, "../server-start-error": errors, "../server-stop-error": stopErrors,
     "../views/settings/InstanceSettingsSaveContext": { useInstanceSettingsSaveCoordinator: () => ({ flush: async () => { order.push(["flush"]); } }) }
   };
   const exports = {};

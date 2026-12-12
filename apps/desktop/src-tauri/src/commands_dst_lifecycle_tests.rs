@@ -169,6 +169,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {{
             [Console]::Out.Flush()
         }}
         if ('{mode}' -eq 'abnormal-exit') {{ exit 9 }}
+        if ('{mode}' -eq 'volcano-crash' -and $Shard -eq 'Volcano') {{ exit -1073740791 }}
         exit 0
     }}
 }}
@@ -790,11 +791,29 @@ async fn dst_lifecycle_failed_readiness_preserves_the_survivors_console() {
 async fn dst_lifecycle_does_not_treat_console_echo_as_completed_save() {
     let mut fixture = Fixture::new("missing-save").await;
     fixture.ready().await.unwrap();
-    fixture.register().await;
+    let active = fixture.register().await;
     let error = fixture.shutdown().await.unwrap_err();
     assert!(
         error.contains("exited without confirming its save"),
         "{error}"
+    );
+    let lease = fixture
+        .state
+        .begin_storage_context_operation("DST unconfirmed retry")
+        .unwrap();
+    let retry = crate::commands::commands_instance_stop::stop_run(
+        &fixture.state,
+        &fixture.storage,
+        &lease,
+        &fixture.details,
+        &active,
+        None,
+        InstanceShutdownSource::Manual,
+    )
+    .await;
+    assert!(
+        retry.is_err(),
+        "an already exited tree cannot replace a missing save receipt"
     );
 }
 
@@ -812,12 +831,80 @@ async fn dst_lifecycle_retains_abnormal_exit_after_save_ack() {
     )
     .await
     .unwrap_err();
-    assert!(error.contains("did not exit normally"), "{error}");
+    assert!(
+        error.to_string().contains("did not exit normally"),
+        "{error}"
+    );
+    let payload: serde_json::Value =
+        serde_json::from_str(&error.into_command_error(&fixture.details)).unwrap();
+    assert_eq!(payload["crashes"][0]["exit_code"], 9);
     let overview =
         read_instance_runtime_overview(&fixture.storage.paths, &fixture.details.summary.id)
             .await
             .unwrap();
     assert_eq!(overview.recent_runs[0].processes[0].exit_code, Some(9));
+}
+
+#[tokio::test]
+async fn dst_lifecycle_manual_stop_reports_one_crashed_shard_after_all_four_exit() {
+    let mut fixture = Fixture::new_with_layout("volcano-crash", true).await;
+    fixture.ready().await.unwrap();
+    let active = fixture.register().await;
+    let id = &fixture.details.summary.id;
+    fixture.details.auto_backup_on_stop = true;
+    update_desktop_state_instances(
+        &fixture.state,
+        list_instances(&fixture.storage.paths).await.unwrap(),
+    )
+    .unwrap();
+    let lease = fixture
+        .state
+        .begin_storage_context_operation("DST manual stop")
+        .unwrap();
+    let error = crate::commands::commands_instance_stop::stop_run(
+        &fixture.state,
+        &fixture.storage,
+        &lease,
+        &fixture.details,
+        &active,
+        None,
+        InstanceShutdownSource::Manual,
+    )
+    .await
+    .expect_err("a failed shard must prevent automatic backup and restart")
+    .into_command_error(&fixture.details);
+    let overview = read_instance_runtime_overview(&fixture.storage.paths, id)
+        .await
+        .unwrap();
+    let run = &overview.recent_runs[0];
+    assert!(run.crash_flag);
+    assert_eq!(run.processes.len(), 4);
+    for process in &run.processes {
+        let failed = process.process_key == "volcano";
+        assert_eq!(process.crash_flag, failed);
+        assert_eq!(
+            process.exit_code,
+            Some(if failed { -1073740791 } else { 0 })
+        );
+    }
+    let payload: serde_json::Value = serde_json::from_str(&error)
+        .unwrap_or_else(|_| panic!("missing finalized DST result: {error}"));
+    assert_eq!(payload["code"], "native_shutdown_crash");
+    assert_eq!(payload["instance_id"], id.as_str());
+    assert_eq!(payload["active_process_count"], 0);
+    assert_eq!(payload["auto_backup_skipped"], true);
+    assert_eq!(payload["crashes"].as_array().unwrap().len(), 1);
+    assert_eq!(payload["crashes"][0]["process_key"], "volcano");
+    assert_eq!(payload["crashes"][0]["exit_code"], -1073740791);
+    assert_eq!(
+        payload["crashes"][0]["reason"],
+        "STATUS_STACK_BUFFER_OVERRUN"
+    );
+    let app = fixture.state.app_state.read().unwrap();
+    let summary = app.instances.iter().find(|item| &item.id == id).unwrap();
+    assert_eq!(summary.active_process_count, 0);
+    assert!(matches!(summary.status, InstanceStatus::Error));
+    assert_eq!(app.snapshot.running_instances, 0);
 }
 
 #[tokio::test]
@@ -856,6 +943,40 @@ async fn dst_lifecycle_save_timeout_keeps_the_process_alive_and_managed() {
             .len(),
         1
     );
+}
+
+#[tokio::test]
+async fn dst_lifecycle_reaped_shard_without_an_exit_code_cannot_authorize_backup() {
+    let mut fixture = Fixture::new("normal").await;
+    fixture.ready().await.unwrap();
+    let active = fixture.register().await;
+    fixture.shutdown().await.unwrap();
+    let id = &fixture.details.summary.id;
+    let reaped = fixture
+        .state
+        .runtime_supervisor
+        .lock()
+        .unwrap()
+        .reap_exited()
+        .unwrap();
+    assert_eq!(reaped.len(), 1);
+    mark_instance_process_stopped(&fixture.storage.paths, id, reaped[0].run_id, None, false)
+        .await
+        .unwrap();
+    let error = finish_confirmed_stop(&fixture.state, &fixture.storage, id, &active)
+        .await
+        .unwrap_err()
+        .into_command_error(&fixture.details);
+    let payload: serde_json::Value = serde_json::from_str(&error).unwrap();
+    assert_eq!(payload["code"], "shutdown_exit_unknown");
+    assert_eq!(payload["active_process_count"], 0);
+    assert_eq!(payload["exits"][0]["process_key"], "master");
+    assert!(payload["exits"][0].get("exit_code").unwrap().is_null());
+    let overview = read_instance_runtime_overview(&fixture.storage.paths, id)
+        .await
+        .unwrap();
+    assert!(overview.recent_runs[0].crash_flag);
+    assert_eq!(overview.recent_runs[0].exit_code, None);
 }
 
 #[tokio::test]

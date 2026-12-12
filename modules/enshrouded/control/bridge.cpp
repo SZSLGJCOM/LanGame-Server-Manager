@@ -244,7 +244,8 @@ extern "C" __declspec(dllexport) BOOL WINAPI MiniDumpWriteDump(HANDLE process, D
 }
 BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, void*) {
     if (reason == DLL_PROCESS_ATTACH) {
-        g_self = self; DisableThreadLibraryCalls(self);
+        // The statically linked CRT (/MT) needs thread attach and detach notifications.
+        g_self = self;
         g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr); if (!g_stop) return FALSE;
         g_worker = CreateThread(nullptr, 0, Worker, nullptr, 0, nullptr);
         if (!g_worker) { CloseHandle(g_stop); g_stop = nullptr; return FALSE; }

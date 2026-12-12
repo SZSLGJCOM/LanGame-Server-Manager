@@ -39,6 +39,20 @@ pub struct ManagedProcess {
     pub hidden_desktop: Option<WindowsHiddenDesktop>,
 }
 
+impl ManagedProcess {
+    pub(super) fn stopped_result(&self, exit_code: Option<i32>) -> StoppedManagedProcess {
+        StoppedManagedProcess {
+            run_id: self.run_id,
+            process_key: self.process_key.clone(),
+            display_name: self.display_name.clone(),
+            pid: self.pid,
+            log_path: self.log_path.clone(),
+            is_primary: self.is_primary,
+            exit_code,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct ManagedInstance {
     pub summary: InstanceSummary,
@@ -299,6 +313,51 @@ impl RuntimeSupervisor {
             }
         }
         Ok(complete.then_some(running))
+    }
+
+    /// Normal stop is observation only. Keep every handle in the supervisor
+    /// until all owned trees are empty and every status query has succeeded.
+    pub fn take_exited_for_stop(
+        &mut self,
+        instance_id: &str,
+    ) -> Result<Option<(ManagedInstance, Vec<StoppedManagedProcess>)>, RuntimeProcessError> {
+        if self.instance_process_tree_is_running(instance_id)? != Some(false) {
+            return Ok(None);
+        }
+        let Some(instance) = self.instances.get_mut(instance_id) else {
+            return Ok(None);
+        };
+        let mut stopped = Vec::with_capacity(instance.processes.len());
+        for process in &mut instance.processes {
+            let Some(child) = process.child.as_mut() else {
+                return Ok(None);
+            };
+            let Some(status) =
+                child
+                    .try_wait()
+                    .map_err(|source| RuntimeProcessError::WaitTrackedProcess {
+                        pid: process.pid,
+                        source,
+                    })?
+            else {
+                return Ok(None);
+            };
+            let exit_code = if child.id() == process.pid {
+                status.code()
+            } else {
+                // After a script hands off, the handle belongs to the launcher.
+                // Its status says nothing about the workload's exit code.
+                if process_matches_identity(process.pid, &process.process_identity)? {
+                    return Ok(None);
+                }
+                None
+            };
+            stopped.push(process.stopped_result(exit_code));
+        }
+        crate::sort_stopped_processes(&mut stopped);
+        Ok(self
+            .take_running_for_stop(instance_id)
+            .map(|owner| (owner, stopped)))
     }
 
     pub fn reap_exited(&mut self) -> Result<Vec<ExitedManagedProcess>, RuntimeProcessError> {

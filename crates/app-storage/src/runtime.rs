@@ -546,9 +546,10 @@ fn skip_cstring(payload: &[u8], index: &mut usize) -> Option<()> {
 fn build_runtime_stability_snapshot(
     recent_runs: &[InstanceRunRecord],
 ) -> app_core::RuntimeStabilitySnapshot {
+    // The lifecycle owner knows which nonzero codes are normal for this game.
     let recent_crash_count = recent_runs
         .iter()
-        .filter(|run| run.crash_flag || run.exit_code.is_some_and(|code| code != 0))
+        .filter(|run| run.crash_flag || run.status == "error")
         .count();
     let last_exit_code = recent_runs.iter().find_map(|run| run.exit_code);
     let status = if recent_crash_count > 0 {
@@ -563,9 +564,7 @@ fn build_runtime_stability_snapshot(
         String::from("stable")
     };
     let summary = if recent_crash_count > 0 {
-        format!(
-            "{recent_crash_count} recent run(s) ended with a crash signal or non-zero exit code."
-        )
+        format!("{recent_crash_count} recent run(s) ended abnormally.")
     } else if let Some(code) = last_exit_code {
         format!("Recent runs look stable; latest recorded exit code was {code}.")
     } else {
@@ -2047,7 +2046,7 @@ pub async fn read_instance_restart_failure_count(
     fetch_instance_record(&pool, instance_id).await?;
     let rows = sqlx::query(
         r#"
-        SELECT MAX(CASE WHEN crash_flag != 0 OR COALESCE(exit_code, 0) != 0
+        SELECT MAX(CASE WHEN crash_flag != 0 OR status = 'error'
                         THEN 1 ELSE 0 END) AS failed
         FROM instance_runs
         WHERE instance_id = ?1

@@ -10,6 +10,7 @@ for (const extension of [".ts", ".tsx"]) {
 }
 const { createRuntimeActionStore } = require("../src/runtime-action-store.ts");
 const { isRuntimeStartCancelled } = require("../src/server-start-error.ts");
+const { finalizedStopErrorMessage } = require("../src/server-stop-error.ts");
 
 function action(file, name, context) {
   const filename = path.resolve(__dirname, file);
@@ -44,6 +45,7 @@ function harness(overrides = {}) {
     serverStartSuccessMessage: () => ({ key: "activity.serverStartSent" }),
     serverStartFailureMessage: () => ({ key: "activity.startServerFailed" }),
     isRuntimeStartCancelled,
+    finalizedStopErrorMessage,
     readModuleNotReadyError: () => null,
     describeError: error => error instanceof Error ? error.message : String(error),
     logFrontendEvent: async (...args) => { logs.push(args); },

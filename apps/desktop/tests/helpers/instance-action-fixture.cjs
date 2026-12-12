@@ -65,7 +65,7 @@ function instanceActionFixture(overrides = {}) {
       require: (id) => {
         if (Object.hasOwn(dependencies, id)) return dependencies[id];
         assert.ok(["app-state", "instance-panel-loader", "instance-panel-refresh", "server-start-error",
-          "runtime-start-warning", "installation-cancellation"].some((name) => id.endsWith(name)),
+          "server-stop-error", "runtime-start-warning", "installation-cancellation"].some((name) => id.endsWith(name)),
           `Unexpected dependency ${id}`);
         return load(path.relative(path.resolve(__dirname, "../../src"), path.resolve(path.dirname(filename), `${id}.ts`)));
       }

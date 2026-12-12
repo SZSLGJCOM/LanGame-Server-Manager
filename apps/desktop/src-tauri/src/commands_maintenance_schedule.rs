@@ -228,7 +228,8 @@ async fn restart_scheduled_instance(
         shutdowns.get(&details.summary.module_id),
         InstanceShutdownSource::Manual,
     )
-    .await?;
+    .await
+    .map_err(|error| error.to_string())?;
     let auto_backup_error = super::commands_instance_stop::backup_after_stop(
         storage,
         &details,

@@ -350,7 +350,7 @@ async fn normal_stop_refusing_stdin_server_remains_alive_and_owned() {
     .await
     .unwrap_err();
     fixture.assert_retained();
-    assert!(error.contains("did not exit"), "{error}");
+    assert!(error.to_string().contains("did not exit"), "{error}");
     fixture.wait_for_log_line("received:quit").await;
 }
 
@@ -373,7 +373,10 @@ async fn normal_stop_without_declared_strategy_preserves_running_server() {
     .await
     .unwrap_err();
     fixture.assert_retained();
-    assert!(error.contains("no declared shutdown strategy"), "{error}");
+    assert!(
+        error.to_string().contains("no declared shutdown strategy"),
+        "{error}"
+    );
 }
 
 #[tokio::test]
@@ -389,11 +392,13 @@ async fn normal_stop_finalization_rejects_live_tree_before_taking_ownership() {
         &lease,
         &fixture.details.summary.id,
         &fixture.active,
-        InstanceShutdownSource::Manual,
     )
     .await
     .unwrap_err();
-    assert!(error.contains("not been confirmed exited"), "{error}");
+    assert!(
+        error.to_string().contains("not been confirmed exited"),
+        "{error}"
+    );
     fixture.assert_retained();
 }
 
@@ -417,7 +422,6 @@ async fn normal_stop_rejects_untracked_process_with_valid_identity_without_killi
         &lease,
         &fixture.details.summary.id,
         &fixture.active,
-        InstanceShutdownSource::Manual,
     )
     .await;
     let survived = process_matches_identity(fixture.pid, &fixture.identity).unwrap();
@@ -429,7 +433,12 @@ async fn normal_stop_rejects_untracked_process_with_valid_identity_without_killi
             .unwrap()
             .restore_running_after_failed_stop(managed)
     );
-    assert!(result.unwrap_err().contains("not been confirmed exited"));
+    assert!(
+        result
+            .unwrap_err()
+            .to_string()
+            .contains("not been confirmed exited")
+    );
     assert!(
         survived,
         "normal stop must not kill a valid but untracked process"
@@ -469,7 +478,6 @@ async fn normal_stop_rejects_already_exited_untracked_record_without_tree_eviden
         &lease,
         &fixture.details.summary.id,
         &fixture.active,
-        InstanceShutdownSource::Manual,
     )
     .await;
     assert!(
@@ -480,7 +488,12 @@ async fn normal_stop_rejects_already_exited_untracked_record_without_tree_eviden
             .unwrap()
             .restore_running_after_failed_stop(managed)
     );
-    assert!(result.unwrap_err().contains("not been confirmed exited"));
+    assert!(
+        result
+            .unwrap_err()
+            .to_string()
+            .contains("not been confirmed exited")
+    );
     assert_eq!(fixture.active.processes[0].status, "running");
     assert!(
         !fixture.storage.paths.database_path.exists(),
@@ -823,6 +836,55 @@ async fn normal_stop_rcon_response_failure_waits_full_grace_for_cooperative_exit
 }
 
 #[tokio::test]
+async fn normal_stop_ark_reports_confirmed_exit_separately_from_native_crash() {
+    let mut fixture = Fixture::for_module("arksurvivalascended").await;
+    fixture.persist_running().await;
+    fixture.details.config_file_path = fixture
+        .root
+        .join("config/instance.json")
+        .to_string_lossy()
+        .into_owned();
+    let shutdown: ModuleShutdownSpec = serde_json::from_value(json!({
+        "grace_period_ms": 3000, "commands": [
+            {"transport": "stdin", "command": "saveworld", "wait_after_ms": 0},
+            {"transport": "stdin", "command": "exit:-1073740791", "wait_after_ms": 0}
+        ]
+    }))
+    .unwrap();
+    let lease = fixture
+        .state
+        .begin_storage_context_operation("ARK native stop regression")
+        .unwrap();
+    let error = super::super::commands_instance_stop::stop_run(
+        &fixture.state,
+        &fixture.storage,
+        &lease,
+        &fixture.details,
+        &fixture.active,
+        Some(&shutdown),
+        InstanceShutdownSource::Manual,
+    )
+    .await
+    .expect_err("a native crash must not authorize a clean-stop backup or restart")
+    .into_command_error(&fixture.details);
+    fixture.assert_finalized(-1073740791, true).await;
+    let payload: serde_json::Value = serde_json::from_str(&error)
+        .unwrap_or_else(|_| panic!("missing structured shutdown result: {error}"));
+    assert_eq!(payload["code"], "native_shutdown_crash");
+    assert_eq!(payload["instance_id"], fixture.details.summary.id);
+    assert_eq!(payload["active_process_count"], 0);
+    assert_eq!(payload["auto_backup_skipped"], false);
+    assert_eq!(
+        payload["crashes"],
+        json!([{
+            "run_id": 1, "process_key": "main", "exit_code": -1073740791,
+            "reason": "STATUS_STACK_BUFFER_OVERRUN"
+        }])
+    );
+    assert!(payload["message"].as_str().unwrap().contains("0xC0000409"));
+}
+
+#[tokio::test]
 async fn normal_stop_native_exception_is_persisted_as_crash_after_owned_tree_exit() {
     for (module, code, status) in [
         ("fixture", -2147483645, "0x80000003"),
@@ -851,7 +913,8 @@ async fn normal_stop_native_exception_is_persisted_as_crash_after_owned_tree_exi
         )
         .await;
         let error = result
-            .expect_err("an exited tree with an exception status is not a successful normal stop");
+            .expect_err("an exited tree with an exception status is not a successful normal stop")
+            .to_string();
         assert!(
             error.contains("native_shutdown_crash") && error.contains(status),
             "{module} exit {code}: {error}"

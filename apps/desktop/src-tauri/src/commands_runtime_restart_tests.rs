@@ -217,6 +217,40 @@ async fn runtime_restart_clean_exit_and_explicit_stop_follow_policy_without_new_
 }
 
 #[tokio::test]
+async fn runtime_restart_budget_uses_the_recorded_stop_verdict_not_a_raw_nonzero_code() {
+    let fixture = Fixture::new(1, true).await;
+    let paths = &fixture.storage.paths;
+    let id = &fixture.instance_id;
+    for code in [-1073741510, -1] {
+        let run = fixture.process(&format!("normal-{code}"), "master").await;
+        fixture.exit(run, code, false).await;
+        let overview = app_storage::read_instance_runtime_overview(paths, id)
+            .await
+            .unwrap();
+        assert_eq!(overview.stability.last_exit_code, Some(code));
+        assert_eq!(overview.stability.recent_crash_count, 0);
+        assert_eq!(
+            app_storage::read_instance_restart_failure_count(paths, id, 2)
+                .await
+                .unwrap(),
+            0
+        );
+    }
+    let run = fixture.process("unexpected", "master").await;
+    fixture.exit(run, -1, true).await;
+    let overview = app_storage::read_instance_runtime_overview(paths, id)
+        .await
+        .unwrap();
+    assert_eq!(overview.stability.recent_crash_count, 1);
+    assert_eq!(
+        app_storage::read_instance_restart_failure_count(paths, id, 2)
+            .await
+            .unwrap(),
+        1
+    );
+}
+
+#[tokio::test]
 async fn runtime_restart_limits_one_through_ten_bound_complete_sessions() {
     let fixture = Fixture::new(10, true).await;
     for index in 1..=11 {

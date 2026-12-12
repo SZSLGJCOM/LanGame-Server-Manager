@@ -52,7 +52,13 @@ Valheim 自定义 `-logFile` 的健康观察接续本次启动的最终日志来
 
 保存检查当前运行身份、已加载世界、实际能力和传输配置；旧运行的日志或回执不能授权新运行的保存。列表卡片、维护工作区及定时保存调用同一保存动作。结果区分“已请求”“原生确认完成”和“结果未知”，请求送达不等于存档已写入。未知结果不自动重发有副作用的保存请求。
 
-正常停止执行模块声明的退出流程，并等待整个受管实例进程树退出。发送退出命令、收到回执或仅主进程退出都不足以报告完成。超时保留进程所有权；强制停止是独立操作。
+正常停止执行模块声明的退出流程，并等待整个受管实例进程树退出。发送退出命令、收到回执或仅主进程退出都不足以报告完成。若等待超时或查询进程树、退出码失败，管理器保留进程句柄，供后续核实。启动脚本移交控制后，其退出码不能代表游戏进程。强制停止是独立操作。
+
+停服时若游戏进程异常退出，管理器保留崩溃记录和退出码。只有确认整棵进程树已退出、运行记录已写入且剩余进程数为零，手动停服才会提示“已停止，游戏进程异常退出”并刷新实例状态。此时跳过停服自动备份，计划维护也不会继续重启。存档是否可用需要另行核实。
+
+《饥荒联机版》要求每个运行中的分片确认本次保存并以 0 退出。缺少保存回执时，即使重试时进程已退出，也不能确认保存成功。若分片退出码未知，界面用 `?` 标出该分片，同时列出其他异常退出码。以上情况都会阻止自动备份和计划重启。
+
+稳定性统计和自动重启的连续失败次数使用已记录的运行结果。游戏正常停服时返回的非零退出码仍保留在历史中，不额外计为故障。
 
 ### 备份、恢复与归档
 
@@ -112,7 +118,13 @@ Program publication preserves both directories and reports recovery failure when
 
 Saving requires the current run, a loaded world and valid capability and transport configuration. Cards, maintenance and scheduled saves use the same action. Delivery, native completion and an unknown result are distinct outcomes; old logs cannot confirm a new request. Unknown outcomes are not retried automatically.
 
-Normal shutdown waits for the entire owned process tree. Command acceptance or the primary process exiting is insufficient. A timeout retains ownership; forced termination remains a separate operation.
+Normal shutdown waits for the entire owned process tree. Command acceptance or the primary process exiting is insufficient. The manager retains process handles after a timeout or a failed tree or exit status query. After a script hands off control, its exit code cannot establish the game's exit status. Forced termination remains a separate operation.
+
+If a game crashes during shutdown, the manager retains the crash record and exit code. A manual stop reports that the server stopped abnormally and refreshes the instance only after the entire tree has exited and the committed run records show zero active processes. The manager skips automatic stop backups and aborts scheduled restarts after a crash. Save integrity requires separate verification.
+
+In Don't Starve Together, every running shard must acknowledge the current save and exit with code 0. Retrying after a shard exits cannot replace a missing save acknowledgement. The interface marks a missing shard exit code with `?` alongside any known abnormal exit codes. Missing acknowledgements and missing or abnormal shard exit codes block automatic backups and scheduled restarts.
+
+Stability statistics and consecutive restart failures use the recorded outcome for each session. A nonzero code accepted during normal shutdown remains in history without counting as a failure.
 
 File backups and restores require a stopped instance. A save request does not establish online-copy consistency. Backup creation publishes a completed temporary directory and preserves existing backups. Restore replacement uses a persistent recovery journal; interrupted operations retain recovery copies and block unsafe writes until ownership and contents are verified. Cleanup failures report retained locations instead of discarding uncertain data.
 

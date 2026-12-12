@@ -1238,15 +1238,7 @@ pub fn stop_managed_instance(
             &mut process.child,
         )?;
 
-        stopped.push(StoppedManagedProcess {
-            run_id: process.run_id,
-            process_key: process.process_key.clone(),
-            display_name: process.display_name.clone(),
-            pid: process.pid,
-            log_path: process.log_path.clone(),
-            is_primary: process.is_primary,
-            exit_code,
-        });
+        stopped.push(process.stopped_result(exit_code));
     }
 
     sort_stopped_processes(&mut stopped);

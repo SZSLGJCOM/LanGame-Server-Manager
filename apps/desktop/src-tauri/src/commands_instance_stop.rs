@@ -2,6 +2,7 @@ use super::commands_runtime_lifecycle::{
     InstanceRunConflict, InstanceShutdownSource, dst_lifecycle, load_module_shutdown_specs,
     request_instance_graceful_shutdown, stop_active_instance_processes,
 };
+use super::runtime_exit::StopRunError;
 use super::*;
 
 #[cfg(test)]
@@ -92,7 +93,7 @@ pub(super) async fn stop_run<L: StorageContextTaskLease>(
     active_run: &ActiveInstanceRun,
     shutdown: Option<&ModuleShutdownSpec>,
     source: InstanceShutdownSource,
-) -> Result<Vec<app_core::StoppedProcess>, String> {
+) -> Result<Vec<app_core::StoppedProcess>, StopRunError> {
     wait_for_pending_stdin(
         state,
         &details.summary.id,
@@ -111,7 +112,6 @@ pub(super) async fn stop_run<L: StorageContextTaskLease>(
             storage_lease,
             &details.summary.id,
             active_run,
-            source,
         )
         .await
     }
@@ -304,15 +304,15 @@ pub(super) async fn stop_instance(
             append_desktop_app_log(
                 &storage,
                 "error",
-                "instance.stop.failed",
-                &error,
+                error.log_event(),
+                &error.to_string(),
                 json!({
                     "instance_id": instance_id.as_str(),
                     "instance_name": details.summary.name.as_str(),
                     "module_id": details.summary.module_id.as_str(),
                 }),
             );
-            return Err(error);
+            return Err(error.into_command_error(&details));
         }
     };
 

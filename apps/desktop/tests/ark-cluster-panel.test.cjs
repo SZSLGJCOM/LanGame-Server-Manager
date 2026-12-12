@@ -10,6 +10,8 @@ require.extensions[".tsx"] = require.extensions[".ts"] = (module, filename) => {
   module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
 };
 const settle = () => new Promise((resolve) => setImmediate(resolve));
+const { translate } = require("../src/i18n.tsx");
+const catalogs = { "en-US": require("../src/i18n-messages.ts").EN_US_MESSAGES };
 function deferred() {
   let resolve;
   const promise = new Promise((done) => { resolve = done; });
@@ -53,7 +55,7 @@ function harness(read = async (id) => cluster(id), operation = async () => ({ ac
   const originalRequire = Module.createRequire(filename);
   loaded.require = (id) => {
     if (id === "react") return react;
-    if (id === "../../i18n") return { useI18n: () => ({ locale: "en-US", t: (key, params, fallback) => fallback ?? key }), selectLocaleText: (locale, zh, en) => en };
+    if (id === "../../i18n") return { useI18n: () => ({ locale: "en-US", t: (key, params, fallback) => translate("en-US", key, params, fallback, catalogs) }), selectLocaleText: (locale, zh, en) => en };
     if (id === "./ark-cluster-activity") return { useArkClusterActivity: (instanceId, kind, busy) => { activity.published.push([instanceId, kind, busy]); return activity.snapshotBusy; } };
     if (id === "../../app-state") return { describeError: (error) => error.message ?? String(error) };
     if (id.endsWith(".css")) return {};
@@ -108,6 +110,23 @@ test("cluster conflicts block start while keeping stop available", async () => {
   assert.equal(view.buttons.find((button) => button.props.children === "Start cluster").props.disabled, true);
   assert.equal(view.buttons.find((button) => button.props.children === "Stop cluster").props.disabled, false);
   assert.match(view.html, /transfer data is not shared/);
+  state.unmount();
+});
+
+test("cluster stop distinguishes an exited member with a native crash from a clean stop", async () => {
+  const state = harness(undefined, async () => ({ action: "stop", members: [{
+    instance_id: "island", instance_name: "Island", outcome: "failed",
+    message: JSON.stringify({ code: "native_shutdown_crash", instance_id: "island", active_process_count: 0,
+      message: "Abnormal exit", auto_backup_skipped: true,
+      crashes: [{ run_id: 12, process_key: "main", exit_code: -1073740791, reason: "STATUS_STACK_BUFFER_OVERRUN" }] })
+  }] }));
+  state.render(); await settle();
+  state.render().buttons.find(button => button.props.children === "Stop cluster").props.onClick();
+  await settle();
+  const html = state.render().html;
+  assert.match(html, /0 completed, 0 skipped, 1 failed/);
+  assert.match(html, /stopped.*0xC0000409.*backup/i);
+  assert.doesNotMatch(html, /native_shutdown_crash/);
   state.unmount();
 });
 

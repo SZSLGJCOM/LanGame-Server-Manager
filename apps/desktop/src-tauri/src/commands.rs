@@ -37,15 +37,15 @@ use app_platform_win::{
     BindAddressCandidate, HostMetricsSnapshot, OverlayFamily, ProcessNetworkEndpoint,
     WindowInspectionTarget, WindowsHostMonitor, WindowsPlatform, read_process_memory_metrics,
 };
-#[cfg(test)]
-use app_runtime::spawn_launch_plan;
 use app_runtime::{
-    ManagedInstance, ManagedProcess, StoppedManagedProcess, apply_runtime_performance_policy,
+    ManagedProcess, StoppedManagedProcess, apply_runtime_performance_policy,
     build_launch_plan_with_override, inspect_process_identity, kill_process_by_pid,
     process_identities_match, process_is_running, process_matches_identity,
     resolve_runtime_performance_policy_with_preview_for_instance, stabilize_spawned_process,
-    stop_managed_instance, stop_spawned_process,
+    stop_spawned_process,
 };
+#[cfg(test)]
+use app_runtime::{spawn_launch_plan, stop_managed_instance};
 use app_steamcmd::{
     InstallProgressUpdate, ModuleInstallResult, SteamCmdStatus, SteamWorkshopDownloadResult,
     SteamWorkshopInstallationSnapshot, inspect_workshop_items,

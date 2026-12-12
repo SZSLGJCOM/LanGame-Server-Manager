@@ -27,6 +27,8 @@ $commands.Add('setlocal DisableDelayedExpansion')
 $commands.Add(('call "{0}"' -f $vcvars))
 $commands.Add('if errorlevel 1 exit /b 1')
 $commands.Add(('cd /d "{0}"' -f $output))
+$commands.Add('dumpbin /nologo /imports production\asa-version.dll > proxy-imports.txt')
+$commands.Add('if errorlevel 1 exit /b 1')
 $cpp = 'cl /nologo /std:c++20 /O2 /MT /EHsc /utf-8'
 $commands.Add(('{0} "{1}/tests/proxy_host_tests.cpp" /Feproxy_host.exe /link /INCREMENTAL:NO' -f $cpp, $source))
 $commands.Add('if errorlevel 1 exit /b 1')
@@ -38,6 +40,10 @@ $batch = Join-Path $output 'compile.cmd'
 [IO.File]::WriteAllLines($batch, $commands, [Text.Encoding]::Default)
 & cmd.exe /d /c $batch
 if ($LASTEXITCODE -ne 0) { throw 'ASA proxy fixture compilation failed.' }
+$imports = [IO.File]::ReadAllText((Join-Path $output 'proxy-imports.txt'))
+if ($imports -notmatch '\bGetProcAddress\b' -or $imports -match '\bDisableThreadLibraryCalls\b') {
+    throw 'Check the production ASA proxy import table. Its static CRT requires thread notifications.'
+}
 $hash = (Get-FileHash -LiteralPath (Join-Path $output 'proxy_host.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
 $utf8 = [Text.UTF8Encoding]::new($false)
 function Write-Map([string]$Path, [int]$ValueSize, [switch]$Duplicate) {

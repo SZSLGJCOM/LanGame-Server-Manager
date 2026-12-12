@@ -33,6 +33,7 @@ function loadActions(api) {
     "../install-state-presentation": {},
     "../instance-panel-loader": {},
     "../server-start-error": {},
+    "../server-stop-error": {},
     "../views/settings/InstanceSettingsSaveContext": { useInstanceSettingsSaveCoordinator: () => ({ flush: async () => {} }) }
   };
   const exports = {};

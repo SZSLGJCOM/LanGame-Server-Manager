@@ -1,3 +1,114 @@
+use app_core::InstanceDetails;
+use serde::Serialize;
+use serde_json::json;
+
+#[derive(Debug, Serialize)]
+pub(super) struct ProcessExitIssue {
+    pub run_id: i64,
+    pub process_key: String,
+    pub exit_code: Option<i32>,
+    pub reason: &'static str,
+}
+
+/// Automatic maintenance, application exit and stop-dependent operations must
+/// still reject a crash. An interactive caller also needs the final liveness
+/// evidence to distinguish a crashed game from one that refused to stop.
+#[derive(Debug)]
+pub(super) enum StopRunError {
+    Failed(String),
+    AbnormalExit {
+        issues: Vec<ProcessExitIssue>,
+        active_process_count: usize,
+        refresh_error: Option<String>,
+    },
+}
+
+impl From<String> for StopRunError {
+    fn from(error: String) -> Self {
+        Self::Failed(error)
+    }
+}
+
+impl std::fmt::Display for StopRunError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Failed(error) => f.write_str(error),
+            Self::AbnormalExit {
+                issues,
+                refresh_error,
+                ..
+            } => {
+                f.write_str(stop_error_fields(issues).0)?;
+                for issue in issues {
+                    write!(f, ": {}: {}", issue.process_key, issue.reason)?;
+                    if let Some(code) = issue.exit_code {
+                        write!(f, " (0x{:08X}, {})", code as u32, code)?;
+                    }
+                }
+                if let Some(error) = refresh_error {
+                    write!(f, "; failed to refresh finalized state: {error}")?;
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
+fn stop_error_fields(issues: &[ProcessExitIssue]) -> (&'static str, &'static str) {
+    if issues.iter().any(|issue| issue.exit_code.is_none()) {
+        ("shutdown_exit_unknown", "exits")
+    } else {
+        ("native_shutdown_crash", "crashes")
+    }
+}
+
+impl StopRunError {
+    pub(super) fn log_event(&self) -> &'static str {
+        match self {
+            Self::Failed(_) => "instance.stop.failed",
+            Self::AbnormalExit { issues, .. }
+                if issues.iter().any(|issue| issue.exit_code.is_none()) =>
+            {
+                "instance.stop.exit_unknown"
+            }
+            Self::AbnormalExit { .. } => "instance.stop.native_crash",
+        }
+    }
+
+    pub(super) fn into_command_error(self, details: &InstanceDetails) -> String {
+        match &self {
+            Self::AbnormalExit {
+                issues,
+                active_process_count: 0,
+                ..
+            } => {
+                let (code, field) = stop_error_fields(issues);
+                json!({
+                    "code": code,
+                    "message": self.to_string(),
+                    "instance_id": details.summary.id,
+                    "active_process_count": 0,
+                    "auto_backup_skipped": details.auto_backup_on_stop,
+                    (field): issues,
+                })
+                .to_string()
+            }
+            _ => self.to_string(),
+        }
+    }
+}
+
+pub(super) fn stop_exit_issue(module_id: &str, exit_code: Option<i32>) -> Option<&'static str> {
+    native_crash_exit_reason(module_id, exit_code).or(match (module_id, exit_code) {
+        // Each DST shard must confirm its save and then exit successfully.
+        ("dontstarve", None) => Some("DST shard exit code unavailable after saving"),
+        ("dontstarve", Some(code)) if code != 0 => {
+            Some("DST shard did not exit normally after saving")
+        }
+        _ => None,
+    })
+}
+
 /// Windows preserves exception codes as unsigned bits. Application-defined
 /// exit codes use the reporting game's own namespace.
 pub(super) fn native_crash_exit_reason(

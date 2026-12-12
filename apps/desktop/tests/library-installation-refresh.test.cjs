@@ -327,6 +327,7 @@ function loadDesktopActions(api) {
     "../steam-installation-account": require("../src/steam-installation-account.ts"),
     "../instance-panel-loader": {},
     "../server-start-error": require("../src/server-start-error.ts"),
+    "../server-stop-error": require("../src/server-stop-error.ts"),
     "../library-installation-refresh": {},
     "../views/settings/InstanceSettingsSaveContext": { useInstanceSettingsSaveCoordinator: () => ({ flush: async () => {} }) }
   };

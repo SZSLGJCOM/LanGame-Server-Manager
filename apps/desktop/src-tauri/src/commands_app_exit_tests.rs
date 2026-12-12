@@ -526,10 +526,10 @@ async fn untracked_running_process_without_pid_or_identity_is_rejected_before_st
             &storage_context_operation,
             "missing-safety-metadata",
             &active_run,
-            InstanceShutdownSource::AppExit,
         )
         .await
-        .expect_err("incomplete process identity metadata must fail closed");
+        .expect_err("incomplete process identity metadata must fail closed")
+        .to_string();
 
         assert!(error.contains(expected_error), "unexpected error: {error}");
         assert!(error.contains("active runtime record was preserved"));

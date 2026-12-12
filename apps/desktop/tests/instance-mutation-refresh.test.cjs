@@ -63,6 +63,93 @@ for (const operation of cases) {
   });
 }
 
+const arkCrash = {
+  code: "native_shutdown_crash", instance_id: "a", active_process_count: 0,
+  message: "The game exited abnormally.", auto_backup_skipped: false,
+  crashes: [{ run_id: 56, process_key: "main", exit_code: -1073740791, reason: "STATUS_STACK_BUFFER_OVERRUN" }]
+};
+
+test("a confirmed native crash refreshes the stopped instance once and keeps the exit code visible", async () => {
+  const payload = JSON.stringify(arkCrash);
+  for (const rejection of [payload, new Error(payload)]) {
+    const h = instanceActionFixture({ api: { stopInstance: async () => { throw rejection; } } });
+    await h.actions.handleStopServer("a");
+    assert.equal(h.state.bootstrapRefreshes, 1);
+    assert.equal(h.state.runtimeRefreshes, 1);
+    const activity = h.state.activity.at(-1);
+    assert.equal(activity.key, "activity.serverStoppedAbnormally");
+    assert.equal(activity.tone, "error");
+    assert.match(activity.params.exits, /main.*0xC0000409/);
+    assert.equal(h.state.calls.filter(call => call.name === "stopInstance").length, 1);
+    assert.ok(!h.state.calls.some(call => call.name === "logFrontendEvent"), "the backend already recorded the native failure");
+  }
+});
+
+test("a refresh failure preserves the shutdown crash and never repeats the stop", async () => {
+  const h = instanceActionFixture({
+    api: { stopInstance: async () => { throw JSON.stringify(arkCrash); } },
+    reloadBootstrap: async () => { throw new Error("View unavailable"); }
+  });
+  await h.actions.handleStopServer("a");
+  const activity = h.state.activity.at(-1);
+  assert.equal(activity.key, "activity.operationRefreshFailed");
+  assert.equal(activity.tone, "error");
+  assert.match(activity.params.message, /serverStoppedAbnormally|0xC0000409/);
+  assert.match(activity.params.refreshMessage, /View unavailable/);
+  assert.equal(h.state.calls.filter(call => call.name === "stopInstance").length, 1);
+});
+
+test("a failed DST shard retains its own exit code even when the primary exited normally", async () => {
+  const result = { ...arkCrash, crashes: [{ run_id: 12, process_key: "volcano", exit_code: 9 }] };
+  const h = instanceActionFixture({ api: { stopInstance: async () => { throw JSON.stringify(result); } } });
+  await h.actions.handleStopServer("a");
+  const activity = h.state.activity.at(-1);
+  assert.equal(activity.key, "activity.serverStoppedAbnormally");
+  assert.equal(activity.params.exits, "volcano 9");
+  assert.equal(h.state.runtimeRefreshes, 1);
+});
+
+test("a finalized stop with missing shard codes refreshes without claiming a clean stop or inventing a code", async () => {
+  for (const skipped of [false, true]) {
+    const result = { code: "shutdown_exit_unknown", instance_id: "a", active_process_count: 0,
+      auto_backup_skipped: skipped, exits: [{ process_key: "master", exit_code: null }, ...arkCrash.crashes] };
+    const h = instanceActionFixture({ api: { stopInstance: async () => { throw JSON.stringify(result); } } });
+    await h.actions.handleStopServer("a");
+    const activity = h.state.activity.at(-1);
+    assert.equal(activity.key, skipped ? "activity.serverExitUnknownBackupSkipped" : "activity.serverExitUnknown");
+    assert.equal(activity.tone, "error");
+    assert.equal(activity.params.exits, "master ?, main 0xC0000409");
+    assert.equal(h.state.runtimeRefreshes, 1);
+    assert.equal(h.state.calls.filter(call => call.name === "stopInstance").length, 1);
+  }
+});
+
+test("a stop never claims complete exit for an unconfirmed, unrelated or invalid failure", async () => {
+  for (const error of [
+    { ...arkCrash, active_process_count: 1 }, { ...arkCrash, instance_id: "b" },
+    { ...arkCrash, crashes: [] }, { ...arkCrash, crashes: [{ process_key: "main", exit_code: null }] },
+    { ...arkCrash, code: "shutdown_timeout" },
+    { ...arkCrash, code: "shutdown_exit_unknown", exits: arkCrash.crashes },
+    { ...arkCrash, code: "shutdown_exit_unknown", active_process_count: 1, exits: [{ process_key: "main", exit_code: null }] }
+  ]) {
+    const h = instanceActionFixture({ api: { stopInstance: async () => { throw JSON.stringify(error); } } });
+    await h.actions.handleStopServer("a");
+    assert.equal(h.state.activity.at(-1).key, "activity.stopServerFailed");
+    assert.equal(h.state.bootstrapRefreshes, 0);
+  }
+});
+
+test("all crashed maps and the skipped automatic backup remain visible together", async () => {
+  const error = { ...arkCrash, auto_backup_skipped: true, crashes: [...arkCrash.crashes,
+    { run_id: 57, process_key: "map-extra", exit_code: -1073741819, reason: "STATUS_ACCESS_VIOLATION" }] };
+  const h = instanceActionFixture({ api: { stopInstance: async () => { throw JSON.stringify(error); } } });
+  await h.actions.handleStopServer("a");
+  const activity = h.state.activity.at(-1);
+  assert.equal(activity.key, "activity.serverStoppedAbnormallyBackupSkipped");
+  assert.match(activity.params.exits, /main.*0xC0000409.*map-extra.*0xC0000005/);
+  assert.equal(activity.tone, "error");
+});
+
 test("backup acknowledgement survives a later details read failure", async () => {
   const h = instanceActionFixture({ api: {
     createInstanceBackup: async () => backup,

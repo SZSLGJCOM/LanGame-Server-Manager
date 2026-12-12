@@ -6,6 +6,7 @@ use super::commands_stdin_dispatch::{
     dispatch_managed_stdin_command_with_budget,
 };
 use super::commands_terraria_world::TerrariaWorldConflict;
+use super::runtime_exit::{ProcessExitIssue, StopRunError, stop_exit_issue};
 use super::*;
 use app_storage::{materialize_instance_configuration_for_start, update_instance_ports};
 
@@ -1894,7 +1895,9 @@ pub(super) async fn stop_dst_survivors_for_restart(
         ));
     }
     dst_lifecycle::save_and_shutdown(state, storage, &details).await?;
-    dst_lifecycle::finish_confirmed_stop(state, storage, instance_id, active).await?;
+    dst_lifecycle::finish_confirmed_stop(state, storage, instance_id, active)
+        .await
+        .map_err(|error| error.to_string())?;
     Ok(())
 }
 
@@ -2527,7 +2530,8 @@ pub(super) async fn shutdown_one_running_instance_for_app_exit<L: StorageContext
             shutdown,
             InstanceShutdownSource::AppExit,
         )
-        .await?;
+        .await
+        .map_err(|error| error.to_string())?;
         stopped_process_count = stopped_process_count.saturating_add(stopped_processes.len());
 
         next_active_run = read_active_instance_run(&storage.paths, instance_id)
@@ -2567,11 +2571,18 @@ pub(super) async fn request_instance_graceful_shutdown<L: StorageContextTaskLeas
     source: InstanceShutdownSource,
 ) -> Result<(), String> {
     let started = Instant::now();
-    if shutdown_wait::wait_for_instance_exit(state, &details.summary.id, Duration::ZERO).await? {
-        return Ok(());
-    }
+    let already_exited =
+        shutdown_wait::wait_for_instance_exit(state, &details.summary.id, Duration::ZERO).await?;
     if details.summary.module_id == "dontstarve" {
-        let result = dst_lifecycle::save_and_shutdown(state, storage, details).await;
+        // Retrying after a missing save acknowledgement must not turn a dead
+        // shard into a successful save and authorize a backup or restart.
+        let result = if already_exited {
+            Err(String::from(
+                "DST exited before its save could be confirmed. Automatic backup was skipped.",
+            ))
+        } else {
+            dst_lifecycle::save_and_shutdown(state, storage, details).await
+        };
         if let Err(error) = &result {
             append_desktop_app_log(
                 storage,
@@ -2582,6 +2593,9 @@ pub(super) async fn request_instance_graceful_shutdown<L: StorageContextTaskLeas
             );
         }
         return result;
+    }
+    if already_exited {
+        return Ok(());
     }
     let Some(shutdown) = shutdown else {
         append_desktop_app_log(
@@ -3160,20 +3174,15 @@ pub(super) async fn dispatch_instance_runtime_transport(
     ))
 }
 
-pub(super) async fn stop_active_instance_processes<L>(
+pub(super) async fn stop_active_instance_processes<L: StorageContextTaskLease>(
     state: &DesktopState,
     storage: &StorageBootstrap,
     storage_context_lease: &L,
     instance_id: &str,
     active_run: &ActiveInstanceRun,
-    source: InstanceShutdownSource,
-) -> Result<Vec<app_core::StoppedProcess>, String>
-where
-    L: StorageContextTaskLease,
-{
-    // A stop attempt can change process identity even when later persistence or cleanup fails.
+) -> Result<Vec<app_core::StoppedProcess>, StopRunError> {
     state.live_player_registry.invalidate_instance(instance_id);
-    let managed = {
+    let (managed, stopped) = {
         let mut runtime = state
             .runtime_supervisor
             .lock()
@@ -3181,116 +3190,77 @@ where
         if !runtime.is_tracked(instance_id) {
             ensure_untracked_running_process_identities(instance_id, active_run)?;
         }
-        // This is normal-stop finalization. Check while ownership is still held;
-        // the low-level cleanup also serves explicitly forceful recovery paths.
-        if runtime
-            .instance_process_tree_is_running(instance_id)
+        runtime
+            .take_exited_for_stop(instance_id)
             .map_err(|error| error.to_string())?
-            != Some(false)
-        {
-            return Err("The complete managed process tree has not been confirmed exited; managed process ownership is retained and normal-stop finalization was not attempted.".into());
-        }
-        runtime.take_running_for_stop(instance_id)
+            .ok_or_else(|| String::from("The complete managed process tree has not been confirmed exited; managed process ownership is retained and normal-stop finalization was not attempted."))?
     };
 
-    if let Some(managed) = managed {
-        let (managed, stop_result, all_tracked_processes_stopped) =
-            stop_managed_instance_on_blocking_thread(storage_context_lease, managed).await?;
-        let stopped = match stop_result {
-            Ok(stopped) => stopped
-                .into_iter()
-                .map(stopped_managed_process_result)
-                .collect::<Vec<_>>(),
-            Err(error) if all_tracked_processes_stopped => {
-                append_desktop_app_log(
-                    storage,
-                    "warning",
-                    "instance.stop.process_cleanup_reconciled",
-                    "Process cleanup reported an error after every tracked process had already exited; treating the stop as completed.",
-                    json!({
-                        "source": source.as_str(),
-                        "instance_id": instance_id,
-                        "error": error.as_str(),
-                    }),
-                );
-                managed
-                    .processes
-                    .iter()
-                    .map(|process| app_core::StoppedProcess {
-                        run_id: process.run_id,
-                        process_key: process.process_key.clone(),
-                        display_name: process.display_name.clone(),
-                        pid: Some(process.pid),
-                        log_path: Some(process.log_path.clone()),
-                        exit_code: None,
-                    })
-                    .collect::<Vec<_>>()
-            }
-            Err(error) => {
-                let restored = state
-                    .runtime_supervisor
-                    .lock()
-                    .map_err(|_| String::from("runtime supervisor lock poisoned"))?
-                    .restore_running_after_failed_stop(managed);
-                return Err(if restored {
-                    error
-                } else {
-                    format!(
-                        "{error}; failed to restore runtime supervisor ownership for `{}`",
-                        instance_id
-                    )
-                });
-            }
-        };
+    // Closing the output owner joins its pipe/ConPTY reader. Publish EOF
+    // only after the producer has appended any final crash diagnostics.
+    let module_id = managed.summary.module_id.clone();
+    spawn_blocking_storage_context_task(storage_context_lease, move || drop(managed))
+        .await
+        .map_err(|error| format!("managed output cleanup task failed: {error}"))?;
+    let stopped = stopped
+        .into_iter()
+        .map(stopped_managed_process_result)
+        .collect();
+    persist_confirmed_stop(state, storage, instance_id, &module_id, stopped).await
+}
 
-        // Closing any remaining output owner joins its pipe/ConPTY reader.
-        // Do not publish EOF while the producer can still append its crash tail.
-        let module_id = managed.summary.module_id.clone();
-        spawn_blocking_storage_context_task(storage_context_lease, move || drop(managed))
-            .await
-            .map_err(|error| format!("managed output cleanup task failed: {error}"))?;
-        let mut crashes = Vec::new();
-        for process in &stopped {
-            if let Some(path) = process.log_path.as_deref() {
-                finish_runtime_log_stream_for_process(state, instance_id, path);
-            }
-            let crash_reason =
-                super::runtime_exit::native_crash_exit_reason(&module_id, process.exit_code);
-            mark_instance_process_stopped(
-                &storage.paths,
-                instance_id,
-                process.run_id,
-                process.exit_code,
-                crash_reason.is_some(),
-            )
-            .await
-            .map_err(|error| error.to_string())?;
-            if let (Some(code), Some(reason)) = (process.exit_code, crash_reason) {
-                crashes.push(format!(
-                    "{}: {reason} (0x{:08X}, {code})",
-                    process.process_key, code as u32
-                ));
-            }
+async fn persist_confirmed_stop(
+    state: &DesktopState,
+    storage: &StorageBootstrap,
+    instance_id: &str,
+    module_id: &str,
+    stopped: Vec<app_core::StoppedProcess>,
+) -> Result<Vec<app_core::StoppedProcess>, StopRunError> {
+    let mut issues = Vec::new();
+    let mut active_process_count = 0;
+    for process in &stopped {
+        if let Some(path) = process.log_path.as_deref() {
+            finish_runtime_log_stream_for_process(state, instance_id, path);
         }
-        if !crashes.is_empty() {
-            // The entire tree is already gone: release ownership and retain the
-            // actual crash result, rather than reporting a successful stop or
-            // leaving the desktop's cached summary looking alive after Err.
-            let error = format!("native_shutdown_crash: {}", crashes.join("; "));
-            let instances = list_instances(&storage.paths).await.map_err(|refresh| {
-                format!("{error}; failed to refresh finalized state: {refresh}")
-            })?;
-            update_desktop_state_instances(state, instances).map_err(|refresh| {
-                format!("{error}; failed to refresh finalized state: {refresh}")
-            })?;
-            return Err(error);
+        let reason = stop_exit_issue(module_id, process.exit_code);
+        active_process_count = mark_instance_process_stopped(
+            &storage.paths,
+            instance_id,
+            process.run_id,
+            process.exit_code,
+            reason.is_some(),
+        )
+        .await
+        .map_err(|error| error.to_string())?
+        .active_process_count;
+        if let Some(reason) = reason {
+            issues.push(ProcessExitIssue {
+                run_id: process.run_id,
+                process_key: process.process_key.clone(),
+                exit_code: process.exit_code,
+                reason,
+            });
+        }
+    }
+    if issues.is_empty() {
+        if stopped.is_empty() || active_process_count != 0 {
+            return Err(StopRunError::Failed(
+                "The runtime records do not confirm a complete stop.".into(),
+            ));
         }
         return Ok(stopped);
     }
-
-    Err(format!(
-        "Managed process ownership for `{instance_id}` is unavailable; the active runtime record was preserved and normal-stop finalization was not attempted."
-    ))
+    // Refresh failure cannot undo the exits already committed to storage.
+    let refresh_error = list_instances(&storage.paths)
+        .await
+        .map_err(|error| error.to_string())
+        .and_then(|instances| update_desktop_state_instances(state, instances))
+        .err();
+    Err(StopRunError::AbnormalExit {
+        issues,
+        active_process_count,
+        refresh_error,
+    })
 }
 
 fn ensure_untracked_running_process_identities(
@@ -3327,39 +3297,6 @@ fn stopped_managed_process_result(process: StoppedManagedProcess) -> app_core::S
         log_path: Some(process.log_path),
         exit_code: process.exit_code,
     }
-}
-
-async fn stop_managed_instance_on_blocking_thread<L>(
-    storage_context_lease: &L,
-    mut managed: ManagedInstance,
-) -> Result<
-    (
-        ManagedInstance,
-        Result<Vec<StoppedManagedProcess>, String>,
-        bool,
-    ),
-    String,
->
-where
-    L: StorageContextTaskLease,
-{
-    spawn_blocking_storage_context_task(storage_context_lease, move || {
-        let stop_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            stop_managed_instance(&mut managed)
-        }))
-        .map_err(|_| String::from("managed process cleanup panicked"))
-        .and_then(|result| result.map_err(|error| error.to_string()));
-        let all_tracked_processes_stopped = stop_result.is_err()
-            && managed.processes.iter().all(|process| {
-                matches!(
-                    process_matches_identity(process.pid, &process.process_identity),
-                    Ok(false)
-                )
-            });
-        (managed, stop_result, all_tracked_processes_stopped)
-    })
-    .await
-    .map_err(|error| format!("managed process cleanup task failed: {error}"))
 }
 
 pub(super) fn normalize_runtime_command_input(command: &str) -> Result<String, String> {

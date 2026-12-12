@@ -2,6 +2,7 @@ import { ActivityNotice } from "../../components/ActivityNotice";
 import { useEffect, useId, useRef, useState } from "react";
 import { useArkClusterActivity } from "./ark-cluster-activity";
 import { describeError } from "../../app-state";
+import { finalizedStopErrorMessage } from "../../server-stop-error";
 import { clusterOperationCounts, displayLocalPath, type ArkClusterAction, type ArkClusterIssue, type ArkClusterOperationResult, type ArkClusterReport, type OperateArkClusterInput } from "../../ark-clusters";
 import { useI18n, selectLocaleText } from "../../i18n";
 import { ShellIcon } from "../../components/ShellIcon";
@@ -55,6 +56,10 @@ function groupPorts(ports: { name: string; port: number; protocol: string }[]) {
 export function ArkClusterPanel({ instanceId, readReport, operate, onChanged }: ArkClusterPanelProps) {
   const { locale, t } = useI18n();
   const text = (zh: string, en: string) => selectLocaleText(locale, zh, en);
+  function memberError(id: string, error: string) {
+    const issue = finalizedStopErrorMessage(id, error);
+    return issue ? t(issue.key, issue.params) : error;
+  }
   const titleId = useId();
   const [report, setReport] = useState<ArkClusterReport | null>(null);
   const [loading, setLoading] = useState(true);
@@ -169,7 +174,7 @@ export function ArkClusterPanel({ instanceId, readReport, operate, onChanged }: 
     {result && counts ? <div className="ark-cluster-results" role="status">
       <p>{text(`已完成 ${counts.succeeded}，跳过 ${counts.skipped}，失败 ${counts.failed}。`, `${counts.succeeded} completed, ${counts.skipped} skipped, ${counts.failed} failed.`)}</p>
       <ul>{result.members.map((member) => <li key={member.instance_id} className={member.outcome === "failed" ? "ark-cluster-error" : ""}>
-        <strong>{member.instance_name}</strong>：{member.outcome === "failed" ? member.message
+        <strong>{member.instance_name}</strong>：{member.outcome === "failed" ? memberError(member.instance_id, member.message)
           : member.outcome === "skipped" ? text("已处于目标状态，跳过", "Already in the requested state; skipped")
             : result.action === "start" ? text("已启动", "Started") : text("已停止", "Stopped")}
         {member.auto_backup_error ? <span className="ark-cluster-error">{text(

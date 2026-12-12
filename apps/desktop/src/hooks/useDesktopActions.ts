@@ -36,6 +36,7 @@ import { formatInstallState } from "../install-state-presentation";
 import { instancePanelReader, type InstancePanelLoadState, type InstancePanelPatch } from "../instance-panel-loader";
 import type { InstallationSnapshot } from "../library-installation-refresh";
 import { isRuntimeStartCancelled, readModuleNotReadyError, serverStartFailureMessage, serverStartSuccessMessage } from "../server-start-error";
+import { finalizedStopErrorMessage } from "../server-stop-error";
 import type { RuntimeActionOperation } from "../runtime-action-store";
 import { useInstanceSettingsSaveCoordinator } from "../views/settings/InstanceSettingsSaveContext";
 import type { useInstanceRetirement } from "./useInstanceRetirement";
@@ -197,7 +198,7 @@ export function useInstanceActions(options: InstanceActionOptions) {
     options.setActivity(message("activity.operationRefreshFailed", {
       message: t(completed.key, completed.params, completed.fallback),
       refreshMessage: describeError(error)
-    }, { tone: "warning", runtimeStartNotice: completed.runtimeStartNotice }));
+    }, { tone: completed.tone ?? "warning", runtimeStartNotice: completed.runtimeStartNotice }));
   }
 
   async function refreshInstancePanelAfterMutation(instanceId: string, refreshBootstrap = true) {
@@ -375,6 +376,7 @@ export function useInstanceActions(options: InstanceActionOptions) {
     options.setActivity(message(operation?.cancelsStartup ? "activity.cancellingServerStartup" : "activity.stoppingServer", { id: instanceId }));
     let startupCancelled = operation?.localCancellation === true;
     let autoBackupError: string | null = null;
+    let stopIssue: UiMessage | null = null;
     try {
       if (!startupCancelled) {
         const result = operation?.startupAttemptId
@@ -384,17 +386,20 @@ export function useInstanceActions(options: InstanceActionOptions) {
       }
     } catch (error) {
       const errorMessage = describeError(error);
-      options.setActivity(message(operation?.cancelsStartup ? "activity.cancelServerStartupFailed" : "activity.stopServerFailed", { message: errorMessage }, { tone: "error" }));
-      void logFrontendEvent("error", "instance.stop.frontend_failed", errorMessage, { instanceId }).catch(
-        () => undefined
-      );
-      return;
+      stopIssue = finalizedStopErrorMessage(instanceId, errorMessage);
+      if (!stopIssue) {
+        options.setActivity(message(operation?.cancelsStartup ? "activity.cancelServerStartupFailed" : "activity.stopServerFailed", { message: errorMessage }, { tone: "error" }));
+        void logFrontendEvent("error", "instance.stop.frontend_failed", errorMessage, { instanceId }).catch(
+          () => undefined
+        );
+        return;
+      }
     }
-    const completed = startupCancelled
+    const completed = stopIssue ?? (startupCancelled
       ? message("activity.serverStartupCancelled", { id: instanceId })
       : autoBackupError
         ? message("activity.serverStoppedBackupFailed", { id: instanceId, message: autoBackupError }, { tone: "warning" })
-        : message("activity.serverStopSent", { id: instanceId });
+        : message("activity.serverStopSent", { id: instanceId }));
     try {
       await options.reloadBootstrap();
       options.markRuntimeRefreshed();

@@ -3,6 +3,90 @@
 use super::*;
 
 #[test]
+fn confirmed_stop_keeps_every_exit_handle_if_a_later_job_cannot_be_inspected() {
+    let id = "owned-tree-probe";
+    let mut first = LaunchFixture::new(ProcessHostSurface::ManagedTerminal);
+    let mut second = LaunchFixture::new(ProcessHostSurface::ManagedTerminal);
+    let mut supervisor = first.register();
+    let mut instance = supervisor.take_running_for_stop(id).unwrap();
+    let mut other = second.register().take_running_for_stop(id).unwrap();
+    let mut secondary = other.processes.remove(0);
+    secondary.run_id = 2;
+    secondary.process_key = "secondary".into();
+    secondary.is_primary = false;
+    let RuntimeChild::Windows(child) = secondary.child.as_mut().unwrap() else {
+        panic!("native launch owner required");
+    };
+    let full_access =
+        windows_process_job::restrict_job_to_terminate_for_test(child.job.as_mut().unwrap())
+            .unwrap();
+    instance.processes.push(secondary);
+    instance.summary.active_process_count = 2;
+    assert!(supervisor.restore_running_after_failed_stop(instance));
+    // The two owned test launchers have different statuses. A fallback that
+    // fabricates a zero or loses the first handle cannot pass the retry.
+    first.handles[0].terminate().unwrap();
+    fs::write(second.root.join("exit-launcher"), b"exit").unwrap();
+    for fixture in [&first, &second] {
+        fs::write(fixture.root.join("release-leaves"), b"exit").unwrap();
+        assert!(fixture.handles[0].wait_for_exit(5000).unwrap());
+        assert!(fixture.leaves_stopped());
+    }
+    assert!(matches!(
+        supervisor.take_exited_for_stop(id),
+        Err(RuntimeProcessError::WaitTrackedProcess { pid, source })
+            if pid == second.handles[0].pid && source.raw_os_error() == Some(5)
+    ));
+    let mut retained = supervisor.take_running_for_stop(id).unwrap();
+    assert!(
+        retained
+            .processes
+            .iter()
+            .all(|process| process.child.is_some())
+    );
+    let RuntimeChild::Windows(child) = retained.processes[1].child.as_mut().unwrap() else {
+        panic!("native launch owner required");
+    };
+    child.job = Some(full_access);
+    assert!(supervisor.restore_running_after_failed_stop(retained));
+    // A signalled process handle can precede the job's final accounting update.
+    assert!(wait_until(
+        || supervisor.instance_process_tree_is_running(id).unwrap() == Some(false),
+        Duration::from_secs(5),
+    ));
+    let (_owner, stopped) = supervisor.take_exited_for_stop(id).unwrap().unwrap();
+    assert_eq!(
+        stopped
+            .iter()
+            .map(|p| (p.run_id, p.exit_code))
+            .collect::<Vec<_>>(),
+        [(1, Some(1)), (2, Some(0))]
+    );
+    assert!(!supervisor.is_tracked(id));
+}
+
+#[test]
+fn confirmed_stop_never_assigns_the_launcher_code_to_a_handed_off_workload() {
+    let id = "owned-tree-probe";
+    let mut fixture = LaunchFixture::new(ProcessHostSurface::ManagedTerminal);
+    fixture.hand_off();
+    let mut supervisor = fixture.register();
+    assert!(supervisor.take_exited_for_stop(id).unwrap().is_none());
+    assert!(supervisor.is_tracked(id));
+    fs::write(fixture.root.join("release-leaves"), b"exit").unwrap();
+    assert!(fixture.leaves_stopped());
+    // A signalled process handle can precede the job's final accounting update.
+    assert!(wait_until(
+        || supervisor.instance_process_tree_is_running(id).unwrap() == Some(false),
+        Duration::from_secs(5),
+    ));
+    let (_owner, stopped) = supervisor.take_exited_for_stop(id).unwrap().unwrap();
+    assert_eq!(stopped.len(), 1);
+    assert_eq!(stopped[0].pid, fixture.handles[1].pid);
+    assert_eq!(stopped[0].exit_code, None);
+}
+
+#[test]
 fn natural_reaping_retains_surviving_descendants_until_they_exit_themselves() {
     let mut fixture = LaunchFixture::new(ProcessHostSurface::ManagedTerminal);
     let mut supervisor = fixture.register();

@@ -335,14 +335,14 @@ pub(in crate::commands) async fn finish_confirmed_stop(
     storage: &StorageBootstrap,
     instance_id: &str,
     active: &ActiveInstanceRun,
-) -> Result<Vec<app_core::StoppedProcess>, String> {
+) -> Result<Vec<app_core::StoppedProcess>, StopRunError> {
     // DST bypasses the generic stop finalizer. Revoke this run's roster and
     // action bindings too, so its cache lease cannot reject the next run.
     state.live_player_registry.invalidate_instance(instance_id);
     let managed = state
         .runtime_supervisor
         .lock()
-        .map_err(|_| "runtime supervisor lock poisoned")?
+        .map_err(|_| String::from("runtime supervisor lock poisoned"))?
         .take_running_for_stop(instance_id);
     let mut exits = HashMap::new();
     if let Some(mut managed) = managed {
@@ -381,26 +381,14 @@ pub(in crate::commands) async fn finish_confirmed_stop(
         .await
         .map_err(|error| format!("DST process tree cleanup task failed: {error}"))?;
         match observed {
-            Ok(observed) => {
-                for (run_id, _) in &observed {
-                    if let Some(path) = active
-                        .processes
-                        .iter()
-                        .find(|process| process.run_id == *run_id)
-                        .and_then(|process| process.log_path.as_deref())
-                    {
-                        super::finish_runtime_log_stream_for_process(state, instance_id, path);
-                    }
-                }
-                exits.extend(observed);
-            }
+            Ok(observed) => exits.extend(observed),
             Err((managed, error)) => {
                 state
                     .runtime_supervisor
                     .lock()
-                    .map_err(|_| "runtime supervisor lock poisoned")?
+                    .map_err(|_| String::from("runtime supervisor lock poisoned"))?
                     .restore_running_after_failed_stop(*managed);
-                return Err(error);
+                return Err(error.into());
             }
         }
     }
@@ -441,38 +429,20 @@ pub(in crate::commands) async fn finish_confirmed_stop(
         // Reaping releases the supervisor lock before its asynchronous database
         // update. Wait for that update without inventing an exit code.
         if Instant::now() >= reconciliation_deadline {
-            return Err(String::from(
-                "DST exit records did not finish synchronizing; automatic backup was skipped. Inspect the runtime history before restarting.",
+            return Err(StopRunError::Failed(
+                "DST exit records did not finish synchronizing; automatic backup was skipped. Inspect the runtime history before restarting.".into(),
             ));
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    let mut stopped = Vec::new();
-    let mut abnormal = Vec::new();
-    for process in active
-        .processes
-        .iter()
-        .filter(|process| process.status == "running")
-    {
+    let mut stopped = Vec::with_capacity(expected.len());
+    for process in expected {
         let exit_code = *exits.get(&process.run_id).ok_or_else(|| {
             format!(
                 "DST {} exit could not be confirmed; automatic backup was skipped",
                 process.display_name
             )
         })?;
-        let failed = exit_code != Some(0);
-        mark_instance_process_stopped(
-            &storage.paths,
-            instance_id,
-            process.run_id,
-            exit_code,
-            failed,
-        )
-        .await
-        .map_err(|error| error.to_string())?;
-        if failed {
-            abnormal.push(process.display_name.as_str());
-        }
         stopped.push(app_core::StoppedProcess {
             run_id: process.run_id,
             process_key: process.process_key.clone(),
@@ -482,13 +452,7 @@ pub(in crate::commands) async fn finish_confirmed_stop(
             exit_code,
         });
     }
-    if !abnormal.is_empty() {
-        return Err(format!(
-            "DST {} did not exit normally after saving; automatic backup was skipped",
-            abnormal.join(", ")
-        ));
-    }
-    Ok(stopped)
+    super::persist_confirmed_stop(state, storage, instance_id, "dontstarve", stopped).await
 }
 
 #[cfg(all(test, windows))]

@@ -346,7 +346,9 @@ async fn assert_map_stop(main_exits: bool, retry_after_primary_exit: bool, map_c
                 .is_none()
         );
     } else {
-        let error = result.expect_err("a refusing map cannot be treated as exited");
+        let error = result
+            .expect_err("a refusing map cannot be treated as exited")
+            .to_string();
         assert!(
             error.contains("no fallback or forced stop was attempted"),
             "{error}"

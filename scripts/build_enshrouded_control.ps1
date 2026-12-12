@@ -73,10 +73,24 @@ if ($RunTests) {
 }
 $commands.Add(('{0} /LD "{1}/bridge.cpp" "{1}/native_profile.cpp" "{1}/control_protocol.cpp" "{1}/control_files.cpp" "{1}/trampoline_unwind.cpp" update_observer.obj copy_observer.obj buffer.obj hook.obj trampoline.obj hde64.obj /Fedbghelp.dll /link bcrypt.lib /DYNAMICBASE /NXCOMPAT' -f $cpp, $source))
 $commands.Add('if errorlevel 1 exit /b 1')
+if ($RunTests) {
+    $commands.Add('dumpbin /nologo /imports dbghelp.dll > proxy-imports.txt')
+    $commands.Add('if errorlevel 1 exit /b 1')
+    $commands.Add(('{0} "{1}/tests/proxy_host_tests.cpp" "{1}/control_files.cpp" /Feproxy_host_tests.exe' -f $cpp, $source))
+    $commands.Add('if errorlevel 1 exit /b 1')
+}
 $commands.Add('exit /b 0')
 $batch = Join-Path $output 'build-control.cmd'
 [IO.File]::WriteAllLines($batch, $commands, [Text.UTF8Encoding]::new($false))
 & $env:ComSpec /d /c $batch
 if ($LASTEXITCODE -ne 0) { throw 'Enshrouded control build or tests failed.' }
+if ($RunTests) {
+    $imports = [IO.File]::ReadAllText((Join-Path $output 'proxy-imports.txt'))
+    if ($imports -notmatch '\bGetProcAddress\b' -or $imports -match '\bDisableThreadLibraryCalls\b') {
+        throw 'Check the Enshrouded proxy import table. Its static CRT requires thread notifications.'
+    }
+    & (Join-Path $output 'proxy_host_tests.exe') $output
+    if ($LASTEXITCODE -ne 0) { throw "Enshrouded proxy host tests failed ($LASTEXITCODE)." }
+}
 Copy-Item -LiteralPath (Join-Path $vendor 'LICENSE.txt') -Destination (Join-Path $output 'LICENSE.minhook.txt')
 Write-Output (Join-Path $output 'dbghelp.dll')

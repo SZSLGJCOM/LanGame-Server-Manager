@@ -294,9 +294,10 @@ void InitializeOptionalApi() noexcept {
 }
 }
 
-BOOL WINAPI DllMain(HINSTANCE module, DWORD reason, LPVOID) {
+BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
+    // This proxy links the static CRT (/MT). Its entry point needs thread
+    // attach/detach notifications even when the optional API cannot load.
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
-    DisableThreadLibraryCalls(module);
     try { if (!InitializeVersionProxy()) return FALSE; }
     catch (...) { return FALSE; }
     InitializeOptionalApi();
