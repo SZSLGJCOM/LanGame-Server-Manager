@@ -19,6 +19,7 @@ from scripts.open_source_product_policy import scan_product_payload
 from scripts.verify_no_tracked_secrets import scan_payload
 from scripts.third_party_asset_policy import (
     ARCHIVE_FIXTURE_COMPANION_SHA256,
+    ARCHIVE_FIXTURE_ROOT,
     ARCHIVE_FIXTURE_SHA256,
     ARK_MAP_ARTWORK_NOTICE,
     REFERENCE_MEDIA_SHA256,
@@ -49,6 +50,13 @@ SYNTHETIC_FIXTURE_ASSIGNMENTS = {
 # Current documentation uses portable paths; changed blobs receive no exception.
 HISTORICAL_DOCUMENTATION_PATH_EXAMPLES = {
     ("docs/ark-map-artwork-distribution.md", "4fb5d2764ec2809a941ee519d84cb4ec70809450"): {30, 31},
+}
+
+# The original fixture README in 21a8bd3f named the decoder versions used
+# at the time. The snapshot policy still requires the current README.
+HISTORICAL_ARCHIVE_COMPANIONS = {
+    (f"{ARCHIVE_FIXTURE_ROOT}/README.md", "07e08d55839b2ce80a14ac1f3c7199a7754569ba"):
+        "ec2269ab8f4afd804aeb73cd2f291068565015f98f613fd64f6c8379eb2f8473",
 }
 
 
@@ -281,7 +289,9 @@ def _scan_file_version(
         findings.append(HistoryFinding(version.commit, path, 0, "historical-media"))
     if normalized_path in REFERENCE_MEDIA_SHA256 and hashlib.sha256(payload).hexdigest() != REFERENCE_MEDIA_SHA256[normalized_path]:
         findings.append(HistoryFinding(version.commit, path, 0, "historical-reference-media-integrity"))
-    archive_fixture_hash = ARCHIVE_FIXTURE_SHA256.get(normalized_path) or ARCHIVE_FIXTURE_COMPANION_SHA256.get(normalized_path)
+    archive_fixture_hash = ARCHIVE_FIXTURE_SHA256.get(normalized_path) or HISTORICAL_ARCHIVE_COMPANIONS.get(
+        (normalized_path, version.object_id), ARCHIVE_FIXTURE_COMPANION_SHA256.get(normalized_path)
+    )
     if archive_fixture_hash is not None and hashlib.sha256(payload).hexdigest() != archive_fixture_hash:
         findings.append(HistoryFinding(version.commit, path, 0, "historical-archive-fixture-integrity"))
 
