@@ -10,6 +10,7 @@ use app_runtime::WindowsRuntimeRequirement;
 mod process;
 
 const PREPARATION_BUDGET: Duration = Duration::from_secs(15 * 60);
+const UPDATE_CHECK_BUDGET: Duration = Duration::from_secs(60);
 const PACKAGE_CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 const ROOT_MARKER: &str = ".langame-windows-runtime-packages";
 const REBOOT_MARKER: &str = "reboot-required.json";
@@ -85,7 +86,7 @@ where
                 let detail = format!("正在下载并验证 {}...", package.name);
                 on_progress(InstallProgressUpdate::stage(InstallPhase::Downloading, &detail));
                 let result = http_download::download_native_package_with_progress(package.url, &path,
-                    DownloadIntegrity { sha256: package.sha256, ..Default::default() }, deadline,
+                    DownloadIntegrity { sha256: package.sha256, ..Default::default() }, action.download_deadline(deadline),
                     |event| match event {
                         http_download::NativeDownloadEvent::Route { ipv4: true, origin } =>
                             on_progress(InstallProgressUpdate::stage(InstallPhase::Downloading,
@@ -101,9 +102,13 @@ where
                         downloaded.persist(&path)?;
                         Ok(())
                     }
-                    Err(error) if probe.ready && source_unavailable(&error) => {
+                    Err(error) if action.can_defer_update(&error) => {
+                        deadline.check_cancelled()?;
+                        if !process::probe_all(&plan.requirements, deadline).await?.ready {
+                            return Err(error);
+                        }
                         on_progress(InstallProgressUpdate::stage(InstallPhase::Preparing,
-                            format!("{} 更新源暂不可用，已复检并使用当前可用运行库。", package.name)));
+                            format!("{} 更新检查超时或来源暂不可用，已复检并使用当前运行库。", package.name)));
                         continue;
                     }
                     Err(error) => Err(error),
@@ -321,6 +326,24 @@ enum PackageAction {
     UseInstalled,
     CheckForUpdate([u32; 4]),
     InstallMissing,
+}
+
+impl PackageAction {
+    // Checking for a newer redistributable must not consume the time needed
+    // to install a missing dependency later in this launch.
+    fn download_deadline(&self, owner: InstallDeadline) -> InstallDeadline {
+        if matches!(self, Self::CheckForUpdate(_)) {
+            owner.limited_to(UPDATE_CHECK_BUDGET)
+        } else {
+            owner
+        }
+    }
+
+    fn can_defer_update(&self, error: &SteamCmdError) -> bool {
+        matches!(self, Self::CheckForUpdate(_))
+            && (source_unavailable(error)
+                || matches!(error, SteamCmdError::OperationTimedOut { .. }))
+    }
 }
 
 fn package_action(

@@ -146,6 +146,26 @@ fn only_missing_dependencies_or_a_proven_v14_upgrade_need_an_installer() {
 }
 
 #[test]
+fn only_optional_runtime_downloads_can_time_out_and_reuse_loaded_dlls() {
+    let owner = InstallDeadline::new("runtime fixture", PREPARATION_BUDGET);
+    let update = PackageAction::CheckForUpdate([14, 51, 36247, 0]);
+    let check = update.download_deadline(owner);
+    assert!(check.expires_at() < owner.expires_at());
+    let timeout = operation_timeout(check);
+    assert!(update.can_defer_update(&timeout));
+    let missing = PackageAction::InstallMissing;
+    assert_eq!(
+        missing.download_deadline(owner).expires_at(),
+        owner.expires_at()
+    );
+    assert!(!missing.can_defer_update(&timeout));
+    assert!(!update.can_defer_update(&SteamCmdError::InstallCancelled {
+        operation: "runtime fixture".into(),
+    }));
+    assert!(!update.can_defer_update(&runtime_error("invalid signature")));
+}
+
+#[test]
 fn only_success_is_ready_and_restart_codes_remain_blocking() {
     use process::{InstallerExit, classify_installer_exit};
     assert_eq!(classify_installer_exit(0), InstallerExit::Success);
