@@ -1,8 +1,8 @@
 #![cfg(test)]
 
 //! Real updater/reqwest/minisign integration; only the HTTP origin is a fixture.
-//! The disposable signing key was discarded. These public vectors sign inert
-//! bytes, never an executable, and no test calls the installer or runtime service.
+//! The disposable signing key was discarded. The opt-in release check uses
+//! the bundled public key. No test invokes an installer or runtime service.
 use std::{
     collections::HashMap,
     io,
@@ -45,16 +45,24 @@ fn manifest(url: &str, signature: &str) -> Vec<u8> {
 }
 
 fn app() -> tauri::App<MockRuntime> {
+    updater_app(
+        serde_json::json!({"pubkey": PUBLIC_KEY, "requireSignedVersion": true}),
+        None,
+    )
+}
+
+fn updater_app(mut config: serde_json::Value, from: Option<&str>) -> tauri::App<MockRuntime> {
     let mut context = tauri::test::mock_context(tauri::test::noop_assets());
-    context.config_mut().plugins.0.insert(
-        "updater".into(),
-        serde_json::json!({
-            "pubkey": PUBLIC_KEY,
-            "requireSignedVersion": true,
-            // Only this fixture permits loopback HTTP; production stays HTTPS.
-            "dangerousInsecureTransportProtocol": true
-        }),
-    );
+    if let Some(version) = from {
+        context.package_info_mut().version = version.parse().unwrap();
+    }
+    // Only the loopback fixture permits HTTP.
+    config["dangerousInsecureTransportProtocol"] = true.into();
+    context
+        .config_mut()
+        .plugins
+        .0
+        .insert("updater".into(), config);
     tauri::test::mock_builder()
         .plugin(
             tauri_plugin_updater::Builder::new()
@@ -195,9 +203,9 @@ async fn serve(
             .await?;
         return Ok(());
     }
-    let bytes = match reply {
-        Reply::Body(bytes) => bytes.clone(),
-        _ => payload(),
+    let bytes: &[u8] = match reply {
+        Reply::Body(bytes) => bytes,
+        _ => &payload(),
     };
     let length = if matches!(reply, Reply::NoLengthBody | Reply::NoLengthStalled) {
         String::new()
@@ -208,7 +216,7 @@ async fn serve(
         .write_all(format!("HTTP/1.1 200 OK\r\n{length}Connection: close\r\n\r\n").as_bytes())
         .await?;
     match reply {
-        Reply::Body(_) | Reply::NoLengthBody => stream.write_all(&bytes).await?,
+        Reply::Body(_) | Reply::NoLengthBody => stream.write_all(bytes).await?,
         Reply::Interrupted => stream.write_all(&bytes[..1024]).await?,
         Reply::Stalled | Reply::NoLengthStalled => {
             let prefix = if matches!(reply, Reply::NoLengthStalled) {
@@ -397,15 +405,68 @@ async fn a_fully_received_tampered_package_is_not_reported_as_finished() {
     ])
     .await;
     let update = checked_update(&app, &fixture).await;
-    let (result, events) = fetch(&update, &[fixture.url("tampered")], &[1]).await;
+    let events = reject_modified_package(&update, fixture.url("tampered")).await;
+    assert_eq!(attempts(&events), [payload().len()]);
+}
+
+async fn reject_modified_package(update: &Update, url: Url) -> Vec<AppUpdateInstallEvent> {
+    let (result, events) = fetch(update, &[url], &[1]).await;
     assert!(matches!(
         result,
         Err(AppUpdateError::Updater(
             tauri_plugin_updater::Error::Minisign(_)
         ))
     ));
-    assert_eq!(attempts(&events), [payload().len()]);
     assert_finished(&events, 0);
+    events
+}
+
+#[tokio::test]
+#[ignore = "requires a signed Windows release directory and the previous client version"]
+async fn signed_desktop_release_round_trip() {
+    let root = std::path::PathBuf::from(std::env::var_os("LGSM_RELEASE_ASSETS").unwrap());
+    let previous = std::env::var("LGSM_RELEASE_FROM").unwrap();
+    let config: serde_json::Value =
+        serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+    let app = updater_app(config["plugins"]["updater"].clone(), Some(&previous));
+    let version = env!("CARGO_PKG_VERSION");
+    let name = format!("LanGame.Server.Manager_{version}_x64-setup.exe");
+    let package = std::fs::read(root.join(&name)).unwrap();
+    let mut modified = package.clone();
+    modified[0] ^= 1;
+    let fixture = HttpFixture::start(&[
+        (
+            "/manifest",
+            Reply::Body(std::fs::read(root.join("latest.json")).unwrap()),
+        ),
+        ("/modified", Reply::Body(modified)),
+        ("/installer", Reply::Body(package.clone())),
+    ])
+    .await;
+    let update = checked_update(&app, &fixture).await;
+    assert_eq!(update.current_version, previous);
+    assert_eq!(update.version, version);
+    assert!(
+        update
+            .body
+            .as_deref()
+            .is_some_and(|notes| !notes.trim().is_empty())
+    );
+    assert!(update.download_url.path().ends_with(&name));
+    reject_modified_package(&update, fixture.url("modified")).await;
+    let (result, events) = fetch(&update, &[fixture.url("installer")], &[1]).await;
+    let verified = result.unwrap();
+    assert!(
+        verified == package,
+        "downloaded bytes differ from the signed installer"
+    );
+    assert_finished(&events, 1);
+    assert_eq!(fixture.paths(), ["/manifest", "/modified", "/installer"]);
+    if let Some(destination) = std::env::var_os("LGSM_RELEASE_DOWNLOAD_DIR") {
+        let path = std::path::PathBuf::from(destination).join(name);
+        let mut file = std::fs::File::create_new(path).unwrap();
+        std::io::Write::write_all(&mut file, &verified).unwrap();
+    }
 }
 
 #[tokio::test]

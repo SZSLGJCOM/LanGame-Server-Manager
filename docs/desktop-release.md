@@ -14,6 +14,16 @@ python -B scripts/verify_project.py --tier full --output 'C:\Verification\LanGam
 
 The complete tier includes all frontend and Rust tests, synthetic Windows process lifecycle checks and an isolated Tauri/WebView2 acceptance host. Supply `--nsis-root` to run the disposable installer guard and language fixtures. Managed hosts use the explicit wrapper, external frontend and receipted native-executable options documented in [Development](development.md#改动与验证). Evidence reports stay outside the repository. Automated success does not certify the signed installer, a real upgrade, preserved saves or a live game-server start: complete the clean-machine acceptance below with the actual package before publication.
 
+### Verify an unpublished update
+
+On the Windows test host, set `LGSM_RELEASE_ASSETS` to the directory containing `latest.json` and the signed small installer. Set `LGSM_RELEASE_FROM` to the installed client's version. Optionally set `LGSM_RELEASE_DOWNLOAD_DIR` to a separate empty directory to retain the verified download for the upgrade test.
+
+```powershell
+cargo test --locked -p langame-desktop --bin langame-desktop signed_desktop_release_round_trip -- --ignored --test-threads=1
+```
+
+This test uses the previous version in a Tauri test host, the production update reader and public key, and a loopback HTTP server. It checks the official URL, release notes, rejection of a modified package and byte equality after verification. It leaves installation and public channel checks to the acceptance steps below.
+
 ## WebView2 delivery
 
 The default NSIS installer uses Tauri's `embedBootstrapper` mode with `silent: true`. It embeds Microsoft's small Evergreen bootstrapper and reuses an installed WebView2 runtime. When WebView2 is missing, the bootstrapper downloads and installs it from Microsoft; this requires internet access. The same behavior applies to both installer languages. In-app updates use this smaller package.
