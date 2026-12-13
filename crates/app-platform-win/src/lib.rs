@@ -1952,16 +1952,19 @@ fn read_net_ip_configuration_records() -> Result<Vec<NetIpConfigurationRecord>, 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-$rows = @(Get-NetIPConfiguration -ErrorAction Stop |
-  Where-Object { $_.NetAdapter.Status -eq 'Up' -and $_.IPv4Address } |
+# Filter the active snapshot locally. A family-specific query can throw when IPv4 is absent.
+$ipv4 = Get-NetIPAddress -PolicyStore ActiveStore -ErrorAction Stop |
+  Where-Object { $_.AddressFamily -eq 'IPv4' } |
+  Group-Object -Property InterfaceIndex -AsHashTable -AsString
+$rows = @(Get-NetAdapter -Name '*' -ErrorAction Stop |
+  Where-Object { $ipv4 -and $_.Status -eq 'Up' } |
+  Sort-Object { $_.MediaType, $_.InterfaceIndex } |
   ForEach-Object {
-    $alias = $_.InterfaceAlias
-    $description = $_.NetAdapter.InterfaceDescription
-    foreach ($address in @($_.IPv4Address)) {
+    foreach ($address in $ipv4[[string]$_.InterfaceIndex]) {
       [pscustomobject]@{
         IPAddress = $address.IPAddress
-        InterfaceAlias = $alias
-        InterfaceDescription = $description
+        InterfaceAlias = $address.InterfaceAlias
+        InterfaceDescription = $_.InterfaceDescription
       }
     }
   }
