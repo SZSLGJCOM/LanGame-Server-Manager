@@ -1,0 +1,202 @@
+#requires -Version 7.4
+# Run only in the dedicated disposable Windows job. No signing or publication.
+[CmdletBinding()]
+param([switch]$Run)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+if (!$Run -or !$IsWindows -or $env:GITHUB_ACTIONS -cne 'true' -or
+    $env:LGSM_RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or
+    $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or
+    $env:GITHUB_REPOSITORY -ine 'SZSLGJCOM/LanGame-Server-Manager' -or $env:GITHUB_REF -cne 'refs/heads/master' -or
+    (Test-Path Env:TAURI_SIGNING_PRIVATE_KEY)) {
+    throw 'This check requires explicit dispatch on a GitHub-hosted Windows runner without a signing key.'
+}
+
+$repo = (Resolve-Path -LiteralPath "$PSScriptRoot\..\..").Path
+if ($repo -ine $env:GITHUB_WORKSPACE -or ![IO.Path]::IsPathFullyQualified($env:RUNNER_TEMP)) {
+    throw 'Expected the job checkout and a separate runner temporary directory.'
+}
+$product = 'LanGame Server Manager'
+$profileDir = Join-Path $env:LOCALAPPDATA 'LanGame\ServerManager'
+$uninstallKey = "Microsoft\Windows\CurrentVersion\Uninstall\$product"
+$registrations = 'HKCU:\Software','HKCU:\Software\WOW6432Node','HKLM:\Software','HKLM:\Software\WOW6432Node' |
+    ForEach-Object { Join-Path $_ $uninstallKey }
+$protected = @($registrations) + @(
+    "HKCU:\Software\Entro Genesis\$product", "HKCU:\Software\LanGame Team\$product",
+    "$env:LOCALAPPDATA\$product", "$env:LOCALAPPDATA\cn.langame.servermanager", $profileDir
+)
+foreach ($drive in [IO.DriveInfo]::GetDrives()) {
+    if ($drive.DriveType -eq 'Fixed') { $protected += Join-Path $drive.Name 'LanGame' }
+}
+
+function Assert-IdleProduct {
+    if (Get-Process -Name langame-desktop,install_catalog -ErrorAction SilentlyContinue) {
+        throw 'An existing client, runtime or catalog process prevents installer testing.'
+    }
+}
+
+function Assert-CleanRunner {
+    Assert-IdleProduct
+    foreach ($path in $protected) {
+        if (Test-Path -LiteralPath $path) { throw 'Existing product or server data detected. Refusing installation.' }
+    }
+}
+
+function Read-InstallerDigest([string]$Path) {
+    (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
+}
+
+function Invoke-Setup([string]$Path, [string]$Arguments, [string]$Digest) {
+    Assert-IdleProduct
+    if ((Read-InstallerDigest $Path) -ine $Digest) { throw 'Installer bytes changed or failed verification.' }
+    $process = Start-Process -FilePath $Path -ArgumentList $Arguments -PassThru -WindowStyle Hidden
+    if (!$process.WaitForExit(300000) -or $process.ExitCode -ne 0) { throw "NSIS failed or timed out: $Arguments" }
+}
+
+function Confirm-Product([string]$Version, [string]$DesktopHash, [string]$CatalogHash) {
+    $keys = @(Get-ItemProperty -LiteralPath $registrations -ErrorAction SilentlyContinue)
+    if ($keys.Count -ne 1 -or $keys[0].DisplayVersion -cne $Version -or $keys[0].DisplayName -cne $product -or
+        $keys[0].InstallLocation.Trim('"') -ine $installDir -or $keys[0].UninstallString.Trim('"') -ine $uninstaller -or
+        !(Test-Path -LiteralPath $uninstaller -PathType Leaf) -or
+        (Read-InstallerDigest $desktop) -ine $DesktopHash -or (Read-InstallerDigest $catalog) -ine $CatalogHash) {
+        throw "Installed files or Windows registration differ from $Version."
+    }
+    Write-Host "Verified $Version registration, desktop SHA-256 $DesktopHash and catalog SHA-256 $CatalogHash"
+    Read-InstallerDigest $uninstaller
+}
+
+# The production service opens its own per-user pipe. Check the live child handle
+# before each v2 request, including shutdown, even when the runner started empty.
+function Invoke-InstalledService($Process, [ValidateSet('ensure_storage_ready','runtime_service_shutdown')][string]$Command) {
+    $name = 'LanGame.Runtime.' + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    if ($Command -eq 'runtime_service_shutdown') { $name += '.Control' }
+    $pipe = [IO.Pipes.NamedPipeClientStream]::new('.', $name, 'InOut', 'Asynchronous', 'Identification')
+    $timeout = [Threading.CancellationTokenSource]::new(60000)
+    try {
+        $pipe.Connect(30000)
+        [uint32]$owner = 0
+        if (![Native.InstallerPipe]::GetNamedPipeServerProcessId($pipe.SafePipeHandle.DangerousGetHandle(), [ref]$owner) -or
+            $owner -ne $Process.Id -or $Process.HasExited) { throw 'Unexpected service owner.' }
+        $data = [Text.Encoding]::UTF8.GetBytes((@{protocol=2; command=$Command; args=@{}} | ConvertTo-Json -Compress))
+        $pipe.Write([BitConverter]::GetBytes($data.Length), 0, 4)
+        $pipe.Write($data, 0, $data.Length)
+        $header = [byte[]]::new(4)
+        $null = $pipe.ReadExactlyAsync($header, 0, 4, $timeout.Token).AsTask().GetAwaiter().GetResult()
+        $size = [BitConverter]::ToUInt32($header, 0)
+        if ($size -lt 1 -or $size -gt 65536) { throw 'Invalid service response size.' }
+        $body = [byte[]]::new($size)
+        $null = $pipe.ReadExactlyAsync($body, 0, $size, $timeout.Token).AsTask().GetAwaiter().GetResult()
+        ([Text.Encoding]::UTF8.GetString($body) | ConvertFrom-Json).result.Ok
+    } finally {
+        $pipe.Dispose()
+        $timeout.Dispose()
+    }
+}
+
+function Test-InstalledRelease {
+    $uninstallHash = Confirm-Product $version $desktopHash $catalogHash
+    $modules = Join-Path $installDir 'modules'
+    $events = @(& $catalog --games-root $games --modules-root $modules probe | ForEach-Object { $_ | ConvertFrom-Json })
+    if ($LASTEXITCODE -ne 0) { throw 'Installed catalog probe failed.' }
+    $info = @($events | Where-Object event -eq 'environment')
+    $ids = @($events | Where-Object event -eq 'before' | ForEach-Object { $_.probe.module_id })
+    if ($info.Count -ne 1 -or $info[0].modules_root -ine $modules -or $info[0].games_root -ine $games -or
+        $info[0].module_count -ne 36 -or $ids.Count -ne 36 -or (Compare-Object $expectedIds $ids -CaseSensitive)) {
+        throw 'Installed catalog did not probe all 36 source modules.'
+    }
+    $service = Start-Process -FilePath $desktop -ArgumentList '--runtime-service' -PassThru -WindowStyle Hidden
+    try { $status = Invoke-InstalledService $service 'ensure_storage_ready' }
+    finally {
+        $stopped = Invoke-InstalledService $service 'runtime_service_shutdown'
+        if (!$stopped.shutdown_completed -or $stopped.pid -ne $service.Id -or
+            !$service.WaitForExit(60000) -or $service.ExitCode -ne 0) { throw 'Installed runtime did not exit cleanly.' }
+    }
+    $locator = Join-Path $profileDir 'storage-location.json'
+    $location = Get-Content -LiteralPath $locator -Raw | ConvertFrom-Json
+    $db = Join-Path $location.app_data_root 'db\lgs.db'
+    if (!$status.database_exists -or $status.database_path -ine $db -or (Get-Item -LiteralPath $db).Length -eq 0) {
+        throw 'The installed runtime did not initialize its own database.'
+    }
+    $files = @($locator, $db, (Join-Path $location.app_data_root 'settings.json'))
+    $before = Get-FileHash -LiteralPath $files -Algorithm SHA256
+    Invoke-Setup $uninstaller '/S' $uninstallHash
+    # NSIS can exit its launcher and delete uninstall.exe before removing the registry entry.
+    $deadline = [DateTime]::UtcNow.AddSeconds(60)
+    $removed = $registrations + @($uninstaller,$desktop,$catalog,"$modules\*\module.toml")
+    while ($removed | Where-Object { Test-Path -Path $_ }) {
+        if ([DateTime]::UtcNow -gt $deadline) { throw 'Uninstall left a program file or registration.' }
+        Start-Sleep -Milliseconds 250
+    }
+    foreach ($file in $before) {
+        if ((Read-InstallerDigest $file.Path) -ine $file.Hash) { throw 'Uninstall changed persistent application data.' }
+    }
+    Write-Host 'Verified 36 modules, runtime startup, coordinated shutdown and uninstall with preserved data.'
+}
+
+Assert-CleanRunner
+$root = Join-Path $env:RUNNER_TEMP ('lgsm-' + [guid]::NewGuid().ToString('N'))
+$null = New-Item -ItemType Directory -Path $root
+$installDir = Join-Path $root 'Installed product'
+$desktop = Join-Path $installDir 'langame-desktop.exe'
+$catalog = Join-Path $installDir 'install_catalog.exe'
+$uninstaller = Join-Path $installDir 'uninstall.exe'
+$games = (New-Item -ItemType Directory -Path (Join-Path $root 'games')).FullName
+$expectedIds = @(Get-ChildItem -Path "$repo\modules\*\module.toml" -File | ForEach-Object { $_.Directory.Name })
+$previous = Join-Path $root 'previous.exe'
+$previousHash = '05c65dca52db9d3d1d45e412663ca2d4e3f41bc17057221068ca3b31f331a2c3'
+Invoke-WebRequest -Uri 'https://github.com/SZSLGJCOM/LanGame-Server-Manager/releases/download/v0.2.9/LanGame.Server.Manager_0.2.9_x64-setup.exe' -OutFile $previous -TimeoutSec 180
+if ((Read-InstallerDigest $previous) -ine $previousHash) { throw 'Unexpected previous installer digest.' }
+
+# Keep Tauri's embedBootstrapper mode and reuse the pinned Microsoft payload.
+$target = Join-Path $root 'target'
+$tools = (New-Item -Path (Join-Path $target '.tauri') -ItemType Directory).FullName
+$bootstrap = 'MicrosoftEdgeWebview2Setup.exe'
+$null = & 7z.exe e -r "-o$tools" $previous $bootstrap
+if ($LASTEXITCODE -ne 0 -or (Read-InstallerDigest "$tools\$bootstrap") -ine 'aa0d34bc63ae42c4f6164c2ee6ecfdf573004a2d073234ef23394a8d8ada2577' -or
+    (Get-AuthenticodeSignature -LiteralPath "$tools\$bootstrap").Status -ne 'Valid') {
+    throw 'WebView2 bootstrapper did not match the accepted release.'
+}
+
+$override = Join-Path $root 'ci.json'
+'{"build":{"beforeBuildCommand":null},"bundle":{"useLocalToolsDir":true}}' | Set-Content -LiteralPath $override -Encoding utf8NoBOM
+$previousTarget = $env:CARGO_TARGET_DIR
+Push-Location "$repo\apps\desktop"
+try {
+    $version = (Get-Content -Raw -LiteralPath 'src-tauri\tauri.conf.json' | ConvertFrom-Json).version
+    if (!(Test-Path -LiteralPath 'dist\index.html')) { throw 'The frontend build artifact is required.' }
+    $env:CARGO_TARGET_DIR = $target
+    & node .\node_modules\@tauri-apps\cli\tauri.js build --bundles nsis --config $override -- --locked
+    if ($LASTEXITCODE -ne 0) { throw 'Tauri NSIS build failed.' }
+} finally { Pop-Location; $env:CARGO_TARGET_DIR = $previousTarget }
+
+$release = Join-Path $target 'release'
+$current = Join-Path $release "bundle\nsis\$($product)_$($version)_x64-setup.exe"
+$setupHash = Read-InstallerDigest $current
+$catalogHash = Read-InstallerDigest "$release\install_catalog.exe"
+# Tauri 2.13.0 tags the executable before packaging, then restores the build output.
+$desktopHash = @'
+from pathlib import Path
+import hashlib, sys
+image = Path(sys.argv[1]).read_bytes()
+marker = b"__TAURI_BUNDLE_TYPE_VAR_UNK"
+if image.count(marker) != 1:
+    sys.exit("Expected one Tauri bundle marker")
+print(hashlib.sha256(image.replace(marker, b"__TAURI_BUNDLE_TYPE_VAR_NSS")).hexdigest())
+'@ | & python -I -B -S - "$release\langame-desktop.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Could not derive the NSIS image hash.' }
+Add-Type -Name InstallerPipe -Namespace Native -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("kernel32.dll")]
+public static extern bool GetNamedPipeServerProcessId(System.IntPtr pipe, out uint processId);
+'@
+
+Assert-CleanRunner
+if (Test-Path -LiteralPath $installDir) { throw 'Installation directory already exists.' }
+Invoke-Setup $previous "/S /D=$installDir" $previousHash
+$null = Confirm-Product '0.2.9' '1f87b4e9620c93d94be5948b5b43effc08a4765c2a213d7fccd757347d85a4de' '360f9213d7ea79448bf191804cf9c5b520ef77234529179cf11f23db82d963f7'
+# Omit /R so the silent upgrade does not launch an interactive tray application.
+Invoke-Setup $current '/S /UPDATE' $setupHash
+Test-InstalledRelease
+Invoke-Setup $current "/S /D=$installDir" $setupHash
+Test-InstalledRelease
