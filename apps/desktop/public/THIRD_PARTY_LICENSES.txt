@@ -486,9 +486,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-Package / 软件包: hls.js@1.7.4
+Package / 软件包: hls.js@1.7.5
 Declared license / 声明许可证: Apache-2.0
-Locked source / 锁定来源: https://registry.npmjs.org/hls.js/-/hls.js-1.7.4.tgz
+Locked source / 锁定来源: https://registry.npmjs.org/hls.js/-/hls.js-1.7.5.tgz
 License source / 许可证来源: npm package file: LICENSE
 SHA-256: ca8773cf798c7ed997d4dd7c8e23c348699f8d5b7462636694cc14de6cda12db
 --------------------------------------------------------------------------------
