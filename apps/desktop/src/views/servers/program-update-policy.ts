@@ -45,7 +45,8 @@ export function supportsProgramUpdates(module: ModuleDetails): boolean {
 
 export function supportsModUpdates(module: ModuleDetails): boolean {
   if (!moduleHasModWorkbench(module.summary.id, module)) return false;
-  return (module.workshop?.provider.toLowerCase() === "steam" && (module.workshop.consumer_app_id ?? 0) > 0)
+  return (module.summary.id !== "unturned" && module.workshop?.provider.toLowerCase() === "steam"
+    && (module.workshop.consumer_app_id ?? 0) > 0)
     || module.mods?.source?.provider.toLowerCase() === "thunderstore";
 }
 

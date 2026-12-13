@@ -19,7 +19,6 @@ pub(in crate::commands) fn collect_start_workshop_item_ids(
     match module_id {
         "dontstarve" => collect_dst_ids(settings, &mut ids)?,
         "projectzomboid" => collect_setting_ids(settings, "workshop_items", &mut ids)?,
-        "unturned" => collect_setting_ids(settings, "workshop_file_ids", &mut ids)?,
         "arksurvivalevolved" => collect_ark_ids(settings, &mut ids)?,
         "barotrauma" | "conanexiles" | "soulmask" => {
             collect_setting_ids(settings, "mod_workshop_ids", &mut ids)?;
@@ -30,7 +29,8 @@ pub(in crate::commands) fn collect_start_workshop_item_ids(
         "palworld" | "squad" => {
             collect_inventory_ids(module_id, settings, inventory, &mut ids)?;
         }
-        // Client-only modules and other providers have no server Workshop load intent.
+        // Unturned reads File_IDs into its own per-server UGC cache. A SteamCMD
+        // download here would populate a second cache the server never reads.
         _ => {}
     }
     if ids.len() > MAX_ITEMS {

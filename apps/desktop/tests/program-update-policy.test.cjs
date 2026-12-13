@@ -89,11 +89,12 @@ test("automatic updates support Steam, Minecraft and verified archives but rejec
     download_integrity_windows: { sha256: "a".repeat(64), size: 100 } } }), true);
 });
 
-test("a Mod startup policy is available for server Workshop and Thunderstore sources", () => {
-  const workshop = { provider: "steam", consumer_app_id: 304930 };
-  assert.equal(supportsModUpdates({ summary: { id: "unturned" }, workshop }), true);
-  assert.equal(supportsModUpdates({ summary: { id: "unturned" } }), false);
-  assert.equal(supportsModUpdates({ summary: { id: "unturned" }, workshop: { ...workshop, consumer_app_id: 0 } }), false);
+test("a Mod startup policy is available only for manager-updated Workshop and Thunderstore sources", () => {
+  const workshop = { provider: "steam", consumer_app_id: 322330 };
+  assert.equal(supportsModUpdates({ summary: { id: "dontstarve" }, workshop }), true);
+  assert.equal(supportsModUpdates({ summary: { id: "dontstarve" } }), false);
+  assert.equal(supportsModUpdates({ summary: { id: "dontstarve" }, workshop: { ...workshop, consumer_app_id: 0 } }), false);
+  assert.equal(supportsModUpdates({ summary: { id: "unturned" }, workshop: { ...workshop, consumer_app_id: 304930 } }), false);
   assert.equal(supportsModUpdates({ summary: { id: "rimworld" }, workshop }), false);
   assert.equal(supportsModUpdates({ summary: { id: "valheim" }, mods: { source: { provider: "thunderstore" } } }), true);
   assert.equal(supportsModUpdates({ summary: { id: "minecraft" }, mods: { source: { provider: "modrinth" } } }), false);

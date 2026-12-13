@@ -40,7 +40,6 @@ fn item(name: &str, package_name: Option<&str>) -> ManualModInventoryItem {
 fn native_settings_use_current_load_or_download_lists() {
     for (module_id, key) in [
         ("projectzomboid", "workshop_items"),
-        ("unturned", "workshop_file_ids"),
         ("barotrauma", "mod_workshop_ids"),
         ("conanexiles", "mod_workshop_ids"),
         ("soulmask", "mod_workshop_ids"),
@@ -109,7 +108,7 @@ fn ark_refreshes_the_enabled_maps_effective_mod_union() {
 }
 
 #[test]
-fn empty_or_client_only_workflows_have_no_start_refresh() {
+fn empty_client_only_or_engine_managed_workflows_skip_steamcmd_refresh() {
     for module_id in [
         "minecraft",
         "rimworld",
@@ -119,6 +118,13 @@ fn empty_or_client_only_workflows_have_no_start_refresh() {
         assert!(collect(module_id, json!({})).is_empty());
     }
     assert!(collect("rimworld", json!({"workshop_items":"100000"})).is_empty());
+    assert!(
+        collect(
+            "unturned",
+            json!({"workshop_file_ids":"3707778928\n3711646503"})
+        )
+        .is_empty()
+    );
 }
 
 #[test]
