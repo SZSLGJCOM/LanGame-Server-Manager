@@ -92,6 +92,43 @@ fn manifest(app: u32, id: &str, size: usize, installed: &str, available: &str) -
 }
 
 #[test]
+fn unturned_inventory_reads_only_the_selected_servers_complete_native_items() {
+    let fixture = CacheFixture::new();
+    let steam = fixture.install.join("Servers/one/Workshop/Steam");
+    let content = steam.join("content/304930");
+    let item = content.join("3707778928");
+    fs::create_dir_all(&item).unwrap();
+    fs::write(item.join("Level.dat"), b"map").unwrap();
+    let inspect = |root: &Path| {
+        inspect_workshop_items_with_ugc_roots(
+            &fixture.settings,
+            304_930,
+            &fixture.install,
+            &[root.to_owned()],
+            &[],
+        )
+        .unwrap()
+        .items
+    };
+    let acf = steam.join("appworkshop_304930.acf");
+    fs::write(&acf, manifest(304_930, "3707778928", 4, "111", "111")).unwrap();
+    assert!(!inspect(&content)[0].installed);
+    fs::write(&acf, manifest(304_930, "3707778928", 3, "111", "111")).unwrap();
+    let items = inspect(&content);
+    assert!(items[0].installed);
+    assert_eq!(Path::new(&items[0].path), item);
+    assert!(
+        inspect(
+            &fixture
+                .install
+                .join("Servers/two/Workshop/Steam/content/304930")
+        )
+        .is_empty()
+    );
+    assert!(!fixture.inspect(304_930, "3707778928").items[0].installed);
+}
+
+#[test]
 fn workshop_cache_reuse_requires_manifest_and_complete_payload() {
     for app in [108_600, 393_380, 440_900, 602_960, 1_623_730] {
         let fixture = CacheFixture::new();

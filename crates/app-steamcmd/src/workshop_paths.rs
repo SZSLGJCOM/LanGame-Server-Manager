@@ -11,6 +11,7 @@ use crate::{
 };
 
 const DST_STEAM_APP_ID: u32 = 322_330;
+const UNTURNED_STEAM_APP_ID: u32 = 304_930;
 const MAX_DST_CLUSTER_ENTRIES: usize = 128;
 const MAX_WORKSHOP_DIRECTORY_ENTRIES: usize = 16_384;
 const MAX_WORKSHOP_ITEMS: usize = 8_192;
@@ -39,14 +40,16 @@ pub fn inspect_workshop_items(
     install_root: &Path,
     ids: &[String],
 ) -> Result<SteamWorkshopInstallationSnapshot, SteamCmdError> {
-    inspect_workshop_items_with_dst_ugc_roots(settings, consumer_app_id, install_root, &[], ids)
+    inspect_workshop_items_with_ugc_roots(settings, consumer_app_id, install_root, &[], ids)
 }
 
-pub fn inspect_workshop_items_with_dst_ugc_roots(
+/// Read-only inventory for the selected instance. Native caches never serve
+/// as evidence that a separate SteamCMD download succeeded.
+pub fn inspect_workshop_items_with_ugc_roots(
     settings: &AppSettings,
     consumer_app_id: u32,
     install_root: &Path,
-    additional_dst_ugc_content_roots: &[PathBuf],
+    additional_ugc_content_roots: &[PathBuf],
     ids: &[String],
 ) -> Result<SteamWorkshopInstallationSnapshot, SteamCmdError> {
     let steamcmd = steamcmd_status(settings);
@@ -79,16 +82,28 @@ pub fn inspect_workshop_items_with_dst_ugc_roots(
                     native_dst: true,
                 }),
         );
-        roots.extend(
-            additional_dst_ugc_content_roots
-                .iter()
-                .cloned()
-                .map(|path| WorkshopContentRoot {
-                    path,
-                    item_prefix: "",
-                    native_dst: true,
-                }),
-        );
+        roots.extend(additional_ugc_content_roots.iter().cloned().map(|path| {
+            WorkshopContentRoot {
+                path,
+                item_prefix: "",
+                native_dst: true,
+            }
+        }));
+    } else if consumer_app_id == UNTURNED_STEAM_APP_ID {
+        // The server maintains a standard Steam inventory below its ServerID.
+        // Check the path before discovery and prefer it over any manual download.
+        for path in additional_ugc_content_roots {
+            if crate::workshop_cache::plain_directory_chain(path)? {
+                roots.insert(
+                    0,
+                    WorkshopContentRoot {
+                        path: path.clone(),
+                        item_prefix: "",
+                        native_dst: false,
+                    },
+                );
+            }
+        }
     }
 
     let mut item_ids = normalize_steam_workshop_item_ids(ids);

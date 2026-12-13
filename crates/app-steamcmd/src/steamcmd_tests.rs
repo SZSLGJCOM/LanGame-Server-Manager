@@ -1224,7 +1224,7 @@ fn workshop_inspection_finds_instance_isolated_dst_ugc() {
     fs::create_dir_all(&item_root).unwrap();
     fs::write(item_root.join("modinfo.lua"), "name = 'Fixture'").unwrap();
 
-    let snapshot = inspect_workshop_items_with_dst_ugc_roots(
+    let snapshot = inspect_workshop_items_with_ugc_roots(
         &settings,
         322_330,
         &install_root,

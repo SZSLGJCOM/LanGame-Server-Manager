@@ -1307,8 +1307,9 @@ async fn read_steam_workshop_installation_status_with_storage(
         &instance,
     )?);
 
-    let dst_ugc_roots = if instance.summary.module_id == "dontstarve" {
-        Path::new(&instance.config_file_path)
+    let ugc_roots = match instance.summary.module_id.as_str() {
+        "unturned" => vec![Path::new(&instance.saves_path).join("Workshop/Steam/content/304930")],
+        "dontstarve" => Path::new(&instance.config_file_path)
             .parent()
             .and_then(Path::parent)
             .map(|instance_root| {
@@ -1321,17 +1322,16 @@ async fn read_steam_workshop_installation_status_with_storage(
                     })
                     .to_vec()
             })
-            .unwrap_or_default()
-    } else {
-        Vec::new()
+            .unwrap_or_default(),
+        _ => Vec::new(),
     };
     let settings = storage.settings.clone();
     spawn_blocking_storage_context_task(operation, move || {
-        app_steamcmd::inspect_workshop_items_with_dst_ugc_roots(
+        app_steamcmd::inspect_workshop_items_with_ugc_roots(
             &settings,
             consumer_app_id,
             &install_root,
-            &dst_ugc_roots,
+            &ugc_roots,
             &ids,
         )
         .map_err(|error| error.to_string())

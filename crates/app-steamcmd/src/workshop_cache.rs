@@ -333,7 +333,7 @@ fn inspect_payload(
     Ok(Some((files, bytes)))
 }
 
-fn plain_directory_chain(path: &Path) -> Result<bool, SteamCmdError> {
+pub(super) fn plain_directory_chain(path: &Path) -> Result<bool, SteamCmdError> {
     for ancestor in path.ancestors().filter(|path| !path.as_os_str().is_empty()) {
         let Some(metadata) = plain_metadata(ancestor)? else {
             return Ok(false);

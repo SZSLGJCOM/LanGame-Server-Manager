@@ -50,7 +50,7 @@ impl Fixture {
     }
 
     fn inspect(&self) -> SteamWorkshopInstallationItemStatus {
-        inspect_workshop_items_with_dst_ugc_roots(
+        inspect_workshop_items_with_ugc_roots(
             &self.settings,
             DST_STEAM_APP_ID,
             &self.install,

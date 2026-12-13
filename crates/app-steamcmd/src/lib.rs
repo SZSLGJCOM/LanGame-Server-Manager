@@ -175,7 +175,7 @@ pub use workshop_deployment_baseline::WorkshopDeploymentBaseline;
 #[cfg(test)]
 use workshop_paths::inspect_workshop_item_paths;
 use workshop_paths::resolve_workshop_content_roots;
-pub use workshop_paths::{inspect_workshop_items, inspect_workshop_items_with_dst_ugc_roots};
+pub use workshop_paths::{inspect_workshop_items, inspect_workshop_items_with_ugc_roots};
 pub use workshop_prefetch::{
     PreparedWorkshopDownload, WorkshopPrefetchRequest, prefetch_workshop_items,
     publish_prefetched_workshop_items,
