@@ -95,7 +95,38 @@ function Invoke-InstalledService($Process, [ValidateSet('ensure_storage_ready','
     }
 }
 
-function Test-InstalledRelease {
+function Test-InstalledRuntime([string]$LocalData) {
+    $service = Start-Process -FilePath $desktop -ArgumentList '--runtime-service' -PassThru -WindowStyle Hidden `
+        -Environment @{ LOCALAPPDATA = $LocalData }
+    try { $status = Invoke-InstalledService $service 'ensure_storage_ready' }
+    finally {
+        $stopped = Invoke-InstalledService $service 'runtime_service_shutdown'
+        if (!$stopped.shutdown_completed -or $stopped.pid -ne $service.Id -or
+            !$service.WaitForExit(60000) -or $service.ExitCode -ne 0) { throw 'Installed runtime did not exit cleanly.' }
+    }
+    $locator = Join-Path $LocalData 'LanGame\ServerManager\storage-location.json'
+    $location = Get-Content -LiteralPath $locator -Raw | ConvertFrom-Json
+    $db = Join-Path $location.app_data_root 'db\lgs.db'
+    if (!$status.database_exists -or !$status.migrations_applied -or (Get-Item -LiteralPath $db).Length -eq 0) {
+        throw 'The installed runtime did not initialize and migrate the database.'
+    }
+    # Older locations can contain a forward slash in app-data/ServerManager.
+    if (![IO.Path]::IsPathFullyQualified($status.database_path) -or
+        [IO.Path]::GetFullPath($status.database_path) -ine [IO.Path]::GetFullPath($db)) {
+        throw 'The runtime opened a different database than the saved storage location.'
+    }
+    $files = @($locator, $db, (Join-Path $location.app_data_root 'settings.json'))
+    Get-FileHash -LiteralPath $files -Algorithm SHA256
+}
+
+function Assert-DataPreserved($Inventory) {
+    if (@($Inventory).Count -ne 3) { throw 'Incomplete storage inventory.' }
+    foreach ($file in $Inventory) {
+        if ((Read-InstallerDigest $file.Path) -ine $file.Hash) { throw 'Setup changed persistent application data.' }
+    }
+}
+
+function Test-InstalledRelease([string]$LocalData) {
     $uninstallHash = Confirm-Product $version $desktopHash $catalogHash
     $modules = Join-Path $installDir 'modules'
     $events = @(& $catalog --games-root $games --modules-root $modules probe | ForEach-Object { $_ | ConvertFrom-Json })
@@ -106,21 +137,7 @@ function Test-InstalledRelease {
         $info[0].module_count -ne 36 -or $ids.Count -ne 36 -or (Compare-Object $expectedIds $ids -CaseSensitive)) {
         throw 'Installed catalog did not probe all 36 source modules.'
     }
-    $service = Start-Process -FilePath $desktop -ArgumentList '--runtime-service' -PassThru -WindowStyle Hidden
-    try { $status = Invoke-InstalledService $service 'ensure_storage_ready' }
-    finally {
-        $stopped = Invoke-InstalledService $service 'runtime_service_shutdown'
-        if (!$stopped.shutdown_completed -or $stopped.pid -ne $service.Id -or
-            !$service.WaitForExit(60000) -or $service.ExitCode -ne 0) { throw 'Installed runtime did not exit cleanly.' }
-    }
-    $locator = Join-Path $profileDir 'storage-location.json'
-    $location = Get-Content -LiteralPath $locator -Raw | ConvertFrom-Json
-    $db = Join-Path $location.app_data_root 'db\lgs.db'
-    if (!$status.database_exists -or $status.database_path -ine $db -or (Get-Item -LiteralPath $db).Length -eq 0) {
-        throw 'The installed runtime did not initialize its own database.'
-    }
-    $files = @($locator, $db, (Join-Path $location.app_data_root 'settings.json'))
-    $before = Get-FileHash -LiteralPath $files -Algorithm SHA256
+    $before = Test-InstalledRuntime $LocalData
     Invoke-Setup $uninstaller '/S' $uninstallHash
     # NSIS can exit its launcher and delete uninstall.exe before removing the registry entry.
     $deadline = [DateTime]::UtcNow.AddSeconds(60)
@@ -129,9 +146,7 @@ function Test-InstalledRelease {
         if ([DateTime]::UtcNow -gt $deadline) { throw 'Uninstall left a program file or registration.' }
         Start-Sleep -Milliseconds 250
     }
-    foreach ($file in $before) {
-        if ((Read-InstallerDigest $file.Path) -ine $file.Hash) { throw 'Uninstall changed persistent application data.' }
-    }
+    Assert-DataPreserved $before
     Write-Host 'Verified 36 modules, runtime startup, coordinated shutdown and uninstall with preserved data.'
 }
 
@@ -195,8 +210,13 @@ Assert-CleanRunner
 if (Test-Path -LiteralPath $installDir) { throw 'Installation directory already exists.' }
 Invoke-Setup $previous "/S /D=$installDir" $previousHash
 $null = Confirm-Product '0.2.9' '1f87b4e9620c93d94be5948b5b43effc08a4765c2a213d7fccd757347d85a4de' '360f9213d7ea79448bf191804cf9c5b520ef77234529179cf11f23db82d963f7'
+$previousData = Test-InstalledRuntime $env:LOCALAPPDATA
 # Omit /R so the silent upgrade does not launch an interactive tray application.
 Invoke-Setup $current '/S /UPDATE' $setupHash
-Test-InstalledRelease
+Assert-DataPreserved $previousData
+Write-Host 'Upgrade preserved the 0.2.9 location, database and settings.'
+Test-InstalledRelease $env:LOCALAPPDATA
+# Keep the upgraded data and give only the next service process an empty local data directory.
+$freshData = (New-Item -ItemType Directory -Path (Join-Path $root 'fresh-data')).FullName
 Invoke-Setup $current "/S /D=$installDir" $setupHash
-Test-InstalledRelease
+Test-InstalledRelease $freshData
