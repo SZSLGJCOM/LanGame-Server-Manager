@@ -36,6 +36,7 @@ pub struct StartupLogReadiness {
 enum StartupFailure {
     Diagnostic,
     StarRuptureLoad,
+    VrisingSteamTimeout,
 }
 
 impl StartupLogReadiness {
@@ -105,6 +106,17 @@ impl StartupLogReadiness {
         {
             return;
         }
+        let check_diagnostics = matches!(
+            self.failure,
+            None | Some(StartupFailure::VrisingSteamTimeout)
+        );
+        if self.module_id == "vrising"
+            && check_diagnostics
+            && let Some(connected) = crate::runtime_log_diagnostics::vrising_steam_connection(line)
+        {
+            self.failure = (!connected).then_some(StartupFailure::VrisingSteamTimeout);
+            return;
+        }
         if self.module_id == "starrupture"
             && unreal_message(line).is_some_and(|message| {
                 message.starts_with(
@@ -113,7 +125,7 @@ impl StartupLogReadiness {
             })
         {
             self.failure = Some(StartupFailure::StarRuptureLoad);
-        } else if self.failure.is_none()
+        } else if check_diagnostics
             && !crate::runtime_fatal_log_lines(self.module_id, &[line.to_owned()]).is_empty()
         {
             self.failure = Some(StartupFailure::Diagnostic);

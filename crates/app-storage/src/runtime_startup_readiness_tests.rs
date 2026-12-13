@@ -8,6 +8,52 @@ const SQUAD_SESSION: &str = "LogSquadOnlineServices: Session created: Started US
 const SOULMASK_GAME: &str = "logStoreGamemode: Display: [ GAME STARTED. ]";
 const ENGINE_READY: &str = "LogInit: Display: Engine is initialized. Leaving FEngineLoop::Init()";
 const WINDROSE_READY: &str = "R5LogCoopProxy: [42] UR5CoopProxy::SetIsReadyForHostOwnerConnect Host server is ready for owner to connect. Semaphore 1";
+const VRISING_READY: &str = "[Server] Startup Completed - Disabling Scene Loading Systems";
+
+#[test]
+fn vrising_steam_recovery_only_resolves_the_current_logon_timeout() {
+    const TIMEOUT: &str = "Waited for GameServer LogOn for over 30 seconds. Fatal error.";
+    const CONNECTED: &str = "PlatformSystemBase - Server connected to Steam successfully!";
+    const FATAL: &str = "Fatal error: world load failed";
+    let echo_timeout = format!("[Error  :     Unity] {TIMEOUT}");
+    let echo_connected = format!("[Message:     Unity] {CONNECTED}");
+    let chat = format!("[Chat] {CONNECTED}");
+    let cases: &[(&[&str], &str)] = &[
+        (
+            &[&echo_timeout, TIMEOUT, VRISING_READY, &echo_connected],
+            "ready",
+        ),
+        (&[TIMEOUT, VRISING_READY, CONNECTED], "ready"),
+        (&[TIMEOUT, CONNECTED], "starting"),
+        (&[CONNECTED, TIMEOUT, VRISING_READY], "error"),
+        (&[&echo_timeout, VRISING_READY, &chat], "error"),
+        (&[TIMEOUT, FATAL, VRISING_READY, CONNECTED], "error"),
+        (&[FATAL, TIMEOUT, CONNECTED, VRISING_READY], "error"),
+    ];
+    let mut observer = StartupLogReadiness::new("vrising").unwrap();
+    for &(lines, expected) in cases {
+        observer.reset();
+        for line in lines {
+            observer.observe(line);
+        }
+        assert_eq!(observer.is_ready(), expected == "ready", "{lines:?}");
+        assert_eq!(observer.has_failed(), expected == "error", "{lines:?}");
+        let health = super::super::analyze_runtime_health(
+            "vrising",
+            &app_core::InstanceStatus::Running,
+            &app_core::LogTailSnapshot {
+                source_path: None,
+                lines: lines.iter().map(|line| (*line).to_owned()).collect(),
+                total_lines: lines.len(),
+                truncated: false,
+                read_error: None,
+            },
+            None,
+            &[],
+        );
+        assert_eq!(health.status, expected, "{lines:?}");
+    }
+}
 
 #[test]
 fn necesse_recognizes_native_stdout_without_accepting_embedded_messages() {
@@ -157,10 +203,7 @@ const READY_LINES: [(&str, &[&str]); 33] = [
     ("theforest", &["[LanGame native control] world_ready=True"]),
     ("unturned", &["Steam servers ready!", "Loading level: 100%"]),
     ("valheim", &["09/08/2026 16:50:28: Opened Steam server"]),
-    (
-        "vrising",
-        &["[Server] Startup Completed - Disabling Scene Loading Systems"],
-    ),
+    ("vrising", &[VRISING_READY]),
     ("windrose", &[WINDROSE_READY]),
 ];
 

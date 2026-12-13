@@ -3,13 +3,23 @@ pub fn runtime_fatal_log_lines(module_id: &str, lines: &[String]) -> Vec<String>
     let module_id = module_id.trim();
     let is_dst = module_id.eq_ignore_ascii_case("dontstarve");
     let is_enshrouded = module_id.eq_ignore_ascii_case("enshrouded");
+    let is_vrising = module_id.eq_ignore_ascii_case("vrising");
     let unreal = ["bellwright", "icarus", "starrupture"]
         .iter()
         .any(|id| module_id.eq_ignore_ascii_case(id));
     let mut generation_completed = false;
     let mut completed_retry = false;
+    let mut steam_connected_later = false;
     let mut failures = Vec::new();
     for line in lines.iter().rev() {
+        if is_vrising && let Some(connected) = vrising_steam_connection(line) {
+            if connected {
+                steam_connected_later = true;
+            } else if !steam_connected_later {
+                failures.push(line.clone());
+            }
+            continue;
+        }
         if is_dst {
             match dst_generation_event(line) {
                 Some(DstGenerationEvent::Complete) => {
@@ -68,6 +78,23 @@ pub fn runtime_fatal_log_lines(module_id: &str, lines: &[String]) -> Vec<String>
     }
     failures.reverse();
     failures
+}
+
+/// Unity logs the 30-second timeout as fatal even when Steam later accepts
+/// the same server. BepInEx can echo both records on the managed console.
+pub(crate) fn vrising_steam_connection(line: &str) -> Option<bool> {
+    let line = line.trim();
+    if line.strip_prefix("[Error  :     Unity] ").unwrap_or(line)
+        == "Waited for GameServer LogOn for over 30 seconds. Fatal error."
+    {
+        Some(false)
+    } else if line.strip_prefix("[Message:     Unity] ").unwrap_or(line)
+        == "PlatformSystemBase - Server connected to Steam successfully!"
+    {
+        Some(true)
+    } else {
+        None
+    }
 }
 
 const FATAL_PATTERNS: &[&str] = &[
