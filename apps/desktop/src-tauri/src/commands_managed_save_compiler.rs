@@ -233,6 +233,7 @@ fn compiler_response(
 ) -> Result<Vec<u8>, String> {
     let mut arguments = [
         "/nologo",
+        "/utf8output",
         "/target:library",
         "/langversion:5",
         "/warnaserror+",
