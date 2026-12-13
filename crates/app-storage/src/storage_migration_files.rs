@@ -324,25 +324,17 @@ pub(crate) fn normalize_destinations(paths: &[PathBuf]) -> Result<Vec<PathBuf>, 
 }
 
 fn normalized_roots(roots: &[RootMove]) -> Result<Vec<RootMove>, StorageError> {
-    let mut result = Vec::<RootMove>::new();
-    let targets = normalize_destinations(
-        &roots
+    let result = reference_roots(roots)?;
+    for (index, root) in result.iter().enumerate() {
+        if result[..index]
             .iter()
-            .map(|root| root.target.clone())
-            .collect::<Vec<_>>(),
-    )?;
-    for (root, target) in roots.iter().zip(targets) {
-        let source = normalize_path(&root.source)?;
-        if result
-            .iter()
-            .any(|item| PathKey(item.source.clone()) == PathKey(source.clone()))
+            .any(|item| PathKey::cmp_paths(&item.source, &root.source).is_eq())
         {
             return Err(invalid(
-                &source,
+                &root.source,
                 "The same source root was specified more than once.",
             ));
         }
-        result.push(RootMove { source, target });
     }
     for target in &result {
         if result.iter().any(|source| {
@@ -393,31 +385,29 @@ fn normalized_roots(roots: &[RootMove]) -> Result<Vec<RootMove>, StorageError> {
     Ok(result)
 }
 
-fn map_normalized(path: &Path, roots: &[RootMove]) -> PathBuf {
-    match roots
+fn matching_root(path: &Path, roots: &[RootMove]) -> Option<usize> {
+    roots
         .iter()
-        .filter(|root| contains(&root.source, path))
-        .max_by_key(|root| root.source.components().count())
-    {
-        Some(root) => {
-            let tail = path
-                .components()
-                .skip(root.source.components().count())
-                .collect::<PathBuf>();
-            if tail.as_os_str().is_empty() {
-                root.target.clone()
-            } else {
-                root.target.join(tail)
-            }
-        }
+        .enumerate()
+        .filter(|(_, root)| contains(&root.source, path))
+        .max_by_key(|(_, root)| root.source.components().count())
+        .map(|(index, _)| index)
+}
+
+fn project(path: &Path, source: &Path, target: &Path) -> PathBuf {
+    let mut result = target.to_owned();
+    result.extend(path.components().skip(source.components().count()));
+    result
+}
+
+fn map_normalized(path: &Path, roots: &[RootMove]) -> PathBuf {
+    match matching_root(path, roots) {
+        Some(index) => project(path, &roots[index].source, &roots[index].target),
         None => path.to_owned(),
     }
 }
 
-/// Canonicalize existing ancestors and apply the longest component prefix.
-/// Roots are the normalized mappings returned in FilePlan; unmatched absolute
-/// paths remain unchanged apart from canonical spelling.
-pub(crate) fn remap_path(path: &Path, roots: &[RootMove]) -> Result<PathBuf, StorageError> {
+fn reference_roots(roots: &[RootMove]) -> Result<Vec<RootMove>, StorageError> {
     // Root relationship/identity validation belongs to the file-plan boundary;
     // metadata may remap thousands of references using the same proven roots.
     let targets = normalize_destinations(
@@ -426,7 +416,7 @@ pub(crate) fn remap_path(path: &Path, roots: &[RootMove]) -> Result<PathBuf, Sto
             .map(|root| root.target.clone())
             .collect::<Vec<_>>(),
     )?;
-    let roots = roots
+    roots
         .iter()
         .zip(targets)
         .map(|(root, target)| {
@@ -435,30 +425,31 @@ pub(crate) fn remap_path(path: &Path, roots: &[RootMove]) -> Result<PathBuf, Sto
                 target,
             })
         })
-        .collect::<Result<Vec<_>, StorageError>>()?;
-    Ok(map_normalized(&normalize_resource_path(path)?, &roots))
+        .collect()
 }
 
-/// Preserve the configured destination spelling for persisted references whose
-/// consumers compare them lexically with settings. Matching and validation
-/// still use canonical paths; a Windows verbatim prefix is not added to output.
+/// Canonicalize existing ancestors and apply the longest component prefix.
+pub(crate) fn remap_path(path: &Path, roots: &[RootMove]) -> Result<PathBuf, StorageError> {
+    Ok(map_normalized(
+        &normalize_resource_path(path)?,
+        &reference_roots(roots)?,
+    ))
+}
+
+/// Keep stationary references unchanged and preserve the configured spelling
+/// for moved roots. Descendants of a takeover target belong to its old owner
+/// until the file plan has preserved that tree and verified the new copy.
 pub(crate) fn remap_stored_path(path: &Path, roots: &[RootMove]) -> Result<PathBuf, StorageError> {
-    normalize_destinations(
-        &roots
-            .iter()
-            .map(|root| root.target.clone())
-            .collect::<Vec<_>>(),
-    )?;
-    let roots = roots
-        .iter()
-        .map(|root| {
-            Ok(RootMove {
-                source: normalize_path(&root.source)?,
-                target: root.target.clone(),
-            })
-        })
-        .collect::<Result<Vec<_>, StorageError>>()?;
-    Ok(map_normalized(&normalize_resource_path(path)?, &roots))
+    let canonical = normalize_resource_path(path)?;
+    let normalized = reference_roots(roots)?;
+    let Some(index) = matching_root(&canonical, &normalized) else {
+        return Ok(path.to_owned());
+    };
+    let root = &normalized[index];
+    if PathKey::cmp_paths(&root.source, &root.target).is_eq() {
+        return Ok(path.to_owned());
+    }
+    Ok(project(&canonical, &root.source, &roots[index].target))
 }
 
 fn excluded(path: &Path, exclusions: &[PathBuf]) -> bool {

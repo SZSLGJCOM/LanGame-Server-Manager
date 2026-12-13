@@ -285,9 +285,7 @@ fn external_program(
         &external.files,
         &external.directories,
     ))?);
-    if moved(&source_root, moves)? {
-        external.root = remap_stored_path(&source_root, moves)?;
-    }
+    external.root = remap_stored_path(&source_root, moves)?;
     external.validate()?;
     Ok(())
 }

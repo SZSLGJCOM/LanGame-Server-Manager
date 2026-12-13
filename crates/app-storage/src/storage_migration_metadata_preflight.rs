@@ -323,15 +323,13 @@ pub(super) fn reject_references(
         Value::String(value) => {
             let text = path_spelling(value);
             for movement in moves {
-                if same_path(&movement.source, &movement.target)? {
-                    continue;
-                }
                 let root = path_spelling(&movement.source.to_string_lossy());
                 if text.match_indices(&root).any(|(start, _)| {
                     text.as_bytes().get(start + root.len()).is_none_or(|byte| {
                         matches!(byte, b'/' | b'"' | b'\'' | b' ' | b'\t' | b'\r' | b'\n')
                     })
-                }) {
+                }) && moved(&movement.source, moves)?
+                {
                     return Err(invalid(
                         file,
                         format!(

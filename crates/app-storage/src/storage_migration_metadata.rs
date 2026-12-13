@@ -209,7 +209,7 @@ fn same_path(left: &Path, right: &Path) -> Result<bool, StorageError> {
 }
 
 fn moved(path: &Path, moves: &[RootMove]) -> Result<bool, StorageError> {
-    Ok(!same_path(path, &remap_path(path, moves)?)?)
+    Ok(remap_stored_path(path, moves)? != path)
 }
 
 fn read_bytes(path: &Path, limit: u64) -> Result<Vec<u8>, StorageError> {
@@ -293,7 +293,7 @@ fn rewrite_path(value: &mut Value, moves: &[RootMove], path: &Path) -> Result<()
     // Canonical-only fields (package baselines and SteamCMD ownership) are
     // handled explicitly by their document preparers instead.
     let next = remap_stored_path(old_path, moves)?;
-    if !same_path(old_path, &next)? {
+    if next != old_path {
         *value = Value::String(next.to_string_lossy().into_owned());
     }
     Ok(())

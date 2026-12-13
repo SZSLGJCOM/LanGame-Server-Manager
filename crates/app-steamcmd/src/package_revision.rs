@@ -53,7 +53,11 @@ pub(crate) fn program_revision_key(module_id: &str, root: &Path) -> Result<Strin
     for name in missing.into_iter().rev() {
         normalized.push(name);
     }
-    let root = normalized.to_str().ok_or_else(|| {
+    normalized_program_revision_key(module_id, &normalized)
+}
+
+fn normalized_program_revision_key(module_id: &str, root: &Path) -> Result<String, SteamCmdError> {
+    let root = root.to_str().ok_or_else(|| {
         revision_io(
             root,
             io::Error::new(io::ErrorKind::InvalidInput, "program target is not UTF-8"),
@@ -106,15 +110,18 @@ pub fn prepare_program_startup_receipt(
 /// Locate the revision directories that must accompany one program relocation.
 /// Missing directories are valid and are never created here. The caller owns
 /// lifecycle locking and destination conflict checks throughout the migration.
+/// Pass the canonical future installation path from the storage planner.
+/// Opening it now could resolve a junction in the tree being moved aside.
 pub fn program_install_revision_move_paths(
     current_servers_root: &Path,
     module_id: &str,
     old_install_root: &Path,
     new_servers_root: &Path,
-    new_install_root: &Path,
+    projected_install_root: &Path,
 ) -> Result<(PathBuf, PathBuf), SteamCmdError> {
     let old_key = program_revision_key(module_id, old_install_root)?;
-    let new_key = program_revision_key(module_id, new_install_root)?;
+    validate_program_revision_root(projected_install_root)?;
+    let new_key = normalized_program_revision_key(module_id, projected_install_root)?;
     // A higher ready generation may supersede an older pending marker. Use the
     // reader's contract rather than rejecting every historical pending file.
     read_game_install_revision(current_servers_root, &old_key)?;
@@ -320,16 +327,42 @@ mod tests {
         let key = program_revision_key("minecraft", &old).unwrap();
         let revision = begin_game_install_revision(&current, &key).unwrap();
         complete_game_install_revision(&current, &key, revision).unwrap();
+        let projected = fs::canonicalize(&root).unwrap().join("next/one/runtime");
         let before =
-            program_install_revision_move_paths(&current, "minecraft", &old, &next, &new).unwrap();
+            program_install_revision_move_paths(&current, "minecraft", &old, &next, &projected)
+                .unwrap();
         assert_eq!(before.0, revision_directory(&current, &key));
         assert!(!next.exists(), "planning must not create the destination");
+        #[cfg(windows)]
+        {
+            let old_target = root.join("previous-install");
+            fs::create_dir_all(old_target.join("runtime")).unwrap();
+            fs::create_dir_all(&next).unwrap();
+            let link = next.join("one");
+            let output = std::process::Command::new("cmd")
+                .args(["/D", "/C", "mklink", "/J"])
+                .arg(&link)
+                .arg(&old_target)
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "junction fixture: {output:?}");
+            let planned =
+                program_install_revision_move_paths(&current, "minecraft", &old, &next, &projected);
+            fs::remove_dir(&link).unwrap();
+            assert_eq!(planned.unwrap(), before);
+        }
         fs::create_dir_all(&new).unwrap();
         fs::create_dir_all(&before.1).unwrap();
         let marker = format!("rev-{revision:020}.ready");
         fs::copy(before.0.join(&marker), before.1.join(&marker)).unwrap();
-        let after =
-            program_install_revision_move_paths(&current, "minecraft", &old, &next, &new).unwrap();
+        let after = program_install_revision_move_paths(
+            &current,
+            "minecraft",
+            &old,
+            &next,
+            &fs::canonicalize(&new).unwrap(),
+        )
+        .unwrap();
         assert_eq!(before, after);
         assert_eq!(
             read_program_install_revision(&next, "minecraft", &new).unwrap(),
@@ -377,8 +410,9 @@ mod tests {
         let new = next.join("one/runtime");
         let key = program_revision_key("minecraft", &old).unwrap();
         let pending = begin_game_install_revision(&current, &key).unwrap();
+        let projected = fs::canonicalize(&root).unwrap().join("next/one/runtime");
         let paths =
-            || program_install_revision_move_paths(&current, "minecraft", &old, &next, &new);
+            || program_install_revision_move_paths(&current, "minecraft", &old, &next, &projected);
         assert!(
             matches!(paths(), Err(SteamCmdError::PackageRevisionPending { path })
             if path == revision_directory(&current, &key))

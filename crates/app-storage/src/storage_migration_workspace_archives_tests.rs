@@ -86,6 +86,7 @@ async fn workspace_migration_collects_external_archive_preserves_old_target_and_
     let (requested, target) = workspace_request(&fixture);
     fs::create_dir_all(&target).unwrap();
     fs::write(target.join(".trash"), b"old destination archive-name file").unwrap();
+    fs::write(target.join("one"), b"old destination instance-name file").unwrap();
     fs::write(target.join("previous.txt"), b"old destination data").unwrap();
 
     let prepared = preview(&fixture, requested).await.unwrap();
@@ -103,6 +104,11 @@ async fn workspace_migration_collects_external_archive_preserves_old_target_and_
         fs::read(backup.join(".trash")).unwrap(),
         b"old destination archive-name file"
     );
+    assert_eq!(
+        fs::read(backup.join("one")).unwrap(),
+        b"old destination instance-name file"
+    );
+    assert!(!target.join("one").exists());
     assert_eq!(
         fs::read(backup.join("previous.txt")).unwrap(),
         b"old destination data"
