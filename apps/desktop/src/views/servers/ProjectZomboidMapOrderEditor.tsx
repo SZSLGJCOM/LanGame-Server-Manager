@@ -1,25 +1,14 @@
 import { ActivityNotice, ActivityNoticeTarget } from "../../components/ActivityNotice";
 import { useEffect, useId, useRef, useState } from "react";
 import { describeError } from "../../app-state";
-import { useI18n, type TranslateFn } from "../../i18n";
-import { projectZomboidSettingsDefinition } from "../settings/modules/projectzomboid";
+import { useI18n } from "../../i18n";
+import { validateProjectZomboidMapOrder } from "../settings/modules/projectzomboid";
 import { ConfigurationHelp } from "../settings/ConfigurationFieldHelp";
-import type { GuidedSettingsField } from "../settings/settings-schema";
 import { parseLineOrSemicolonEntries } from "./mod-workbench-model";
 import "./projectzomboid-map-order.css";
 import "./workshop-collection-removal-dialog.css";
 
 const VANILLA_MAP = "Muldraugh, KY";
-const MAP_FIELD: GuidedSettingsField = {
-  key: "map_name", title: "Map load order", sectionId: "mods", type: "string", control: "textarea", required: true,
-  presentation: { state: "specialized", owner: "mods", sectionId: "mods", rendererId: "mod-workbench-map-order" }
-};
-
-export function validateProjectZomboidMapOrder(value: string, locale: string, t: TranslateFn): string | undefined {
-  return projectZomboidSettingsDefinition.getFieldValidationMessage?.({
-    field: MAP_FIELD, value, settings: { map_name: value }, locale, t
-  });
-}
 
 interface ProjectZomboidMapOrderEditorProps {
   open: boolean;
@@ -44,7 +33,7 @@ function entriesFromValue(value: string | undefined): string[] {
 }
 
 export function ProjectZomboidMapOrderEditor(props: ProjectZomboidMapOrderEditorProps) {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -65,7 +54,7 @@ export function ProjectZomboidMapOrderEditor(props: ProjectZomboidMapOrderEditor
   const nextValue = nextEntries.join("\n");
   const baseValue = draft ? draft.baseValue : value;
   const dirty = (draft !== null || pending.length > 0) && nextValue !== entriesFromValue(baseValue).join("\n");
-  const validation = validateProjectZomboidMapOrder(nextValue, locale, t);
+  const validation = validateProjectZomboidMapOrder(nextValue, t);
   const disabled = props.readOnly || props.disabled || saving || reloading;
   const canAddVanilla = !nextEntries.some((entry) => entry.toLowerCase() === VANILLA_MAP.toLowerCase());
   const pendingChanges = dirty || pending.length > 0 || saving || reloading;

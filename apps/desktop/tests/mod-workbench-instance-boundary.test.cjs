@@ -10,6 +10,7 @@ for (const extension of [".ts", ".tsx"]) {
   require.extensions[extension] = (module, filename) =>
     module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
 }
+require.extensions[".css"] = (module) => module._compile("", module.filename);
 
 const filename = path.resolve(__dirname, "../src/views/servers/ModWorkbench.tsx");
 const source = fs.readFileSync(filename, "utf8");
@@ -18,6 +19,7 @@ const store = require("../src/views/servers/steam-workshop-store-model.ts");
 const model = require("../src/views/servers/mod-workbench-model.ts");
 const controls = require("../src/views/servers/mod-workbench-workshop-controls.ts");
 const inventoryControls = require("../src/views/servers/mod-workbench-workshop-inventory.ts");
+const { createModSettingsEditor } = require("../src/views/servers/mod-workbench-settings.ts");
 
 function functionSource(name) {
   let result;
@@ -88,13 +90,52 @@ test("removed collection membership stays absent despite retained payloads acros
   }
 });
 
+function editorOptions(instanceId) {
+  return {
+    instanceId, moduleId: "palworld", locale: "en-US", t: (_key, _params, fallback) => fallback,
+    readOnly: false, blocked: { current: false }, invalidArkProjection: false
+  };
+}
+
 test("archived Mod mutations reject before reading the original instance or persisting settings", async () => {
-  for (const name of ["readWritableInstanceState", "persistSettings"]) {
-    const exports = {};
-    const context = { exports, readOnly: true, t: (_key, _params, fallback) => fallback,
-      props: { onSaveSettings: () => assert.fail("archive must not save"), details: { summary: { id: "same-id-as-normal" } } },
-      readInstanceDetails: () => assert.fail("archive must not read the original instance") };
-    vm.runInNewContext(transpileTypeScript(`${functionSource(name)}\nexports.operation = ${name};`, filename), context, { filename });
-    await assert.rejects(exports.operation({}), /Restore this instance/);
-  }
+  const editor = createModSettingsEditor({
+    ...editorOptions("same-id-as-normal"), moduleId: "projectzomboid", readOnly: true,
+    readDetails: () => assert.fail("archive must not read the original instance"),
+    onSaveSettings: () => assert.fail("archive must not save")
+  });
+  const base = { map_name: "CustomMap", mods: "ExistingMod" };
+  await assert.rejects(editor.readWritableInstanceState(), /Restore this instance/);
+  await assert.rejects(editor.persistSettings({ ...base, map_name: "Muldraugh, KY" }, base),
+    /^Error: Restore this instance to manage Mods\.$/);
+  assert.deepEqual(base, { map_name: "CustomMap", mods: "ExistingMod" });
+});
+
+test("an outstanding read and a newer editor commit only to their own instances", async () => {
+  const writes = [];
+  const { promise, resolve } = Promise.withResolvers();
+  const details = (id) => ({
+    summary: { id, module_id: "palworld", status: "Stopped" },
+    settings_json: JSON.stringify({ server_name: id, mod_package_names: "First" })
+  });
+  const request = {
+    ...editorOptions("A"),
+    readDetails: async (id) => id === "A" ? promise : details(id),
+    onSaveSettings: async (input, options) => {
+      assert.equal(options.expectedSettingsJson, details(input.id).settings_json);
+      writes.push([input.id, JSON.parse(input.settings_json)]);
+    }
+  };
+  const base = { mod_package_names: "First" };
+  const pending = createModSettingsEditor(request).persistSettings({ mod_package_names: "Alpha" }, base);
+  request.instanceId = "B";
+  await createModSettingsEditor(request).persistSettings({ mod_package_names: "Beta" }, base);
+  resolve(details("A"));
+  await pending;
+  assert.deepEqual(writes, [
+    ["B", { server_name: "B", mod_package_names: "Beta" }],
+    ["A", { server_name: "A", mod_package_names: "Alpha" }]
+  ]);
+  const mismatched = createModSettingsEditor({ ...request, readDetails: async () => details("A") });
+  await assert.rejects(mismatched.persistSettings({ mod_package_names: "Wrong" }, base), /not loaded/);
+  assert.equal(writes.length, 2);
 });

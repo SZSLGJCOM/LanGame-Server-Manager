@@ -30,18 +30,16 @@ import type {
   ThunderstoreVersionPolicy,
   ModuleDetails,
   ProjectZomboidWorkshopModsSnapshot,
-  SaveInstanceSettingsOptions,
   SteamWorkshopBrowseKind,
   SteamWorkshopDownloadResult,
   SteamWorkshopInstallationSnapshot,
   SteamWorkshopLookupItem,
-  UpdateInstanceInput,
   BackgroundJob
 } from "../../types";
 import { parseSettingsObject, parseWorkshopIdList } from "../settings/guided-settings";
 import { ConfigurationHelp } from "../settings/ConfigurationFieldHelp";
 import type { SettingsObject } from "../settings/settings-schema";
-import { validateAbioticModField } from "../settings/modules/abioticfactor-mods";
+import { createModSettingsEditor, type SaveModSettings } from "./mod-workbench-settings";
 import { useModWorkbenchMutations } from "./useModWorkbenchMutations";
 import type { SteamWorkshopAccountState } from "./useSteamWorkshopAccount";
 import { DST_RAW_MOD_WARNING, hasDstRawModOverrides } from "./mod-workbench-dst-policy";
@@ -54,7 +52,7 @@ import { buildWorkshopVerificationWarning } from "./workshop-warning";
 import { DstWorkshopConfiguration } from "./DstWorkshopConfiguration";
 import { ModSourceListEditors } from "./ModSourceListEditors";
 import { TerrariaEnabledNameImport } from "./TerrariaEnabledNameImport";
-import { ProjectZomboidMapOrderEditor, validateProjectZomboidMapOrder } from "./ProjectZomboidMapOrderEditor";
+import { ProjectZomboidMapOrderEditor } from "./ProjectZomboidMapOrderEditor";
 import { WorkshopManifestPanel } from "./WorkshopManifestPanel";
 import { AsaModManifestPanel } from "./AsaModManifestPanel";
 import { AsaModCompatibility } from "./AsaModCompatibility";
@@ -65,8 +63,7 @@ import { useNexusWebsiteLogin } from "./use-nexus-website-login";
 import { nexusErrorText, nexusText } from "./nexus-mods-messages";
 import { nexusReferencesFromDrop, nexusReferencesFromText } from "./nexus-mod-reference";
 import { parseEvolvedModIds } from "./ark-evolved-mod-ids";
-import { arkModFields, arkModCompatibilityDiffers, arkModUnionSettings, arkModEnabledCounts, applyArkModChange, applyArkSharedModAction,
-  assertArkModChangeBase, readArkModMapOverrides, ArkModScopeError, type ArkModChange } from "./ark-map-mods";
+import { arkModFields, arkModCompatibilityDiffers, arkModUnionSettings, arkModEnabledCounts, applyArkSharedModAction, type ArkModChange } from "./ark-map-mods";
 import { WorkshopCollectionLibrary } from "./WorkshopCollectionLibrary";
 import { WorkshopCollectionRemovalDialog } from "./WorkshopCollectionRemovalDialog";
 import { useWorkshopCollectionRemoval } from "./useWorkshopCollectionRemoval";
@@ -95,7 +92,7 @@ import { activeWorkshopDownloadJob } from "./workshop-download-operations";
 import { workshopDownloadPresentation } from "./workshop-download-presentation";
 import { executeWorkshopDownload } from "./workshop-download-execution";
 import type { WorkshopManifestReview } from "./workshop-manifest";
-import { changedSettingKeys, mergeSettingPatch } from "./mod-settings-patch";
+import { changedSettingKeys } from "./mod-settings-patch";
 import { ASA_MEMBERSHIP_KEYS, ASA_RAW_MOD_WARNING, AsaModControlError, canonicalAsaModId,
   buildAsaActiveListPlan, hasAsaRawModFlags, parseAsaModIds, readAsaModMembership, type AsaModAction } from "./mod-workbench-asa";
 import { referenceCandidatesFromText } from "./mod-reference-parser";
@@ -173,7 +170,7 @@ export interface ModWorkbenchProps {
   jobs?: BackgroundJob[];
   launchPlan: LaunchPlan | null;
   onOpenSettings?: (fieldKey: string) => void;
-  onSaveSettings?: (input: UpdateInstanceInput, options?: SaveInstanceSettingsOptions) => Promise<InstanceDetails | undefined>;
+  onSaveSettings?: SaveModSettings;
 }
 
 function referencesFromDomDrop(event: DragEvent<HTMLElement>, parser = referenceCandidatesFromText): string[] {
@@ -189,21 +186,26 @@ function referencesFromDomDrop(event: DragEvent<HTMLElement>, parser = reference
 }
 
 export function ModWorkbench(props: ModWorkbenchProps) {
+  const { id, module_id } = props.details.summary;
+  const source = props.archive ? `archive:${props.archive.archive_id}` : "live";
+  return <InstanceModWorkbench key={`${module_id}:${id}:${source}`} {...props} />;
+}
+
+function InstanceModWorkbench(props: ModWorkbenchProps) {
   const { locale, t } = useI18n();
   const moduleId = props.details.summary.module_id;
   const readOnly = Boolean(props.archive);
   const modChangesBlocked = readOnly || instanceBlocksModChanges(props.details);
-  const instanceSettings = useMemo(
+  const settings = useMemo(
     () => parseSettingsObject(props.details.settings_json, t).value ?? {},
     [props.details.settings_json, t]
   );
   const isArk = arkModFields(moduleId).length > 0;
   const arkProjection = useMemo(() => {
-    try { return { settings: arkModUnionSettings(instanceSettings, moduleId),
-      differs: isArk && arkModCompatibilityDiffers(instanceSettings, moduleId), error: false }; }
-    catch { return { settings: instanceSettings, differs: false, error: true }; }
-  }, [instanceSettings, moduleId, isArk]);
-  const settings = instanceSettings;
+    try { return { settings: arkModUnionSettings(settings, moduleId),
+      differs: isArk && arkModCompatibilityDiffers(settings, moduleId), error: false }; }
+    catch { return { settings, differs: false, error: true }; }
+  }, [settings, moduleId, isArk]);
   const arkMapCounts = useMemo(() => isArk && !arkProjection.error ? arkModEnabledCounts(settings, moduleId)
     : { counts: new Map<string, number>(), total: 0 }, [isArk, arkProjection.error, settings, moduleId]);
   const workflow = MOD_WORKFLOW_CATALOG[moduleId] ?? {
@@ -319,7 +321,6 @@ export function ModWorkbench(props: ModWorkbenchProps) {
   const sharedAsaMembership = useMemo(() => readAsaModMembership(moduleId === "arksurvivalascended" ? settings : {}), [moduleId, settings]);
   const [manualReferenceInput, setManualReferenceInput] = useState("");
   const [thunderstoreVersionPolicy, setThunderstoreVersionPolicy] = useState<ThunderstoreVersionPolicy>("follow_latest");
-  useEffect(() => { setThunderstoreVersionPolicy("follow_latest"); }, [props.details.summary.id]);
   const [manualReferenceState, setManualReferenceState] = useState<"idle" | "running" | "success" | "error">("idle");
   const [manualReferenceResult, setManualReferenceResult] = useState<ManualModReferenceResolveResult | null>(null);
   const [manualReferenceError, setManualReferenceError] = useState<string | null>(null);
@@ -344,6 +345,11 @@ export function ModWorkbench(props: ModWorkbenchProps) {
   const { mutationBusy: localMutationBusy, mutationError, setMutationError, runModMutation, launchModMutation } = useModWorkbenchMutations(
     props.details.summary.id, moduleId, modChangesBlockedRef, latestSettingsRef, t, props.steamAccount?.isBusy
   );
+  const { readWritableInstanceState, persistSettings, persistArkModChange } = createModSettingsEditor({
+    instanceId: props.details.summary.id, moduleId, readOnly, blocked: modChangesBlockedRef,
+    invalidArkProjection: isArk && arkProjection.error, readDetails: readInstanceDetails,
+    onSaveSettings: props.onSaveSettings, locale, t
+  });
   const mutationBusy = localMutationBusy || downloads.busy;
   const steamAccount = props.steamAccount;
   const managedManualMods = useManagedManualMods({
@@ -437,13 +443,10 @@ export function ModWorkbench(props: ModWorkbenchProps) {
     if (downloads.completedKey) setScanNonce((current) => current + 1);
   }, [downloads.completedKey]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     latestSettingsRef.current = settings;
-  }, [settings]);
-
-  useEffect(() => {
     modChangesBlockedRef.current = modChangesBlocked;
-  }, [modChangesBlocked]);
+  }, [settings, modChangesBlocked]);
 
   useEffect(() => {
     if (!applyMessage) {
@@ -454,40 +457,6 @@ export function ModWorkbench(props: ModWorkbenchProps) {
     }, 5000);
     return () => window.clearTimeout(timer);
   }, [applyMessage]);
-
-
-  useEffect(() => {
-    setActiveWorkbenchView(readOnly ? "config" : "store");
-    setManifestMode(false);
-    setManifestDraft(null);
-    setSelectedCollectionId(null);
-    setSelectedCollectionMember(null);
-    setSelectedBrowseWorkshopId(null);
-    setDetailPreview(null);
-    setDetailHistory([]);
-    setLookupCache({});
-    setPresentationCache({});
-    detailsRequests.current.clear();
-    itemLookupVersions.current.clear();
-    setSelectedEnabledRowKey(null);
-    setSelectedArkModId(null);
-    setSelectedInventoryPath(null);
-    setActiveDetailSource("enabled");
-    setDraggedEnabledRow(null);
-    setEnabledDropTargetKey(null);
-    setRetainedWorkshopIds([]);
-    setManualDropActive(false);
-    setManualStageState("idle");
-    setManualStageResult(null);
-    setManualStageError(null);
-    setManualReferenceInput("");
-    setManualReferenceState("idle");
-    setManualReferenceResult(null);
-    setManualReferenceError(null);
-    setWorkshopInstallationResult(null);
-    setWorkshopInstallationError(null);
-    setMutationError(null);
-  }, [moduleId, readOnly]);
 
   useEffect(() => { setPzMapOrderOpen(false); }, [props.details.summary.id, activeWorkbenchView, manifestMode]);
 
@@ -707,7 +676,7 @@ export function ModWorkbench(props: ModWorkbenchProps) {
     };
   }, [readOnly, manualStaging, props.details.summary.id, scanNonce, t]);
 
-  const handleStageManualModPaths = useCallback(async (paths: string[]) => {
+  async function handleStageManualModPaths(paths: string[]) {
     const cleanPaths = Array.from(new Set(paths.filter((path) => path.trim().length > 0)));
     if (readOnly || !manualStaging) {
       return;
@@ -758,7 +727,7 @@ export function ModWorkbench(props: ModWorkbenchProps) {
         setManualStageState("error");
       });
     }
-  }, [manualStaging, moduleId, props.details.summary.id, runModMutation, t, instanceSettings, arkProjection.error]);
+  }
 
   useEffect(() => () => manualDropRequest.current?.abort(), [props.details.summary.id, moduleId, activeWorkbenchView, manifestMode]);
 
@@ -792,123 +761,17 @@ export function ModWorkbench(props: ModWorkbenchProps) {
     }
   }
 
-  async function readWritableInstanceState(): Promise<{
-    details: InstanceDetails;
-    settings: SettingsObject;
-    instanceSettings: SettingsObject;
-  }> {
-    if (readOnly) throw new Error(t("servers.archives.workspace.restoreForMods", undefined,
-      "Restore this instance to manage Mods."));
-    if (modChangesBlockedRef.current) {
-      throw new Error(t("servers.mods.stopBeforeChanges", undefined, "Stop the instance before changing Mods."));
-    }
-    if (isArk && arkProjection.error) {
-      throw new Error(locale === "zh-CN" ? "地图 MOD 配置无效，请刷新后重试。" : "Map Mod settings are invalid. Reload and retry.");
-    }
-    const latestDetails = await readInstanceDetails(props.details.summary.id);
-    if (instanceBlocksModChanges(latestDetails) || modChangesBlockedRef.current) {
-      throw new Error(t("servers.mods.stopBeforeChanges", undefined, "Stop the instance before changing Mods."));
-    }
-    const latestParseResult = parseSettingsObject(latestDetails.settings_json, t);
-    if (!latestParseResult.value) {
-      throw new Error(latestParseResult.error || t(
-        "servers.mods.configSaveFailed",
-        undefined,
-        "Unable to read instance settings."
-      ));
-    }
-    if (isArk) {
-      try { readArkModMapOverrides(latestParseResult.value, moduleId); }
-      catch (failure) {
-        if (!(failure instanceof ArkModScopeError)) throw failure;
-        throw new Error(locale === "zh-CN" ? "MOD 地图配置无效，请检查已保存的配置。" : "Mod map configuration is invalid. Review the saved configuration.");
-      }
-    }
-    return { details: latestDetails, instanceSettings: latestParseResult.value, settings: latestParseResult.value };
-  }
-
-  async function persistSettings(nextSettings: SettingsObject, expectedBase?: SettingsObject,
-    removal?: SaveInstanceSettingsOptions["collectionRemoval"],
-    validateCurrent?: (current: SettingsObject) => void): Promise<SettingsObject> {
-    if (readOnly || !props.onSaveSettings) throw new Error(t("servers.archives.workspace.restoreForMods", undefined,
-      "Restore this instance to manage Mods."));
-    const intendedBase = expectedBase ?? latestSettingsRef.current;
-    const dirtyKeys = changedSettingKeys(
-      intendedBase,
-      nextSettings,
-      Array.from(new Set([...Object.keys(intendedBase), ...Object.keys(nextSettings)]))
-    );
-    if (dirtyKeys.length === 0 && !removal?.retainCollection) {
-      return intendedBase;
-    }
-    if (moduleId === "projectzomboid" && dirtyKeys.includes("map_name")) {
-      const validation = validateProjectZomboidMapOrder(String(nextSettings.map_name ?? ""), locale, t);
-      if (validation) throw new Error(validation);
-    }
-
-    const latestState = await readWritableInstanceState();
-    validateCurrent?.(latestState.settings);
-    if (expectedBase && changedSettingKeys(expectedBase, latestState.settings, dirtyKeys)
-      .some((key) => changedSettingKeys(nextSettings, latestState.settings, [key]).length > 0)) {
-      throw new Error(dirtyKeys.includes("steam_workshop_collections")
-        ? t("servers.mods.collections.conflict", undefined, "The instance's collections changed elsewhere. Reload and retry.")
-        : dirtyKeys.includes("asa_mod_configurations")
-          ? t("servers.mods.configurationConflict", undefined, "Mod configuration changed elsewhere. Reload the saved settings before applying your draft.")
-        : t("projectzomboid.mods.maps.conflict", undefined, "Map order changed elsewhere. Reload the saved order before applying your changes."));
-    }
-    const mergedSettings = mergeSettingPatch(latestState.settings, nextSettings, dirtyKeys);
-    if (moduleId === "abioticfactor") {
-      const validation = validateAbioticModField("mod_ids", mergedSettings.mod_ids, mergedSettings, t)
-        ?? validateAbioticModField("mods_directory", mergedSettings.mods_directory, mergedSettings, t);
-      if (validation) throw new Error(validation);
-    }
-
-    await props.onSaveSettings({
-      id: latestState.details.summary.id,
-      bind_ip: latestState.details.summary.bind_ip,
-      auto_backup_on_stop: latestState.details.auto_backup_on_stop,
-      backup_retention_count: latestState.details.backup_retention_count,
-      settings_json: JSON.stringify(mergedSettings, null, 2),
-      ports: latestState.details.ports
-    }, {
-      expectedSettingsJson: latestState.details.settings_json,
-      ...(removal ? { collectionRemoval: removal } : {}),
-      throwOnError: true,
-      silent: true
-    });
-    latestSettingsRef.current = mergedSettings;
-    return mergedSettings;
-  }
-
   async function saveArkModChange(change: ArkModChange, base: SettingsObject): Promise<SettingsObject> {
-    const save = props.onSaveSettings;
-    if (readOnly || !save) throw new Error(t("servers.archives.workspace.restoreForMods"));
     let saved = base;
     await runModMutation("configuration", async () => {
-      const latest = await readWritableInstanceState();
-      let next: SettingsObject;
-      try { assertArkModChangeBase(base, latest.settings, moduleId, change); next = applyArkModChange(latest.settings, moduleId, change); }
-      catch (failure) {
-        if (!(failure instanceof ArkModScopeError)) throw failure;
-        throw new Error(failure.code === "changed" ? locale === "zh-CN" ? "此 MOD 的目标配置已在别处修改，请重新读取已保存配置后再保存。" : "This Mod's target configuration changed elsewhere. Reload saved configuration before saving."
-          : failure.code === "scope" ? locale === "zh-CN" ? "所选地图已变更，请刷新后重新选择。" : "The selected maps changed. Reload and select them again."
-          : failure.code === "raw-flags" ? t("servers.mods.asaRawFlagsWarning", undefined, ASA_RAW_MOD_WARNING)
-          : locale === "zh-CN" ? "MOD 地图配置无效，请检查已保存的配置。" : "Mod map configuration is invalid. Review the saved configuration.");
-      }
-      await save({ id: latest.details.summary.id, bind_ip: latest.details.summary.bind_ip,
-        auto_backup_on_stop: latest.details.auto_backup_on_stop, backup_retention_count: latest.details.backup_retention_count,
-        settings_json: JSON.stringify(next, null, 2), ports: latest.details.ports },
-      { expectedSettingsJson: latest.details.settings_json, throwOnError: true, silent: true });
-      saved = next; latestSettingsRef.current = next;
+      saved = await persistArkModChange(change, base);
       setScanNonce((current) => current + 1);
     });
     return saved;
   }
 
   async function saveProjectZomboidMapOrder(value: string, expectedValue: string | undefined) {
-    const validation = validateProjectZomboidMapOrder(value, locale, t);
-    if (validation) throw new Error(validation);
-    const expectedBase = { ...latestSettingsRef.current };
+    const expectedBase = { ...settings };
     if (expectedValue === undefined) delete expectedBase.map_name;
     else expectedBase.map_name = expectedValue;
     await runModMutation("configuration", async () => {
@@ -960,12 +823,13 @@ export function ModWorkbench(props: ModWorkbenchProps) {
     }
     const installedCollections = purpose === "prepare" ? [] : reviewedCollections;
     const downloadableIds = buildDownloadableSteamIds(selectedIds, resolvedItems, expectedAppId);
-    const targetApplyPlan = buildModSettingsApplyPlan(moduleId, settings, selectedIds, resolvedItems, expectedAppId, purpose);
     const permitted = manifest
       ? !workshopInstallsDisabled && !modWorkflowUnsupported && usesSteamCmd && Boolean(expectedAppId) &&
         manifest.review.issues.length === 0 && downloadableIds.length > 0
       : canInstallWorkshopItems(selectedIds);
-    if (!permitted || (!usesSteamCmd && !targetApplyPlan.nextSettings)) {
+    if (!permitted || (!usesSteamCmd && !buildModSettingsApplyPlan(
+      moduleId, settings, selectedIds, resolvedItems, expectedAppId, purpose
+    ).nextSettings)) {
       return Promise.resolve(false);
     }
 
@@ -985,9 +849,9 @@ export function ModWorkbench(props: ModWorkbenchProps) {
             loginAccount: steamAccount?.loginAccount,
             onAccountRequired: steamAccount?.available ? props.onSteamAccountRequired : undefined
           }, (download) => runModMutation("install", async () => {
-            latestSettingsRef.current = (await readWritableInstanceState()).settings;
-            if (installedCollections.length) mergeManagedWorkshopCollections(latestSettingsRef.current, installedCollections);
-            if (purpose === "enable" && moduleId === "dontstarve" && manifest?.enable !== false && hasDstRawModOverrides(latestSettingsRef.current)) {
+            const beforeDownload = (await readWritableInstanceState()).settings;
+            if (installedCollections.length) mergeManagedWorkshopCollections(beforeDownload, installedCollections);
+            if (purpose === "enable" && moduleId === "dontstarve" && manifest?.enable !== false && hasDstRawModOverrides(beforeDownload)) {
               throw new Error(t("dst.settings.modStatus.rawOverrideWarning", undefined, DST_RAW_MOD_WARNING));
             }
             setApplyMessage(null);
@@ -995,7 +859,6 @@ export function ModWorkbench(props: ModWorkbenchProps) {
             // Recheck disk immediately before applying a reviewed list; its preview may be stale.
             let downloadIds = downloadableIds;
             if (manifest) {
-              await readWritableInstanceState();
               const inventory = await readSteamWorkshopInstallationStatus(props.details.summary.id, downloadableIds);
               const installed = new Set(inventory.items.filter((item) => item.installed).map((item) => item.item_id));
               downloadIds = downloadableIds.filter((id) => !installed.has(id));
@@ -1035,7 +898,8 @@ export function ModWorkbench(props: ModWorkbenchProps) {
             }
 
             let nextSettings: SettingsObject | null = null;
-            let settingsBase: SettingsObject | undefined;
+            // Use the same post-deployment snapshot for ownership, enablement and collections.
+            const settingsBase = purpose === "prepare" ? beforeDownload : (await readWritableInstanceState()).settings;
             let installedCount = manifest ? downloadIds.length : workshopDownload?.items.length ?? 0;
 
             if (purpose === "prepare") {
@@ -1044,18 +908,13 @@ export function ModWorkbench(props: ModWorkbenchProps) {
             } else if (manifest?.enable === false) {
               setRetainedWorkshopIds((current) => uniqueEntries([...current, ...selectedIds]));
               if (moduleId === "dontstarve") {
-                const latestState = await readWritableInstanceState();
-                latestSettingsRef.current = latestState.settings;
-                settingsBase = latestState.settings;
-                nextSettings = { ...latestState.settings };
+                nextSettings = { ...settingsBase };
                 nextSettings.shared_workshop_mod_ids = mergeWorkshopList(nextSettings, "shared_workshop_mod_ids", downloadableIds).value;
                 const restored = new Set(downloadableIds);
                 const removed = readDstRemovedWorkshopModIds(nextSettings).filter((id) => !restored.has(id));
                 if (removed.length) nextSettings.dst_removed_workshop_mod_ids = removed;
                 else delete nextSettings.dst_removed_workshop_mod_ids;
               } else if (supportsWorkshopModEnablement(moduleId)) {
-                const latestState = await readWritableInstanceState();
-                settingsBase = latestState.settings;
                 nextSettings = buildWorkshopDownloadOwnershipPlan(moduleId, settingsBase, downloadableIds);
               }
             } else if (usesPalworldPackageNames) {
@@ -1090,10 +949,7 @@ export function ModWorkbench(props: ModWorkbenchProps) {
                 ));
               }
 
-              const latestState = await readWritableInstanceState();
-              latestSettingsRef.current = latestState.settings;
-              settingsBase = latestState.settings;
-              nextSettings = { ...latestState.settings };
+              nextSettings = { ...settingsBase };
               const enablement = mergeTextList(
                 nextSettings,
                 manualEnablement.setting_key,
@@ -1106,25 +962,22 @@ export function ModWorkbench(props: ModWorkbenchProps) {
                 nextSettings = null;
               }
             } else {
-              const latestState = await readWritableInstanceState();
-              latestSettingsRef.current = latestState.settings;
-              settingsBase = latestState.settings;
               const latestApplyPlan = buildModSettingsApplyPlan(
                 moduleId,
-                latestState.settings,
+                settingsBase,
                 selectedIds,
                 resolvedItems,
                 expectedAppId,
                 purpose
               );
-              if (moduleId === "dontstarve" && hasDstRawModOverrides(latestState.settings)) {
+              if (moduleId === "dontstarve" && hasDstRawModOverrides(settingsBase)) {
                 throw new Error(t("dst.settings.modStatus.rawOverrideWarning", undefined, DST_RAW_MOD_WARNING));
               }
               nextSettings = latestApplyPlan.canApply && latestApplyPlan.nextSettings
                 ? latestApplyPlan.nextSettings
                 : null;
               if (moduleId === "terraria") {
-                const owned = buildWorkshopDownloadOwnershipPlan(moduleId, latestState.settings, downloadableIds);
+                const owned = buildWorkshopDownloadOwnershipPlan(moduleId, settingsBase, downloadableIds);
                 nextSettings = owned;
                 try {
                   const inventory = await readManualModInventory(props.details.summary.id);
@@ -1148,7 +1001,7 @@ export function ModWorkbench(props: ModWorkbenchProps) {
                   const item = localById.get(id);
                   return item ? [item] : [];
                 });
-                const enablePlan = buildProjectZomboidEnablePlan(nextSettings ?? latestState.settings, localItems);
+                const enablePlan = buildProjectZomboidEnablePlan(nextSettings ?? settingsBase, localItems);
                 nextSettings = enablePlan.nextSettings ?? nextSettings;
               }
               installedCount = workshopDownload?.items.length ?? latestApplyPlan.addedIds.length;
@@ -1159,21 +1012,10 @@ export function ModWorkbench(props: ModWorkbenchProps) {
             }
 
             if (moduleId === "palworld" && purpose !== "prepare") {
-              if (!nextSettings) {
-                const current = await readWritableInstanceState();
-                settingsBase = current.settings;
-                nextSettings = current.settings;
-              }
-              nextSettings = restoreRemovedWorkshopIds(nextSettings, downloadableIds);
+              nextSettings = restoreRemovedWorkshopIds(nextSettings ?? settingsBase, downloadableIds);
             }
             if (installedCollections.length) {
-              if (!nextSettings) {
-                const latestState = await readWritableInstanceState();
-                latestSettingsRef.current = latestState.settings;
-                settingsBase = latestState.settings;
-                nextSettings = latestState.settings;
-              }
-              nextSettings = mergeManagedWorkshopCollections(nextSettings, installedCollections);
+              nextSettings = mergeManagedWorkshopCollections(nextSettings ?? settingsBase, installedCollections);
             }
             if (nextSettings) {
               await persistSettings(nextSettings, settingsBase);
@@ -1287,14 +1129,14 @@ export function ModWorkbench(props: ModWorkbenchProps) {
       if (ids.length) { handleSetCollectionMembersEnabled(ids, true); return; }
     }
     launchModMutation("enablement", async () => {
-      const nextSettings: SettingsObject = { ...latestSettingsRef.current };
+      const nextSettings: SettingsObject = { ...settings };
       const merged = mergeTextList(nextSettings, manualEnablement.setting_key, [inferredId], parseDelimitedEntries);
       if (merged.addedValues.length === 0) {
         setApplyMessage(t("servers.mods.applySummary.alreadyApplied", undefined, "The selected items are already in this instance."));
         return;
       }
       nextSettings[manualEnablement.setting_key] = merged.value;
-      await persistSettings(nextSettings);
+      await persistSettings(nextSettings, settings);
       startTransition(() => {
         setApplyMessage(null);
         setScanNonce((current) => current + 1);
@@ -1317,14 +1159,14 @@ export function ModWorkbench(props: ModWorkbenchProps) {
       return;
     }
     launchModMutation("enablement", async () => {
-      const nextSettings: SettingsObject = { ...latestSettingsRef.current };
+      const nextSettings: SettingsObject = { ...settings };
       const removed = removeTextListValues(nextSettings, entry.fieldLabel, [targetValue], entryValueParser(entry));
       if (removed.removedValues.length === 0) {
         setApplyMessage(t("servers.mods.removeSummary.notConfigured", undefined, "This mod is not configured in the instance."));
         return;
       }
       nextSettings[entry.fieldLabel] = removed.value;
-      await persistSettings(nextSettings);
+      await persistSettings(nextSettings, settings);
       startTransition(() => {
         setApplyMessage(null);
         setScanNonce((current) => current + 1);
@@ -1452,7 +1294,7 @@ export function ModWorkbench(props: ModWorkbenchProps) {
     }
     if (row.entry.key === ABIOTIC_OFFICIAL_MOD_ENTRY_KEY) {
       launchModMutation("enablement", async () => {
-        const base = latestSettingsRef.current;
+        const base = settings;
         const plan = buildAbioticModRemovePlan(base, [id]);
         if (!plan.canRemove || !plan.nextSettings) throw new Error(t(plan.summaryKey, plan.params, plan.summaryFallback));
         await persistSettings(plan.nextSettings, base, undefined, (current) => {
@@ -1481,7 +1323,7 @@ export function ModWorkbench(props: ModWorkbenchProps) {
     handleRemoveWorkshopItems([id]);
   }
 
-  const handleEnableManualReferences = useCallback(async (references: string[]) => {
+  async function handleEnableManualReferences(references: string[]) {
     const cleanReferences = nexusSource ? [...new Set(references.map((reference) => reference.trim()).filter(Boolean))]
       : uniqueEntries(references.map((reference) => reference.trim()).filter(Boolean));
     if (nexusSource && nexusLogin.pending) {
@@ -1549,7 +1391,6 @@ export function ModWorkbench(props: ModWorkbenchProps) {
           return;
         }
         const latestState = await readWritableInstanceState();
-        latestSettingsRef.current = latestState.settings;
         const nextSettings: SettingsObject = { ...latestState.settings };
         const merged = mergeTextList(nextSettings, manualEnablement.setting_key, result.resolved_ids, parseDelimitedEntries);
         if (merged.addedValues.length === 0) {
@@ -1559,7 +1400,7 @@ export function ModWorkbench(props: ModWorkbenchProps) {
           return;
         }
         nextSettings[manualEnablement.setting_key] = merged.value;
-        await persistSettings(nextSettings);
+        await persistSettings(nextSettings, latestState.settings);
         startTransition(() => {
           setManualReferenceState("success");
           setManualReferenceResult(result);
@@ -1586,7 +1427,7 @@ export function ModWorkbench(props: ModWorkbenchProps) {
         }
       });
     }
-  }, [canInstallSiteReferences, manualEnablement, manualSourceProvider, thunderstoreVersionPolicy, moduleId, props.details.summary.id, runModMutation, t, instanceSettings, arkProjection.error, nexusSource, locale, curseforgeBrowser.resolve, nexusWebsite.install, nexusLogin.pending]);
+  }
 
   function handleEnableManualReferenceInput() {
     void handleEnableManualReferences((nexusSource ? nexusReferencesFromText : referenceCandidatesFromText)(manualReferenceInput));
@@ -1851,7 +1692,7 @@ export function ModWorkbench(props: ModWorkbenchProps) {
 
     launchModMutation("enablement", async () => {
       const fieldLabel = sourceRow.entry.fieldLabel.trim();
-      const latestSettings = moduleId === "arksurvivalascended" ? (await readWritableInstanceState()).settings : latestSettingsRef.current;
+      const latestSettings = moduleId === "arksurvivalascended" ? (await readWritableInstanceState()).settings : settings;
       if (moduleId === "arksurvivalascended") assertAsaMembershipBase(latestSettings, latestSettings);
       const latestValues = entryValueParser(sourceRow.entry)(latestSettings[fieldLabel]);
       const latestEntry = { ...sourceRow.entry, ids: latestValues, values: latestValues };
@@ -1862,7 +1703,7 @@ export function ModWorkbench(props: ModWorkbenchProps) {
 
       const nextSettings: SettingsObject = { ...latestSettings, [fieldLabel]: reorderedValues.join("\n") };
       const official = sourceRow.entry.key === ABIOTIC_OFFICIAL_MOD_ENTRY_KEY;
-      await persistSettings(nextSettings, moduleId === "arksurvivalascended" || official ? latestSettings : undefined, undefined,
+      await persistSettings(nextSettings, latestSettings, undefined,
         moduleId === "arksurvivalascended" ? (current) => assertAsaMembershipBase(latestSettings, current)
           : official ? (current) => {
             if (changedSettingKeys(latestSettings, current, ["mod_ids"]).length) throw new Error(t("servers.mods.membershipChanged"));
@@ -2111,7 +1952,7 @@ export function ModWorkbench(props: ModWorkbenchProps) {
       canInstallMissingMod={canInstallWorkshopItems([modId])}
       installingMissingMod={installingWorkshopIds.has(modId)}
       onInstallMissingMod={(id) => handleInstallWorkshopItems([id], undefined, "prepare")}
-      onSettingsChange={(nextSettings) => launchModMutation("configuration", async () => { await persistSettings(nextSettings); })}
+      onSettingsChange={(nextSettings) => launchModMutation("configuration", async () => { await persistSettings(nextSettings, settings); })}
     />;
   }
 
@@ -2135,7 +1976,7 @@ export function ModWorkbench(props: ModWorkbenchProps) {
       ? selectedRow?.id ?? "" : inventoryItem?.inferred_id ?? "");
     if (isArk && asaConfigId && !arkProjection.error) {
       return <div className="mw-selected-config-panel"><ArkModMapConfiguration
-        key={props.details.summary.id} instanceId={props.details.summary.id} instanceName={props.details.summary.name} moduleId={moduleId} modId={asaConfigId} settings={settings}
+        instanceId={props.details.summary.id} instanceName={props.details.summary.name} moduleId={moduleId} modId={asaConfigId} settings={settings}
         disabled={modMutationsDisabled} readOnly={readOnly}
         installed={manualInventoryItems.some((item) => item.inferred_id === asaConfigId && item.file_count > 0)}
         onChange={saveArkModChange}
@@ -2359,14 +2200,14 @@ export function ModWorkbench(props: ModWorkbenchProps) {
               <span>{collectionsMode ? t("servers.mods.browseKind.collection", undefined, "Collections") : t("servers.mods.detailTabs.mods", undefined, "Mods")}</span>
               <span className="mw-entry-count-chip">{collectionsMode ? managedCollections.length : modCount}</span>
               {!collectionsMode ? <div className="mw-detail-col-actions">
-              <ModSourceListEditors key={`sources:${props.details.summary.id}`}
+              <ModSourceListEditors
                 instanceId={props.details.summary.id} moduleDetails={props.moduleDetails} settings={settings} readOnly={readOnly}
                 disabled={modChangesBlocked || mutationBusy || Boolean(steamAccount?.busy)}
                 onSave={(next, expected, validateCurrent) => runModMutation("configuration", async () => {
                   await persistSettings(next, expected, undefined, validateCurrent);
                 })} />
               {moduleId === "terraria" && !readOnly ? <TerrariaEnabledNameImport
-                key={`terraria-names:${props.details.summary.id}`} disabled={modMutationsDisabled}
+                disabled={modMutationsDisabled}
                 onAdd={(names) => runModMutation("enablement", async () => {
                   const latest = await readWritableInstanceState();
                   const plan = buildTerrariaEnabledNameAddPlan(latest.settings, names);
@@ -2386,7 +2227,7 @@ export function ModWorkbench(props: ModWorkbenchProps) {
             </div>}
             <div className="mw-detail-panel">
             {manifestMode && moduleId === "arksurvivalascended" ? <AsaModManifestPanel
-              key={props.details.summary.id} instanceId={props.details.summary.id}
+              instanceId={props.details.summary.id}
               currentIds={sharedAsaMembership.active} initialText={manifestDraft} onDraftChange={setManifestDraft}
               readOnly={readOnly}
               blockedReason={asaRawFlagsActive ? t("servers.mods.asaRawFlagsWarning", undefined, ASA_RAW_MOD_WARNING)
@@ -2396,7 +2237,7 @@ export function ModWorkbench(props: ModWorkbenchProps) {
                       : null}
               onSave={(ids, expected) => runModMutation("enablement", () => applyAsaActiveList(ids, expected, props.details.summary.id))}
             /> : manifestMode && expectedAppId ? <WorkshopManifestPanel
-              key={props.details.summary.id} instanceId={props.details.summary.id} appId={expectedAppId}
+              instanceId={props.details.summary.id} appId={expectedAppId}
               initialText={manifestDraft} onDraftChange={setManifestDraft}
               currentIds={moduleId === "arksurvivalevolved" ? parseEvolvedModIds(settings.active_mod_ids)
                 : uniqueEntries([...workshopIds, ...(moduleId === "dontstarve" ? enabledRows.map((row) => row.id) : [])])} disabled={modMutationsDisabled}
@@ -2970,12 +2811,11 @@ export function ModWorkbench(props: ModWorkbenchProps) {
           </div>
         </section>
         {moduleId === "projectzomboid" ? <ProjectZomboidMapOrderEditor
-          key={props.details.summary.id} value={settings.map_name} disabled={modMutationsDisabled}
+          value={settings.map_name} disabled={modMutationsDisabled}
           readOnly={readOnly} open={pzMapOrderOpen} onClose={() => setPzMapOrderOpen(false)}
           hidden={activeWorkbenchView !== "config" || manifestMode} onSave={saveProjectZomboidMapOrder}
           onReload={async () => {
             const latest = await readWritableInstanceState();
-            latestSettingsRef.current = latest.settings;
             return typeof latest.settings.map_name === "string" ? latest.settings.map_name : undefined;
           }}
         /> : null}

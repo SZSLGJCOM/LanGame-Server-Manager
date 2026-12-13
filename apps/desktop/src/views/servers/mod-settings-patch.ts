@@ -19,10 +19,11 @@ function normalizeValue(value: unknown): unknown {
 }
 
 function settingEquals(left: SettingsObject, right: SettingsObject, key: string): boolean {
-  if (hasSetting(left, key) !== hasSetting(right, key)) {
+  const present = hasSetting(left, key);
+  if (present !== hasSetting(right, key)) {
     return false;
   }
-  if (!hasSetting(left, key)) {
+  if (!present || Object.is(left[key], right[key])) {
     return true;
   }
   return JSON.stringify(normalizeValue(left[key])) === JSON.stringify(normalizeValue(right[key]));

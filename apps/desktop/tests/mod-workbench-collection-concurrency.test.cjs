@@ -29,7 +29,16 @@ const { loadWorkshopDownloadExecution } = require("./helpers/workshop-download-e
 const { formatDesktopError } = require("../src/desktop-error-message.ts");
 const { EN_US_EXTRA_MESSAGES } = require("../src/i18n-messages-en-extra.ts");
 const { arkModFields } = require("../src/views/servers/ark-map-mods.ts");
-const { parseSettingsObject, parseWorkshopIdList } = require("../src/views/settings/guided-settings.ts");
+const { parseWorkshopIdList } = require("../src/views/settings/guided-settings.ts");
+const { createModSettingsEditor } = require("../src/views/servers/mod-workbench-settings.ts");
+
+function attachSettingsEditor(context) {
+  Object.assign(context, createModSettingsEditor({
+    instanceId: context.props.details.summary.id, moduleId: context.moduleId, readOnly: false,
+    blocked: { current: false }, invalidArkProjection: false, locale: context.locale, t: context.t,
+    readDetails: context.readInstanceDetails, onSaveSettings: context.props.onSaveSettings
+  }));
+}
 
 function functionSource(name) {
   let result;
@@ -78,15 +87,14 @@ function fixture() {
   };
   const noOp = () => {};
   const context = {
-    ...model, ...plans, ...collections, ...patch, parseSettingsObject, formatDesktopError, exports, Set, Map,
+    ...model, ...plans, ...collections, ...patch, formatDesktopError, exports, Set, Map,
     moduleId, isArk: arkModFields(moduleId).length > 0,
     expectedAppId: 108600, locale: "en-US", readOnly: false, steamAccount: undefined,
     workflow: { steamDownloadMode: "steamcmd-cache" },
     workshopInstallsDisabled: false, modWorkflowUnsupported: false,
     installingWorkshopIds: new Set(), queuedWorkshopIds: new Set(),
-    modChangesBlockedRef: { current: false },
     manualEnablement: null, manualStaging: null,
-    settings: structuredClone(INITIAL_SETTINGS), latestSettingsRef: { current: structuredClone(INITIAL_SETTINGS) },
+    settings: structuredClone(INITIAL_SETTINGS),
     lookupMap: { [COLLECTION_ID]: root }, resolvedLookupMap: { [COLLECTION_ID]: root },
     t: (key, params, fallback) => (fallback ?? EN_US_EXTRA_MESSAGES[key] ?? key)
       .replace(/\{(\w+)\}/g, (_, name) => String(params?.[name] ?? "")),
@@ -102,7 +110,7 @@ function fixture() {
     readInstanceDetails: async (id) => {
       assert.equal(id, "instance-pz");
       return {
-        summary: { id, status: "Stopped", bind_ip: "127.0.0.1" }, active_run: null,
+        summary: { id, module_id: moduleId, status: "Stopped", bind_ip: "127.0.0.1" }, active_run: null,
         auto_backup_on_stop: false, backup_retention_count: 3, ports: [],
         settings_json: JSON.stringify(persisted)
       };
@@ -133,8 +141,9 @@ function fixture() {
       }
     }
   };
+  attachSettingsEditor(context);
   const declarations = [
-    "readWritableInstanceState", "persistSettings", "isCollectionSummary",
+    "isCollectionSummary",
     "canInstallWorkshopItems", "handleInstallWorkshopItems"
   ].map(functionSource).join("\n");
   context.executeWorkshopDownload = loadWorkshopDownloadExecution(context);
@@ -146,8 +155,7 @@ function fixture() {
     finishScan: () => releaseScan.resolve(),
     externalUpdate: (next) => {
       persisted = structuredClone(next);
-      // Mirrors the parent details refresh effect while the local scan is awaited.
-      context.latestSettingsRef.current = structuredClone(next);
+      context.settings = structuredClone(next);
     },
     persisted: () => structuredClone(persisted)
   };
@@ -203,10 +211,9 @@ function dstFixture() {
   const exports = {};
   const noOp = () => {};
   const context = {
-    ...model, ...plans, ...collections, ...patch, ...dstPolicy, parseSettingsObject, exports, Set, Map,
+    ...model, ...plans, ...collections, ...patch, ...dstPolicy, exports, Set, Map,
     moduleId, isArk: arkModFields(moduleId).length > 0,
     expectedAppId: 322330, locale: "en-US", pzSnapshot: null, lookupMap: {}, readOnly: false,
-    modChangesBlockedRef: { current: false }, latestSettingsRef: { current: structuredClone(initial) },
     t: (key, _params, fallback) => fallback ?? key,
     startTransition: (operation) => operation(),
     launchModMutation: (_kind, operation) => { pending = operation(); },
@@ -219,7 +226,7 @@ function dstFixture() {
         await releaseSecondRead.promise;
       }
       return {
-        summary: { id, status: "Stopped", bind_ip: "127.0.0.1" }, active_run: null,
+        summary: { id, module_id: moduleId, status: "Stopped", bind_ip: "127.0.0.1" }, active_run: null,
         auto_backup_on_stop: false, backup_retention_count: 3, ports: [],
         settings_json: JSON.stringify(persisted)
       };
@@ -235,7 +242,8 @@ function dstFixture() {
       }
     }
   };
-  const declarations = ["readWritableInstanceState", "persistSettings", "assertDstModOwnership",
+  attachSettingsEditor(context);
+  const declarations = ["assertDstModOwnership",
     "handleSetDstModsEnabled", "handleRemoveWorkshopItems"].map(functionSource).join("\n");
   vm.runInNewContext(transpileTypeScript(`${declarations}\nexports.enable = handleSetDstModsEnabled; exports.remove = handleRemoveWorkshopItems;`, filename), context, { filename });
   return {
@@ -317,9 +325,8 @@ function controlFixture(moduleId, enabled) {
   const instanceId = `instance-${moduleId}`;
   const context = {
     ...model, ...plans, ...collections, ...patch, ...workshopControls, ...workshopInventory,
-    parseSettingsObject, parseWorkshopIdList, exports, Set, Map, moduleId, isArk: arkModFields(moduleId).length > 0,
+    parseWorkshopIdList, exports, Set, Map, moduleId, isArk: arkModFields(moduleId).length > 0,
     expectedAppId: null, locale: "en-US", pzSnapshot: null, lookupMap: {}, readOnly: false,
-    modChangesBlockedRef: { current: false }, latestSettingsRef: { current: structuredClone(initial) },
     t: (key, _params, fallback) => fallback ?? key,
     describeError: (error) => error instanceof Error ? error.message : String(error),
     startTransition: (operation) => operation(),
@@ -328,7 +335,7 @@ function controlFixture(moduleId, enabled) {
     readInstanceDetails: async (id) => {
       assert.equal(id, instanceId, "every final read belongs to the initiating instance");
       if (++readCount === 2) { secondReadStarted.resolve(); await releaseSecondRead.promise; }
-      return { summary: { id, status: "Stopped", bind_ip: "127.0.0.1" }, active_run: null,
+      return { summary: { id, module_id: moduleId, status: "Stopped", bind_ip: "127.0.0.1" }, active_run: null,
         auto_backup_on_stop: false, backup_retention_count: 3, ports: [], settings_json: JSON.stringify(persisted) };
     },
     readProjectZomboidWorkshopModsSnapshot: async (id, ids) => {
@@ -356,7 +363,8 @@ function controlFixture(moduleId, enabled) {
       }
     }
   };
-  const declarations = ["readWritableInstanceState", "persistSettings", "assertWorkshopControlBase", "workshopControlError",
+  attachSettingsEditor(context);
+  const declarations = ["assertWorkshopControlBase", "workshopControlError",
     "handleRemoveWorkshopItems", "handleRemoveManagedWorkshopMembers", "handleSetCollectionMembersEnabled"].map(functionSource).join("\n");
   vm.runInNewContext(transpileTypeScript(`${declarations}\nexports.enable = handleSetCollectionMembersEnabled;
     exports.remove = handleRemoveManagedWorkshopMembers;`, filename), context, { filename });

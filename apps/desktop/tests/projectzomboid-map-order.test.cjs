@@ -3,7 +3,6 @@ const fs = require("node:fs");
 const Module = require("node:module");
 const path = require("node:path");
 const test = require("node:test");
-const vm = require("node:vm");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
@@ -11,9 +10,9 @@ require.extensions[".tsx"] = require.extensions[".ts"] = (module, filename) => {
   module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
 };
 require.extensions[".css"] = (module) => module._compile("", module.filename);
-const { changedSettingKeys, mergeSettingPatch } = require("../src/views/servers/mod-settings-patch.ts");
+const { createModSettingsEditor } = require("../src/views/servers/mod-workbench-settings.ts");
 const { buildModSettingsRemovePlan } = require("../src/views/servers/mod-workbench-plans.ts");
-const { validateProjectZomboidMapOrder } = require("../src/views/servers/ProjectZomboidMapOrderEditor.tsx");
+const { validateProjectZomboidMapOrder } = require("../src/views/settings/modules/projectzomboid.ts");
 const { EN_US_PROJECT_ZOMBOID_MESSAGES: en } = require("../src/i18n/games/projectzomboid.en.ts");
 const { ZH_CN_PROJECT_ZOMBOID_MESSAGES: zh } = require("../src/i18n/games/projectzomboid.zh-cn.ts");
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -146,7 +145,7 @@ test("Chinese controls use the same nonempty map validator and complete localize
   for (const name of ["上移 CustomMap", "下移 CustomMap", "移除 CustomMap", "添加地图", "添加原版地图", "保存地图顺序", "重新加载已保存顺序"]) assert.ok(view.render().button(name), name);
   view.click("移除 CustomMap");
   assert.equal(view.render().button("保存地图顺序").props.disabled, true);
-  assert.ok(validateProjectZomboidMapOrder(" ; \n", "zh-CN", translate(zh)));
+  assert.ok(validateProjectZomboidMapOrder(" ; \n", translate(zh)));
 });
 
 test("map order stays in a closed dialog and dirty drafts require save or cancel before closing", () => {
@@ -192,37 +191,26 @@ test("an archive without saved map order has no phantom draft and can close", ()
   assert.equal(view.closes, 1); assert.equal(view.calls.length, 0);
 });
 
-function persistence(base, fresh = base, readOnly = false) {
-  const filename = path.resolve(__dirname, "../src/views/servers/ModWorkbench.tsx");
-  const source = fs.readFileSync(filename, "utf8");
-  const fn = source.match(/  async function persistSettings\([\s\S]*?\r?\n  }/)[0];
-  const exports = {}, writes = [], latestSettingsRef = { current: base };
-  let reads = 0;
-  const currentDetails = { summary: { id: "pz", bind_ip: "127.0.0.1" }, settings_json: JSON.stringify(fresh),
-    ports: [{ name: "game", port: 16261 }], auto_backup_on_stop: true, backup_retention_count: 5 };
-  vm.runInNewContext(transpileTypeScript(`export ${fn.trim()}`, filename), {
-    exports, moduleId: "projectzomboid", locale: "en-US", t, latestSettingsRef, readOnly,
-    changedSettingKeys, mergeSettingPatch, validateProjectZomboidMapOrder,
-    readWritableInstanceState: async () => { reads++; return { details: currentDetails, settings: fresh }; },
-    props: { onSaveSettings: async (input, options) => writes.push({ input, options }) }
+function persistence(fresh) {
+  const writes = [];
+  const currentDetails = {
+    summary: { id: "pz", module_id: "projectzomboid", status: "Stopped", bind_ip: "127.0.0.1" },
+    settings_json: JSON.stringify(fresh), ports: [{ name: "game", port: 16261 }],
+    auto_backup_on_stop: true, backup_retention_count: 5
+  };
+  const editor = createModSettingsEditor({
+    instanceId: "pz", moduleId: "projectzomboid", locale: "en-US", t,
+    readOnly: false, blocked: { current: false }, invalidArkProjection: false,
+    readDetails: async () => currentDetails,
+    onSaveSettings: async (input, options) => { writes.push({ input, options }); }
   });
-  return { persist: exports.persistSettings, writes, currentDetails, get reads() { return reads; } };
+  return { persist: editor.persistSettings, writes };
 }
-
-test("archived ModWorkbench persistence rejects before reading or saving live instance state", async () => {
-  const base = { map_name: "CustomMap", mods: "ExistingMod" };
-  const state = persistence(base, base, true);
-  await assert.rejects(state.persist({ ...base, map_name: "Muldraugh, KY" }, base),
-    /^Error: Restore this instance to manage Mods\.$/);
-  assert.equal(state.reads, 0);
-  assert.equal(state.writes.length, 0);
-  assert.deepEqual(base, { map_name: "CustomMap", mods: "ExistingMod" });
-});
 
 test("actual ModWorkbench persistence saves map order against fresh metadata without losing other settings", async () => {
   const base = { map_name: "CustomMap", server_name: "Old", mods: "Example" };
   const fresh = { ...base, server_name: "Changed elsewhere", max_players: 12 };
-  const state = persistence(base, fresh);
+  const state = persistence(fresh);
   await state.persist({ ...base, map_name: "Muldraugh, KY" }, base);
   assert.deepEqual(JSON.parse(state.writes[0].input.settings_json), { ...fresh, map_name: "Muldraugh, KY" });
   assert.equal(state.writes[0].options.expectedSettingsJson, JSON.stringify(fresh));
@@ -231,7 +219,7 @@ test("actual ModWorkbench persistence saves map order against fresh metadata wit
 
 test("actual persistence rejects stale map drafts but permits an already-applied value", async () => {
   const base = { map_name: "CustomMap" }, fresh = { map_name: "ExternalMap" };
-  const state = persistence(base, fresh);
+  const state = persistence(fresh);
   await assert.rejects(state.persist({ map_name: "MyMap" }, base), /changed elsewhere/);
   assert.equal(state.writes.length, 0);
   await state.persist(fresh, base);
@@ -247,9 +235,10 @@ test("removing the last map through a Workshop uninstall plan is blocked at the 
   const plan = buildModSettingsRemovePlan("projectzomboid", base, [id], lookup, 108600, snapshot);
   assert.equal(plan.canRemove, true); assert.equal(plan.nextSettings.map_name, "");
   const state = persistence(base);
-  await assert.rejects(state.persist(plan.nextSettings), /Keep at least one map/);
+  await assert.rejects(state.persist(plan.nextSettings, base), /Keep at least one map/);
   assert.equal(state.writes.length, 0);
-  const unrelated = persistence({ map_name: "", mods: "Old" });
-  await unrelated.persist({ map_name: "", mods: "New" });
+  const saved = { map_name: "", mods: "Old" };
+  const unrelated = persistence(saved);
+  await unrelated.persist({ ...saved, mods: "New" }, saved);
   assert.equal(unrelated.writes.length, 1, "other Mod fields remain writable");
 });

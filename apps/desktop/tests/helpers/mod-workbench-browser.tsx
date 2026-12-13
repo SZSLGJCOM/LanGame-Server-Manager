@@ -74,7 +74,7 @@ function Harness() {
   const [noticeStore] = useState(createActivityNoticeStore);
   return <ActivityNoticeTarget.Provider value={{ element: null, dismissLabel: "Close", store: noticeStore }}>
     <div style={{ flex: 1, minHeight: 0 }}>
-      <ModWorkbench key={`${epoch}:${details.summary.id}`} details={details} moduleDetails={moduleDetails}
+      <ModWorkbench details={details} moduleDetails={moduleDetails}
         launchPlan={null} onSaveSettings={async (input, options) => {
           const saved = await updateInstance(input, options?.expectedSettingsJson ?? "");
           draw();
@@ -307,6 +307,25 @@ async function run() {
   const field = optionsControl("Difficulty").getBoundingClientRect();
   assert(field.width > 80 && field.top >= 0 && field.bottom <= innerHeight, "Saved disabled Mod options are visible in the viewport");
   assert(document.documentElement.scrollWidth <= innerWidth + 1, "Workspace does not overflow the desktop viewport");
+
+  // A second client changes the same options after this editor's last render.
+  const beforeConflict = writes;
+  setSettings({ ...caveOnlySettings, master_mod_configuration_options: {
+    ...caveOnlySettings.master_mod_configuration_options, [id]: { difficulty: 10 }
+  } });
+  const external = details;
+  await select(optionsControl("Other"), "boolean:true");
+  const conflictMessages = await openMessages();
+  await settle(() => conflictMessages.textContent?.includes("Mod configuration changed elsewhere") === true,
+    "The stale edit did not report a configuration conflict");
+  assert(writes === beforeConflict && details.settings_json === external.settings_json,
+    "Editing stale options preserves the second client's saved configuration");
+  await closeMessages();
+  details = { ...external, summary: { ...external.summary, id: "second-dst" } };
+  await render();
+  assert(!fixture.querySelector(".mw-config-pane"), "Switching instances clears the previous Mod workspace selection");
+  details = external;
+  setSettings(caveOnlySettings);
   offline = false;
   rateLimited = true;
   await render(true);

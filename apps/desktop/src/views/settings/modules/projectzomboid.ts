@@ -308,28 +308,13 @@ function buildProjectZomboidFieldCopy(key: string, t: TranslateFn): GuidedFieldC
   };
 }
 
-function parseDelimitedList(value: unknown): string[] {
-  if (typeof value !== "string" || value.trim().length === 0) {
-    return [];
-  }
-
-  const seen = new Set<string>();
-  const entries: string[] = [];
-
-  for (const entry of value
-    .replace(/\r\n/g, "\n")
-    .replace(/\r/g, "\n")
-    .split(/[\n;]+/)
-    .map((item) => item.trim())
-    .filter(Boolean)) {
-    const normalizedKey = entry.toLocaleLowerCase();
-    if (!seen.has(normalizedKey)) {
-      seen.add(normalizedKey);
-      entries.push(entry);
-    }
-  }
-
-  return entries;
+export function validateProjectZomboidMapOrder(value: unknown, t: TranslateFn): string | undefined {
+  if (typeof value === "string" && /[^\s;]/.test(value)) return undefined;
+  return t(
+    "projectzomboid.settings.validation.mapNameRequired",
+    undefined,
+    "Keep at least one map entry. The vanilla map still counts; the default is Muldraugh, KY."
+  );
 }
 
 function readNumericSetting(settings: SettingsObject, key: string): number | null {
@@ -438,16 +423,8 @@ export const projectZomboidSettingsDefinition: SettingsModuleDefinition = {
   },
   getFieldValidationMessage({ field, value, settings, t }) {
     switch (field.key) {
-      case "map_name": {
-        if (parseDelimitedList(value).length > 0) {
-          return undefined;
-        }
-        return t(
-          "projectzomboid.settings.validation.mapNameRequired",
-          undefined,
-          "Keep at least one map entry. The vanilla map still counts; the default is Muldraugh, KY."
-        );
-      }
+      case "map_name":
+        return validateProjectZomboidMapOrder(value, t);
       case "admin_password":
         return getPasswordWarning(value, "change-me-admin", t);
       case "rcon_password":
