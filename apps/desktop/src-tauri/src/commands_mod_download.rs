@@ -77,6 +77,8 @@ pub(in crate::commands) fn mod_package_client() -> Result<reqwest::Client, Strin
 
 pub(in crate::commands) fn fixed_archive_client() -> Result<reqwest::Client, String> {
     package_client_builder()
+        .https_only(true)
+        .referer(false)
         .read_timeout(MOD_DOWNLOAD_IDLE_TIMEOUT)
         .build()
         .map_err(|error| format!("failed to build archive downloader: {error}"))
