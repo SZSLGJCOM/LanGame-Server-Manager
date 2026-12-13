@@ -592,7 +592,10 @@ pub enum StorageError {
         #[source]
         source: std::io::Error,
     },
-    #[error("failed to move path from {from} to {to}: {source}")]
+    #[error(
+        "failed to move path from {from} to {to}: {source}{hint}",
+        hint = instance_creation_io::windows_rename_hint(.source)
+    )]
     MovePath {
         from: PathBuf,
         to: PathBuf,
@@ -600,7 +603,8 @@ pub enum StorageError {
         source: std::io::Error,
     },
     #[error(
-        "failed to publish instance runtime from {from} to {to} after {attempts} attempt(s) in {elapsed_ms} ms; check file locks and directory permissions: {source}"
+        "failed to publish instance runtime from {from} to {to} after {attempts} attempt(s) in {elapsed_ms} ms: {source}{hint}",
+        hint = instance_creation_io::windows_rename_hint(.source)
     )]
     PublishInstanceRuntime {
         from: PathBuf,

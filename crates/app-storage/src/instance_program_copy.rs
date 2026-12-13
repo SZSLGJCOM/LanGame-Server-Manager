@@ -5,7 +5,7 @@ use std::sync::atomic::AtomicBool;
 use crate::StorageError;
 use crate::instance_creation_io::{
     check_creation_cancelled, copy_independent_program_file, copy_verified_creation_file,
-    publish_creation_directory,
+    publish_copied_runtime,
 };
 use crate::private_runtime::{PRIVATE_RUNTIME_MARKER, is_reparse_point, path_starts_with};
 use crate::private_runtime_refresh::{
@@ -109,7 +109,7 @@ pub(crate) fn prepare_private_runtime_root(
             source,
         }
     })?;
-    publish_creation_directory(&staging_root, &runtime_root, cancellation)?;
+    publish_copied_runtime(&staging_root, &runtime_root, cancellation)?;
     Ok(runtime_root)
 }
 

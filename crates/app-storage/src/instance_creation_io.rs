@@ -94,7 +94,10 @@ fn copy_creation_file_with<T>(
     Ok(result)
 }
 
-pub(crate) const DIRECTORY_RENAME_BUDGET: Duration = Duration::from_secs(5);
+// Scanners can hold files from a freshly copied server for tens of seconds.
+// Keep the shorter budget for moves that may run during rollback.
+pub(crate) const DIRECTORY_RENAME_BUDGET: Duration = Duration::from_secs(30);
+const MOVE_BUDGET: Duration = Duration::from_secs(5);
 
 /// The caller owns the pending directory and runs on a blocking worker.
 /// Windows scanners may keep a copied executable open after our copy/hash
@@ -105,12 +108,29 @@ pub(crate) fn publish_creation_directory(
     destination: &Path,
     cancellation: Option<&AtomicBool>,
 ) -> Result<(), StorageError> {
+    publish_directory(source, destination, cancellation, MOVE_BUDGET)
+}
+
+pub(crate) fn publish_copied_runtime(
+    source: &Path,
+    destination: &Path,
+    cancellation: Option<&AtomicBool>,
+) -> Result<(), StorageError> {
+    publish_directory(source, destination, cancellation, DIRECTORY_RENAME_BUDGET)
+}
+
+fn publish_directory(
+    source: &Path,
+    destination: &Path,
+    cancellation: Option<&AtomicBool>,
+    budget: Duration,
+) -> Result<(), StorageError> {
     let started = Instant::now();
     publish_directory_with_wait(
         source,
         destination,
         cancellation,
-        DIRECTORY_RENAME_BUDGET,
+        budget,
         || started.elapsed(),
         |delay| {
             let started = Instant::now();
@@ -145,8 +165,16 @@ fn publish_directory_with_wait(
     check_creation_cancelled(cancellation)?;
     rename_directory_with_wait(
         budget,
+        Duration::from_millis(25),
         &elapsed,
-        |delay| {
+        |delay, _attempts| {
+            // Protect the staged directory and its parents throughout the
+            // longer scan wait. Release before MoveFileExW needs DELETE access.
+            #[cfg(windows)]
+            let _staged = (budget > MOVE_BUDGET)
+                .then(|| crate::instance_archive_files::native::open(source, true, false))
+                .transpose()
+                .map_err(|error| failure(error, _attempts))?;
             wait(delay)?;
             check_creation_cancelled(cancellation)
         },
@@ -163,13 +191,18 @@ fn publish_directory_with_wait(
 /// evidence, including an owned handle when the caller requires one.
 pub(crate) fn rename_directory_with_wait<T>(
     budget: Duration,
+    mut delay: Duration,
     elapsed: impl Fn() -> Duration,
-    mut wait: impl FnMut(Duration) -> Result<(), StorageError>,
+    mut wait: impl FnMut(Duration, u32) -> Result<(), StorageError>,
     prepare: impl Fn(u32) -> Result<T, StorageError>,
     rename: impl Fn(T) -> io::Result<()>,
     failure: impl Fn(io::Error, u32) -> StorageError,
 ) -> Result<(), StorageError> {
-    let mut delay = Duration::from_millis(25);
+    let max_delay = if budget <= MOVE_BUDGET {
+        Duration::from_millis(200)
+    } else {
+        Duration::from_secs(3)
+    };
     let mut attempts = 0;
     let mut prepared = prepare(attempts)?;
     loop {
@@ -182,7 +215,7 @@ pub(crate) fn rename_directory_with_wait<T>(
             return Err(failure(error, attempts));
         }
         let jitter = Duration::from_millis(u64::from(uuid::Uuid::new_v4().as_bytes()[0] % 26));
-        wait((delay + jitter).min(remaining))?;
+        wait((delay + jitter).min(remaining), attempts)?;
         if elapsed() >= budget {
             return Err(failure(error, attempts));
         }
@@ -190,7 +223,7 @@ pub(crate) fn rename_directory_with_wait<T>(
         if elapsed() >= budget {
             return Err(failure(error, attempts));
         }
-        delay = (delay * 2).min(Duration::from_millis(200));
+        delay = (delay * 2).min(max_delay);
     }
 }
 
@@ -250,6 +283,14 @@ fn validate_publication_paths(source: &Path, destination: &Path) -> io::Result<(
 
 fn is_windows_publication_contention(error: &io::Error) -> bool {
     cfg!(windows) && matches!(error.raw_os_error(), Some(5 | 32 | 33))
+}
+
+pub(crate) fn windows_rename_hint(error: &io::Error) -> &'static str {
+    if is_windows_publication_contention(error) {
+        "\nClose applications using these files and let any security scan finish before retrying. If this continues, check your permissions to move files in both folders."
+    } else {
+        ""
+    }
 }
 
 #[cfg(all(test, windows))]

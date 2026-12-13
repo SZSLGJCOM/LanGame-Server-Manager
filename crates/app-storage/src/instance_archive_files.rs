@@ -245,8 +245,10 @@ pub(crate) fn move_directory_with_wait(
     let started = Instant::now();
     crate::instance_creation_io::rename_directory_with_wait(
         budget,
+        // A retry rechecks every archived entry, unlike a staging rename.
+        Duration::from_millis(500),
         || started.elapsed(),
-        |delay| {
+        |delay, _| {
             #[cfg(all(test, windows))]
             crate::instance_archive::test_gate::pause(
                 from,

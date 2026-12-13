@@ -93,6 +93,62 @@ fn publication_waits_for_real_windows_child_handle_then_publishes_complete_direc
 }
 
 #[test]
+fn copied_runtime_can_outlast_a_long_scan_without_polling_at_short_intervals() {
+    let fixture = Fixture::new();
+    let mut held = Some(fixture.hold_child());
+    let elapsed = std::cell::Cell::new(Duration::ZERO);
+    let mut waits = 0;
+    publish_directory_with_wait(
+        &fixture.stage,
+        &fixture.target,
+        None,
+        DIRECTORY_RENAME_BUDGET,
+        || elapsed.get(),
+        |delay| {
+            elapsed.set(elapsed.get() + delay);
+            waits += 1;
+            if elapsed.get() >= Duration::from_secs(14) {
+                drop(held.take());
+            }
+            Ok(())
+        },
+    )
+    .unwrap();
+    assert!(held.is_none());
+    assert!(elapsed.get() < DIRECTORY_RENAME_BUDGET);
+    assert!(waits < 15, "a long scan should back off, got {waits} waits");
+    assert_eq!(
+        fs::read(fixture.target.join("server.dat")).unwrap(),
+        b"instance-owned payload"
+    );
+}
+
+#[test]
+fn copied_runtime_pins_staging_and_its_parent_during_a_scan() {
+    let fixture = Fixture::new();
+    let mut held = Some(fixture.hold_child());
+    publish_directory_with_wait(
+        &fixture.stage,
+        &fixture.target,
+        None,
+        DIRECTORY_RENAME_BUDGET,
+        || fixture.started.elapsed(),
+        |_| {
+            drop(held.take());
+            assert!(fs::rename(&fixture.stage, fixture.root.join("other")).is_err());
+            assert!(fs::rename(&fixture.root, fixture.root.with_extension("moved")).is_err());
+            Ok(())
+        },
+    )
+    .unwrap();
+    assert!(held.is_none());
+    assert_eq!(
+        fs::read(fixture.target.join("server.dat")).unwrap(),
+        b"instance-owned payload"
+    );
+}
+
+#[test]
 fn persistent_file_lock_keeps_original_error_and_never_publishes_partial_data() {
     let fixture = Fixture::new();
     let _held = fixture.hold_child();
@@ -107,6 +163,8 @@ fn persistent_file_lock_keeps_original_error_and_never_publishes_partial_data() 
         },
     )
     .unwrap_err();
+    let message = error.to_string();
+    assert!(message.contains("security scan") && message.contains("permissions"));
     match error {
         StorageError::PublishInstanceRuntime {
             source, attempts, ..
@@ -181,6 +239,7 @@ fn missing_source_is_an_immediate_error() {
         },
     )
     .unwrap_err();
+    assert!(!error.to_string().contains("security scan"));
     assert!(
         matches!(error, StorageError::PublishInstanceRuntime { source, attempts: 0, .. } if source.kind() == io::ErrorKind::NotFound)
     );
