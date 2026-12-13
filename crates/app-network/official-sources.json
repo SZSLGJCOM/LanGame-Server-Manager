@@ -289,6 +289,12 @@
       "urls": ["https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip", "https://cdn.fastly.steamstatic.com/client/installer/steamcmd.zip", "https://media.steampowered.com/installer/steamcmd.zip"],
       "purposes": ["download"],
       "evidence": ["https://developer.valvesoftware.com/wiki/SteamCMD"]
+    },
+    {
+      "id": "terraria-server-1462",
+      "urls": ["https://terraria.org/api/download/pc-dedicated-server/terraria-server-1462.zip", "https://www.terraria.org/api/download/pc-dedicated-server/terraria-server-1462.zip"],
+      "purposes": ["download"],
+      "evidence": ["https://terraria.org/", "https://www.terraria.org/"]
     }
   ]
 }
