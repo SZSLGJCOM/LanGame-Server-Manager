@@ -52,6 +52,10 @@ pub(super) async fn run_initial<R: tauri::Runtime>(
     );
 
     let stopped = stop_owned(runtime, &running).await?;
+    println!(
+        "NATIVE_MULTI_INSTANCE module={} phase=peer_stopped peer_run_id={} instance_active_run=none normal_stop=passed",
+        peer.summary.module_id, identity.run_id
+    );
     Ok((primary_run_id, stopped))
 }
 
@@ -125,7 +129,7 @@ pub(super) async fn start_owned<R: tauri::Runtime>(
     cycle: &str,
 ) -> Result<InstanceDetails, Box<dyn std::error::Error>> {
     let peer_root = creation::program_root(peer)?;
-    if matches!(cycle, "initial" | "concurrent_peer") {
+    if matches!(cycle, "initial" | "concurrent_peer" | "initialize_world") {
         runtime
             .smoke
             .require_fresh_world(&peer_root, &runtime.package.root)?;
@@ -198,6 +202,15 @@ pub(super) async fn stop_owned<R: tauri::Runtime>(
     if completed.crash_flag || completed.processes.iter().any(|process| process.crash_flag) {
         return Err("native concurrent peer stop recorded a crash".into());
     }
+    if peer.summary.module_id == "corekeeper"
+        && (completed.processes.is_empty()
+            || completed
+                .processes
+                .iter()
+                .any(|process| process.exit_code != Some(0)))
+    {
+        return Err("Core Keeper must stop normally with exit code zero".into());
+    }
     diagnostics::report_success(
         "stopped",
         peer,
@@ -210,9 +223,5 @@ pub(super) async fn stop_owned<R: tauri::Runtime>(
         .package
         .cleanup_allowed
         .store(true, Ordering::SeqCst);
-    println!(
-        "NATIVE_MULTI_INSTANCE module={} phase=peer_stopped peer_run_id={} instance_active_run=none normal_stop=passed",
-        peer.summary.module_id, identity.run_id
-    );
     Ok(stopped)
 }

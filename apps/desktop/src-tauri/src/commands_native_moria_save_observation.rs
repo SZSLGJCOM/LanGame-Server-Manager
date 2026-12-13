@@ -364,10 +364,7 @@ pub(super) fn verify_loaded_owned(
     running: &InstanceDetails,
     cycle: &str,
 ) -> Result<(), String> {
-    if !matches!(
-        cycle,
-        "restart" | "after_restore" | "after_archive_restore" | "after_program_maintenance"
-    ) {
+    if !is_reload_cycle(cycle) {
         return Err("Moria content reload requires an explicit restoration cycle".into());
     }
     let expected = EXPECTED

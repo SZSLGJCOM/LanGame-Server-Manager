@@ -107,7 +107,7 @@ pub(super) async fn prepare<R: tauri::Runtime>(
     {
         return Ok(());
     }
-    if !matches!(cycle, "initial" | "restart") {
+    if cycle != "initial" && !is_reload_cycle(cycle) {
         return Err("Unsupported native campaign fixture cycle".into());
     }
     let _operation = runtime

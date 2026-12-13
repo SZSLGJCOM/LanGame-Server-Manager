@@ -32,11 +32,7 @@ struct Prepared {
 }
 
 fn applies(module: &str, cycle: &str) -> Result<bool, String> {
-    if !matches!(
-        cycle,
-        "after_restore" | "after_archive_restore" | "after_program_maintenance"
-    ) || matches!(module, "returntomoria" | "terraria")
-    {
+    if !is_maintenance_cycle(cycle) || matches!(module, "returntomoria" | "terraria") {
         return Ok(false);
     }
     match module {

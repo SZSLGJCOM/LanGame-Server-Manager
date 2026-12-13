@@ -585,10 +585,7 @@ pub(in super::super) async fn verify_loaded<R: tauri::Runtime>(
     if running.summary.module_id != "terraria" {
         return Ok(());
     }
-    if !matches!(
-        cycle,
-        "restart" | "after_restore" | "after_archive_restore" | "after_program_maintenance"
-    ) {
+    if !is_reload_cycle(cycle) {
         return Err("Terraria content query requires an explicit restoration cycle".into());
     }
     let target = target(runtime, running).await?;

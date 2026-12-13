@@ -11,6 +11,36 @@ use std::time::{SystemTime, UNIX_EPOCH};
 #[path = "commands_native_save_checkpoint.rs"]
 mod checkpoint;
 
+// A new empty Core Keeper world pauses before it has serializable objects.
+// Let the game create its first world on normal shutdown, without a save request.
+pub(super) async fn initialize_corekeeper_world<R: tauri::Runtime>(
+    runtime: &runtime::NativeRuntime<'_, '_, R>,
+    details: &InstanceDetails,
+) -> Result<InstanceDetails, Box<dyn std::error::Error>> {
+    let slot = runtime
+        .settings
+        .get("world_index")
+        .and_then(Value::as_u64)
+        .ok_or("Core Keeper fixture has no world slot")?;
+    let running = Box::pin(multi_instance::start_owned(
+        runtime,
+        details,
+        "initialize_world",
+    ))
+    .await?;
+    let stopped = Box::pin(multi_instance::stop_owned(runtime, &running)).await?;
+    let files = save_inventory(Path::new(&stopped.saves_path))?;
+    let world = PathBuf::from(format!("{slot}.world.gzip"));
+    let (bytes, _) = files
+        .get(&world)
+        .filter(|(bytes, _)| *bytes > 0)
+        .ok_or("Core Keeper normal shutdown did not initialize the selected world slot")?;
+    println!(
+        "NATIVE_LIFECYCLE module=corekeeper phase=world_initialized slot={slot} bytes={bytes} manual_save=not_requested"
+    );
+    Ok(stopped)
+}
+
 pub(super) async fn before_start<R: tauri::Runtime>(
     runtime: &runtime::NativeRuntime<'_, '_, R>,
     details: &InstanceDetails,
@@ -91,17 +121,15 @@ pub(super) async fn verify<R: tauri::Runtime>(
     }
     let expected = generation(running)?;
     require_current(runtime, running, &expected).await?;
+    if running.summary.module_id == "corekeeper" && cycle == "initial" {
+        checkpoint::require_corekeeper_loaded(&runtime.package.root, running)?;
+    }
     if cycle == "restart" && checkpoint::enabled()? {
         checkpoint::verify(runtime, running).await?;
         require_current(runtime, running, &expected).await?;
         return Ok(());
     }
-    if checkpoint::enabled()?
-        && matches!(
-            cycle,
-            "after_restore" | "after_archive_restore" | "after_program_maintenance"
-        )
-    {
+    if checkpoint::enabled()? && is_maintenance_cycle(cycle) {
         checkpoint::moria::verify_loaded(runtime, running, cycle).await?;
         checkpoint::terraria::verify_loaded(runtime, running, cycle).await?;
         checkpoint::necesse::verify_loaded(runtime, running, cycle).await?;
@@ -266,12 +294,11 @@ pub(super) async fn verify<R: tauri::Runtime>(
     Ok(())
 }
 
-fn safe_cycle(cycle: &str) -> &'static str {
-    match cycle {
-        "initial" => "initial",
-        "restart" => "restart",
-        "preflight" => "preflight",
-        _ => "other",
+fn safe_cycle(cycle: &str) -> &str {
+    if matches!(cycle, "initial" | "preflight") || is_reload_cycle(cycle) {
+        cycle
+    } else {
+        "other"
     }
 }
 

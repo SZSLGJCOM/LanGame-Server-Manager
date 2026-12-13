@@ -290,6 +290,19 @@ fn native_text(paths: &[PathBuf]) -> Result<String, String> {
     Ok(text)
 }
 
+pub(super) fn require_corekeeper_loaded(
+    fixture: &Path,
+    running: &InstanceDetails,
+) -> Result<(), String> {
+    let native = primary_process(running)?
+        .log_path
+        .as_deref()
+        .and_then(|log| app_core::runtime_logs::corekeeper_native_log_path(Path::new(log)))
+        .ok_or("Core Keeper has no native log for the current run")?;
+    let paths = log_paths(fixture, vec![native])?;
+    profiles::require_loaded("corekeeper", "", &native_text(&paths)?)
+}
+
 pub(super) async fn capture<R: tauri::Runtime>(
     runtime: &runtime::NativeRuntime<'_, '_, R>,
     running: &InstanceDetails,
@@ -706,6 +719,7 @@ mod tests {
         run.processes[0].log_path = run.log_path.clone();
         fs::write(&console, "current console\n").unwrap();
         fs::write(&native, "Loading world\n").unwrap();
+        assert!(require_corekeeper_loaded(&root, &running).is_err());
         assert!(
             verify_owned(&root, &running)
                 .unwrap_err()
@@ -714,6 +728,7 @@ mod tests {
         let mut output = fs::OpenOptions::new().append(true).open(&native).unwrap();
         output.write_all(loaded.as_bytes()).unwrap();
         drop(output);
+        require_corekeeper_loaded(&root, &running).unwrap();
         verify_owned(&root, &running).unwrap();
         assert!(
             checkpoints()

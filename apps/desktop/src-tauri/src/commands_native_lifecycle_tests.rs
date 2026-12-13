@@ -242,6 +242,17 @@ fn isolation_cleanup_accepts_only_proven_unattempted_missing_instances() {
     assert!(!cleanup_allowed.load(Ordering::SeqCst));
 }
 
+fn is_maintenance_cycle(cycle: &str) -> bool {
+    matches!(
+        cycle,
+        "after_restore" | "after_archive_restore" | "after_program_maintenance"
+    )
+}
+
+fn is_reload_cycle(cycle: &str) -> bool {
+    cycle == "restart" || is_maintenance_cycle(cycle)
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum NativeScope {
     FullLifecycle,
@@ -842,6 +853,26 @@ async fn run_native_package(
         );
         return Ok(());
     }
+    if !cycle_only {
+        // Reuse the acquired official source before any startup or explicit
+        // update invalidates the original package inventory.
+        Box::pin(archive::verify_retirement_with_library(&runtime, &details)).await?;
+    }
+    let details = if module_id == "corekeeper"
+        && std::env::var("LANGAME_NATIVE_MANUAL_SAVE").as_deref() == Ok("true")
+    {
+        if !saves_before_start.is_empty() {
+            return Err(
+                "Core Keeper initialization requires an empty fixture world directory".into(),
+            );
+        }
+        Box::pin(manual_save_probe::initialize_corekeeper_world(
+            &runtime, &details,
+        ))
+        .await?
+    } else {
+        details
+    };
     if cycle_only {
         // This selector has its own explicit scope. It neither invokes nor
         // weakens the separate archive/restore/uninstall lifecycle acceptance.
@@ -912,10 +943,6 @@ async fn run_native_package(
         );
         return Ok(());
     }
-    // Reuse the acquired official source before startup or an explicit update
-    // invalidates its original package inventory. Later phases still archive,
-    // restore, launch and delete the actual maintained instance.
-    Box::pin(archive::verify_retirement_with_library(&runtime, &details)).await?;
     // Native DST rewrites its INI whitespace. Keep the exact manager output
     // before the first native run for the later canonical restore check.
     let dst_managed_ini = maintenance::capture_dst_managed_ini(&details)?;
