@@ -20,6 +20,12 @@ pub(super) struct DownloadIntegrity<'a> {
     pub size: Option<u64>,
 }
 
+impl DownloadIntegrity<'_> {
+    fn has_digest(self) -> bool {
+        self.sha1.is_some() || self.sha256.is_some() || self.sha512.is_some()
+    }
+}
+
 pub(super) struct DownloadedFile {
     path: PathBuf,
     source: String,
@@ -218,6 +224,34 @@ fn candidate_deadline(deadline: InstallDeadline, remaining_sources: usize) -> In
         .expires_at()
         .saturating_duration_since(tokio::time::Instant::now());
     deadline.limited_to(remaining / u32::try_from(remaining_sources.max(1)).unwrap_or(u32::MAX))
+}
+
+#[derive(Clone, Copy)]
+struct FileBudget {
+    initial: InstallDeadline,
+    after_half: Option<(u64, InstallDeadline)>,
+}
+
+impl FileBudget {
+    fn new(owner: InstallDeadline, sources: usize, integrity: DownloadIntegrity<'_>) -> Self {
+        let initial = candidate_deadline(owner, sources);
+        // Switching sources discards all received bytes. A verified-size download
+        // past halfway can borrow one more share, keeping half the reserve for fallback.
+        let after_half = integrity
+            .size
+            .filter(|_| sources > 1 && integrity.has_digest())
+            .map(|size| {
+                let share = initial.timeout();
+                let reserve = owner
+                    .expires_at()
+                    .saturating_duration_since(initial.expires_at());
+                (size / 2, owner.limited_to(share + share.min(reserve / 2)))
+            });
+        Self {
+            initial,
+            after_half,
+        }
+    }
 }
 
 fn finish_candidate<T>(
@@ -461,7 +495,7 @@ where
     let result = async {
         let mut last_error = None;
         for (index, candidate) in candidates.iter().enumerate() {
-            let source_deadline = candidate_deadline(deadline, candidates.len() - index);
+            let budget = FileBudget::new(deadline, candidates.len() - index, integrity);
             for retry in 0..if candidates.len() == 1 { 2 } else { 1 } {
                 deadline.check_cancelled()?;
                 file.set_len(0)
@@ -478,7 +512,7 @@ where
                     &mut file,
                     &downloaded.path,
                     integrity,
-                    source_deadline,
+                    budget,
                     on_progress,
                 )
                 .await;
@@ -492,10 +526,7 @@ where
                             .map_err(|error| download_error(candidate, error))?;
                         deadline.check_cancelled()?;
                         downloaded.source = candidate.clone();
-                        if integrity.sha1.is_some()
-                            || integrity.sha256.is_some()
-                            || integrity.sha512.is_some()
-                        {
+                        if integrity.has_digest() {
                             downloaded.record_success();
                         }
                         return Ok(());
@@ -534,12 +565,13 @@ async fn stream_file<F>(
     file: &mut tokio::fs::File,
     file_path: &Path,
     integrity: DownloadIntegrity<'_>,
-    deadline: InstallDeadline,
+    budget: FileBudget,
     on_progress: &mut F,
 ) -> Result<(), SteamCmdError>
 where
     F: FnMut(u64, Option<u64>),
 {
+    let mut deadline = budget.initial;
     let mut response =
         response_with_budget(request.client, url, deadline, request.header_budget).await?;
     let advertised_size = response.content_length();
@@ -581,6 +613,11 @@ where
                 source,
             })?;
         deadline.check_cancelled()?;
+        if let Some((half, extended)) = budget.after_half
+            && size > half
+        {
+            deadline = extended;
+        }
         if last_progress.elapsed() >= Duration::from_millis(200) {
             on_progress(size, advertised_size);
             last_progress = tokio::time::Instant::now();

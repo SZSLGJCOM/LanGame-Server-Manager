@@ -2,7 +2,10 @@
 
 use super::*;
 
-async fn stalled_body() -> Fixture {
+async fn partial_body(
+    prefix: &'static [u8],
+    finish: Option<(tokio::time::Instant, &'static [u8])>,
+) -> Fixture {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/artifact", listener.local_addr().unwrap());
     let requests = Arc::new(AtomicU64::new(0));
@@ -13,17 +16,57 @@ async fn stalled_body() -> Fixture {
         let mut request = [0; 4096];
         let _ = stream.read(&mut request).await.unwrap();
         stream
-            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 16\r\n\r\nx")
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 16\r\n\r\n")
             .await
             .unwrap();
-        // The body stays open, so only the caller's own budget can advance it.
-        std::future::pending::<()>().await;
+        stream.write_all(prefix).await.unwrap();
+        if let Some((release, suffix)) = finish {
+            tokio::time::sleep_until(release).await;
+            stream.write_all(suffix).await.unwrap();
+        } else {
+            // The body stays open, so only the caller's own budget can advance it.
+            std::future::pending::<()>().await;
+        }
     });
     Fixture {
         url,
         task,
         requests,
     }
+}
+
+async fn stalled_body() -> Fixture {
+    partial_body(b"x", None).await
+}
+
+#[tokio::test]
+async fn verified_download_past_half_can_finish_before_switching_sources() {
+    let path = destination();
+    let checksum = sha1(b"verified archive");
+    let alternate = fixture(vec![reply(200, b"verified archive")]).await;
+    let client = fixture_client();
+    let owner = deadline();
+    // Two sources share five seconds. Finish between the equal share (2.5s)
+    // and the extended limit (3.75s), even if the first request takes time.
+    let release = owner.expires_at() - Duration::from_secs(2);
+    let primary = partial_body(b"verified ", Some((release, b"archive"))).await;
+    let result = download_file_from_candidates(
+        &client,
+        &[primary.url.clone(), alternate.url.clone()],
+        &path,
+        DownloadIntegrity {
+            sha1: Some(&checksum),
+            size: Some(16),
+            ..Default::default()
+        },
+        owner,
+    )
+    .await;
+    let source = result.as_ref().ok().map(|file| file.source.clone());
+    drop(result);
+    std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    assert_eq!(source.as_deref(), Some(primary.url.as_str()));
+    assert_eq!(alternate.requests.load(Ordering::Relaxed), 0);
 }
 
 #[tokio::test]
