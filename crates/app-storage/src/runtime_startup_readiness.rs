@@ -269,7 +269,7 @@ pub(super) fn simple_ready_signal(module_id: &str, line: &str) -> bool {
         // Terraria starts its input thread before printing readiness. Its
         // native Console.Write(": ") prompt can share that completed row.
         "terraria" => matches!(line, "Server started" | ": Server started"),
-        "romestead" => line == "Server ready",
+        "romestead" => matches!(line, "Server ready" | "Server ready..."),
         "bellwright" => unreal_message(line) == Some("LogGameState: Match State Changed from WaitingToStart to InProgress"),
         "starrupture" => unreal_message(line) == Some("LogCrOnlineSessionSubsystem: Display: UCrSessionSubsystem::OnUpdateSessionComplete GameSession bWasSuccessful: 1"),
         "icarus" => unreal_message(line)

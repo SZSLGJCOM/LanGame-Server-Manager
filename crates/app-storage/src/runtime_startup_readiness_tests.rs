@@ -130,7 +130,7 @@ const READY_LINES: [(&str, &[&str]); 33] = [
         "rimworld",
         &["[16:33:31] | Listening for users at 0.0.0.0:25555"],
     ),
-    ("romestead", &["Server ready"]),
+    ("romestead", &["Server ready..."]),
     ("rust", &["Server startup complete"]),
     (
         "runescapedragonwilds",
@@ -358,6 +358,9 @@ fn early_world_markers_and_invalid_numeric_fields_stay_starting() {
         ),
         ("rimworld", "[16:33:31] | Listening for users at 0.0.0.0:0"),
         ("corekeeper", "timescale = 0.5"),
+        ("romestead", "Server started on port 9867"),
+        ("romestead", "Server ready... pending"),
+        ("romestead", "[CHAT] Server ready..."),
         ("theforest", "Dedicated Server Running"),
         (
             "nightingale",

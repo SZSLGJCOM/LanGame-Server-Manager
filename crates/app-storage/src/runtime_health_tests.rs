@@ -535,6 +535,7 @@ fn runtime_health_log_reasons_keep_the_exact_matched_line() {
     for (module, line, reason) in [
         ("test", "[12:00] FATAL: raw diagnostic", "fatal_log_pattern"),
         ("romestead", "Server ready", "ready_signal"),
+        ("romestead", "Server ready...", "ready_signal"),
         (
             "dontstarve",
             "[12:02] Failed to load modoverrides.lua",
