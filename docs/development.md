@@ -138,6 +138,8 @@ Tauri、共享领域契约、游戏模块和迁移等生产边界变更仍运行
 
 真实生命周期使用 ignored 测试 `native_package_lifecycle`，单独以 `--ignored --test-threads=1 --nocapture` 执行。指定 `LANGAME_NATIVE_MODULE_ID` 和现有完整包的 `LANGAME_NATIVE_PACKAGE_ROOT`；测试复制输入，使用隔离数据库和实例，执行真实启动、停止、重启、归档、卸载及数据保留检查。`LANGAME_NATIVE_ACQUISITION=official_acquisition` 增加官方下载与生产创建流程；`LANGAME_NATIVE_PROGRAM_MAINTENANCE=update` 或 `validate` 在旧实例上运行真实更新或文件校验。网络模式使用测试自有 SteamCMD 目录；不指向现有 SteamCMD 或真实实例。跨主机复用测试可执行文件时，使用 `LANGAME_SMOKE_SOURCE_ROOT` 指定该二进制对应的独立源码快照，并记录两者的哈希；不覆盖远端开发工作树。
 
+在 Windows 上用桌面端测试程序验收莫瑞亚时，仅为该测试进程同时设置 `LANGAME_NATIVE_MODULE_ID=returntomoria` 和 `LANGAME_MORIA_EXIT_HELPER_TEST_HOST=desktop`，让正常停服调用测试程序内的退出助手。
+
 同机并行验收时，每个进程使用独立的临时目录。可用 `LANGAME_NATIVE_PORT_OFFSET` 给主实例所有端口加上同一个非负整数，保持端口组间距。双开用例中的另一实例沿用原有端口。选择偏移量时要避开已有服务，并遵守游戏的端口限制。
 
 跨游戏程序链路回归包括 `program_catalog_creation_tests`（全部模块的首份原位复用、第二份隔离及默认文件规则）、`program_launch_integrity_tests`（启动入口损坏与外部加载器修改的区别）和 `repair_tests::cross_module`（Steam、压缩包及 Minecraft Java 的生产更新流程，使用隔离安装器和本地下载端点）。这些测试使用真实模块描述符和存储路径，但不代表全部游戏已经实际开服。
@@ -293,6 +295,8 @@ Rust dependency caching and a shared frontend artifact avoid repeated preparatio
 Follow [Game Integration Validation](game-integration-validation.md#english) for module changes. Maintain `config-sources.toml` and sanitized fixtures, then use the [generation and check commands](#模块与生成文件); do not edit generated ledgers or acceptance Markdown directly. Tauri's generated schemas are ignored output; edit the source capability or Tauri configuration instead.
 
 Run the ignored `native_package_lifecycle` test alone with `--ignored --test-threads=1 --nocapture`. Set `LANGAME_NATIVE_MODULE_ID` and `LANGAME_NATIVE_PACKAGE_ROOT` to an existing complete package. The fixture copies its input and uses an isolated database and instances for real start, stop, restart, archive, uninstall and data-preservation checks. `LANGAME_NATIVE_ACQUISITION=official_acquisition` adds official downloads and production instance creation; `LANGAME_NATIVE_PROGRAM_MAINTENANCE=update` or `validate` exercises real maintenance of the existing test instance. Network modes use fixture-owned SteamCMD storage. To reuse a test executable on another host, set `LANGAME_SMOKE_SOURCE_ROOT` to an independent matching source snapshot and retain both hashes; leave the host's development checkout intact.
+
+For Return to Moria on Windows, set both `LANGAME_NATIVE_MODULE_ID=returntomoria` and `LANGAME_MORIA_EXIT_HELPER_TEST_HOST=desktop` on the desktop test process only so graceful shutdown invokes the test binary's exit helper.
 
 Give concurrent processes separate temporary directories. Set `LANGAME_NATIVE_PORT_OFFSET` to a nonnegative integer to shift all ports of the primary instance by the same amount. The peer in a two-instance run keeps its assigned ports. Choose an offset that respects game-specific limits and avoids existing services.
 
