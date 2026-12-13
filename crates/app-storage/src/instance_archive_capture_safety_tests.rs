@@ -36,6 +36,119 @@ async fn recover_archive(fixture: &Fixture, archive: &store::Archive) {
     assert_eq!(recovered.state, "archived", "{:?}", recovered.problem);
 }
 
+#[cfg(windows)]
+mod rename_contention {
+    use super::*;
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::{FILE_SHARE_READ, FILE_SHARE_WRITE};
+
+    fn hold_world(fixture: &Fixture) -> fs::File {
+        fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+            .open(fixture.instance_root.join("saves/world.dat"))
+            .unwrap()
+    }
+
+    async fn archive_while_busy(
+        fixture: &Fixture,
+        before_retry: impl FnOnce(&Path),
+    ) -> (
+        store::Archive,
+        Result<app_core::InstanceArchiveResult, StorageError>,
+    ) {
+        let held = hold_world(fixture);
+        let mut pause = test_gate::register(&fixture.instance_root, Point::ArchiveRenameBlocked);
+        let paths = fixture.paths.clone();
+        let worker =
+            tokio::spawn(async move { crate::archive_instance(&paths, "archive-instance").await });
+        pause.reached().await;
+        let journal = pending_archive(fixture).await;
+        let target = fixture.paths.archives_root.join(&journal.leaf);
+        assert!(!target.exists());
+        drop(held);
+        before_retry(&target);
+        pause.resume();
+        (journal, worker.await.unwrap())
+    }
+
+    #[tokio::test]
+    async fn archive_waits_for_a_child_handle_with_both_parents_pinned() {
+        let fixture = Fixture::new().await;
+        let (journal, result) = archive_while_busy(&fixture, |_| {
+            for parent in [&fixture.paths.archives_root, &fixture.paths.instances_root] {
+                assert!(fs::rename(parent, fixture.root.join("moved")).is_err());
+            }
+        })
+        .await;
+        let archived = result.unwrap();
+        assert_eq!(archived.archive_id, journal.id);
+        assert!(!fixture.instance_root.exists());
+        let root = PathBuf::from(archived.archived_instance_root.unwrap());
+        assert_eq!(
+            fs::read(root.join("saves/world.dat")).unwrap(),
+            b"world state"
+        );
+    }
+
+    #[tokio::test]
+    async fn destination_conflict_preserves_both_trees_and_recovery_uses_the_same_journal() {
+        let fixture = Fixture::new().await;
+        let (journal, result) = archive_while_busy(&fixture, |target| {
+            fs::create_dir(target).unwrap();
+            fs::write(target.join("other"), b"another owner").unwrap();
+        })
+        .await;
+        assert!(matches!(
+            result,
+            Err(StorageError::InvalidInstancePath { .. })
+        ));
+        let target = fixture.paths.archives_root.join(&journal.leaf);
+        assert_eq!(fs::read(target.join("other")).unwrap(), b"another owner");
+        assert_eq!(
+            fs::read(fixture.instance_root.join("saves/world.dat")).unwrap(),
+            b"world state"
+        );
+        fs::remove_file(target.join("other")).unwrap();
+        fs::remove_dir(&target).unwrap();
+        let held = hold_world(&fixture);
+        recover_instance_archives(&fixture.paths).await.unwrap();
+        assert_eq!(pending_archive(&fixture).await.id, journal.id);
+        drop(held);
+        recover_archive(&fixture, &journal).await;
+        assert_eq!(
+            fs::read(target.join("saves/world.dat")).unwrap(),
+            b"world state"
+        );
+    }
+
+    #[tokio::test]
+    async fn archive_rejects_a_replaced_source_even_with_matching_configuration() {
+        let fixture = Fixture::new().await;
+        let original = fixture.root.join("original");
+        let (journal, result) = archive_while_busy(&fixture, |_| {
+            fs::rename(&fixture.instance_root, &original).unwrap();
+            fs::create_dir_all(fixture.instance_root.join("config")).unwrap();
+            fs::copy(
+                original.join("config/instance.json"),
+                fixture.instance_root.join("config/instance.json"),
+            )
+            .unwrap();
+        })
+        .await;
+        assert!(matches!(
+            result,
+            Err(StorageError::InvalidInstancePath { .. })
+        ));
+        assert!(!fixture.paths.archives_root.join(journal.leaf).exists());
+        assert_eq!(
+            fs::read(original.join("saves/world.dat")).unwrap(),
+            b"world state"
+        );
+        assert!(fixture.instance_root.join("config/instance.json").is_file());
+    }
+}
+
 async fn restored_snapshot(fixture: &Fixture) -> store::Snapshot {
     let mut snapshot = fixture.snapshot().await;
     // Restoration intentionally disables automatic startup.

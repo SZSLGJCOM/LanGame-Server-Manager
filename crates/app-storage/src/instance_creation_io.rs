@@ -94,6 +94,8 @@ fn copy_creation_file_with<T>(
     Ok(result)
 }
 
+pub(crate) const DIRECTORY_RENAME_BUDGET: Duration = Duration::from_secs(5);
+
 /// The caller owns the pending directory and runs on a blocking worker.
 /// Windows scanners may keep a copied executable open after our copy/hash
 /// handles close. Directory publication must finish or fail before that owner
@@ -108,7 +110,7 @@ pub(crate) fn publish_creation_directory(
         source,
         destination,
         cancellation,
-        Duration::from_secs(5),
+        DIRECTORY_RENAME_BUDGET,
         || started.elapsed(),
         |delay| {
             let started = Instant::now();
@@ -133,9 +135,6 @@ fn publish_directory_with_wait(
     elapsed: impl Fn() -> Duration,
     mut wait: impl FnMut(Duration) -> Result<(), StorageError>,
 ) -> Result<(), StorageError> {
-    let mut delay = Duration::from_millis(25);
-    let mut attempts = 0_u32;
-    let mut last_error = None;
     let failure = |error, attempts| StorageError::PublishInstanceRuntime {
         from: source.to_owned(),
         to: destination.to_owned(),
@@ -143,32 +142,55 @@ fn publish_directory_with_wait(
         elapsed_ms: elapsed().as_millis(),
         source: error,
     };
+    check_creation_cancelled(cancellation)?;
+    rename_directory_with_wait(
+        budget,
+        &elapsed,
+        |delay| {
+            wait(delay)?;
+            check_creation_cancelled(cancellation)
+        },
+        |attempts| {
+            validate_publication_paths(source, destination)
+                .map_err(|error| failure(error, attempts))
+        },
+        |()| rename_new_runtime(source, destination),
+        failure,
+    )
+}
+
+/// Only a failed rename can wait. Each attempt obtains fresh validation
+/// evidence, including an owned handle when the caller requires one.
+pub(crate) fn rename_directory_with_wait<T>(
+    budget: Duration,
+    elapsed: impl Fn() -> Duration,
+    mut wait: impl FnMut(Duration) -> Result<(), StorageError>,
+    prepare: impl Fn(u32) -> Result<T, StorageError>,
+    rename: impl Fn(T) -> io::Result<()>,
+    failure: impl Fn(io::Error, u32) -> StorageError,
+) -> Result<(), StorageError> {
+    let mut delay = Duration::from_millis(25);
+    let mut attempts = 0;
+    let mut prepared = prepare(attempts)?;
     loop {
-        check_creation_cancelled(cancellation)?;
-        if elapsed() >= budget
-            && let Some(error) = last_error.take()
-        {
+        attempts += 1;
+        let Err(error) = rename(prepared) else {
+            return Ok(());
+        };
+        let remaining = budget.saturating_sub(elapsed());
+        if !is_windows_publication_contention(&error) || remaining.is_zero() {
             return Err(failure(error, attempts));
         }
-        validate_publication_paths(source, destination)
-            .map_err(|error| failure(error, attempts))?;
-        attempts += 1;
-        match rename_new_runtime(source, destination) {
-            Ok(()) => return Ok(()),
-            Err(error) => {
-                let remaining = budget.saturating_sub(elapsed());
-                if !is_windows_publication_contention(&error) || remaining.is_zero() {
-                    return Err(failure(error, attempts));
-                }
-                last_error = Some(error);
-                // Revalidate both paths before every attempt. In particular, a
-                // newly appeared destination is a conflict, never a retry target.
-                let jitter =
-                    Duration::from_millis(u64::from(uuid::Uuid::new_v4().as_bytes()[0] % 26));
-                wait((delay + jitter).min(remaining))?;
-                delay = (delay * 2).min(Duration::from_millis(200));
-            }
+        let jitter = Duration::from_millis(u64::from(uuid::Uuid::new_v4().as_bytes()[0] % 26));
+        wait((delay + jitter).min(remaining))?;
+        if elapsed() >= budget {
+            return Err(failure(error, attempts));
         }
+        prepared = prepare(attempts)?;
+        if elapsed() >= budget {
+            return Err(failure(error, attempts));
+        }
+        delay = (delay * 2).min(Duration::from_millis(200));
     }
 }
 

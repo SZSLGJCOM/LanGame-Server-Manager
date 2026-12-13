@@ -8,6 +8,8 @@ use std::time::Duration;
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(crate) enum Point {
     Archiving,
+    #[cfg(windows)]
+    ArchiveRenameBlocked,
     ArchiveMoved,
     Restoring,
     Dependencies,

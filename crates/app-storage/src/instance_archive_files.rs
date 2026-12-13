@@ -1,6 +1,7 @@
 use std::fs;
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use crate::instance_archive_store::{MAX_ARCHIVES, digest, invalid};
 use crate::instance_isolation::paths::{normalize_path, normalize_resource_path};
@@ -231,6 +232,49 @@ pub(crate) fn inventory(paths: &StoragePaths) -> Result<Vec<InventoryEntry>, Sto
 }
 
 pub(crate) fn move_directory(from: &Path, to: &Path, expected: &str) -> Result<(), StorageError> {
+    move_directory_with_wait(from, to, expected, Duration::ZERO, || Ok(()))
+}
+
+pub(crate) fn move_directory_with_wait(
+    from: &Path,
+    to: &Path,
+    expected: &str,
+    budget: Duration,
+    revalidate: impl Fn() -> Result<(), StorageError>,
+) -> Result<(), StorageError> {
+    let started = Instant::now();
+    crate::instance_creation_io::rename_directory_with_wait(
+        budget,
+        || started.elapsed(),
+        |delay| {
+            #[cfg(all(test, windows))]
+            crate::instance_archive::test_gate::pause(
+                from,
+                crate::instance_archive::test_gate::Point::ArchiveRenameBlocked,
+            );
+            std::thread::sleep(delay);
+            Ok(())
+        },
+        |attempts| {
+            if attempts != 0 {
+                revalidate()?;
+            }
+            open_for_move(from, to, expected)
+        },
+        |source| source.rename(to),
+        |source, _| StorageError::MovePath {
+            from: from.to_owned(),
+            to: to.to_owned(),
+            source,
+        },
+    )
+}
+
+fn open_for_move(
+    from: &Path,
+    to: &Path,
+    expected: &str,
+) -> Result<native::OwnedNode, StorageError> {
     normalize_path(from)?;
     normalize_path(to)?;
     match fs::symlink_metadata(to) {
@@ -258,9 +302,5 @@ pub(crate) fn move_directory(from: &Path, to: &Path, expected: &str) -> Result<(
             "Instance directory identity changed before archival or restoration.",
         ));
     }
-    source.rename(to).map_err(|source| StorageError::MovePath {
-        from: from.to_owned(),
-        to: to.to_owned(),
-        source,
-    })
+    Ok(source)
 }

@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use sqlx::{SqliteConnection, SqlitePool};
 
@@ -27,6 +28,17 @@ pub(super) async fn finish_archiving(
     paths: &StoragePaths,
     archive: &Archive,
     lock: &InstanceSettingsLock,
+) -> Result<(), StorageError> {
+    // Recovery can span many journals. It never waits on a busy directory.
+    finish_archiving_with_rename_budget(pool, paths, archive, lock, Duration::ZERO).await
+}
+
+async fn finish_archiving_with_rename_budget(
+    pool: &SqlitePool,
+    paths: &StoragePaths,
+    archive: &Archive,
+    lock: &InstanceSettingsLock,
+    rename_budget: Duration,
 ) -> Result<(), StorageError> {
     let mut snapshot = store::snapshot(archive)?;
     let original = original_root(paths, archive, &snapshot)?;
@@ -74,10 +86,15 @@ pub(super) async fn finish_archiving(
         if let (Some(plan), Some(library)) = (&plan, &program_root) { program::verify_library(library, plan)?; }
         match (files::plain_directory(&from)?, files::plain_directory(&to)?, identity.as_deref()) {
             (true, false, Some(expected)) => {
-                let current_hash = if checked.purpose == "delete" { config::deletion_hash(&from)? } else { files::config_hash(&from)? };
-                if current_hash != hash { return Err(invalid(&from, "Instance configuration changed after archive admission.")); }
-                files::preflight_tree(&from, expected)?;
-                files::move_directory(&from, &to, expected)?;
+                // The parent guards span every attempt. A child handle can
+                // delay a Windows rename, so recheck the tree before retrying.
+                let validate = || {
+                    let current_hash = if checked.purpose == "delete" { config::deletion_hash(&from)? } else { files::config_hash(&from)? };
+                    if current_hash != hash { return Err(invalid(&from, "Instance configuration changed after archive admission.")); }
+                    files::preflight_tree(&from, expected)
+                };
+                validate()?;
+                files::move_directory_with_wait(&from, &to, expected, rename_budget, validate)?;
             }
             (false, true, Some(expected)) => {
                 files::verify_identity(&to, Some(expected))?;

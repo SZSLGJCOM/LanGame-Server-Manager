@@ -1,6 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use app_core::{InstanceArchiveResult, InstanceStatus};
 use sqlx::SqlitePool;
@@ -206,7 +206,15 @@ async fn admit(
         .execute(&mut *tx).await?;
     tx.commit().await?;
     let archive = store::load(pool, &id).await?;
-    if let Err(error) = finish_archiving(pool, paths, &archive, lock).await {
+    // Permanent deletion keeps the SQLite write lock during the move.
+    let rename_budget = if is_archive {
+        crate::instance_creation_io::DIRECTORY_RENAME_BUDGET
+    } else {
+        Duration::ZERO
+    };
+    if let Err(error) =
+        super::finish_archiving_with_rename_budget(pool, paths, &archive, lock, rename_budget).await
+    {
         // Commit compensation may have removed the journal; updating no row is safe.
         store::set_state(pool, &id, "archiving", Some(&error.to_string())).await?;
         return Err(error);
