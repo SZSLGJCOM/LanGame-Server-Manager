@@ -220,14 +220,13 @@ pub(super) fn stage_seven_days_directory(
         return Ok(None);
     }
     let entries = route_seven_days_entries(entries, root_name, require_manifest)?;
-    let mut planned_registry = registry.clone();
     for entry in &entries {
         match entry.kind {
             ManualModArchiveEntryKind::Directory => {
-                planned_registry.register_directory(&entry.relative_path)?;
+                registry.register_directory(&entry.relative_path)?;
             }
             ManualModArchiveEntryKind::File => {
-                planned_registry.register_file(&entry.relative_path)?;
+                registry.register_file(&entry.relative_path)?;
             }
         }
     }
@@ -257,7 +256,6 @@ pub(super) fn stage_seven_days_directory(
                 .ok_or("manual mod folder byte count overflowed")?;
         }
     }
-    *registry = planned_registry;
     Ok(Some(StagedManualModSource {
         source_path: source.to_owned(),
         target_relative_path: None,

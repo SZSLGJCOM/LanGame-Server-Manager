@@ -24,6 +24,14 @@ mod thunderstore_import;
 #[path = "commands_mod_nexus_layout.rs"]
 mod nexus_layout;
 
+#[path = "commands_mod_zip_directory.rs"]
+mod zip_directory;
+pub(super) use zip_directory::open_preflighted_mod_archive;
+
+#[path = "commands_mod_archive_plan.rs"]
+mod archive_plan;
+use archive_plan::{inspect_manual_mod_archive, plan_manual_mod_archive_entries};
+
 #[path = "commands_mod_archive_formats.rs"]
 pub(in crate::commands) mod archive_formats;
 
@@ -91,9 +99,12 @@ struct ManualModArchivePlan {
     metrics: ManualModArchiveMetrics,
 }
 
-#[derive(Debug, Default, Clone)]
+// A planning or copy failure aborts the entire staging transaction.
+// Its path registry can be dropped with the staged files on error.
+#[derive(Debug, Default)]
 struct ManualModStagingRegistry {
     path_kinds: HashMap<String, ManualModArchiveEntryKind>,
+    source_roots: Option<HashSet<String>>,
 }
 
 #[derive(Debug)]
@@ -354,12 +365,15 @@ fn stage_manual_mod_source_batch_guarded(
     }
 
     let transaction = create_manual_mod_transaction(&target.target_path)?;
-    let mut registry = ManualModStagingRegistry::default();
     let mut staged_sources = Vec::with_capacity(source_paths.len());
     let mut copied_file_count = 0usize;
     let mut copied_total_bytes = 0u64;
     let mut replace_roots = HashSet::new();
     let manage_imports = !replace_source_roots && online_packages::manages_local_imports(target);
+    let mut registry = ManualModStagingRegistry {
+        source_roots: manage_imports.then(HashSet::new),
+        ..Default::default()
+    };
     let mut import_metadata =
         std::collections::BTreeMap::<String, Option<online_packages::LocalImportMetadata>>::new();
     for source_path in source_paths {
@@ -369,7 +383,6 @@ fn stage_manual_mod_source_batch_guarded(
         } else {
             None
         };
-        let previous_paths = manage_imports.then(|| registry.path_kinds.clone());
         let source_layout = if target.module_id == "sevendaystodie"
             && archive_layout == ManualModArchiveLayout::Preserve
             && !replace_source_roots
@@ -392,16 +405,10 @@ fn stage_manual_mod_source_batch_guarded(
                 return Err(manual_mod_staging_failure(error, &transaction, true));
             }
         };
-        if let Some(previous_paths) = previous_paths {
-            let roots = registry
-                .path_kinds
-                .keys()
-                .filter(|path| !previous_paths.contains_key(*path))
-                .filter_map(|path| path.split('/').next())
-                .collect::<HashSet<_>>();
-            for root in roots {
+        if let Some(roots) = &mut registry.source_roots {
+            for root in roots.drain() {
                 import_metadata
-                    .entry(root.to_string())
+                    .entry(root)
                     .and_modify(|previous| {
                         if *previous != metadata {
                             *previous = None;
@@ -926,314 +933,6 @@ fn extract_zip_archive_to_directory(
     Ok(stats)
 }
 
-/// Bound ZIP metadata before ZipArchive allocates its directory, including callers
-/// which only inspect entries before the normal extraction pass.
-pub(super) fn open_preflighted_mod_archive(archive_path: &Path) -> Result<fs::File, String> {
-    let source_metadata = validate_manual_mod_source_filesystem_entry(archive_path)?;
-    if !source_metadata.is_file() {
-        return Err("manual mod archive is not a regular file".into());
-    }
-    let mut file = fs::File::open(archive_path).map_err(|error| {
-        format!(
-            "failed to open mod archive {}: {}",
-            archive_path.display(),
-            error
-        )
-    })?;
-    let opened_size = file
-        .metadata()
-        .map_err(|error| {
-            format!(
-                "failed to inspect opened mod archive {}: {}",
-                archive_path.display(),
-                error
-            )
-        })?
-        .len();
-    if opened_size != source_metadata.len() {
-        return Err(format!(
-            "manual mod archive {} changed while it was being opened",
-            archive_path.display()
-        ));
-    }
-    preflight_manual_mod_archive_container(&mut file, archive_path, opened_size)?;
-    file.seek(SeekFrom::Start(0))
-        .map_err(|error| format!("cannot rewind Mod archive: {error}"))?;
-    Ok(file)
-}
-
-fn preflight_manual_mod_archive_container(
-    file: &mut fs::File,
-    archive_path: &Path,
-    source_bytes: u64,
-) -> Result<(), String> {
-    const EOCD_SIGNATURE: &[u8; 4] = b"PK\x05\x06";
-    const EOCD_FIXED_BYTES: usize = 22;
-    const ZIP_MAX_COMMENT_BYTES: usize = u16::MAX as usize;
-    const ZIP64_TRAILER_BYTES: usize = 20 + 56;
-
-    let tail_bytes = source_bytes
-        .min((EOCD_FIXED_BYTES + ZIP_MAX_COMMENT_BYTES + ZIP64_TRAILER_BYTES) as u64)
-        as usize;
-    if tail_bytes < EOCD_FIXED_BYTES {
-        return Err(format!(
-            "manual mod archive {} is too short to contain a ZIP directory",
-            archive_path.display()
-        ));
-    }
-    let tail_start = source_bytes - tail_bytes as u64;
-    file.seek(SeekFrom::Start(tail_start)).map_err(|error| {
-        format!(
-            "failed to inspect ZIP directory for {}: {}",
-            archive_path.display(),
-            error
-        )
-    })?;
-    let mut tail = vec![0u8; tail_bytes];
-    file.read_exact(&mut tail).map_err(|error| {
-        format!(
-            "failed to read ZIP directory trailer for {}: {}",
-            archive_path.display(),
-            error
-        )
-    })?;
-
-    let mut found_eocd = false;
-    for offset in (0..=tail.len() - EOCD_FIXED_BYTES).rev() {
-        if &tail[offset..offset + 4] != EOCD_SIGNATURE {
-            continue;
-        }
-        let Some(comment_bytes) = read_manual_mod_zip_u16(&tail, offset + 20) else {
-            continue;
-        };
-        let Some(record_end) = offset
-            .checked_add(EOCD_FIXED_BYTES)
-            .and_then(|value| value.checked_add(comment_bytes as usize))
-        else {
-            continue;
-        };
-        if record_end > tail.len() {
-            continue;
-        }
-        let disk_number = read_manual_mod_zip_u16(&tail, offset + 4).unwrap_or(u16::MAX);
-        let directory_disk = read_manual_mod_zip_u16(&tail, offset + 6).unwrap_or(u16::MAX);
-        let disk_entries = read_manual_mod_zip_u16(&tail, offset + 8).unwrap_or(u16::MAX);
-        let entry_count = read_manual_mod_zip_u16(&tail, offset + 10).unwrap_or(u16::MAX);
-        let directory_bytes = read_manual_mod_zip_u32(&tail, offset + 12).unwrap_or(u32::MAX);
-        let directory_offset = read_manual_mod_zip_u32(&tail, offset + 16).unwrap_or(u32::MAX);
-        let uses_zip64 = disk_number == u16::MAX
-            || directory_disk == u16::MAX
-            || disk_entries == u16::MAX
-            || entry_count == u16::MAX
-            || directory_bytes == u32::MAX
-            || directory_offset == u32::MAX;
-        let (
-            actual_entry_count,
-            actual_directory_bytes,
-            directory_record_end,
-            relative_directory_offset,
-        ) = if uses_zip64 {
-            read_manual_mod_zip64_directory_metrics(&tail, tail_start, offset, archive_path)?
-        } else {
-            if disk_number != directory_disk || disk_entries != entry_count {
-                return Err(format!(
-                    "manual mod archive {} uses an unsupported multi-disk ZIP directory",
-                    archive_path.display()
-                ));
-            }
-            (
-                u64::from(entry_count),
-                u64::from(directory_bytes),
-                tail_start + offset as u64,
-                u64::from(directory_offset),
-            )
-        };
-        if !manual_mod_zip_directory_layout_is_plausible(
-            file,
-            actual_entry_count,
-            actual_directory_bytes,
-            relative_directory_offset,
-            directory_record_end,
-        )? {
-            continue;
-        }
-        found_eocd = true;
-        validate_manual_mod_archive_directory_metrics(
-            archive_path,
-            actual_entry_count,
-            actual_directory_bytes,
-        )?;
-    }
-
-    if !found_eocd {
-        return Err(format!(
-            "manual mod archive {} has no valid ZIP directory trailer",
-            archive_path.display()
-        ));
-    }
-    Ok(())
-}
-
-fn read_manual_mod_zip64_directory_metrics(
-    tail: &[u8],
-    tail_start: u64,
-    eocd_offset: usize,
-    archive_path: &Path,
-) -> Result<(u64, u64, u64, u64), String> {
-    const LOCATOR_SIGNATURE: &[u8; 4] = b"PK\x06\x07";
-    const ZIP64_SIGNATURE: &[u8; 4] = b"PK\x06\x06";
-    const LOCATOR_BYTES: usize = 20;
-    const ZIP64_FIXED_BYTES: usize = 56;
-
-    let locator_offset = eocd_offset.checked_sub(LOCATOR_BYTES).ok_or_else(|| {
-        format!(
-            "manual mod archive {} has an incomplete ZIP64 directory locator",
-            archive_path.display()
-        )
-    })?;
-    if &tail[locator_offset..locator_offset + 4] != LOCATOR_SIGNATURE {
-        return Err(format!(
-            "manual mod archive {} has no valid ZIP64 directory locator",
-            archive_path.display()
-        ));
-    }
-    let disk_count = read_manual_mod_zip_u32(tail, locator_offset + 16).unwrap_or(u32::MAX);
-    if disk_count != 1 {
-        return Err(format!(
-            "manual mod archive {} uses an unsupported multi-disk ZIP64 directory",
-            archive_path.display()
-        ));
-    }
-
-    let locator_absolute = tail_start + locator_offset as u64;
-    let mut zip64_offset = None;
-    for candidate in (0..locator_offset).rev() {
-        if candidate + ZIP64_FIXED_BYTES > tail.len()
-            || &tail[candidate..candidate + 4] != ZIP64_SIGNATURE
-        {
-            continue;
-        }
-        let Some(record_bytes) = read_manual_mod_zip_u64(tail, candidate + 4) else {
-            continue;
-        };
-        let Some(record_end) = (tail_start + candidate as u64)
-            .checked_add(12)
-            .and_then(|value| value.checked_add(record_bytes))
-        else {
-            continue;
-        };
-        if record_bytes >= 44 && record_end == locator_absolute {
-            zip64_offset = Some(candidate);
-            break;
-        }
-    }
-    let zip64_offset = zip64_offset.ok_or_else(|| {
-        format!(
-            "manual mod archive {} has no bounded ZIP64 directory record",
-            archive_path.display()
-        )
-    })?;
-    let disk_number = read_manual_mod_zip_u32(tail, zip64_offset + 16).unwrap_or(u32::MAX);
-    let directory_disk = read_manual_mod_zip_u32(tail, zip64_offset + 20).unwrap_or(u32::MAX);
-    let disk_entries = read_manual_mod_zip_u64(tail, zip64_offset + 24).unwrap_or(u64::MAX);
-    let entry_count = read_manual_mod_zip_u64(tail, zip64_offset + 32).unwrap_or(u64::MAX);
-    let directory_bytes = read_manual_mod_zip_u64(tail, zip64_offset + 40).unwrap_or(u64::MAX);
-    let directory_offset = read_manual_mod_zip_u64(tail, zip64_offset + 48).unwrap_or(u64::MAX);
-    if disk_number != directory_disk || disk_entries != entry_count {
-        return Err(format!(
-            "manual mod archive {} uses an unsupported multi-disk ZIP64 directory",
-            archive_path.display()
-        ));
-    }
-    Ok((
-        entry_count,
-        directory_bytes,
-        tail_start + zip64_offset as u64,
-        directory_offset,
-    ))
-}
-
-fn manual_mod_zip_directory_layout_is_plausible(
-    file: &mut fs::File,
-    entry_count: u64,
-    directory_bytes: u64,
-    relative_directory_offset: u64,
-    directory_record_end: u64,
-) -> Result<bool, String> {
-    if entry_count == 0 {
-        return Ok(true);
-    }
-    let Some(minimum_directory_bytes) = entry_count.checked_mul(46) else {
-        return Ok(false);
-    };
-    if directory_bytes < minimum_directory_bytes {
-        return Ok(false);
-    }
-    let Some(directory_start) = directory_record_end.checked_sub(directory_bytes) else {
-        return Ok(false);
-    };
-    if directory_start < relative_directory_offset {
-        return Ok(false);
-    }
-    file.seek(SeekFrom::Start(directory_start))
-        .map_err(|error| format!("failed to seek to ZIP central directory: {error}"))?;
-    let mut signature = [0u8; 4];
-    match file.read_exact(&mut signature) {
-        Ok(()) => Ok(signature == *b"PK\x01\x02"),
-        Err(error) if error.kind() == ErrorKind::UnexpectedEof => Ok(false),
-        Err(error) => Err(format!("failed to read ZIP central directory: {error}")),
-    }
-}
-
-fn validate_manual_mod_archive_directory_metrics(
-    archive_path: &Path,
-    entry_count: u64,
-    directory_bytes: u64,
-) -> Result<(), String> {
-    if entry_count > MANUAL_MOD_ARCHIVE_MAX_ENTRY_COUNT as u64 {
-        return Err(format!(
-            "manual mod archive {} contains too many directory entries: {} exceeds {}",
-            archive_path.display(),
-            entry_count,
-            MANUAL_MOD_ARCHIVE_MAX_ENTRY_COUNT
-        ));
-    }
-    if directory_bytes > MANUAL_MOD_ARCHIVE_MAX_CENTRAL_DIRECTORY_BYTES {
-        return Err(format!(
-            "manual mod archive {} has an oversized central directory: {} bytes exceeds {} bytes",
-            archive_path.display(),
-            directory_bytes,
-            MANUAL_MOD_ARCHIVE_MAX_CENTRAL_DIRECTORY_BYTES
-        ));
-    }
-    let minimum_directory_bytes = entry_count.saturating_mul(46);
-    if directory_bytes < minimum_directory_bytes {
-        return Err(format!(
-            "manual mod archive {} has inconsistent ZIP directory metrics",
-            archive_path.display()
-        ));
-    }
-    Ok(())
-}
-
-fn read_manual_mod_zip_u16(bytes: &[u8], offset: usize) -> Option<u16> {
-    Some(u16::from_le_bytes(
-        bytes.get(offset..offset + 2)?.try_into().ok()?,
-    ))
-}
-
-fn read_manual_mod_zip_u32(bytes: &[u8], offset: usize) -> Option<u32> {
-    Some(u32::from_le_bytes(
-        bytes.get(offset..offset + 4)?.try_into().ok()?,
-    ))
-}
-
-fn read_manual_mod_zip_u64(bytes: &[u8], offset: usize) -> Option<u64> {
-    Some(u64::from_le_bytes(
-        bytes.get(offset..offset + 8)?.try_into().ok()?,
-    ))
-}
-
 fn extract_manual_mod_archive_file(
     entry: &mut zip::read::ZipFile<'_, fs::File>,
     plan: &ManualModArchiveEntryPlan,
@@ -1324,190 +1023,6 @@ fn extract_manual_mod_archive_file(
     Ok(copied_bytes)
 }
 
-fn inspect_manual_mod_archive(
-    archive: &mut zip::ZipArchive<fs::File>,
-    archive_path: &Path,
-    registry: &mut ManualModStagingRegistry,
-    archive_layout: ManualModArchiveLayout,
-) -> Result<ManualModArchivePlan, String> {
-    if archive.len() > MANUAL_MOD_ARCHIVE_MAX_ENTRY_COUNT {
-        return Err(format!(
-            "manual mod archive {} contains too many entries: {} exceeds {}",
-            archive_path.display(),
-            archive.len(),
-            MANUAL_MOD_ARCHIVE_MAX_ENTRY_COUNT
-        ));
-    }
-
-    let mut compression_budget = ManualModArchiveCompressionBudget::default();
-    let mut archive_entries = Vec::with_capacity(archive.len());
-    let mut archive_paths = HashSet::new();
-    for index in 0..archive.len() {
-        let entry = archive.by_index(index).map_err(|error| {
-            format!(
-                "failed to inspect entry {} from {}: {}",
-                index,
-                archive_path.display(),
-                error
-            )
-        })?;
-        let entry_name = crate::archive_entry::name(&entry)
-            .map_err(|error| {
-                format!(
-                    "invalid entry name at index {} from {}: {}",
-                    index,
-                    archive_path.display(),
-                    error
-                )
-            })?
-            .into_owned();
-        let Some(enclosed_name) = entry.enclosed_name() else {
-            return Err(format!(
-                "refusing to extract unsafe archive entry `{}`",
-                entry_name
-            ));
-        };
-        let relative_path = normalize_manual_mod_relative_path(&enclosed_name)?;
-        if relative_path.as_os_str().is_empty() {
-            continue;
-        }
-        let path_key = manual_mod_relative_path_key(&relative_path)?;
-        if !archive_paths.insert(path_key) {
-            return Err(format!(
-                "manual mod archive contains a duplicate or Windows-aliased path: {}",
-                relative_path.display()
-            ));
-        }
-        if entry.is_symlink() {
-            return Err(format!(
-                "manual mod archive contains a symbolic link entry: {}",
-                relative_path.display()
-            ));
-        }
-
-        let kind = if entry.is_dir() {
-            ManualModArchiveEntryKind::Directory
-        } else {
-            validate_manual_mod_archive_regular_file_mode(entry.unix_mode(), &relative_path)?;
-            ManualModArchiveEntryKind::File
-        };
-        archive_entries.push(ManualModArchiveEntryPlan {
-            index,
-            relative_path,
-            kind,
-            compressed_bytes: entry.compressed_size(),
-            uncompressed_bytes: entry.size(),
-        });
-        if kind == ManualModArchiveEntryKind::Directory {
-            continue;
-        }
-
-        compression_budget
-            .include(1, entry.compressed_size(), entry.size())
-            .map_err(|error| format!("unsafe archive entry `{}`: {}", entry_name, error))?;
-    }
-
-    plan_manual_mod_archive_entries(archive_entries, registry, archive_layout)
-}
-
-// Format-specific readers validate the full directory and compression blocks
-// before applying these shared layout and transaction ownership rules.
-fn plan_manual_mod_archive_entries(
-    mut archive_entries: Vec<ManualModArchiveEntryPlan>,
-    registry: &mut ManualModStagingRegistry,
-    archive_layout: ManualModArchiveLayout,
-) -> Result<ManualModArchivePlan, String> {
-    let payload_prefix = match archive_layout {
-        ManualModArchiveLayout::Preserve => None,
-        ManualModArchiveLayout::SevenDaysToDie {
-            root_name,
-            require_manifest,
-        } => {
-            archive_entries = nexus_layout::route_seven_days_entries(
-                archive_entries,
-                &root_name,
-                require_manifest,
-            )?;
-            None
-        }
-        ManualModArchiveLayout::ThunderstorePayload => {
-            let files = archive_entries
-                .iter()
-                .filter(|entry| entry.kind == ManualModArchiveEntryKind::File)
-                .map(|entry| entry.relative_path.clone())
-                .collect::<Vec<_>>();
-            thunderstore_layout::thunderstore_payload_routes(&files)?;
-            None
-        }
-        ManualModArchiveLayout::CoreKeeperNative => {
-            let manifests = archive_entries
-                .iter()
-                .filter(|entry| {
-                    entry.kind == ManualModArchiveEntryKind::File
-                        && entry
-                            .relative_path
-                            .file_name()
-                            .and_then(std::ffi::OsStr::to_str)
-                            .is_some_and(|name| name.eq_ignore_ascii_case("ModManifest.json"))
-                })
-                .map(|entry| {
-                    entry
-                        .relative_path
-                        .parent()
-                        .unwrap_or(Path::new(""))
-                        .to_path_buf()
-                })
-                .collect::<Vec<_>>();
-            if manifests.len() != 1 {
-                return Err("Core Keeper requires one native ModManifest.json per package. This Thunderstore community contains old BepInEx packages; use a compatible native package from mod.io or Workshop.".into());
-            }
-            manifests
-                .into_iter()
-                .next()
-                .filter(|path| !path.as_os_str().is_empty())
-        }
-    };
-    let mut metrics = ManualModArchiveMetrics::default();
-    let mut entries = Vec::with_capacity(archive_entries.len());
-    let mut planned_registry = registry.clone();
-    for mut entry in archive_entries {
-        if let Some(prefix) = payload_prefix.as_deref() {
-            let Ok(relative_path) = entry.relative_path.strip_prefix(prefix) else {
-                continue;
-            };
-            if relative_path.as_os_str().is_empty() {
-                continue;
-            }
-            entry.relative_path = relative_path.to_path_buf();
-        }
-        match entry.kind {
-            ManualModArchiveEntryKind::Directory => {
-                planned_registry.register_directory(&entry.relative_path)?;
-            }
-            ManualModArchiveEntryKind::File => {
-                planned_registry.register_file(&entry.relative_path)?;
-                metrics.file_count = metrics
-                    .file_count
-                    .checked_add(1)
-                    .ok_or_else(|| String::from("manual mod archive file count overflowed"))?;
-                metrics.compressed_bytes = metrics
-                    .compressed_bytes
-                    .checked_add(entry.compressed_bytes)
-                    .ok_or_else(|| String::from("manual mod archive compressed size overflowed"))?;
-                metrics.uncompressed_bytes = metrics
-                    .uncompressed_bytes
-                    .checked_add(entry.uncompressed_bytes)
-                    .ok_or_else(|| {
-                        String::from("manual mod archive uncompressed size overflowed")
-                    })?;
-            }
-        }
-        entries.push(entry);
-    }
-    *registry = planned_registry;
-    Ok(ManualModArchivePlan { entries, metrics })
-}
-
 #[cfg(test)]
 pub(super) fn validate_manual_mod_archive_metrics(
     file_count: usize,
@@ -1583,55 +1098,60 @@ impl ManualModArchiveCompressionBudget {
 }
 
 impl ManualModStagingRegistry {
-    fn register_directory(&mut self, relative_path: &Path) -> Result<(), String> {
-        let components = manual_mod_relative_path_components(relative_path)?;
-        if components.is_empty() {
-            return Ok(());
-        }
-        for index in 1..=components.len() {
-            let key = components[..index].join("/");
-            if self.path_kinds.get(&key) == Some(&ManualModArchiveEntryKind::File) {
-                return Err(format!(
-                    "staged mod paths conflict at {}",
-                    relative_path.display()
-                ));
-            }
-            self.path_kinds
-                .entry(key)
-                .or_insert(ManualModArchiveEntryKind::Directory);
-        }
-        Ok(())
+    fn register_directory(&mut self, path: &Path) -> Result<(), String> {
+        self.register(path, ManualModArchiveEntryKind::Directory)
     }
 
-    fn register_file(&mut self, relative_path: &Path) -> Result<(), String> {
-        let components = manual_mod_relative_path_components(relative_path)?;
-        let Some((file_name, parent_components)) = components.split_last() else {
-            return Err(String::from("staged mod file path is empty"));
+    fn register_file(&mut self, path: &Path) -> Result<(), String> {
+        self.register(path, ManualModArchiveEntryKind::File)
+    }
+
+    fn register(&mut self, path: &Path, kind: ManualModArchiveEntryKind) -> Result<(), String> {
+        use ManualModArchiveEntryKind::{Directory, File};
+        use std::collections::hash_map::Entry;
+
+        let components = manual_mod_relative_path_components(path)?;
+        let Some(root) = components.first() else {
+            return match kind {
+                Directory => Ok(()),
+                File => Err("staged mod file path is empty".into()),
+            };
         };
-        for index in 1..=parent_components.len() {
-            let key = parent_components[..index].join("/");
-            if self.path_kinds.get(&key) == Some(&ManualModArchiveEntryKind::File) {
-                return Err(format!(
-                    "staged mod paths conflict at {}",
-                    relative_path.display()
-                ));
+        let mut key = String::new();
+        let mut added = false;
+        for (index, component) in components.iter().enumerate() {
+            if index > 0 {
+                key.push('/');
             }
-            self.path_kinds
-                .entry(key)
-                .or_insert(ManualModArchiveEntryKind::Directory);
+            key.push_str(component);
+            let requested = if index + 1 == components.len() {
+                kind
+            } else {
+                Directory
+            };
+            match self.path_kinds.entry(key.clone()) {
+                Entry::Vacant(entry) => {
+                    entry.insert(requested);
+                    added = true;
+                }
+                Entry::Occupied(_) if requested == File => {
+                    return Err(format!(
+                        "staged mod paths contain a duplicate or Windows alias: {}",
+                        path.display()
+                    ));
+                }
+                Entry::Occupied(entry) if *entry.get() == File => {
+                    return Err(format!("staged mod paths conflict at {}", path.display()));
+                }
+                Entry::Occupied(_) => {}
+            }
         }
-        let key = if parent_components.is_empty() {
-            file_name.clone()
-        } else {
-            format!("{}/{}", parent_components.join("/"), file_name)
-        };
-        if self.path_kinds.contains_key(&key) {
-            return Err(format!(
-                "staged mod paths contain a duplicate or Windows alias: {}",
-                relative_path.display()
-            ));
+        if added
+            && let Some(roots) = &mut self.source_roots
+            && !roots.contains(root)
+        {
+            roots.insert(root.clone());
         }
-        self.path_kinds.insert(key, ManualModArchiveEntryKind::File);
         Ok(())
     }
 }
@@ -2519,6 +2039,27 @@ mod staging_tests {
     use super::*;
 
     #[test]
+    fn import_metadata_tracks_new_paths_even_in_a_previously_staged_root() {
+        let mut registry = ManualModStagingRegistry {
+            source_roots: Some(HashSet::new()),
+            ..Default::default()
+        };
+        registry
+            .register_file(Path::new("Shared/First.dll"))
+            .unwrap();
+        registry.register_directory(Path::new("First")).unwrap();
+        assert_eq!(registry.source_roots.as_mut().unwrap().drain().count(), 2);
+        registry.register_directory(Path::new("first")).unwrap();
+        registry
+            .register_file(Path::new("SHARED/Second.dll"))
+            .unwrap();
+        assert_eq!(
+            registry.source_roots.unwrap(),
+            HashSet::from(["shared".into()])
+        );
+    }
+
+    #[test]
     fn manual_mod_archive_cannot_replace_online_package_ownership() {
         let root = staging_test_root("reserved-manifest");
         let archive = root.join("package.zip");
@@ -2705,26 +2246,6 @@ mod staging_tests {
         let second = manual_mod_target_lock(Path::new("d:\\langame\\mods")).unwrap();
 
         assert!(Arc::ptr_eq(&first, &second));
-    }
-
-    #[test]
-    fn manual_mod_archive_directory_limits_are_checked_before_parser() {
-        let archive_path = Path::new("oversized.zip");
-        let entry_error = validate_manual_mod_archive_directory_metrics(
-            archive_path,
-            MANUAL_MOD_ARCHIVE_MAX_ENTRY_COUNT as u64 + 1,
-            (MANUAL_MOD_ARCHIVE_MAX_ENTRY_COUNT as u64 + 1) * 46,
-        )
-        .unwrap_err();
-        let directory_error = validate_manual_mod_archive_directory_metrics(
-            archive_path,
-            1,
-            MANUAL_MOD_ARCHIVE_MAX_CENTRAL_DIRECTORY_BYTES + 1,
-        )
-        .unwrap_err();
-
-        assert!(entry_error.contains("too many directory entries"));
-        assert!(directory_error.contains("oversized central directory"));
     }
 
     #[test]
