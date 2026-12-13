@@ -113,7 +113,7 @@ use minecraft_files::{
     write_minecraft_server_file_atomically,
 };
 use minecraft_install::install_or_update_minecraft_java_module;
-use minecraft_java::ensure_minecraft_jre;
+use minecraft_java::install_minecraft_jre;
 #[cfg(any(test, feature = "test-support"))]
 pub use minecraft_java::with_minecraft_java_package_fixture;
 #[cfg(test)]
@@ -306,6 +306,8 @@ struct MinecraftInstallMetadata {
     server_jar: String,
     #[serde(default)]
     required_java_major: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    jre_archive_sha256: Option<String>,
     downloaded_at_unix_ms: u128,
 }
 

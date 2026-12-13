@@ -64,12 +64,14 @@ where
             let tools = tools_root(settings)?;
             on_progress(InstallProgressUpdate::stage(InstallPhase::Preparing,
                 format!("The game-provided Java runtime is damaged; preparing compatible Java {major} from its release metadata...")));
-            let runtime = java::prepare_major(lock_context, tools, major, &bundled_root, prefer_installed, deadline, &mut on_progress).await?;
+            let bundle = java::JavaBundle { root: bundled_root, major, archive_sha256: None };
+            let runtime = java::prepare(lock_context, tools, bundle, prefer_installed, deadline, &mut on_progress).await?;
             deadline.check_cancelled()?;
             return Ok(Some(runtime));
         }
         let runtime = if module_id == "minecraft" {
-            java::prepare(lock_context, tools_root(settings)?, install_root, prefer_installed, deadline, &mut on_progress).await?
+            let bundle = java::minecraft_bundle(install_root)?;
+            java::prepare(lock_context, tools_root(settings)?, bundle, prefer_installed, deadline, &mut on_progress).await?
         } else {
             let Some(requirement) = dotnet::discover(executables)? else { return Ok(None); };
             dotnet::prepare(lock_context, tools_root(settings)?, requirement, prefer_installed, deadline, &mut on_progress).await?

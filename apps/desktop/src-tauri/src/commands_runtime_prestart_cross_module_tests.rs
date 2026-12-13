@@ -193,6 +193,7 @@ impl LocalSource {
         let mut java_zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
         for (path, bytes) in [
             ("jdk/bin/java.exe", native),
+            ("jdk/bin/server/jvm.dll", JAVA_RUNTIME_LIBRARY),
             ("jdk/lib/modules", JAVA_RUNTIME_LIBRARY),
         ] {
             java_zip.start_file(path, zip::write::SimpleFileOptions::default())?;
@@ -939,6 +940,69 @@ async fn archive_and_minecraft_repair_through_real_downloads_without_losing_user
             );
         }
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn minecraft_reuses_the_current_jre_after_repair_and_replaces_unusable_runtimes() -> TestResult
+{
+    let _serial = crate::commands::tests::command_smoke_lock().lock().await;
+    let native = native_provider().await?;
+    let source = LocalSource::new(&native).await?;
+    let mut fixture = Fixture::for_module("minecraft", false, &native, Some(&source)).await?;
+    source
+        .with_java_package(exercise(&mut fixture, Damage::Missing, false, false))
+        .await?;
+    let locks = app_steamcmd::InstallLockContext::new(fixture.storage.paths.app_data_root.clone());
+    let prepare = || {
+        source.with_java_package(app_steamcmd::prepare_portable_runtime(
+            &locks,
+            app_steamcmd::RuntimePreparation {
+                settings: &fixture.storage.settings,
+                module_id: "minecraft",
+                executables: &[],
+                prefer_installed: false,
+            },
+            &fixture.program,
+            app_steamcmd::InstallCancellation::new(),
+            |_| {},
+        ))
+    };
+    let downloads = || {
+        source
+            .requests
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|path| path.as_str() == "/java.zip")
+            .count()
+    };
+    let java = fixture.program.join("jre/bin/java.exe");
+    assert_eq!(prepare().await?.unwrap().executable.as_ref(), Some(&java));
+    assert_eq!(downloads(), 1, "install and first launch share one ZIP");
+
+    let metadata = fixture.program.join(".langame/minecraft-server.json");
+    let original = fs::read(&metadata)?;
+    let mut stale: Value = serde_json::from_slice(&original)?;
+    stale["jre_archive_sha256"] = json!("0".repeat(64));
+    fs::write(&metadata, serde_json::to_vec(&stale)?)?;
+    let cached = prepare().await?.unwrap().executable.unwrap();
+    assert_ne!(cached, java);
+    assert_eq!(downloads(), 2, "a patch change requires the new ZIP");
+    assert_eq!(prepare().await?.unwrap().executable.as_ref(), Some(&cached));
+    assert_eq!(downloads(), 2, "reuse the updated cache");
+
+    fs::write(metadata, original)?;
+    fs::write(&cached, b"damaged cached executable")?;
+    fs::write(&java, b"damaged bundled executable")?;
+    let replacement = prepare().await?.unwrap().executable.unwrap();
+    assert_ne!(replacement, cached);
+    assert_eq!(fs::read(replacement)?, native);
+    assert_eq!(
+        downloads(),
+        3,
+        "matching archive identities still require a working JRE"
+    );
     Ok(())
 }
 

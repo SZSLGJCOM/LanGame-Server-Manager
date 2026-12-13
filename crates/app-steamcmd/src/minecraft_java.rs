@@ -32,24 +32,18 @@ pub(super) async fn latest_runtime_package(
     Ok((package.link, package.checksum, package.size))
 }
 
-pub(super) async fn ensure_minecraft_jre<F>(
+pub(super) async fn install_minecraft_jre<F>(
     client: &reqwest::Client,
     install_root: &Path,
     required_major: u16,
     deadline: InstallDeadline,
     on_progress: &mut F,
-) -> Result<(), SteamCmdError>
+) -> Result<String, SteamCmdError>
 where
     F: FnMut(InstallProgressUpdate),
 {
     let jre_root = install_root.join("jre");
     let java_executable = jre_root.join("bin").join("java.exe");
-    if java_executable.is_file()
-        && java_major_version(&java_executable, deadline).await? == Some(required_major)
-    {
-        return Ok(());
-    }
-
     let package = metadata::fetch_java_package(client, required_major, deadline).await?;
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -183,7 +177,7 @@ where
             ),
         });
     }
-    Ok(())
+    Ok(package.checksum)
 }
 
 pub(super) async fn java_major_version(
@@ -197,24 +191,26 @@ pub(super) async fn java_major_version(
         Err(SteamCmdError::SpawnCommand { .. }) => return Ok(None),
         Err(error) => return Err(error),
     };
+    if !output.status.success() {
+        return Ok(None);
+    }
     let text = format!(
         "{}\n{}",
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
-    let Some(version) = text.split('"').nth(1) else {
-        return Ok(None);
-    };
+    Ok(parse_major(&text))
+}
+
+pub(super) fn parse_major(text: &str) -> Option<u16> {
+    let version = text.split('"').nth(1)?;
     let mut numbers = version.split('.');
-    let Some(first) = numbers.next().and_then(|value| value.parse::<u16>().ok()) else {
-        return Ok(None);
-    };
-    let major = if first == 1 {
-        numbers.next().and_then(|value| value.parse::<u16>().ok())
+    let first = numbers.next()?.parse::<u16>().ok()?;
+    if first == 1 {
+        numbers.next()?.parse().ok()
     } else {
         Some(first)
-    };
-    Ok(major)
+    }
 }
 
 fn find_file_named(root: &Path, name: &str) -> Option<PathBuf> {

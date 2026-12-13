@@ -1,36 +1,23 @@
 use super::*;
 use crate::http_download::download_file_with_progress;
+use crate::minecraft_java::{java_major_version, parse_major};
+
+pub(super) struct JavaBundle {
+    pub(super) root: PathBuf,
+    pub(super) major: u16,
+    pub(super) archive_sha256: Option<String>,
+}
 
 pub(super) async fn prepare(
     context: &InstallLockContext,
     tools: &Path,
-    install: &Path,
+    bundle: JavaBundle,
     prefer_installed: bool,
     deadline: InstallDeadline,
     progress: &mut impl FnMut(InstallProgressUpdate),
 ) -> Result<PortableRuntime, SteamCmdError> {
-    let major = required_major(install)?;
-    prepare_major(
-        context,
-        tools,
-        major,
-        &install.join("jre"),
-        prefer_installed,
-        deadline,
-        progress,
-    )
-    .await
-}
-
-pub(super) async fn prepare_major(
-    context: &InstallLockContext,
-    tools: &Path,
-    major: u16,
-    bundled: &Path,
-    prefer_installed: bool,
-    deadline: InstallDeadline,
-    progress: &mut impl FnMut(InstallProgressUpdate),
-) -> Result<PortableRuntime, SteamCmdError> {
+    let major = bundle.major;
+    let bundled = &bundle.root;
     let root = tools.join("runtimes/java").join(major.to_string());
     let _guard =
         acquire_runtime_root(context, &root, &format!("portable-java-{major}"), deadline).await?;
@@ -56,10 +43,16 @@ pub(super) async fn prepare_major(
             return reuse_existing_runtime(error, &root, bundled, major, deadline, progress).await;
         }
     };
-    for candidate in cache_roots(&root, "java") {
-        if matches_identity(&candidate, "java", &checksum)
-            && valid_java(&candidate, major, deadline).await?
-        {
+    let cached = cache_roots(&root, "java")
+        .into_iter()
+        .filter(|path| matches_identity(path, "java", &checksum));
+    let current_bundle = bundle
+        .archive_sha256
+        .as_deref()
+        .filter(|digest| digest.eq_ignore_ascii_case(&checksum))
+        .map(|_| bundled.to_owned());
+    for candidate in cached.chain(current_bundle) {
+        if valid_java(&candidate, major, deadline).await? {
             progress(InstallProgressUpdate::stage(
                 InstallPhase::Ready,
                 format!("Verified the current Temurin Java {major} runtime."),
@@ -189,9 +182,9 @@ where
     Ok(runtime(candidate))
 }
 
-fn required_major(install: &Path) -> Result<u16, SteamCmdError> {
-    let metadata = read_json(&install.join(".langame/minecraft-server.json"))?;
-    metadata
+pub(super) fn minecraft_bundle(install: &Path) -> Result<JavaBundle, SteamCmdError> {
+    let metadata = read_json(&minecraft_metadata_path(install))?;
+    let major = metadata
         .get("required_java_major")
         .and_then(serde_json::Value::as_u64)
         .and_then(|value| u16::try_from(value).ok())
@@ -200,7 +193,15 @@ fn required_major(install: &Path) -> Result<u16, SteamCmdError> {
             preparation_error(
                 "Installed Minecraft metadata has no valid required Java major version.",
             )
-        })
+        })?;
+    Ok(JavaBundle {
+        root: install.join("jre"),
+        major,
+        archive_sha256: metadata
+            .get("jre_archive_sha256")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned),
+    })
 }
 
 pub(super) fn bundled_major(root: &Path) -> Result<u16, SteamCmdError> {
@@ -275,7 +276,7 @@ async fn valid_java(
     major: u16,
     deadline: InstallDeadline,
 ) -> Result<bool, SteamCmdError> {
-    if !root.join("bin/java.exe").is_file() || !root.join("bin/server/jvm.dll").is_file() {
+    if !root.join("bin/server/jvm.dll").is_file() {
         return Ok(false);
     }
     probe_major(&root.join("bin/java.exe"), deadline)
@@ -290,34 +291,7 @@ pub(super) async fn probe_major(
     if !executable.is_file() {
         return Ok(None);
     }
-    let mut command = Command::new(executable);
-    command.arg("-version");
-    let output =
-        match run_command_capture(command, deadline.limited_to(Duration::from_secs(15))).await {
-            Ok(output) => output,
-            Err(SteamCmdError::SpawnCommand { .. }) => return Ok(None),
-            Err(error) => return Err(error),
-        };
-    if !output.status.success() {
-        return Ok(None);
-    }
-    let text = format!(
-        "{}\n{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    Ok(parse_major(&text))
-}
-
-fn parse_major(text: &str) -> Option<u16> {
-    let version = text.split('"').nth(1)?;
-    let mut numbers = version.split('.');
-    let first = numbers.next()?.parse::<u16>().ok()?;
-    if first == 1 {
-        numbers.next()?.parse().ok()
-    } else {
-        Some(first)
-    }
+    java_major_version(executable, deadline.limited_to(Duration::from_secs(15))).await
 }
 
 fn runtime(root: PathBuf) -> PortableRuntime {

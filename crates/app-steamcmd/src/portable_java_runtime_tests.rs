@@ -26,7 +26,9 @@ fn installed_game_metadata_selects_java_without_selecting_a_new_game_release() {
         r#"{"version_id":"retained-game-version","required_java_major":17}"#,
     )
     .unwrap();
-    assert_eq!(required_major(&root).unwrap(), 17);
+    let legacy = minecraft_bundle(&root).unwrap();
+    assert_eq!(legacy.major, 17);
+    assert!(legacy.archive_sha256.is_none());
     for invalid in [
         r#"{"required_java_major":0}"#,
         r#"{"required_java_major":-1}"#,
@@ -34,7 +36,7 @@ fn installed_game_metadata_selects_java_without_selecting_a_new_game_release() {
         "{}",
     ] {
         fs::write(&metadata, invalid).unwrap();
-        assert!(required_major(&root).is_err());
+        assert!(minecraft_bundle(&root).is_err());
     }
     fs::remove_dir_all(root).unwrap();
 }

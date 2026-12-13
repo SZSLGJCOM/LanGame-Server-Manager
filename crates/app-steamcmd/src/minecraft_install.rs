@@ -72,21 +72,6 @@ where
         }
     })?;
     let required_java_major = version_details.java_version.major_version;
-    let metadata = MinecraftInstallMetadata {
-        version_id: selected_version.id.clone(),
-        version_type: selected_version.version_type.clone(),
-        manifest_url: manifest_url.clone(),
-        version_url: selected_version.url.clone(),
-        server_url: server_download.url.clone(),
-        server_sha1: server_download.sha1.clone(),
-        server_size: server_download.size,
-        server_jar: minecraft.server_jar.clone(),
-        required_java_major,
-        downloaded_at_unix_ms: SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|duration| duration.as_millis())
-            .unwrap_or(0),
-    };
     let publication = publication::MinecraftPublication::new(&install_root, &module.summary.id)?;
     // This phase owns several large network/process futures. Keep its state on
     // the heap instead of embedding it in every enclosing update/start future.
@@ -95,9 +80,7 @@ where
             InstallPhase::Preparing,
             format!("Preparing Temurin Java {required_java_major} runtime..."),
         ));
-        // A version probe of an old JRE is not package provenance. This root is
-        // empty, so every inventoried Java file comes from the verified ZIP.
-        ensure_minecraft_jre(
+        let jre_archive_sha256 = install_minecraft_jre(
             &client,
             &publication.stage,
             required_java_major,
@@ -138,6 +121,22 @@ where
         )
         .await?;
         server.persist(&staged_jar)?;
+        let metadata = MinecraftInstallMetadata {
+            version_id: selected_version.id.clone(),
+            version_type: selected_version.version_type.clone(),
+            manifest_url,
+            version_url: selected_version.url.clone(),
+            server_url: server_download.url,
+            server_sha1: server_download.sha1.clone(),
+            server_size: server_download.size,
+            server_jar: minecraft.server_jar.clone(),
+            required_java_major,
+            jre_archive_sha256: Some(jre_archive_sha256),
+            downloaded_at_unix_ms: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|duration| duration.as_millis())
+                .unwrap_or(0),
+        };
         write_minecraft_install_metadata(&publication.stage, &metadata)?;
         deadline.check_cancelled()?;
         on_progress(InstallProgressUpdate::stage(
