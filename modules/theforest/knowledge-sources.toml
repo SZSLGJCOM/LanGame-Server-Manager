@@ -2,7 +2,7 @@
 schema_version = 1
 module_id = "theforest"
 scope = "The Forest dedicated-server installation/update, startup flags, server.cfg, ports, saves and administration."
-gaps = ["Endnight explicitly linked this guide in its 2017 server release announcement; the Steam guide is community-authored and its version coverage is historical."]
+gaps = ["Endnight linked this community guide in its 2017 server announcement. The announcement URL returned HTTP 404 on 2026-12-13. The guide covers historical versions."]
 
 [[sources]]
 id = "endnight-endorsed-guide"

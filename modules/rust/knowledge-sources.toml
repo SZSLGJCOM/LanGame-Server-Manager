@@ -16,4 +16,4 @@ max_pages = 256
 content_selector = "#pagecontent"
 authority_evidence = "https://wiki.facepunch.com/rust/Creating-a-server"
 license_note = "Contributor copyright and site terms apply. No blanket reuse permission is inferred from public access or official endorsement. Preserve attribution; review the upstream license before redistribution."
-reviewed_on = "2026-09-28"
+reviewed_on = "2026-12-13"

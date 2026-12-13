@@ -29,7 +29,7 @@ max_pages = 1
 content_selector = "#post_5742731639342091039 .body"
 authority_evidence = "https://steamcommunity.com/games/2646460/announcements/detail/4150709171071702966"
 license_note = "Publisher copyright applies. No open redistribution license was verified; preserve attribution and upstream terms. This manifest supplies public retrieval locations, not permission to redistribute the full text."
-reviewed_on = "2026-09-28"
+reviewed_on = "2026-12-13"
 
 [[sources]]
 id = "publisher-private-server-permissions"
@@ -43,4 +43,4 @@ max_pages = 1
 content_selector = "#post_5963413728334450625 .body"
 authority_evidence = "https://steamcommunity.com/games/2646460/announcements/detail/4374768959777362633"
 license_note = "Publisher copyright applies. No open redistribution license was verified; preserve attribution and upstream terms. This manifest supplies public retrieval locations, not permission to redistribute the full text."
-reviewed_on = "2026-09-28"
+reviewed_on = "2026-12-13"

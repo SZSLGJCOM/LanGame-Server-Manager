@@ -1,7 +1,7 @@
 schema_version = 1
 module_id = "icarus"
 scope = "Windows dedicated server installation, ports, prospect management, administration, updates and migration."
-gaps = ["In-game chat commands do not establish a remote administration protocol. Check current prospect identifiers against the installed game."]
+gaps = ["In-game chat commands do not establish a remote administration protocol. Check current prospect identifiers against the installed game.","The five GitHub Wiki entries returned X-Robots-Tag set to none during review. Exclude responses with this restriction from indexing."]
 
 [[sources]]
 id = "rocketwerkz-server-wiki"

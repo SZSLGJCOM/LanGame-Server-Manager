@@ -4,14 +4,11 @@
 
 ## English
 
-This is the **2026-09-28 source-directory review**: 32 supported modules,
-55 sources and 111 exact entry URLs. It identifies retrieval scope and provenance;
-it does not certify that 32 complete publisher manuals were downloaded or that
-every body is accessible and current. Machine-readable policy lives in each
-module's knowledge-sources.toml. The DST command-line guide, 7 Days to Die V3.0 notes
-and Minecraft Java help API entries were independently reviewed on 2026-09-30;
-this does not advance the other sources' review dates or certify runtime indexing.
-See [the runtime workflow](game-knowledge.md).
+The 0.3.0 directory covers **36 games and 59 sources**. Its 123 entries
+point to 120 distinct URLs. Several games share documentation. Each module's
+`knowledge-sources.toml` defines the permitted scope and records the most
+recent review of each source. Check the [runtime library](game-knowledge.md)
+for the last successful fetch and indexing results.
 
 **official** means publisher/developer material. **official_community** means a
 publisher-hosted or explicitly endorsed community guide/wiki; it does not imply
@@ -32,14 +29,15 @@ belong in the user's local library; the repository distributes source metadata.
 Keep upstream notices and attribution. license_note and optional license_url
 preserve known terms without inventing permission.
 
-Direct robots review on 2026-09-28 found reference-only content signals on ARK,
-HumanitZ and Terraria wiki.gg hosts. `use=reference` permits local indexing with
-brief cited excerpts, while full-document delivery to LAN is disabled. Explicit
-search/AI-input prohibitions prevent ingestion. Do not bypass access restrictions
-using another hostname, crawler identity or search-engine cache. Several wiki bodies returned 403; Soulmask
-Fandom blocked its body and robots requests; SCUM's Steam topic was age-gated.
-These are access observations, not permanent availability or permission claims.
-Synchronization checks current robots, response headers and page metadata again.
+The December 2026 review found `use=reference` on the ARK, HumanitZ,
+Romestead, Satisfactory, SCUM, 7 Days to Die and Terraria wiki.gg sites,
+the Barotrauma wiki and the Klei forums. When other access checks pass,
+LanGame limits these materials to local indexing and short cited excerpts.
+It blocks ingestion when search, AI input or indexing is prohibited. The
+ICARUS GitHub wiki entries returned `X-Robots-Tag: none` during review.
+The links remain available to readers. Several publishers also restrict
+access by client, require age verification or return HTTP 403. Check the
+current response and site rules on each sync. Never bypass access controls.
 Minecraft Wiki explicitly excludes AI crawlers, including AI search crawlers,
 in its robots file. Its two manifest sources have reference_only enabled: their
 links remain available for human reference without background fetching or RAG
@@ -60,12 +58,9 @@ endorsed topic is age-gated; Soulmask's endorsed Fandom guide remains inaccessib
 
 ## 简体中文
 
-这是 **2026-09-28 的来源目录复核**：覆盖 32 个模块、55 个来源、111 个精确入口。
-复核确认的是来源身份、范围及已知缺口，不代表 32 份完整官方手册已经下载，也不
-代表所有正文可访问或适用于本机安装版本。每个模块的 knowledge-sources.toml 保存
-可执行的抓取范围；DST 启动参数、7 Days to Die V3.0 与 Minecraft Java 帮助的公开 API 入口
-另于 2026-09-30 复核，不推进其他来源复核日期，也不表示本地索引已成功刷新。正文同步
-与向量检索见[游戏知识库说明](game-knowledge.md#简体中文)。
+0.3.0 的来源目录覆盖 **36 款游戏、59 个来源**。共登记 123 个入口，去重后有 120 个网址，
+部分游戏共用文档。各模块的 `knowledge-sources.toml` 记录允许访问的范围和各来源的最近复核日期。
+正文是否获取成功、索引是否已更新，见[游戏知识库说明](game-knowledge.md#简体中文)。
 
 来源类别须保留：official 为发行商或开发者资料；official_community 为官方托管或
 明确推荐的社区 Wiki/指南；community 为独立维护、尚无已核实官方推荐的资料。
@@ -77,13 +72,14 @@ endorsed topic is age-gated; Soulmask's endorsed Fandom guide remains inaccessib
 新 Wiki 页面和新大版本目录仍须复核后加入。GitHub 原始 Markdown 作为文本阅读，
 其中的命令不会自动执行。
 
-公开可读不等于允许公开再分发。仓库仅分发来源元数据，正文保存在用户本地，并保留
-上游署名与许可。ARK、HumanitZ、Terraria 的 wiki.gg 站点在本次 robots 复核中声明了
-仅引用用途等内容信号：`use=reference` 允许本地索引及带出处的短摘，禁止向 LAN
-交付全文；明确禁止搜索或 AI 输入时拒绝导入。不绕过访问限制。
-Soulmask Fandom 的正文与 robots 请求受阻；其他来源也可能返回 403 或年龄验证。
-实际同步会再次检查访问及索引限制。RimWorld Together 已打开的仓库许可证为
-CC BY-NC-ND 4.0，不能误称 MIT。
+仓库仅分发来源元数据，正文保存在用户本地，保留上游署名和许可。
+2026 年 12 月复核时，ARK、HumanitZ、Romestead、幸福工厂、SCUM、七日杀和
+泰拉瑞亚的 wiki.gg 站点，以及潜渊症 Wiki、Klei 论坛都声明了 `use=reference`。
+通过其他访问检查后，管理器仅在本地索引这些内容，向 LAN 提供带出处的短摘。
+明确禁止搜索、AI 输入或索引时，管理器拒绝导入。ICARUS 的 GitHub Wiki 入口
+在复核时返回 `X-Robots-Tag: none`，仍保留链接供人工阅读。
+年龄验证、指定客户端限制或 HTTP 403 都可能阻止同步。每次同步重新检查访问和索引限制。
+RimWorld Together 社区仓库的许可证为 CC BY-NC-ND 4.0。
 Minecraft Wiki 的 robots 明确禁止包括 AI 搜索在内的多种 AI 抓取代理；其两项来源
 已设置 reference_only，仅保留供人工查阅的链接，不进行后台正文抓取或 RAG 索引。
 
@@ -94,7 +90,7 @@ ARK Evolved、HumanitZ、Terraria 的 Wiki 正文仍受仅引用用途限制；
 Romestead 官方更新公告不能替代完整手册；SCUM 存在年龄验证；Soulmask 官方
 推荐的 Fandom 指南仍无法读取。各清单的 gaps 保留真实缺口。
 
-### 36-module source matrix / 36 游戏来源矩阵
+### Sources by game / 各游戏文档来源
 
 The linked entry is representative; each module manifest lists all exact seeds,
 directory prefixes, ownership evidence and known gaps. “Directory discovery”
@@ -104,7 +100,7 @@ does not mean a crawl has succeeded. / 表中为代表入口；完整地址、�
 | Module / 模块 | Source / 来源 | Retrieval / 机器入口 | Scope / 文档范围 |
 | --- | --- | --- | --- |
 | abioticfactor | [Abiotic Factor dedicated server wiki](https://raw.githubusercontent.com/wiki/DFJacob/AbioticFactorDedicatedServer/Home.md) (official) | Directory discovery (5 seeds) | Dedicated-server installation, launch parameters, sandbox configuration, ports and save migration. |
-| arksurvivalascended | [ARK server administration wiki](https://ark.wiki.gg/wiki/Dedicated_server_setup) (official_community)<br>[ASA server patch notes](https://survivetheark.com/index.php?/forums/topic/773786-asa-server-patch-notes-server-v9336-updated-09242026/) (official) | Exact pages (3 seeds)<br>Exact pages (1 seeds) | ARK: Survival Ascended server setup, configuration, ports, save and cluster administration; retain ASA versus ASE applicability. |
+| arksurvivalascended | [ARK server administration wiki](https://ark.wiki.gg/wiki/Dedicated_server_setup) (official_community)<br>[ASA server patch notes](https://survivetheark.com/index.php?/forums/topic/773786-asa-server-patch-notes-server-v10119-updated-12122026/) (official) | Exact pages (3 seeds)<br>Exact page (1 entry) | ARK: Survival Ascended server setup, configuration, ports, save and cluster administration; retain ASA versus ASE applicability. |
 | arksurvivalevolved | [ARK server administration wiki](https://ark.wiki.gg/wiki/Dedicated_server_setup) (official_community) | Exact pages (3 seeds) | ARK: Survival Evolved dedicated-server installation, configuration, ports, saves and console administration. |
 | armareforger | [Arma Reforger dedicated server guides](https://community.bistudio.com/wiki/Arma_Reforger:Server_Hosting) (official) | Exact pages (5) | Windows dedicated server setup, SteamCMD updates, scenario selection, configuration, networking, persistence and in-game administration. |
 | astroneer | [Astroneer dedicated servers and host-your-own guide](https://astroneer.space/dedicatedserver/) (official)<br>[Astroneer host-your-own dedicated-server setup details](https://blog.astroneer.space/p/astroneer-dedicated-server-details/) (official) | Exact pages (1 entries)<br>Exact pages (1 entries) | Self-hosted dedicated-server installation, Engine.ini and AstroServerSettings.ini, networking, ownership and world saves. |
@@ -116,29 +112,29 @@ does not mean a crawl has succeeded. / 表中为代表入口；完整地址、�
 | enshrouded | [Enshrouded dedicated-server help articles](https://enshrouded.zendesk.com/hc/en-us/articles/16051370691485-Dedicated-Server-Installation-on-Steam) (official) | Documented anonymous article API (7 exact IDs; official HTML citations) | Dedicated-server installation, requirements, configuration, gameplay rules, roles, networking and server FAQs. |
 | humanitz | [HumanitZ private server documentation](https://humanitz.wiki.gg/wiki/Private_Server_Hosting_Setup) (official_community) | Exact pages (8 seeds) | Private dedicated-server setup on Windows/Linux, configuration files, port forwarding, commands and server updates. |
 | icarus | [ICARUS dedicated server guide](https://github.com/RocketWerkz/IcarusDedicatedServer/wiki/Server-Setup) (official) | Exact pages (5) | Windows dedicated server installation, ports, prospect management, administration, updates and migration. |
-| minecraft | [Minecraft Java Edition vanilla server download and setup](https://www.minecraft.net/en-us/download/server) (official)<br>[Minecraft Java Edition setup help article](https://help.minecraft.net/hc/en-us/articles/360058525452-How-to-Setup-a-Minecraft-Java-Edition-Server) (official)<br>[Minecraft End User License Agreement](https://www.minecraft.net/en-us/eula) (official)<br>[Minecraft Wiki server.properties — Java Edition sections only](https://minecraft.wiki/w/Server.properties) (community; reference only)<br>[Minecraft Wiki Java server setup tutorial (linked by Mojang)](https://minecraft.wiki/w/Tutorial:Setting_up_a_server) (official_community; reference only) | Exact page (1 entry)<br>Reviewed public website article API (1 exact ID)<br>Exact page (1 entry)<br>Reference only (1 link)<br>Reference only (1 link) | Minecraft Java Edition vanilla server download/setup and EULA; community configuration links are retained for reference without background RAG indexing. Bedrock and third-party server distributions are outside this module's applicability. |
-| necesse | [Necesse dedicated-server entry](https://necessegame.com/server) (official)<br>[Necesse dedicated-server guides](https://necessewiki.com/Multiplayer) (official_community) | Exact pages (1 seeds)<br>Exact pages (3 seeds) | Dedicated-server installation, Windows/Linux networking, configuration, file locations, saves, commands and startup parameters. |
-| nightingale | [Nightingale dedicated-server manual](https://a.storyblok.com/f/239842/x/e8167d5c91/nightingale-dedicated-server-0-8-final.pdf) (official) | Exact pages (1 seeds) | Dedicated-server installation, realm/player migration, configuration, network/log/status options, saves and backups. |
+| minecraft | [Minecraft Java Edition vanilla server download and setup](https://www.minecraft.net/en-us/download/server) (official)<br>[Minecraft Java Edition setup help article](https://help.minecraft.net/hc/en-us/articles/360058525452-How-to-Setup-a-Minecraft-Java-Edition-Server) (official)<br>[Minecraft End User License Agreement](https://www.minecraft.net/en-us/eula) (official)<br>[Minecraft Wiki server.properties — Java Edition sections only](https://minecraft.wiki/w/Server.properties) (community; reference only)<br>[Minecraft Wiki Java server setup tutorial (linked by Mojang)](https://minecraft.wiki/w/Tutorial:Setting_up_a_Java_Edition_server) (official_community; reference only) | Exact page (1 entry)<br>Reviewed public website article API (1 exact ID)<br>Exact page (1 entry)<br>Reference only (1 link)<br>Reference only (1 link) | Minecraft Java Edition vanilla server download/setup and EULA; community configuration links are retained for reference without background RAG indexing. Bedrock and third-party server distributions are outside this module's applicability. |
+| necesse | [Necesse dedicated-server entry](https://necessegame.com/server) (official)<br>[Necesse dedicated-server guides](https://necessewiki.com/Multiplayer) (official_community) | Exact page (1 entry)<br>Exact pages (3 seeds) | Dedicated-server installation, Windows/Linux networking, configuration, file locations, saves, commands and startup parameters. |
+| nightingale | [Nightingale dedicated-server manual](https://a.storyblok.com/f/239842/x/e8167d5c91/nightingale-dedicated-server-0-8-final.pdf) (official) | Exact page (1 entry) | Dedicated-server installation, realm/player migration, configuration, network/log/status options, saves and backups. |
 | palworld | [Palworld Server Guide](https://docs.palworldgame.com/) (official) | Directory discovery (1 seeds) | Complete English Palworld server-guide branches for getting started, configuration/operation and server APIs. |
 | projectzomboid | [Project Zomboid server options and networking notes](https://projectzomboid.com/modding/zombie/network/ServerOptions.html) (official)<br>[PZwiki dedicated-server guides](https://pzwiki.net/wiki/Dedicated_server) (community) | Exact pages (2 seeds)<br>Exact pages (3 seeds) | Dedicated-server setup, settings, launch parameters, networking and version-specific server changes. |
 | returntomoria | [Return to Moria dedicated-server guide](https://www.returntomoria.com/news-updates/dedicated-server) (official)<br>[Return to Moria server guides](https://northbeachgames.freshdesk.com/support/solutions/folders/154000747073) and [server FAQs](https://northbeachgames.freshdesk.com/support/solutions/folders/154000747074) (official)<br>[SteamCMD installation manual](https://northbeachgames.freshdesk.com/support/solutions/articles/154000217670-how-to-use-steamcmd-to-install-the-dedicated-server) (official) | Exact page (1 seed)<br>Directory discovery (2 seeds; reviewed list and pagination selectors)<br>Exact page (1 seed) | Dedicated-server installation, configuration, world migration, saves, permissions, commands and server FAQs. New articles listed in the two server folders are discovered automatically within a 128-page budget; article sidebars do not expand scope. |
-| rimworld | [RimWorld Together maintainer server instructions](https://raw.githubusercontent.com/RimWorld-Together/Rimworld-Together/development/README.md) (community) | Exact pages (1 seeds) | RimWorld Together community-mod dedicated-server prerequisites, installation, persistent data and maintainer deployment instructions. |
+| rimworld | [RimWorld Together maintainer server instructions](https://raw.githubusercontent.com/RimWorld-Together/Rimworld-Together/development/README.md) (community) | Exact page (1 entry) | RimWorld Together community-mod dedicated-server prerequisites, installation, persistent data and maintainer deployment instructions. |
 | romestead | [Romestead dedicated-server setup guide](https://romestead.wiki.gg/wiki/Romestead_Dedicated_Server_Setup_Guide) (community)<br>[Romestead dedicated-server CPU settings, hotfix 0.25.1_4](https://store.steampowered.com/news/posts/?appids=1805320&enddate=1780080430&feed=steam_community_announcements) (official) | Exact page (1 seed)<br>Exact publisher post (1 seed; pinned content selector) | Community server setup guide plus publisher notes about server CPU settings. The hotfix is version-specific evidence, not a complete administration manual. |
 | runescapedragonwilds | [RuneScape: Dragonwilds dedicated-server how-to](https://dragonwilds.runescape.com/news/how-to-dedicated-servers) (official) | Exact publisher website guide (1 seed; reviewed article-body selector) | Installation, configuration, networking, ownership, world management, backups and logging; some limits explicitly refer to version 0.11 (March 2026). |
 | rust | [Rust server-hosting documentation](https://wiki.facepunch.com/rust/Creating-a-server) (official_community) | Exact pages (19 seeds) | Rust server installation/update, configuration, ports, RCON, maps, access control, browser metadata and server operation. |
-| satisfactory | [Satisfactory publisher support and server scope](https://www.satisfactorygame.com/support/) (official)<br>[Satisfactory dedicated-server wiki](https://satisfactory.wiki.gg/wiki/Dedicated_servers) (official_community) | Exact pages (1 seeds)<br>Directory discovery (1 seeds) | Dedicated-server installation, configuration, networking, administration, saves, maintenance and HTTP API. |
-| scum | [SCUM server-hosting topic recommended by a Steam moderator](https://steamcommunity.com/app/513710/discussions/0/603033663617116874/) (official_community)<br>[SCUM dedicated-server setup wiki](https://scum.wiki.gg/wiki/Scum_Dedicated_server_setup) (community) | Exact pages (1 seeds)<br>Exact pages (1 seeds) | SCUM dedicated-server setup, configuration, ports, persistence and server updates. |
+| satisfactory | [Satisfactory publisher support and server scope](https://www.satisfactorygame.com/support/) (official)<br>[Satisfactory dedicated-server wiki](https://satisfactory.wiki.gg/wiki/Dedicated_servers) (official_community) | Exact page (1 entry)<br>Directory discovery (1 seeds) | Dedicated-server installation, configuration, networking, administration, saves, maintenance and HTTP API. |
+| scum | [SCUM server-hosting topic recommended by a Steam moderator](https://steamcommunity.com/app/513710/discussions/0/603033663617116874/) (official_community)<br>[SCUM dedicated-server setup wiki](https://scum.wiki.gg/wiki/Scum_Dedicated_server_setup) (community) | Exact page (1 entry)<br>Exact page (1 entry) | SCUM dedicated-server setup, configuration, ports, persistence and server updates. |
 | sevendaystodie | [V3.0 server sandbox and save migration notes](https://7-days-to-die.zendesk.com/hc/en-us/articles/50318172509972-V3-0-Dead-Hot-Summer-Release-Note) (official)<br>[7 Days to Die server setup wiki](https://7daystodie.wiki.gg/wiki/Server) (official_community) | Reviewed anonymous article API (1 exact ID)<br>Exact page (1 seed) | Dedicated-server setup, serverconfig.xml, sandbox configuration, saved-world compatibility and update guidance. |
-| sonsoftheforest | [Sons of the Forest dedicated-server configuration guide](https://steamcommunity.com/sharedfiles/filedetails/?id=2992700419) (official_community) | Exact pages (1 seeds) | Dedicated-server installation/update, three network ports, self-tests, JSON configuration, ownership, saves and logging. |
+| sonsoftheforest | [Sons of the Forest dedicated-server configuration guide](https://steamcommunity.com/sharedfiles/filedetails/?id=2992700419) (official_community) | Exact page (1 entry) | Dedicated-server installation/update, three network ports, self-tests, JSON configuration, ownership, saves and logging. |
 | soulmask | [Soulmask private-server guide](https://soulmask.fandom.com/wiki/Private_Server) (official_community; retrieval blocked)<br>[Save-before-restart instructions](https://steamcommunity.com/games/2646460/announcements/detail/4150709171071702966) and [private-server permissions](https://steamcommunity.com/games/2646460/announcements/detail/4374768959777362633) (official; 2024 Early Access) | Exact wiki page (1 seed)<br>Exact publisher feed articles (2 seeds; fixed post selectors) | Historical save-before-restart and ban/mute procedures; no complete current-version installation or cross-map manual established. |
-| squad | [Squad server licensing and administration policies](https://www.joinsquad.com/server-licensing-and-administration-policies) (official)<br>[Squad server installation and configuration](https://squad.fandom.com/wiki/Server_Installation) (official_community) | Exact pages (1 seeds)<br>Exact pages (2 seeds) | Dedicated-server installation, configuration, administration and official server-licensing policy. |
+| squad | [Squad server licensing and administration policies](https://www.joinsquad.com/server-licensing-and-administration-policies) (official)<br>[Squad server installation and configuration](https://squad.fandom.com/wiki/Server_Installation) (official_community) | Exact page (1 entry)<br>Exact pages (2 seeds) | Dedicated-server installation, configuration, administration and official server-licensing policy. |
 | starrupture | [StarRupture dedicated server support restored in hotfix 0.4.1](https://store.steampowered.com/news/posts/?appids=1631270&enddate=1796940000&feed=steam_community_announcements) (official) | Exact pages (1) | Dedicated server availability, default branch selection and multiplayer changes in StarRupture 0.4.1. |
 | terraria | [Terraria dedicated-server documentation](https://terraria.wiki.gg/wiki/Server) (official_community) | Exact pages (2 seeds) | Vanilla Terraria dedicated-server setup, serverconfig.txt, command-line parameters, ports, saves and server administration. |
-| theforest | [The Forest dedicated-server tutorial](https://steamcommunity.com/sharedfiles/filedetails/?id=907906289) (official_community) | Exact pages (1 seeds) | The Forest dedicated-server installation/update, startup flags, server.cfg, ports, saves and administration. |
+| theforest | [The Forest dedicated-server tutorial](https://steamcommunity.com/sharedfiles/filedetails/?id=907906289) (official_community) | Exact page (1 entry) | The Forest dedicated-server installation/update, startup flags, server.cfg, ports, saves and administration. |
 | unturned | [Unturned dedicated-server documentation](https://docs.smartlydressedgames.com/en/stable/servers/server-hosting.html) (official) | Directory discovery (1 seeds) | Publisher server documentation for installation, SteamCMD, configuration, networking, GSLT/Fake IP, saves, shutdown and hosting rules. |
-| valheim | [Valheim dedicated-server guide](https://valheim.com/support/a-guide-to-dedicated-servers/) (official) | Exact pages (1 seeds) | Dedicated-server setup, arguments, world saves/backups, ports, cross-play and administration. |
+| valheim | [Valheim dedicated-server guide](https://valheim.com/support/a-guide-to-dedicated-servers/) (official) | Exact page (1 entry) | Dedicated-server setup, arguments, world saves/backups, ports, cross-play and administration. |
 | vrising | [V Rising current PC dedicated-server instructions](https://raw.githubusercontent.com/StunlockStudios/vrising-dedicated-server-instructions/master/README.md) (official) | Directory discovery (2 seeds) | Current PC V Rising dedicated-server installation/update, settings, saves, networking and RCON; preserve version-specific scope. |
-| windrose | [Windrose dedicated-server guide](https://playwindrose.com/dedicated-server-guide) (official) | Exact pages (1 seeds) | Dedicated-server installation/update, startup, server/world JSON configuration, ports, persistence and troubleshooting. |
+| windrose | [Windrose dedicated-server guide](https://playwindrose.com/dedicated-server-guide) (official) | Exact page (1 entry) | Dedicated-server installation/update, startup, server/world JSON configuration, ports, persistence and troubleshooting. |
 
 ### Maintaining scope / 维护抓取范围
 
@@ -224,7 +220,7 @@ Romestead 原 Steam 公告返回页面外壳；清单改用 Steam 官方发行�
 Barotrauma 开发者的独立 Steam 中英文指南核验时可读，Wiki 同步返回 HTTP 403；
 Steam 指南发布于 2020-05-20，不能当作已核实的当前完整配置手册。
 
-Run from the repository root / 在仓库根目录运行：
+Run both checks from the repository root. / 在仓库根目录运行以下检查。
 
     python -B scripts/verify_game_knowledge.py --check
     python -B scripts/verify_game_knowledge.py --report-stale

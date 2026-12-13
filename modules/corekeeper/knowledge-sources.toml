@@ -29,7 +29,7 @@ max_pages = 1
 content_selector = "#post_1808061939338658 .body, #post_1808061939338641 .body"
 authority_evidence = "https://store.steampowered.com/news/app/1621690/view/591771368562885598"
 license_note = "Publisher copyright and Steam terms apply. The exact feed and selectors cover only the two 2025-08-14 dedicated-server posts; no open redistribution license was verified. Preserve attribution and upstream terms. This manifest does not grant permission to redistribute the full text."
-reviewed_on = "2026-09-28"
+reviewed_on = "2026-12-13"
 
 [[sources]]
 id = "community-server-guide"
