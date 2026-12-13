@@ -127,14 +127,52 @@ pub(in crate::commands) fn schedule_runtime_restart_candidates(
     Ok(())
 }
 
-pub(in crate::commands) fn take_due_runtime_restarts(
-    state: &tauri::State<'_, DesktopState>,
-) -> Vec<RuntimeRestartScheduleEntry> {
-    state
-        .runtime_restart_scheduler
-        .lock()
-        .map(|mut scheduler| scheduler.take_due())
-        .unwrap_or_default()
+/// One recovery batch per heartbeat loop. A slow launch leaves reconciliation
+/// free to observe other exits and Stop free to cancel pending work.
+#[derive(Default)]
+pub(in crate::commands) struct RuntimeRestartWorker {
+    task: Option<tokio::task::JoinHandle<Result<(), String>>>,
+}
+
+impl RuntimeRestartWorker {
+    pub(in crate::commands) async fn dispatch_due<R: tauri::Runtime>(
+        &mut self,
+        app: &tauri::AppHandle<R>,
+    ) -> Result<(), String> {
+        if self.task.as_ref().is_some_and(|task| !task.is_finished()) {
+            return Ok(());
+        }
+        if let Some(task) = self.task.take() {
+            task.await
+                .map_err(|error| format!("Automatic restart worker failed: {error}"))??;
+        }
+        let state = app.state::<DesktopState>();
+        {
+            let scheduler = state
+                .runtime_restart_scheduler
+                .lock()
+                .map_err(|_| "runtime restart scheduler lock poisoned")?;
+            if scheduler.pending_count() == 0 || !scheduler.next_restart_delay().is_zero() {
+                return Ok(());
+            }
+        }
+        let operation = state.begin_storage_context_operation("automatic restart")?;
+        let storage = state.bootstrap_storage()?;
+        let app = app.clone();
+        self.task = Some(spawn_storage_context_task(&operation, async move {
+            let state = app.state::<DesktopState>();
+            // Claim only inside the worker, immediately before creating the
+            // flight guards. A task dropped before polling owns no tickets.
+            let due = state
+                .runtime_restart_scheduler
+                .lock()
+                .map_err(|_| "runtime restart scheduler lock poisoned")?
+                .take_due();
+            execute_due_runtime_restarts(&state, &storage, due).await;
+            Ok(())
+        }));
+        Ok(())
+    }
 }
 
 pub(in crate::commands) fn cancel_pending_runtime_restart(
@@ -167,9 +205,9 @@ pub(in crate::commands) fn cancel_pending_runtime_restart(
     }
 }
 
-struct RestartFlight<'a> {
-    state: &'a DesktopState,
-    entry: RuntimeRestartScheduleEntry,
+pub(in crate::commands) struct RestartFlight<'a> {
+    pub(in crate::commands) state: &'a DesktopState,
+    pub(in crate::commands) entry: RuntimeRestartScheduleEntry,
 }
 
 impl Drop for RestartFlight<'_> {
@@ -293,7 +331,7 @@ where
     ensure_restart_current(state, entry)
 }
 
-pub(in crate::commands) async fn execute_due_runtime_restarts(
+async fn execute_due_runtime_restarts(
     state: &tauri::State<'_, DesktopState>,
     storage: &StorageBootstrap,
     restarts: Vec<RuntimeRestartScheduleEntry>,

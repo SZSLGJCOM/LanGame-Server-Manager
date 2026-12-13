@@ -47,6 +47,53 @@ async fn fixture(module_id: &str) -> (PathBuf, StorageBootstrap, String) {
 }
 
 #[tokio::test]
+async fn stop_does_not_wait_for_another_instances_due_restart() {
+    let (root, storage, id) = fixture("terraria").await;
+    let app = tauri::test::mock_builder()
+        .manage(DesktopState::from_storage(&storage))
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        .unwrap();
+    let state = app.state::<DesktopState>();
+    let other = "another-world";
+    let busy = state.acquire_instance_mutation(other).await;
+    state
+        .runtime_restart_scheduler
+        .lock()
+        .unwrap()
+        .schedule(RuntimeRestartScheduleRequest {
+            instance_id: other.into(),
+            instance_name: "Other world".into(),
+            backoff: Duration::ZERO,
+            recent_crash_count: 1,
+            exit_code: Some(7),
+        })
+        .unwrap();
+
+    let stop = tokio::time::timeout(
+        Duration::from_secs(5),
+        stop_if_running(state.clone(), &id, None, None),
+    )
+    .await;
+    let pending = state
+        .runtime_restart_scheduler
+        .lock()
+        .unwrap()
+        .pending_restart_for(other);
+    drop(busy);
+    drop(app);
+    fs::remove_dir_all(root).unwrap();
+    assert!(
+        stop.expect("Stop must not wait for a different instance's restart lock")
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        pending.is_some(),
+        "only the heartbeat may claim this restart"
+    );
+}
+
+#[tokio::test]
 async fn stop_cancels_pending_start_before_waiting_for_its_mutation_lock() {
     use crate::commands::commands_ark_clusters::{ReadArkClusterInput, read_ark_cluster};
 

@@ -8,8 +8,8 @@ mod runtime_reconciliation;
 #[path = "commands_runtime_restart.rs"]
 mod runtime_restart;
 pub(super) use runtime_restart::{
-    cancel_pending_runtime_restart, execute_due_runtime_restarts,
-    schedule_runtime_restart_candidates, take_due_runtime_restarts,
+    RestartFlight, RuntimeRestartWorker, cancel_pending_runtime_restart,
+    schedule_runtime_restart_candidates,
 };
 
 #[tauri::command]
@@ -232,11 +232,9 @@ pub(super) fn reconcile_runtime_state<'a>(
         let untracked = untracked_runs(state, &storage).await?;
         reconcile_untracked_runs(state, &storage, untracked).await?;
 
-        // Restart execution can enter other runtime workflows. Release reconciliation
-        // admission before taking those lifecycle locks again.
+        // Only the heartbeat dispatches recovery. Stop and status reads must never
+        // wait for another instance's update, launch or world readiness.
         drop(admission);
-        let due_restarts = take_due_runtime_restarts(state);
-        execute_due_runtime_restarts(state, &storage, due_restarts).await;
 
         let instances = list_instances(&storage.paths)
             .await

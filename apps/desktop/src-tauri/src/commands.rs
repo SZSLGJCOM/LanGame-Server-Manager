@@ -707,6 +707,7 @@ pub fn spawn_runtime_heartbeat(app_handle: tauri::AppHandle) {
     tauri::async_runtime::spawn(async move {
         let mut heartbeat = tokio::time::interval(RUNTIME_HEARTBEAT_INTERVAL);
         heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut restarts = RuntimeRestartWorker::default();
 
         loop {
             heartbeat.tick().await;
@@ -715,13 +716,20 @@ pub fn spawn_runtime_heartbeat(app_handle: tauri::AppHandle) {
                 continue;
             }
 
-            if let Err(error) = reconcile_runtime_state(&state).await
+            let result = match reconcile_runtime_state(&state).await {
+                Ok(()) => restarts
+                    .dispatch_due(&app_handle)
+                    .await
+                    .map_err(|error| ("instance.auto_restart.dispatch_failed", error)),
+                Err(error) => Err(("runtime.heartbeat.reconcile_failed", error)),
+            };
+            if let Err((event, error)) = result
                 && let Ok(storage) = state.bootstrap_storage()
             {
                 append_desktop_app_log(
                     &storage,
                     "warn",
-                    "runtime.heartbeat.reconcile_failed",
+                    event,
                     &error,
                     json!({
                         "interval_ms": RUNTIME_HEARTBEAT_INTERVAL.as_millis(),

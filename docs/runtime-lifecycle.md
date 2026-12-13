@@ -64,6 +64,8 @@ Valheim 自定义 `-logFile` 的健康观察接续本次启动的最终日志来
 
 稳定性统计和自动重启的连续失败次数使用已记录的运行结果。游戏正常停服时返回的非零退出码仍保留在历史中，不额外计为故障。
 
+实例列表刷新和手动停服会核对进程退出状态。异常退出后的自动重启由后台心跳单独调度，每批按顺序启动。某个实例等待更新或加载世界时，管理器仍能处理其他实例的退出和停服。新到期的自动重启在当前批次结束后执行。
+
 ### 备份、恢复与归档
 
 普通文件备份和恢复要求实例完全停止。手动保存不能建立在线文件复制的一致性，缺失存档目录也不能通过创建空目录伪装备份成功。备份先写临时目录再发布，保留已有备份。
@@ -133,6 +135,8 @@ If a game crashes during shutdown, the manager retains the crash record and exit
 In Don't Starve Together, every running shard must acknowledge the current save and exit with code 0. Retrying after a shard exits cannot replace a missing save acknowledgement. The interface marks a missing shard exit code with `?` alongside any known abnormal exit codes. Missing acknowledgements and missing or abnormal shard exit codes block automatic backups and scheduled restarts.
 
 Stability statistics and consecutive restart failures use the recorded outcome for each session. A nonzero code accepted during normal shutdown remains in history without counting as a failure.
+
+Refreshing the instance list and stopping a server both reconcile process exits. The background heartbeat dispatches crash recovery separately, starting servers one at a time. While a server updates or loads a world, the manager can still process exits and stop requests for other instances. Restarts that become due during a batch wait for that batch to finish.
 
 File backups and restores require a stopped instance. A save request does not establish online-copy consistency. Backup creation publishes a completed temporary directory and preserves existing backups. Restore replacement uses a persistent recovery journal; interrupted operations retain recovery copies and block unsafe writes until ownership and contents are verified. Cleanup failures report retained locations instead of discarding uncertain data.
 

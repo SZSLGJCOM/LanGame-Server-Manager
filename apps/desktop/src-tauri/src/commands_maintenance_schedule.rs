@@ -163,18 +163,6 @@ async fn acquire_claim_execution(
     Ok(instance_lock)
 }
 
-pub(super) struct PlannedRestartFlight<'a> {
-    state: &'a DesktopState,
-    entry: RuntimeRestartScheduleEntry,
-}
-impl Drop for PlannedRestartFlight<'_> {
-    fn drop(&mut self) {
-        if let Ok(mut scheduler) = self.state.runtime_restart_scheduler.lock() {
-            scheduler.finish_restart(&self.entry);
-        }
-    }
-}
-
 async fn restart_scheduled_instance(
     handle: &tauri::AppHandle,
     state: &tauri::State<'_, DesktopState>,
@@ -232,7 +220,7 @@ pub(super) async fn stop_for_restart<'a>(
     storage: &StorageBootstrap,
     operation: &StorageContextOperationGuard,
     details: &InstanceDetails,
-) -> Result<PlannedRestartFlight<'a>, MaintenanceOutcome> {
+) -> Result<RestartFlight<'a>, MaintenanceOutcome> {
     let instance_id = &details.summary.id;
     let active = details
         .active_run
@@ -256,7 +244,7 @@ pub(super) async fn stop_for_restart<'a>(
                 "Skipped because a stop or another restart is already pending.".into(),
             )
         })?;
-    let flight = PlannedRestartFlight { state, entry };
+    let flight = RestartFlight { state, entry };
     if state.shutdown_in_progress.load(Ordering::SeqCst) {
         return Err(MaintenanceOutcome::Skipped(
             "Skipped because LGSM is shutting down.".into(),

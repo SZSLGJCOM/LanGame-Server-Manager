@@ -15,7 +15,6 @@ struct Fixture {
 impl Fixture {
     async fn new(max_restarts: usize, only_nonzero_exit: bool) -> Self {
         let root = std::env::temp_dir().join(format!("lg-restart-{}", uuid::Uuid::new_v4()));
-        fs::create_dir_all(root.join("db")).unwrap();
         let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let paths = StoragePaths {
             app_data_root: root.clone(),
@@ -29,7 +28,8 @@ impl Fixture {
             instances_root: root.join("instances"),
             archives_root: root.join("instances").join(".trash"),
         };
-        initialize_database(&paths).await.unwrap();
+        let mut storage = app_storage::bootstrap_storage_with_paths(paths.clone()).unwrap();
+        storage.storage_status = initialize_database(&paths).await.unwrap();
         let descriptors = discover_modules(&paths.modules_root).unwrap();
         let descriptor = find_descriptor(&descriptors, "dontstarve").unwrap();
         sync_modules(&paths, std::slice::from_ref(descriptor))
@@ -59,11 +59,7 @@ impl Fixture {
         Self {
             root,
             instance_id: created.summary.id,
-            storage: StorageBootstrap {
-                settings: paths.settings(),
-                storage_status: paths.probe_status(),
-                paths,
-            },
+            storage,
         }
     }
 
@@ -149,9 +145,11 @@ async fn runtime_restart_limit_ten_is_not_truncated_to_eight_visible_sessions() 
     );
 }
 
-fn due(state: &DesktopState, instance_id: &str) -> RuntimeRestartScheduleEntry {
-    let mut scheduler = state.runtime_restart_scheduler.lock().unwrap();
-    scheduler
+fn schedule_due(state: &DesktopState, instance_id: &str) {
+    state
+        .runtime_restart_scheduler
+        .lock()
+        .unwrap()
         .schedule(RuntimeRestartScheduleRequest {
             instance_id: instance_id.to_owned(),
             instance_name: String::from("Fixture"),
@@ -160,7 +158,17 @@ fn due(state: &DesktopState, instance_id: &str) -> RuntimeRestartScheduleEntry {
             exit_code: Some(7),
         })
         .unwrap();
-    scheduler.take_due().pop().unwrap()
+}
+
+fn due(state: &DesktopState, instance_id: &str) -> RuntimeRestartScheduleEntry {
+    schedule_due(state, instance_id);
+    state
+        .runtime_restart_scheduler
+        .lock()
+        .unwrap()
+        .take_due()
+        .pop()
+        .unwrap()
 }
 
 #[test]
@@ -398,25 +406,43 @@ async fn runtime_restart_stop_during_survivor_save_prevents_relaunch() {
     assert!(result.unwrap_err().contains("cancelled"));
 }
 
-#[test]
-fn runtime_restart_dropped_work_releases_all_taken_tickets() {
-    let state = DesktopState::default();
-    let first = due(&state, "first");
-    let second = due(&state, "second");
-    let flights = vec![
-        RestartFlight {
-            state: &state,
-            entry: first,
-        },
-        RestartFlight {
-            state: &state,
-            entry: second,
-        },
-    ];
-    drop(flights);
+#[tokio::test]
+async fn runtime_restart_dropped_work_releases_all_taken_tickets() {
+    let fixture = Fixture::new(3, true).await;
+    let app = tauri::test::mock_builder()
+        .manage(DesktopState::from_storage(&fixture.storage))
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        .unwrap();
+    let state = app.state::<DesktopState>();
+    let _first = state.acquire_instance_mutation("first").await;
+    let _second = state.acquire_instance_mutation("second").await;
+    schedule_due(&state, "first");
+    schedule_due(&state, "second");
+    let mut worker = RuntimeRestartWorker::default();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        worker.dispatch_due(app.handle()).await.unwrap();
+        let scheduler = &state.runtime_restart_scheduler;
+        while !scheduler.lock().unwrap().restart_allowed("first") {
+            tokio::task::yield_now().await;
+        }
+        assert!(scheduler.lock().unwrap().restart_allowed("second"));
+        assert!(state.begin_storage_context_transition().is_err());
+        schedule_due(&state, "later");
+        reconcile_runtime_state(&state).await.unwrap();
+        let batch = worker.task.as_ref().unwrap().id();
+        worker.dispatch_due(app.handle()).await.unwrap();
+        assert_eq!(worker.task.as_ref().unwrap().id(), batch);
+    })
+    .await
+    .expect("the heartbeat must continue while a restart waits for its instance");
+    let batch = worker.task.take().unwrap();
+    batch.abort();
+    assert!(batch.await.unwrap_err().is_cancelled());
+    assert!(state.begin_storage_context_transition().is_ok());
     let scheduler = state.runtime_restart_scheduler.lock().unwrap();
     assert!(!scheduler.restart_allowed("first"));
     assert!(!scheduler.restart_allowed("second"));
+    assert!(scheduler.pending_restart_for("later").is_some());
 }
 
 #[tokio::test]
