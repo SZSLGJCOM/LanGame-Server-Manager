@@ -375,7 +375,7 @@ async function mount() {
     activeScenario = scenario;
     phase = "render";
     await act(async () => { root.render(<StrictMode><I18nProvider><AppShell {...shellProps}>
-      <SystemView key={scenario} {...props} snapshot={snapshot} systemRefreshing={refreshing} />
+      <SystemView {...props} snapshot={snapshot} systemRefreshing={refreshing} />
     </AppShell></I18nProvider></StrictMode>); });
     await settleUntil(() => Boolean(document.querySelector(".shell-header")), "The header must mount before setting the fixture window state");
     const header = element(".shell-header");
