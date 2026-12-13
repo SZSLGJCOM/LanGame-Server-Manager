@@ -32,21 +32,26 @@ pub struct InstanceProgramInstall {
     pub install: ProgramInstallRecord,
 }
 
+fn instance_installs() -> sqlx::QueryBuilder<Sqlite> {
+    let mut query = crate::storage_db::instance_program_query(
+        "g.*, i.id AS instance_id, i.name AS instance_name, i.runtime_mode",
+    );
+    query.push("WHERE g.id IS NOT NULL ");
+    query
+}
+
 pub async fn read_instance_program_install(
     paths: &StoragePaths,
     instance_id: &str,
 ) -> Result<Option<InstanceProgramInstall>, StorageError> {
     let pool = connect_pool(paths).await?;
     let result = async {
-        let row = sqlx::query(
-            "SELECT g.*, i.id AS instance_id, i.name AS instance_name, i.runtime_mode,
-                i.module_id AS instance_module_id,
-                (SELECT COUNT(*) FROM instances peer WHERE peer.install_id=g.id) AS installation_reference_count
-         FROM instances i JOIN game_installs g ON g.id = i.install_id WHERE i.id = ?1",
-        )
-        .bind(instance_id)
-        .fetch_optional(&pool)
-        .await?;
+        let row = instance_installs()
+            .push("AND i.id = ")
+            .push_bind(instance_id)
+            .build()
+            .fetch_optional(&pool)
+            .await?;
         row.as_ref().map(map_instance_install).transpose()
     }
     .await;
@@ -60,16 +65,13 @@ pub async fn read_module_instance_installs(
 ) -> Result<Vec<InstanceProgramInstall>, StorageError> {
     let pool = connect_pool(paths).await?;
     let result = async {
-        let rows = sqlx::query(
-            "SELECT g.*, i.id AS instance_id, i.name AS instance_name, i.runtime_mode,
-                i.module_id AS instance_module_id,
-                (SELECT COUNT(*) FROM instances peer WHERE peer.install_id=g.id) AS installation_reference_count
-         FROM instances i JOIN game_installs g ON g.id = i.install_id
-         WHERE i.module_id = ?1 ORDER BY i.id LIMIT 4097",
-        )
-        .bind(module_id)
-        .fetch_all(&pool)
-        .await?;
+        let rows = instance_installs()
+            .push("AND i.module_id = ")
+            .push_bind(module_id)
+            .push(" ORDER BY i.id LIMIT 4097")
+            .build()
+            .fetch_all(&pool)
+            .await?;
         check_bound(rows.len(), Path::new(module_id))?;
         rows.iter().map(map_instance_install).collect()
     }
@@ -83,16 +85,12 @@ pub async fn read_all_instance_program_installs(
 ) -> Result<Vec<InstanceProgramInstall>, StorageError> {
     let pool = connect_pool(paths).await?;
     let result = async {
-        let rows = sqlx::query(
-            "SELECT g.*, i.id AS instance_id, i.name AS instance_name, i.runtime_mode,
-                i.module_id AS instance_module_id,
-                (SELECT COUNT(*) FROM instances peer WHERE peer.install_id=g.id) AS installation_reference_count
-             FROM instances i JOIN game_installs g ON g.id = i.install_id
-             WHERE g.scope = 'instance' AND g.install_state = 'installed'
-             ORDER BY i.id LIMIT 4097",
-        )
-        .fetch_all(&pool)
-        .await?;
+        let rows = instance_installs()
+            .push("AND g.scope = 'instance' AND g.install_state = 'installed' ")
+            .push("ORDER BY i.id LIMIT 4097")
+            .build()
+            .fetch_all(&pool)
+            .await?;
         check_bound(rows.len(), &paths.instances_root)?;
         rows.iter().map(map_instance_install).collect()
     }
@@ -164,23 +162,19 @@ pub async fn sync_instance_game_install(
     let pool = connect_pool(paths).await?;
     let result = async {
         let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-        let row = sqlx::query(
-            "SELECT g.* FROM game_installs g JOIN instances i ON i.install_id = g.id
-         WHERE i.id = ?1 AND i.runtime_mode = 'independent'
-           AND g.module_id = i.module_id
-           AND ((g.scope = 'instance' AND g.owner_instance_id = i.id)
-             OR (g.scope = 'library' AND (SELECT COUNT(*) FROM instances peer WHERE peer.install_id=g.id)=1))",
-        )
-        .bind(instance_id)
-        .fetch_optional(&mut *tx)
-        .await?
-        .ok_or_else(|| {
-            invalid(
-                Path::new(&update.install_root),
-                "instance-owned installation is missing",
-            )
-        })?;
-        let record = map_install(&row)?;
+        let row = instance_installs()
+            .push("AND i.runtime_mode = 'independent' AND i.id = ")
+            .push_bind(instance_id)
+            .build()
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or_else(|| {
+                invalid(
+                    Path::new(&update.install_root),
+                    "instance-owned installation is missing",
+                )
+            })?;
+        let record = map_instance_install(&row)?.install;
         if record.module_id != update.module_id
             || !same_path(
                 &normalize_path(&record.install_root)?,
@@ -672,17 +666,10 @@ fn map_instance_install(row: &SqliteRow) -> Result<InstanceProgramInstall, Stora
     let install = map_install(row)?;
     let instance_id: String = row.try_get("instance_id")?;
     let runtime_mode: String = row.try_get("runtime_mode")?;
-    let valid = match runtime_mode.as_str() {
-        "shared" => install.scope == ProgramInstallScope::Library,
-        "independent" => {
-            (install.scope == ProgramInstallScope::Library
-                && row.try_get::<i64, _>("installation_reference_count")? == 1)
-                || (install.scope == ProgramInstallScope::Instance
-                    && install.owner_instance_id.as_deref() == Some(instance_id.as_str()))
-        }
-        _ => false,
-    };
-    if !valid || row.try_get::<String, _>("instance_module_id")? != install.module_id {
+    if row
+        .try_get::<Option<&str>, _>("program_install_root")?
+        .is_none()
+    {
         return Err(invalid(
             &install.install_root,
             "instance program reference does not match its ownership",

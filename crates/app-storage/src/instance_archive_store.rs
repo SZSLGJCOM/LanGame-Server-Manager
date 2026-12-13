@@ -388,6 +388,16 @@ pub(crate) fn instance(snapshot: &Snapshot) -> &SavedRow {
     &snapshot.tables["instances"][0]
 }
 
+/// A module's save template may have changed since the last database write.
+/// Older snapshots only recorded the instance row.
+pub(crate) fn saves_path(snapshot: &Snapshot) -> Result<&str, StorageError> {
+    let registered = string(instance(snapshot), "saves_path")?;
+    Ok(snapshot
+        .effective_saves_path
+        .as_deref()
+        .unwrap_or(registered))
+}
+
 pub(crate) fn string<'a>(row: &'a SavedRow, key: &str) -> Result<&'a str, StorageError> {
     row.get(key).and_then(Value::as_str).ok_or_else(|| {
         invalid(

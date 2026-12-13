@@ -1,4 +1,3 @@
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use sqlx::{SqliteConnection, SqlitePool};
@@ -206,6 +205,14 @@ pub(crate) fn validate_archived_files(
     archive: &Archive,
 ) -> Result<(), StorageError> {
     let snapshot = store::snapshot(archive)?;
+    validate_snapshot_files(paths, archive, &snapshot)
+}
+
+pub(crate) fn validate_snapshot_files(
+    paths: &StoragePaths,
+    archive: &Archive,
+    snapshot: &Snapshot,
+) -> Result<(), StorageError> {
     if archive.purpose != "archive" {
         return Err(invalid(
             Path::new(&archive.leaf),
@@ -217,10 +224,10 @@ pub(crate) fn validate_archived_files(
         archive.instances_identity.as_deref(),
         archive.parent_identity.as_deref(),
     )?;
-    let original = original_root(paths, archive, &snapshot)?;
+    let original = original_root(paths, archive, snapshot)?;
     let archived = files::archive_path(paths, &archive.leaf)?;
     let root = if archive.state == "restoring" && !files::plain_directory(&archived)? {
-        original
+        original.clone()
     } else {
         archived
     };
@@ -237,7 +244,7 @@ pub(crate) fn validate_archived_files(
             "Archived instance configuration differs from its recovery snapshot.",
         ));
     }
-    let row = store::instance(&snapshot);
+    let row = store::instance(snapshot);
     let install = snapshot.tables["game_installs"]
         .first()
         .ok_or_else(|| invalid(&root, "Archive program ownership is missing."))?;
@@ -284,7 +291,7 @@ pub(crate) fn validate_archived_files(
                 && install["owner_instance_id"] == row["id"] =>
         {
             if normalize_path(Path::new(store::string(install, "install_root")?))?
-                != normalize_path(&original_root(paths, archive, &snapshot)?.join("runtime"))?
+                != normalize_path(&original.join("runtime"))?
             {
                 return Err(invalid(
                     &root,
@@ -303,7 +310,7 @@ pub(crate) fn validate_archived_files(
     Ok(())
 }
 
-async fn check_restore_metadata(
+pub(super) async fn check_restore_metadata(
     connection: &mut SqliteConnection,
     paths: &StoragePaths,
     archive: &Archive,
@@ -312,16 +319,13 @@ async fn check_restore_metadata(
     let row = store::instance(snapshot);
     let original = original_root(paths, archive, snapshot)?;
     let instance_id = store::string(row, "id")?;
-    let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM instances WHERE id=?1)")
-        .bind(instance_id)
-        .fetch_one(&mut *connection)
-        .await?;
-    if exists {
+    if archive.state != "restoring" && files::plain_directory(&original)? {
         return Err(invalid(
             &original,
-            "The original instance ID is already registered; restoration will not overwrite it.",
+            "The original instance directory already exists.",
         ));
     }
+    conflicts::check(connection, snapshot, &original).await?;
     let install = snapshot.tables["game_installs"]
         .first()
         .ok_or_else(|| invalid(&original, "Archive program ownership is missing."))?;
@@ -358,10 +362,9 @@ async fn check_restore_metadata(
         store::string(row, "module_id")?,
         Path::new(store::string(install, "install_root")?),
         Path::new(store::string(row, "config_path")?),
-        Path::new(store::string(row, "saves_path")?),
+        Path::new(store::saves_path(snapshot)?),
     )
-    .await?;
-    conflicts::check(connection, snapshot, &original).await
+    .await
 }
 
 async fn restore_rows(
@@ -379,6 +382,7 @@ async fn restore_rows(
     let mut instance = row.clone();
     instance.insert("status".into(), serde_json::json!("stopped"));
     instance.insert("autostart".into(), serde_json::json!(0));
+    instance.insert("saves_path".into(), store::saves_path(snapshot)?.into());
     if independent {
         instance.insert("install_id".into(), serde_json::Value::Null);
     }
@@ -454,25 +458,6 @@ async fn restore_rows(
     Ok(())
 }
 
-pub(super) async fn check_restore_conflicts(
-    pool: &SqlitePool,
-    paths: &StoragePaths,
-    archive: &Archive,
-) -> Result<(), StorageError> {
-    let snapshot = store::snapshot(archive)?;
-    let original = original_root(paths, archive, &snapshot)?;
-    if archive.state != "restoring" && fs::symlink_metadata(&original).is_ok() {
-        return Err(invalid(
-            &original,
-            "The original instance directory already exists.",
-        ));
-    }
-    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-    let result = check_restore_metadata(&mut tx, paths, archive, &snapshot).await;
-    tx.rollback().await?;
-    result
-}
-
 pub(super) async fn restore(
     pool: &SqlitePool,
     paths: &StoragePaths,
@@ -512,7 +497,6 @@ pub(super) async fn restore(
     lock.spawn_blocking(move || validate_archived_files(&paths_copy, &archive_copy))
         .await
         .map_err(|error| worker_error("checking archive recovery files", error))??;
-    check_restore_conflicts(pool, paths, archive).await?;
     let mut admission = pool.begin_with("BEGIN IMMEDIATE").await?;
     check_restore_metadata(&mut admission, paths, archive, &snapshot).await?;
     // Publish exclusive path reservations atomically with the conflict check.

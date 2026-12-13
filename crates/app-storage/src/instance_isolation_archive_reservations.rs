@@ -50,16 +50,12 @@ pub(super) async fn read(
                 .first()
                 .ok_or_else(|| invalid(&root, "Archived program ownership is missing."))?;
             let runtime = std::path::PathBuf::from(store::string(install, "install_root")?);
-            let saves = snapshot
-                .effective_saves_path
-                .as_deref()
-                .unwrap_or(store::string(instance, "saves_path")?);
             layouts.push(Layout {
                 id: id.clone(),
                 name: store::string(instance, "name")?.to_owned(),
                 root,
                 config,
-                saves: saves.into(),
+                saves: store::saves_path(&snapshot)?.into(),
                 native_config: native::configuration_paths(module, &runtime, &id),
                 runtime,
                 mode: store::string(instance, "runtime_mode")?.to_owned(),

@@ -240,10 +240,7 @@ pub(super) fn result(
                 .to_string_lossy()
                 .into_owned()
         }),
-        effective_saves_path: snapshot
-            .effective_saves_path
-            .clone()
-            .unwrap_or(store::string(row, "saves_path")?.to_owned()),
+        effective_saves_path: store::saves_path(&snapshot)?.to_owned(),
         saves_archived_with_instance_root: archive.external_saves.is_none(),
         preserved_external_saves_path: archive.external_saves.clone(),
         external_saves_backup_id: snapshot.external_saves_backup_id,

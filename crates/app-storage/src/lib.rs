@@ -12,8 +12,8 @@ use app_core::{
     InstanceBackupRestoreResult, InstanceBackupResult, InstanceBroadcastEvent,
     InstanceBroadcastPolicy, InstanceBroadcastRules, InstanceDetails, InstanceProcessState,
     InstanceProvisioning, InstanceRunRecord, InstanceRuntimeOverview, InstanceStatus,
-    InstanceSummary, LogTailSnapshot, ModulePortGroupSpec, ModuleSummary, PortBinding,
-    ProcessIdentity, StorageStatus, UpdateInstanceBroadcastPolicyInput, UpdateInstanceInput,
+    InstanceSummary, LogTailSnapshot, ModuleSummary, PortBinding, ProcessIdentity, StorageStatus,
+    UpdateInstanceBroadcastPolicyInput, UpdateInstanceInput,
 };
 use app_modules::ModuleDescriptor;
 use serde_json::{Map, Value, json};

@@ -510,6 +510,56 @@ async fn adoption_and_binding_are_transactional_without_touching_payload_bytes()
 }
 
 #[tokio::test]
+async fn a_cross_module_reference_prevents_exclusive_library_use() {
+    let f = Fixture::new().await;
+    let library = f.library("original").await;
+    f.instance("owner").await;
+    f.instance("peer").await;
+    sqlx::query("UPDATE instances SET install_id=?1 WHERE id='owner'")
+        .bind(library.id)
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    let owner = read_instance_program_install(&f.paths, "owner")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(owner.install.id, library.id);
+
+    // Simulate an inconsistent registration outside the requested module.
+    sqlx::query("UPDATE instances SET module_id='other',install_id=?1 WHERE id='peer'")
+        .bind(library.id)
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    let records = crate::storage_db::load_module_instance_records(&f.pool, "game")
+        .await
+        .unwrap();
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].summary.id, "owner");
+    assert!(records[0].program_install_root.is_none());
+    assert!(matches!(
+        read_module_instance_installs(&f.paths, "game").await,
+        Err(StorageError::InvalidInstancePath { .. })
+    ));
+    assert!(matches!(
+        sync_instance_game_install(
+            &f.paths,
+            "owner",
+            &update(&library.install_root, InstallState::Incomplete)
+        )
+        .await,
+        Err(StorageError::InvalidInstancePath { .. })
+    ));
+    let retained = read_library_program_install(&f.paths, "game")
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(matches!(retained.install_state, InstallState::Installed));
+    f.close().await;
+}
+
+#[tokio::test]
 async fn an_existing_reference_prevents_adoption_or_ownership_reassignment() {
     let f = Fixture::new().await;
     let library = f.library("original").await;

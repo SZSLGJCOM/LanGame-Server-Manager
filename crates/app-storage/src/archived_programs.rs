@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use sqlx::{Connection, SqliteConnection, sqlite::SqliteConnectOptions};
 
-use crate::instance_archive::validate_archived_files;
+use crate::instance_archive::validate_snapshot_files;
 use crate::instance_archive_files::archive_path;
 use crate::instance_archive_store::{self as store, Archive, invalid};
 use crate::instance_settings_lock::{InstanceSettingsLock, acquire_instance_settings_read_lock};
@@ -206,7 +206,7 @@ fn checked_source(
     if store::string(instance, "runtime_mode")? != "independent" {
         return Ok(None);
     }
-    validate_archived_files(paths, archive)?;
+    validate_snapshot_files(paths, archive, &snapshot)?;
     let root = archive_path(paths, &archive.leaf)?;
     let install = snapshot.tables["game_installs"]
         .first()

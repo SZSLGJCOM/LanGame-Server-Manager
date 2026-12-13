@@ -2,7 +2,7 @@ use super::*;
 use crate::startup_sessions::{self, NativeStartupSource};
 use std::io::Write;
 use std::net::Ipv4Addr;
-use std::time::Duration;
+use tokio::net::UdpSocket;
 
 struct Fixture {
     root: PathBuf,
@@ -74,20 +74,30 @@ impl Drop for Fixture {
     }
 }
 
-// Keep the socket owned by the test process across both endpoint observations.
-fn respond(socket: &UdpSocket, complete: bool) -> std::thread::JoinHandle<()> {
-    let server = socket.try_clone().unwrap();
-    server
-        .set_read_timeout(Some(Duration::from_secs(5)))
-        .unwrap();
-    std::thread::spawn(move || {
-        let mut request = [0; 128];
-        let (count, addr) = server.recv_from(&mut request).unwrap();
-        assert_eq!(&request[..count], b"\xff\xff\xff\xffTSource Engine Query\0");
-        let reply = b"\xff\xff\xff\xffI\x11Fixture\0Map\0Folder\0Game\0\x01\x02\x00\x08\x00dw\x00\x011.0.0\0";
-        let length = reply.len() - usize::from(!complete);
-        server.send_to(&reply[..length], addr).unwrap();
-    })
+// The real query runs on the blocking pool after database and log reads.
+// Fail if health returns without probing, regardless of how long those reads take.
+async fn health_with_reply(
+    fixture: &Fixture,
+    id: &str,
+    socket: &UdpSocket,
+    complete: bool,
+) -> RuntimeHealth {
+    let health = fixture.health(id);
+    tokio::pin!(health);
+    let mut request = [0; 128];
+    let (count, addr) = tokio::select! {
+        result = &mut health => panic!("No A2S query for {id}: {}", result.summary),
+        received = socket.recv_from(&mut request) => received.unwrap(),
+    };
+    assert_eq!(&request[..count], b"\xff\xff\xff\xffTSource Engine Query\0");
+    let reply =
+        b"\xff\xff\xff\xffI\x11Fixture\0Map\0Folder\0Game\0\x01\x02\x00\x08\x00dw\x00\x011.0.0\0";
+    let length = reply.len() - usize::from(!complete);
+    assert_eq!(
+        socket.send_to(&reply[..length], addr).await.unwrap(),
+        length
+    );
+    health.await
 }
 
 async fn check_run_ownership(fixture: &Fixture, id: &str) {
@@ -170,7 +180,7 @@ async fn native_run_health_requires_this_launch_and_live_protocol_after_registra
         assert!(ready.is_ready(), "{module}");
 
         let query = if matches!(module, "armareforger" | "icarus") {
-            let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+            let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
             let pool = connect_pool(&fixture.paths).await.unwrap();
             sqlx::query(
                 "UPDATE instance_ports SET port = ?1 WHERE instance_id = ?2 AND name = 'query'",
@@ -247,21 +257,14 @@ async fn native_run_health_requires_this_launch_and_live_protocol_after_registra
         let mut log = fs::OpenOptions::new().append(true).open(&path).unwrap();
         log.write_all("ordinary server tick\n".repeat(55_000).as_bytes())
             .unwrap();
-        if let Some(socket) = query.as_ref() {
-            let worker = respond(socket, false);
-            assert_eq!(
-                fixture.health(id).await.status,
-                "starting",
-                "{module} missing A2S phase"
-            );
-            worker.join().unwrap();
-        }
-        let worker = query.as_ref().map(|socket| respond(socket, true));
-        let health = fixture.health(id).await;
+        let health = if let Some(socket) = query.as_ref() {
+            let incomplete = health_with_reply(&fixture, id, socket, false).await;
+            assert_eq!(incomplete.status, "starting", "{module} missing A2S phase");
+            health_with_reply(&fixture, id, socket, true).await
+        } else {
+            fixture.health(id).await
+        };
         assert_eq!(health.status, "ready", "{module}: {}", health.summary);
-        if let Some(worker) = worker {
-            worker.join().unwrap();
-        }
         check_run_ownership(&fixture, id).await;
         if module == "bellwright" {
             writeln!(log, "Fatal error: world failed").unwrap();

@@ -3,6 +3,56 @@
 use super::*;
 
 #[tokio::test]
+async fn archive_restoration_respects_the_world_in_use_when_archived() {
+    let fixture = Fixture::new().await;
+    let storage = &fixture.storage;
+    let module = fixture.module("one", "{{paths.config_dir}}/world").await;
+    let first = fixture.create(&module, "One").await;
+
+    // A module upgrade can change the save template before the next launch
+    // has a chance to update the registered path.
+    let world = fixture.root.join("external-world");
+    fs::create_dir(&world).unwrap();
+    fs::write(world.join("world.dat"), b"original").unwrap();
+    fixture.module("one", &world.to_string_lossy()).await;
+    let archive = crate::archive_instance(storage, &first.summary.id)
+        .await
+        .unwrap();
+    assert_eq!(Path::new(&archive.effective_saves_path), world);
+    let peer_module = fixture.module("two", &world.to_string_lossy()).await;
+    let peer = fixture.create(&peer_module, "Two").await;
+    fs::write(world.join("world.dat"), b"peer").unwrap();
+
+    let listing = crate::list_instance_archives(storage).await.unwrap();
+    assert!(!listing.archives[0].can_restore);
+    let error = crate::restore_instance_archive(storage, &archive.archive_id)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(error, StorageError::InstancePathConflict { ref other_instance_id, .. }
+            if other_instance_id == &peer.summary.id),
+        "{error}"
+    );
+    assert!(!Path::new(&first.config_file_path).exists());
+    assert_eq!(fs::read(world.join("world.dat")).unwrap(), b"peer");
+
+    crate::delete_instance(storage, &peer.summary.id)
+        .await
+        .unwrap();
+    let restored = crate::restore_instance_archive(storage, &archive.archive_id)
+        .await
+        .unwrap();
+    assert!(restored.external_saves_restore_required);
+    let pool = connect_pool(storage).await.unwrap();
+    let record = crate::storage_db::fetch_instance_record(&pool, &first.summary.id)
+        .await
+        .unwrap();
+    pool.close().await;
+    assert_eq!(record.saves_dir, world);
+    assert_eq!(fs::read(world.join("world.dat")).unwrap(), b"peer");
+}
+
+#[tokio::test]
 async fn archive_root_cannot_be_claimed_by_instance_settings_creation_or_start() {
     for custom_root in [false, true] {
         let mut fixture = Fixture::new().await;

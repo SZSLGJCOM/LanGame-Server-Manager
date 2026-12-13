@@ -326,6 +326,18 @@ async fn return_to_moria_shared_transport_port_is_coupled_on_create_and_update()
     assert_eq!(port(&updated, "game"), 6900);
     assert_eq!(port(&updated, "game_tcp"), 6900);
 
+    // A settings save with unchanged endpoints keeps both original reservations.
+    let pool = connect_pool(&paths).await.unwrap();
+    let ids = || {
+        sqlx::query_scalar::<_, i64>("SELECT id FROM instance_ports WHERE instance_id=?1 ORDER BY id")
+            .bind(&second.summary.id)
+            .fetch_all(&pool)
+    };
+    let before = ids().await.unwrap();
+    assert_eq!(before.len(), updated.len());
+    update_instance_ports(&paths, &second.summary.id, &updated).await.unwrap();
+    assert_eq!(ids().await.unwrap(), before);
+    pool.close().await;
     cleanup_root(&root);
 }
 

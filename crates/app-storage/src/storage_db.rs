@@ -1,5 +1,6 @@
 use super::*;
 use crate::migration_history::verify_existing_migration_history;
+use sqlx::QueryBuilder;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct DatabaseFileIdentity {
@@ -828,6 +829,39 @@ pub(crate) async fn load_instances(
     Ok(rows.iter().map(map_instance_summary).collect())
 }
 
+/// Keep damaged instances visible, but only return a usable root for a valid
+/// binding. An independent library installation must have a single reference
+/// across all modules, even when the outer query selects only one module.
+pub(crate) fn instance_program_query(columns: &'static str) -> QueryBuilder<Sqlite> {
+    let mut query = QueryBuilder::new("SELECT ");
+    query.push(columns).push(
+        r#",
+            CASE WHEN g.module_id = i.module_id AND (
+                (i.runtime_mode = 'shared' AND g.scope = 'library')
+                OR (i.runtime_mode = 'independent' AND (
+                    (g.scope = 'instance' AND g.owner_instance_id = i.id)
+                    OR (g.scope = 'library' AND g.id IN (
+                        SELECT install_id FROM instances WHERE install_id IS NOT NULL
+                        GROUP BY install_id HAVING COUNT(*) = 1
+                    ))
+                ))
+            ) THEN g.install_root END AS program_install_root
+        FROM instances i LEFT JOIN game_installs g ON g.id = i.install_id
+        "#,
+    );
+    query
+}
+
+fn instance_records() -> QueryBuilder<Sqlite> {
+    instance_program_query(
+        r#"i.id, i.name, i.module_id, i.status, i.bind_ip, i.autostart, i.config_path, i.saves_path,
+           i.auto_backup_on_stop, i.backup_retention_count, i.runtime_mode,
+           (SELECT COUNT(*) FROM instance_ports WHERE instance_id = i.id) AS port_count,
+           (SELECT COUNT(*) FROM instance_runs
+            WHERE instance_id = i.id AND status = 'running') AS active_process_count"#,
+    )
+}
+
 pub(crate) async fn fetch_instance_record<'e, E>(
     executor: E,
     instance_id: &str,
@@ -835,29 +869,15 @@ pub(crate) async fn fetch_instance_record<'e, E>(
 where
     E: Executor<'e, Database = Sqlite>,
 {
-    let row = sqlx::query(
-        r#"
-        SELECT id, name, module_id, status, bind_ip, autostart, config_path, saves_path,
-               auto_backup_on_stop, backup_retention_count, runtime_mode,
-               (SELECT g.install_root FROM game_installs g WHERE g.id = instances.install_id
-                AND g.module_id = instances.module_id
-                AND ((instances.runtime_mode = 'shared' AND g.scope = 'library')
-                  OR (instances.runtime_mode = 'independent'
-                      AND ((g.scope = 'instance' AND g.owner_instance_id = instances.id)
-                        OR (g.scope = 'library' AND (SELECT COUNT(*) FROM instances peer WHERE peer.install_id=g.id)=1))))) AS program_install_root,
-               (SELECT COUNT(*) FROM instance_ports WHERE instance_id = instances.id) AS port_count,
-               (SELECT COUNT(*) FROM instance_runs
-                WHERE instance_id = instances.id AND status = 'running') AS active_process_count
-        FROM instances
-        WHERE id = ?1
-        "#,
-    )
-    .bind(instance_id)
-    .fetch_optional(executor)
-    .await?
-    .ok_or_else(|| StorageError::MissingInstance {
-        id: String::from(instance_id),
-    })?;
+    let row = instance_records()
+        .push("WHERE i.id = ")
+        .push_bind(instance_id)
+        .build()
+        .fetch_optional(executor)
+        .await?
+        .ok_or_else(|| StorageError::MissingInstance {
+            id: String::from(instance_id),
+        })?;
 
     Ok(map_stored_instance(&row))
 }
@@ -866,27 +886,13 @@ pub(crate) async fn load_module_instance_records(
     pool: &SqlitePool,
     module_id: &str,
 ) -> Result<Vec<StoredInstanceRecord>, StorageError> {
-    let rows = sqlx::query(
-        r#"
-        SELECT id, name, module_id, status, bind_ip, autostart, config_path, saves_path,
-               auto_backup_on_stop, backup_retention_count, runtime_mode,
-               (SELECT g.install_root FROM game_installs g WHERE g.id = instances.install_id
-                AND g.module_id = instances.module_id
-                AND ((instances.runtime_mode = 'shared' AND g.scope = 'library')
-                  OR (instances.runtime_mode = 'independent'
-                      AND ((g.scope = 'instance' AND g.owner_instance_id = instances.id)
-                        OR (g.scope = 'library' AND (SELECT COUNT(*) FROM instances peer WHERE peer.install_id=g.id)=1))))) AS program_install_root,
-               (SELECT COUNT(*) FROM instance_ports WHERE instance_id = instances.id) AS port_count,
-               (SELECT COUNT(*) FROM instance_runs
-                WHERE instance_id = instances.id AND status = 'running') AS active_process_count
-        FROM instances
-        WHERE module_id = ?1
-        ORDER BY id
-        "#,
-    )
-    .bind(module_id)
-    .fetch_all(pool)
-    .await?;
+    let rows = instance_records()
+        .push("WHERE i.module_id = ")
+        .push_bind(module_id)
+        .push(" ORDER BY i.id")
+        .build()
+        .fetch_all(pool)
+        .await?;
     Ok(rows.iter().map(map_stored_instance).collect())
 }
 
@@ -894,24 +900,11 @@ pub(crate) async fn load_module_instance_records(
 pub(crate) async fn load_instance_isolation_records(
     connection: &mut sqlx::SqliteConnection,
 ) -> Result<Vec<StoredInstanceRecord>, StorageError> {
-    let rows = sqlx::query(
-        r#"
-        SELECT id, name, module_id, status, bind_ip, autostart, config_path, saves_path,
-               auto_backup_on_stop, backup_retention_count, runtime_mode,
-               (SELECT g.install_root FROM game_installs g WHERE g.id = instances.install_id
-                AND g.module_id = instances.module_id
-                AND ((instances.runtime_mode = 'shared' AND g.scope = 'library')
-                  OR (instances.runtime_mode = 'independent'
-                      AND ((g.scope = 'instance' AND g.owner_instance_id = instances.id)
-                        OR (g.scope = 'library' AND (SELECT COUNT(*) FROM instances peer WHERE peer.install_id=g.id)=1))))) AS program_install_root,
-               (SELECT COUNT(*) FROM instance_ports WHERE instance_id = instances.id) AS port_count,
-               (SELECT COUNT(*) FROM instance_runs
-                WHERE instance_id = instances.id AND status = 'running') AS active_process_count
-        FROM instances ORDER BY id LIMIT 4097
-        "#,
-    )
-    .fetch_all(connection)
-    .await?;
+    let rows = instance_records()
+        .push("ORDER BY i.id LIMIT 4097")
+        .build()
+        .fetch_all(connection)
+        .await?;
     if rows.len() > 4096 {
         return Err(StorageError::InvalidInstancePath {
             path: PathBuf::new(),

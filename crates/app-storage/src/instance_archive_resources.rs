@@ -142,12 +142,9 @@ async fn archive_resources(
         if let Some(root) = config.parent() {
             resources.program_roots.push(root.to_owned());
         }
-        resources.program_roots.push(PathBuf::from(
-            snapshot
-                .effective_saves_path
-                .as_deref()
-                .unwrap_or(store::string(instance, "saves_path")?),
-        ));
+        resources
+            .program_roots
+            .push(PathBuf::from(store::saves_path(&snapshot)?));
         resources.instance_id = Some(store::string(instance, "id")?.to_owned());
         let module = store::string(instance, "module_id")?.to_owned();
         resources.module_id = Some(module.clone());

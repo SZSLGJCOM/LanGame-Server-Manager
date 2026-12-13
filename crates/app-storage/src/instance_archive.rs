@@ -34,7 +34,7 @@ pub(crate) mod test_gate;
 mod transactions;
 pub(crate) use cleanup::delete_instance_locked;
 pub(crate) use transactions::archive_instance as archive_instance_locked;
-pub(crate) use transactions::validate_archived_files;
+pub(crate) use transactions::{validate_archived_files, validate_snapshot_files};
 
 pub(crate) fn inventory_lock(paths: &StoragePaths) -> Result<InstanceSettingsLock, StorageError> {
     acquire_instance_settings_mutation_lock(paths, "archive-inventory")
@@ -54,6 +54,63 @@ pub(crate) fn program_source_mutation_lock(
 ) -> Result<InstanceSettingsLock, StorageError> {
     store::validate_id(archive_id)?;
     acquire_instance_settings_mutation_lock(paths, &format!("archive-source-{archive_id}"))
+}
+
+struct ArchiveInspection {
+    snapshot: Option<store::Snapshot>,
+    owned: bool,
+    restorable: bool,
+    issues: Vec<String>,
+}
+
+fn inspect_archive(
+    paths: &StoragePaths,
+    archive: &store::Archive,
+    root: &Path,
+) -> ArchiveInspection {
+    let mut issues = archive.problem.iter().cloned().collect::<Vec<_>>();
+    // A damaged snapshot prevents restoration but must not hide an owned
+    // directory that the operator can still choose to purge.
+    let ownership = files::guard_parents(
+        paths,
+        archive.instances_identity.as_deref(),
+        archive.parent_identity.as_deref(),
+    )
+    .and_then(|_parents| files::verify_identity(root, archive.identity.as_deref()));
+    let snapshot = store::snapshot(archive);
+    let owned = match ownership {
+        Ok(exists) => {
+            (exists && archive.identity.is_some())
+                || (archive.state == "purging"
+                    && archive.instances_identity.is_some()
+                    && archive.parent_identity.is_some())
+        }
+        Err(error) => {
+            issues.push(error.to_string());
+            return ArchiveInspection {
+                snapshot: snapshot.ok(),
+                owned: false,
+                restorable: false,
+                issues,
+            };
+        }
+    };
+    let (snapshot, validation) = match snapshot {
+        Ok(snapshot) => {
+            let result = validate_snapshot_files(paths, archive, &snapshot);
+            (Some(snapshot), result)
+        }
+        Err(error) => (None, Err(error)),
+    };
+    if let Err(error) = &validation {
+        issues.push(error.to_string());
+    }
+    ArchiveInspection {
+        snapshot,
+        owned,
+        restorable: validation.is_ok(),
+        issues,
+    }
 }
 
 pub async fn list_instance_archives(
@@ -88,36 +145,25 @@ pub async fn list_instance_archives(
                 });
                 continue;
             }
-            let mut issues = archive.problem.iter().cloned().collect::<Vec<_>>();
             let state = serde_json::from_value(serde_json::Value::String(archive.state.clone()))?;
             let root = files::archive_path(paths, &archive.leaf)?;
             let checked_paths = paths.clone();
-            let checked_archive = archive.clone();
-            let inspected = tokio::task::spawn_blocking(move || {
-                let _parents = files::guard_parents(&checked_paths, checked_archive.instances_identity.as_deref(), checked_archive.parent_identity.as_deref())?;
-                let root = files::archive_path(&checked_paths, &checked_archive.leaf)?;
-                let exists = files::verify_identity(&root, checked_archive.identity.as_deref())?;
-                let restoration = transactions::validate_archived_files(&checked_paths, &checked_archive);
-                Ok::<_, StorageError>((exists, restoration))
+            let (archive, root, inspection) = tokio::task::spawn_blocking(move || {
+                let inspection = inspect_archive(&checked_paths, &archive, &root);
+                (archive, root, inspection)
             }).await.map_err(|error| StorageError::BlockingTaskFailed { operation: "inspecting instance archive", message: error.to_string() })?;
-            let (owned, restorable) = match inspected {
-                Ok((exists, restoration)) => {
-                    if let Err(error) = &restoration { issues.push(error.to_string()); }
-                    ((exists && archive.identity.is_some()) || (archive.state == "purging" && archive.instances_identity.is_some() && archive.parent_identity.is_some()), restoration.is_ok())
-                }
-                Err(error) => { issues.push(error.to_string()); (false, false) }
-            };
+            let ArchiveInspection { snapshot, owned, restorable, mut issues } = inspection;
             let mut tx = pool.begin().await?;
             let unreferenced = store::ensure_unreferenced(&mut tx, paths, &root).await;
-            tx.rollback().await?;
             if let Err(error) = &unreferenced { issues.push(error.to_string()); }
             let can_purge = owned && unreferenced.is_ok() && matches!(state, InstanceArchiveState::Archived | InstanceArchiveState::MissingMetadata | InstanceArchiveState::Unrecognized | InstanceArchiveState::Purging);
             let mut can_restore = restorable && matches!(state, InstanceArchiveState::Archived | InstanceArchiveState::Restoring);
-            if can_restore && let Err(error) = transactions::check_restore_conflicts(&pool, paths, &archive).await {
+            if can_restore && let Some(saved) = &snapshot
+                && let Err(error) = transactions::check_restore_metadata(&mut tx, paths, &archive, saved).await {
                 issues.push(error.to_string()); can_restore = false;
             }
+            tx.rollback().await?;
             if state == InstanceArchiveState::MissingMetadata { issues.push(String::from("This archive predates recovery metadata. Its files are retained, but database settings and associations cannot be reconstructed safely.")); }
-            let snapshot = store::snapshot(&archive).ok();
             let program = snapshot.as_ref().and_then(|snapshot| snapshot.program.as_ref());
             let external_program = snapshot.as_ref().and_then(|snapshot| snapshot.external_program.as_ref());
             let library_binding = snapshot.as_ref().and_then(|snapshot| snapshot.tables["game_installs"].first()).is_some_and(|install| install["scope"] == "library");

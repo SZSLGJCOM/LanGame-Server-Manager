@@ -262,10 +262,7 @@ fn read_details(
         config_file_path: config_path.to_string_lossy().into_owned(),
         // Preserve the recorded effective location for display. Reading archive
         // details must never open the original or an external save location.
-        saves_path: snapshot
-            .effective_saves_path
-            .clone()
-            .unwrap_or(store::string(instance, "saves_path")?.to_owned()),
+        saves_path: store::saves_path(snapshot)?.to_owned(),
         backup_uses_declared_saves_path: crate::save_paths::module_declares_saves_path(
             descriptor.as_ref(),
         ),
