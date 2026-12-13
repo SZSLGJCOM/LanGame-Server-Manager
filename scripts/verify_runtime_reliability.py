@@ -26,6 +26,7 @@ LOG_PROGRESS_INTERVAL_SECONDS = 10
 LOG_PROGRESS_MAX_BYTES = 64 * 1024
 QUICK_STORAGE_FILTERS = ("backups", "migration", "instance_creation", "instance_file_patch",
                          "instance_details_tests", "combined_runtime_read")
+BASELINE_PACKAGES = (*PARALLEL_PACKAGES, "app-storage")
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,21 @@ class Stage:
 def rust_arguments(package: str, target: tuple[str, ...], filters: tuple[str, ...]) -> tuple[str, ...]:
     return ("test", "-p", package, *target, "--all-features", "--locked", "--",
             *filters, "--test-threads=1", "--show-output")
+
+
+def rust_baseline_commands(*, full_storage: bool) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The core suites and retained-data checks run on every change."""
+    packages = tuple(arg for package in PARALLEL_PACKAGES for arg in ("-p", package))
+    core = ("test", *packages, "--all-features", "--locked", "--", "--test-threads=4")
+    # Storage fixtures own separate roots. Bound I/O concurrency to two tests.
+    storage = (("--all-features", "--locked", "--", "--test-threads=2") if full_storage else
+               ("--lib", "--all-features", "--locked", "--", *QUICK_STORAGE_FILTERS, "--test-threads=1"))
+    return core, ("test", "-p", "app-storage", *storage)
+
+
+def service_packages(packages: list[str] | None) -> list[str]:
+    selected = rust_workspace() if packages is None else packages
+    return sorted(set(selected) - {*BASELINE_PACKAGES, "langame-desktop"})
 
 
 def stages(full_workspace: bool = False, include_web: bool = True,
@@ -88,21 +104,15 @@ def stages(full_workspace: bool = False, include_web: bool = True,
         evidence = [stage for package, stage in (("app-runtime", selected[0]), ("langame-desktop", selected[2]))
                     if packages is None or package in packages]
         required = tuple(dict.fromkeys(selector for stage in evidence for selector in stage.required))
-        core = tuple(argument for package in PARALLEL_PACKAGES for argument in ("-p", package))
-        exclusions = tuple(argument for package in (*PARALLEL_PACKAGES, "app-storage") for argument in ("--exclude", package))
-        stateful = None if packages is None else sorted(set(packages) - {*PARALLEL_PACKAGES, "app-storage"})
+        exclusions = tuple(argument for package in BASELINE_PACKAGES for argument in ("--exclude", package))
+        stateful = None if packages is None else sorted(set(packages).difference(BASELINE_PACKAGES))
         workspace = (("--workspace", *exclusions) if stateful is None else
                      tuple(argument for package in stateful for argument in ("-p", package)))
         storage_full = packages is None or "app-storage" in packages
-        storage = (("--all-features", "--locked", "--", "--test-threads=2", "--show-output") if storage_full else
-                   ("--lib", "--all-features", "--locked", "--", *QUICK_STORAGE_FILTERS,
-                    "--test-threads=1", "--show-output"))
-        # Storage fixtures own separate roots; bound I/O concurrency to two tests.
-        # Process and desktop suites retain their process-wide isolation.
+        core, storage = rust_baseline_commands(full_storage=storage_full)
         return (
-            Stage("core", ("test", *core, "--all-features", "--locked", "--",
-                           "--test-threads=4", "--show-output"), ROOT, ()),
-            Stage("storage", ("test", "-p", "app-storage", *storage), ROOT, selected[1].required if storage_full else ()),
+            Stage("core", (*core, "--show-output"), ROOT, ()),
+            Stage("storage", (*storage, "--show-output"), ROOT, selected[1].required if storage_full else ()),
             *((Stage("workspace", ("test", *workspace, "--all-features", "--locked", "--",
                                    "--test-threads=1", "--show-output"), ROOT, required,
                       metrics_required=packages is None or "app-runtime" in packages),) if workspace else ()),
@@ -116,8 +126,7 @@ def grouped_stages(group: str, packages: list[str] | None) -> tuple[Stage, ...]:
         return tuple(stage for stage in stages(True, False, packages) if stage.name == group)
     if group == "desktop":
         return ()  # Enumerated after compilation, before any test is executed.
-    selected = sorted(set(rust_workspace() if packages is None else packages)
-                      - {*PARALLEL_PACKAGES, "app-storage", "langame-desktop"})
+    selected = service_packages(packages)
     if not selected:
         return ()
     process_evidence = stages()[0]

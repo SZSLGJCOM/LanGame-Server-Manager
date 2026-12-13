@@ -26,6 +26,15 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def release_environment():
+    # Keep nested transport overrides off the process environment inherited by Git and curl.
+    env = sync.os.environ.copy()
+    env["LGSM_GITCODE_UPLOAD_TRANSPORT"] = "urllib"
+    env.pop("LGSM_GITCODE_PROXY", None)
+    env.pop("LGSM_GITCODE_TLS_MAX", None)
+    return patch.object(sync.os, "environ", env)
+
+
 class FixtureTransport:
     def __init__(self):
         self.tag = "v1.2.3"
@@ -97,10 +106,7 @@ class FixtureTransport:
 
 class ReleaseSyncTests(unittest.TestCase):
     def setUp(self):
-        transport = patch.dict(sync.os.environ, {"LGSM_GITCODE_UPLOAD_TRANSPORT": "urllib"})
-        transport.start()
-        self.addCleanup(transport.stop)
-        sync.os.environ.pop("LGSM_GITCODE_PROXY", None)
+        self.enterContext(release_environment())
         output = contextlib.redirect_stdout(io.StringIO())
         output.__enter__()
         self.addCleanup(output.__exit__, None, None, None)
@@ -330,8 +336,6 @@ class ReleaseSyncTests(unittest.TestCase):
                     response.__enter__.return_value.status = 200
                     response.__enter__.return_value.read.side_effect = [b"fixture", b""] if operation == "download" else [b"{}"]
                     with patch.dict(sync.os.environ, environment), patch.object(sync.urllib.request, "build_opener") as build:
-                        if ceiling is None:
-                            sync.os.environ.pop("LGSM_GITCODE_TLS_MAX", None)
                         build.return_value.open.return_value = response
                         client = sync.Transport()
                         if operation == "api":
@@ -450,6 +454,7 @@ class ReleaseSyncTests(unittest.TestCase):
 
 class CurlUploadTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(release_environment())
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
@@ -507,10 +512,6 @@ class CurlUploadTests(unittest.TestCase):
                 if proxy is not None:
                     environment["LGSM_GITCODE_PROXY"] = proxy
                 with self.subTest(ceiling=ceiling, proxy=proxy), patch.dict(sync.os.environ, environment):
-                    if ceiling is None:
-                        sync.os.environ.pop("LGSM_GITCODE_TLS_MAX", None)
-                    if proxy is None:
-                        sync.os.environ.pop("LGSM_GITCODE_PROXY", None)
                     with patch.object(sync.subprocess, "run", return_value=completed) as run, contextlib.redirect_stdout(io.StringIO()):
                         sync.Transport().upload({"url": self.url, "headers": self.headers}, self.source)
                 expected = baseline + (["--tls-max", "1.2"] if ceiling else [])
@@ -602,14 +603,14 @@ class CurlUploadTests(unittest.TestCase):
         original_command = sync._curl_command
         def local_command(source, tls_max=None, proxy=None):
             command = original_command(source, tls_max, proxy)
+            self.assertEqual(command[command.index("--noproxy") + 1], "*")
             command[command.index("--proto") + 1] = "=http"
             return command
         try:
             # This test-only command seam admits only our loopback HTTP fixture.
             # The actual curl process, socket, headers and body remain real.
             with patch.object(sync, "_curl_command", side_effect=local_command):
-                with patch.dict(sync.os.environ, {"NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}):
-                    yield f"http://127.0.0.1:{server.server_port}/upload?signature=fixture-secret", requests
+                yield f"http://127.0.0.1:{server.server_port}/upload?signature=fixture-secret", requests
         finally:
             server.shutdown()
             server.server_close()

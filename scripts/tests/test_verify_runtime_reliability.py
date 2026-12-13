@@ -22,6 +22,8 @@ from scripts.verify_runtime_reliability import (
 
 class RuntimeReliabilityRunnerTests(unittest.TestCase):
     def setUp(self):
+        # Restoring os.environ wholesale on Windows drops empty values inherited by Git.
+        self.enterContext(patch.object(os, "environ", os.environ.copy()))
         self.stage = Stage("fixture", (), ROOT, ("reliability_fixture",))
         self.success = (
             "test fixture::reliability_fixture ... ok\n"
@@ -659,10 +661,10 @@ class RuntimeReliabilityShardingTests(unittest.TestCase):
                 code = main(["--full-workspace", "--rust-only", "--group", group,
                              "--rust-packages-json", "[]", "--output", str(output)])
                 report = json.loads((output / "report.json").read_text(encoding="utf-8"))
-            self.assertEqual(code, 0)
-            self.assertIn("empty_reason", report)
-            capture.assert_not_called()
-            run.assert_not_called()
+                self.assertEqual(code, 0)
+                self.assertIn("empty_reason", report)
+                capture.assert_not_called()
+                run.assert_not_called()
 
     def test_failed_build_stops_before_enumeration_and_tests_and_keeps_evidence(self):
         failed = ("compilation failed", {"status": "failed", "exit_code": 101, "log": "desktop-build.log"})

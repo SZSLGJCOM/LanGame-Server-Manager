@@ -9,8 +9,9 @@ import unittest
 from unittest.mock import patch
 
 from scripts.verify_project import Runner, main, rust_test_matrix, validate_frontend_output
+from scripts.verify_runtime_reliability import grouped_stages
 from scripts.verify_scope import (DESKTOP, ROOT, QUICK_BROWSER_FILES, browser_repository_files,
-                                  frontend_selection, frontend_tests, parse_browser_files, rust_workspace, verification_scope)
+                                  frontend_selection, parse_browser_files, rust_workspace, verification_scope)
 
 
 class VerificationSelectionTests(unittest.TestCase):
@@ -21,18 +22,18 @@ class VerificationSelectionTests(unittest.TestCase):
             return {name: json.loads(value) for name, value in
                     (line.split("=", 1) for line in output.read_text().splitlines())}
 
-    def test_daily_browser_selection_contains_critical_flows_and_related_features(self):
-        selected = set(frontend_selection(["apps/desktop/src/views/system/SystemCoreDial.tsx"]))
-        self.assertTrue(set(QUICK_BROWSER_FILES) <= selected)
-        self.assertIn("apps/desktop/tests/system-resources-browser.test.cjs", selected)
-        self.assertIn("apps/desktop/tests/instance-retirement-browser.test.cjs", selected)
-        self.assertIn("apps/desktop/tests/app-update-browser.test.cjs", selected)
-        self.assertNotIn("apps/desktop/tests/asa-mod-controls-browser.test.cjs", selected)
-
-    def test_browser_selection_preserves_cross_feature_configuration_consumers(self):
-        selected = frontend_selection(["apps/desktop/src/views/settings/modules/dontstarve-shards.ts"])
-        # Guided schemas also feed player access, mod editors and field-help navigation.
-        self.assertEqual(selected, browser_repository_files())
+    def frontend_test_files(self, component, *arguments):
+        with patch.object(Runner, "node") as node, contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["--component", component, *arguments]), 0)
+        files = []
+        for call in node.call_args_list:
+            self.assertEqual(call.kwargs["cwd"], DESKTOP)
+            self.assertIn("--test", call.args)
+            self.assertIn("--test-concurrency=1" if component == "frontend-browser" else "--test-concurrency=4", call.args)
+            batch = [path for path in call.args if not path.startswith("--")]
+            self.assertTrue(batch, "Empty shards must not launch unfiltered test discovery")
+            files.extend(f"apps/desktop/{Path(path).as_posix()}" for path in batch)
+        return files
 
     def test_workbenches_reused_by_archives_keep_read_only_acceptance(self):
         for component in ("ModWorkbench", "PlayerCenterWorkbench", "RuntimeSurfaceWorkbench"):
@@ -49,22 +50,6 @@ class VerificationSelectionTests(unittest.TestCase):
             selected = frontend_selection([f"apps/desktop/src/views/servers/{component}.tsx"])
             self.assertIn("apps/desktop/tests/steam-server-install-account-browser.test.cjs", selected)
 
-    def test_library_changes_keep_full_coverage_for_shared_installation_consumers(self):
-        for path in ("apps/desktop/src/views/library/LibraryServerActions.tsx", "apps/desktop/src/views/LibraryView.tsx"):
-            with self.subTest(path=path):
-                self.assertEqual(frontend_selection([path]), browser_repository_files())
-
-    def test_unknown_or_shared_frontend_changes_fall_back_to_every_browser(self):
-        complete = [f"apps/desktop/{Path(path).as_posix()}" for path in frontend_tests(True)]
-        for path in ("apps/desktop/src/views/new-feature/Page.tsx", "apps/desktop/src/App.tsx",
-                     "apps/desktop/src/api-transport.ts", "apps/desktop/src/app.css",
-                     "apps/desktop/index.html", "apps/desktop/public/new-font.woff2",
-                     "apps/desktop/new-bundler.config.ts",
-                     "apps/desktop/src/components/InlineConfirmAction.tsx",
-                     "apps/desktop/tests/helpers/runtime-browser-process.cjs"):
-            with self.subTest(path=path):
-                self.assertEqual(frontend_selection([path]), complete)
-
     def test_browser_test_and_private_fixture_select_the_same_feature(self):
         expected = frontend_selection(["apps/desktop/tests/app-update-browser.test.cjs"])
         for suffix in ("html", "tsx"):
@@ -73,20 +58,21 @@ class VerificationSelectionTests(unittest.TestCase):
         self.assertIn("apps/desktop/tests/program-update-policy-browser.test.cjs", expected)
         self.assertNotIn("apps/desktop/tests/asa-mod-controls-browser.test.cjs", expected)
 
-    def test_non_browser_changes_do_not_create_a_browser_run(self):
-        self.assertEqual(frontend_selection(["README.md", "apps/desktop/tests/runtime-browser-process.test.cjs",
-                                             "apps/desktop/tests/knowledge-settings.test.cjs"]), [])
-
     def test_changes_select_only_the_checks_that_consume_them(self):
         cases = {
             ("none", False, False): (
                 "README.md", "docs/development.md", "apps/desktop/tests/runtime-browser-process.test.cjs",
                 "apps/desktop/tests/settings-page-routing.test.cjs", "scripts/tests/test_verify_game_knowledge.py",
-                ".github/ISSUE_TEMPLATE/bug_report.yml"),
+                "apps/desktop/tests/knowledge-settings.test.cjs", ".github/ISSUE_TEMPLATE/bug_report.yml"),
             ("partial", False, False): (
                 "apps/desktop/src/views/system/SystemCoreDial.tsx", "apps/desktop/src/views/servers/BackupTable.tsx",
                 "apps/desktop/tests/runtime-reliability-browser.test.cjs", "apps/desktop/tests/knowledge-settings-browser.test.cjs"),
             ("all", False, False): (
+                "apps/desktop/src/views/library/LibraryServerActions.tsx", "apps/desktop/src/views/LibraryView.tsx",
+                "apps/desktop/src/views/settings/modules/dontstarve-shards.ts",
+                "apps/desktop/src/views/new-feature/Page.tsx", "apps/desktop/src/App.tsx", "apps/desktop/src/app.css",
+                "apps/desktop/index.html", "apps/desktop/public/new-font.woff2", "apps/desktop/new-bundler.config.ts",
+                "apps/desktop/src/components/InlineConfirmAction.tsx",
                 "apps/desktop/src/styles/shell.css", "apps/desktop/src/desktop-exit-lifecycle.ts",
                 "apps/desktop/src/runtime-log-stream.ts", "apps/desktop/src/storage-management-requests.ts",
                 "apps/desktop/src/hooks/useInstanceArchives.ts", "apps/desktop/tsconfig.json",
@@ -107,30 +93,37 @@ class VerificationSelectionTests(unittest.TestCase):
                 "scripts/tests/test_desktop_installer_resources.ps1", "scripts/prepare_desktop_installer_tools.ps1",
                 "scripts/tests/fixtures/retired-package-resources/enshrouded.json"),
         }
+        complete = browser_repository_files()
+        self.assertEqual(frontend_selection(list(cases["none", False, False])), [])
         for (browsers, rust, native), paths in cases.items():
             for path in paths:
                 with self.subTest(path=path):
                     selected = verification_scope([path])
                     self.assertEqual(selected.frontend_full, browsers == "all")
+                    if browsers == "all":
+                        self.assertEqual(selected.frontend_files, complete)
                     self.assertEqual(bool(selected.frontend_files), browsers != "none")
                     self.assertEqual(bool(selected.rust_packages), rust)
                     self.assertEqual(selected.native_full, native)
 
-    def test_browser_partition_is_complete_disjoint_and_preserves_runner_unit_tests(self):
-        quick, browser = set(frontend_tests(False)), set(frontend_tests(True))
-        actual = {str(path.relative_to(DESKTOP)) for path in (DESKTOP / "tests").glob("*.test.cjs")}
-        self.assertEqual(quick | browser, actual)
-        self.assertFalse(quick & browser)
-        self.assertIn(str(Path("tests/desktop-main-pages-browser.test.cjs")), browser)
-        self.assertIn(str(Path("tests/knowledge-settings-browser.test.cjs")), browser)
-        self.assertIn(str(Path("tests/runtime-navigation-browser.test.cjs")), browser)
-        self.assertIn(str(Path("tests/knowledge-settings.test.cjs")), quick)
-        self.assertIn(str(Path("tests/runtime-browser-process.test.cjs")), quick)
-        self.assertIn(str(Path("tests/browser-fixture-preparation.test.cjs")), quick)
-        self.assertIn(str(Path("tests/api-transport.test.cjs")), quick)
-        shards = [set(frontend_tests(True)[index::2]) for index in range(2)]
-        self.assertEqual(shards[0] | shards[1], browser)
-        self.assertFalse(shards[0] & shards[1])
+    def test_ci_runs_each_frontend_file_once_across_unit_and_browser_jobs(self):
+        quick = self.frontend_test_files("frontend-tests", "--tier", "quick")
+        selection = self.ci_scope("--tier", "full")["frontend_files"]
+        shards = [
+            self.frontend_test_files("frontend-browser", "--tier", "full", "--browser-files-json", json.dumps(selection),
+                                     "--shard-index", str(index), "--shard-count", "4")
+            for index in range(1, 5)
+        ]
+        sizes = [len(shard) for shard in shards]
+        self.assertLessEqual(max(sizes) - min(sizes), 1)
+        browser = [path for shard in shards for path in shard]
+        actual = [path.relative_to(ROOT).as_posix() for path in (DESKTOP / "tests").glob("*.test.cjs")]
+        self.assertCountEqual(quick + browser, actual)
+        self.assertCountEqual(browser, [path for path in actual if path.endswith("-browser.test.cjs")])
+        for name in ("desktop-main-pages", "knowledge-settings", "runtime-navigation"):
+            self.assertIn(f"apps/desktop/tests/{name}-browser.test.cjs", browser)
+        for name in ("knowledge-settings", "runtime-browser-process", "browser-fixture-preparation", "api-transport"):
+            self.assertIn(f"apps/desktop/tests/{name}.test.cjs", quick)
 
     def test_full_schedule_and_missing_baselines_select_every_job(self):
         for args in ([], ["--base", "0" * 40], ["--base", "unknown"], ["--tier", "full"],
@@ -155,6 +148,10 @@ class VerificationSelectionTests(unittest.TestCase):
         quick = rust_test_matrix([])["include"]
         self.assertEqual([row["group"] for row in quick], ["core", "storage"])
         self.assertEqual(sum(row["cache_writer"] for row in quick), 0)
+        with patch.object(Runner, "cargo") as cargo:
+            self.assertEqual(main(["--component", "rust-tests", "--tier", "quick"]), 0)
+        ci_commands = [stage.command for row in quick for stage in grouped_stages(row["group"], [])]
+        self.assertEqual([(*call.args, "--show-output") for call in cargo.call_args_list], ci_commands)
         full = rust_test_matrix(["app-core", "app-storage", "app-runtime", "langame-desktop"])["include"]
         self.assertEqual([row["group"] for row in full[:3]], ["core", "storage", "services"])
         self.assertEqual([row["shard"] for row in full[3:]], [1, 2, 3, 4])
@@ -181,7 +178,7 @@ class VerificationSelectionTests(unittest.TestCase):
 
     def test_changed_paths_keep_unicode_and_embedded_newlines(self):
         changed = "apps/desktop/src/测试\nview.tsx\0README.md\0"
-        with patch("scripts.verify_project.subprocess.run", return_value=subprocess.CompletedProcess([], 0, changed, "")) as run:
+        with patch("scripts.verify_scope.subprocess.run", return_value=subprocess.CompletedProcess([], 0, changed, "")) as run:
             values = self.ci_scope("--base", "base")
         self.assertIn("-z", run.call_args.args[0])
         self.assertTrue(values["frontend_full"])
@@ -197,6 +194,12 @@ class VerificationSelectionTests(unittest.TestCase):
         self.assertFalse(values["frontend_full"])
         self.assertTrue(values["frontend_changed"])
         self.assertEqual(values["frontend_files"], frontend_selection([changed]))
+        selected = set(values["frontend_files"])
+        self.assertTrue(set(QUICK_BROWSER_FILES) <= selected)
+        self.assertIn("apps/desktop/tests/system-resources-browser.test.cjs", selected)
+        self.assertIn("apps/desktop/tests/instance-retirement-browser.test.cjs", selected)
+        self.assertIn("apps/desktop/tests/app-update-browser.test.cjs", selected)
+        self.assertNotIn("apps/desktop/tests/asa-mod-controls-browser.test.cjs", selected)
 
     def test_browser_json_rejects_invalid_empty_duplicate_and_non_suite_paths(self):
         valid = QUICK_BROWSER_FILES[0]
@@ -216,35 +219,24 @@ class VerificationSelectionTests(unittest.TestCase):
         selected = frontend_selection(["apps/desktop/src/views/system/SystemCoreDial.tsx"])
         seen = []
         for index in range(1, 4):
-            with patch.object(Runner, "node") as node, contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(main(["--component", "frontend-browser", "--browser-files-json", json.dumps(selected),
-                                       "--shard-index", str(index), "--shard-count", "3"]), 0)
-                seen.extend(f"apps/desktop/{Path(path).as_posix()}" for call in node.call_args_list for path in call.args[2:])
-        self.assertEqual(sorted(seen), selected)
-        self.assertEqual(len(seen), len(set(seen)))
-        with patch.object(Runner, "node") as node, contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(main(["--component", "frontend-browser", "--browser-files-json", json.dumps([selected[0]]),
-                                   "--shard-index", "2", "--shard-count", "2"]), 0)
-            node.assert_not_called()
+            seen.extend(self.frontend_test_files("frontend-browser", "--browser-files-json", json.dumps(selected),
+                                                 "--shard-index", str(index), "--shard-count", "3"))
+        self.assertCountEqual(seen, set(selected))
+        self.assertEqual(self.frontend_test_files("frontend-browser", "--browser-files-json", json.dumps([selected[0]]),
+                                                  "--shard-index", "2", "--shard-count", "2"), [])
 
     def test_local_browser_base_uses_the_scope_selection_and_safe_fallback(self):
         for changed, code, expected in (("apps/desktop/src/views/system/SystemCoreDial.tsx", 0,
                                         frontend_selection(["apps/desktop/src/views/system/SystemCoreDial.tsx"])),
                                        ("README.md", 0, []), ("", 128, browser_repository_files())):
-            with self.subTest(changed=changed, code=code), patch.object(Runner, "node") as node, \
-                    patch("scripts.verify_project.subprocess.run", return_value=subprocess.CompletedProcess([], code, changed + "\0", "")), \
-                    contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(main(["--component", "frontend-browser", "--base", "base"]), 0)
-                actual = [f"apps/desktop/{Path(path).as_posix()}" for call in node.call_args_list for path in call.args[2:]]
-                self.assertEqual(actual, expected)
+            result = subprocess.CompletedProcess([], code, changed + "\0", "")
+            with self.subTest(changed=changed, code=code), patch("scripts.verify_scope.subprocess.run", return_value=result):
+                self.assertEqual(self.frontend_test_files("frontend-browser", "--base", "base"), expected)
 
-    def test_full_browser_and_legacy_entry_always_run_the_complete_suite(self):
+    def test_default_and_full_browser_runs_include_the_complete_suite(self):
         for arguments in ([], ["--tier", "full", "--base", "base"]):
-            with self.subTest(arguments=arguments), patch.object(Runner, "node") as node, \
-                    patch("scripts.verify_project.subprocess.run") as diff, contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(main(["--component", "frontend-browser", *arguments]), 0)
-                actual = [f"apps/desktop/{Path(path).as_posix()}" for call in node.call_args_list for path in call.args[2:]]
-                self.assertEqual(actual, browser_repository_files())
+            with self.subTest(arguments=arguments), patch("scripts.verify_scope.subprocess.run") as diff:
+                self.assertEqual(self.frontend_test_files("frontend-browser", *arguments), browser_repository_files())
                 diff.assert_not_called()
         for arguments in (["--base", "base"], ["--tier", "full"]):
             with self.subTest(arguments=arguments), self.assertRaises(SystemExit), \
@@ -268,13 +260,18 @@ class VerificationSelectionTests(unittest.TestCase):
                 self.assertEqual(main(["--component", component, "--tier", "full"]), 0)
                 publication.assert_not_called()
 
-    def test_all_checks_reuse_publication_rules_once(self):
+    def test_all_checks_run_publication_rules_and_extension_suites_once(self):
         with patch.object(Runner, "publication") as publication, patch.object(Runner, "python"), \
                 patch.object(Runner, "frontend_build"), patch.object(Runner, "frontend_suite") as suite, \
-                patch.object(Runner, "rust"):
+                patch.object(Runner, "rust"), patch.object(Runner, "node") as node:
             self.assertEqual(main(["--tier", "quick"]), 0)
             publication.assert_called_once_with()
             suite.assert_called_once_with(False)
+            node.assert_called_once_with(
+                "--test",
+                "scripts/tests/enshrouded_control_package.test.cjs",
+                "scripts/tests/enshrouded_native_profiles.test.cjs",
+            )
 
     def test_failed_check_stops_the_runner(self):
         runner = Runner(argparse.Namespace(plan=False, frontend_dist=None))
@@ -345,16 +342,6 @@ class VerificationSelectionTests(unittest.TestCase):
         self.assertEqual(node.call_args.args[0], "apps/desktop/scripts/verify_desktop_reliability.cjs")
         self.assertEqual(run.call_args_list[1].args[0][-3:],
                          ["scripts/tests/test_desktop_installer_guard.ps1", "-NsisRoot", "nsis"])
-
-    def test_policy_runs_both_enshrouded_extension_node_suites(self):
-        runner = Runner(argparse.Namespace(frontend_dist=None, tier="quick"))
-        with patch.object(runner, "python"), patch.object(runner, "publication"), patch.object(runner, "node") as node:
-            runner.policy()
-        node.assert_called_once_with(
-            "--test",
-            "scripts/tests/enshrouded_control_package.test.cjs",
-            "scripts/tests/enshrouded_native_profiles.test.cjs",
-        )
 
     def test_frontend_build_runs_i18n_catalog_verifier_without_redundant_surface_audit(self):
         runner = Runner(argparse.Namespace(frontend_dist=None, frontend_output=None, plan=True, node_wrapper=None))

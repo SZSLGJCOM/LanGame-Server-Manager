@@ -12,13 +12,15 @@ import sys
 import time
 
 if __package__:
-    from .verify_runtime_reliability import QUICK_STORAGE_FILTERS, tauri_frontend_config, validate_frontend_dist
-    from .verify_scope import (DESKTOP, ROOT, PARALLEL_PACKAGES, browser_repository_files,
+    from .verify_runtime_reliability import (rust_baseline_commands, service_packages,
+                                             tauri_frontend_config, validate_frontend_dist)
+    from .verify_scope import (DESKTOP, ROOT, browser_repository_files,
                                changed_paths, frontend_selection, frontend_tests, parse_browser_files,
                                parse_rust_packages, rust_selection, rust_workspace, verification_scope)
 else:
-    from verify_runtime_reliability import QUICK_STORAGE_FILTERS, tauri_frontend_config, validate_frontend_dist
-    from verify_scope import (DESKTOP, ROOT, PARALLEL_PACKAGES, browser_repository_files,
+    from verify_runtime_reliability import (rust_baseline_commands, service_packages,
+                                            tauri_frontend_config, validate_frontend_dist)
+    from verify_scope import (DESKTOP, ROOT, browser_repository_files,
                               changed_paths, frontend_selection, frontend_tests, parse_browser_files,
                               parse_rust_packages, rust_selection, rust_workspace, verification_scope)
 
@@ -27,7 +29,7 @@ def rust_test_matrix(packages: list[str]) -> dict:
     """Isolate slow suites by runner without sharing process-global test state."""
     desktop = "langame-desktop" in packages
     rows = [{"group": group, "shard": 1, "count": 1} for group in ("core", "storage")]
-    if set(packages) - {*PARALLEL_PACKAGES, "app-storage", "langame-desktop"}:
+    if service_packages(packages):
         rows.append({"group": "services", "shard": 1, "count": 1})
     if desktop:
         rows.extend({"group": "desktop", "shard": index, "count": 4} for index in range(1, 5))
@@ -36,6 +38,7 @@ def rust_test_matrix(packages: list[str]) -> dict:
         # must not permanently occupy the immutable key with a partial cache.
         row["cache_writer"] = row["group"] == "desktop" and row["shard"] == 1
     return {"include": rows}
+
 
 def validate_frontend_output(path: Path) -> Path:
     output = path.expanduser().resolve()
@@ -171,11 +174,8 @@ class Runner:
         selected = getattr(self.args, "rust_packages", None)
         group = getattr(self.args, "rust_group", None)
         if self.args.tier == "quick" and not selected and not group:
-            packages = tuple(arg for package in PARALLEL_PACKAGES for arg in ("-p", package))
-            self.cargo("test", *packages, "--all-features", "--locked", "--", "--test-threads=4")
-            # Keep retained-data regressions in ordinary feedback, even without a risky diff.
-            self.cargo("test", "-p", "app-storage", "--lib", "--all-features", "--locked", "--",
-                       *QUICK_STORAGE_FILTERS, "--test-threads=1")
+            for command in rust_baseline_commands(full_storage=False):
+                self.cargo(*command)
         else:
             arguments = ["scripts/verify_runtime_reliability.py", "--full-workspace", "--rust-only",
                          "--output", str(self.args.output / "runtime")]
