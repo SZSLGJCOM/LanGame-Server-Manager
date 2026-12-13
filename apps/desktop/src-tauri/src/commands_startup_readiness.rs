@@ -4,6 +4,7 @@ use super::startup_log_cursor::StartupLogCursor;
 use super::startup_palworld::PalworldReadiness;
 use super::startup_probe::{StartupProbe, StartupProcessTarget};
 use super::{dst_lifecycle, startup_sources, startup_status};
+use crate::commands::commands_runtime_supervision::vrising_startup;
 use crate::state::{
     DesktopState, RuntimeStartReservationLease, spawn_blocking_storage_context_task,
 };
@@ -31,6 +32,7 @@ pub(super) struct StartupContext<'a> {
     pub session_id: &'a str,
     pub reservation: &'a RuntimeStartReservationLease,
     pub first_world_plan: Option<super::super::commands_astroneer_startup::Plan>,
+    pub vrising_started: Option<tokio::time::Instant>,
 }
 
 pub(super) struct StartupSession {
@@ -60,12 +62,14 @@ struct Target {
     evidence: Evidence,
     ready: bool,
     transcript: NativeStartupTranscript,
+    vrising: Option<vrising_startup::ReadinessClock>,
 }
 
 #[derive(Default)]
 struct Progress {
     ready: bool,
     more: bool,
+    vrising_deadline: Option<tokio::time::Instant>,
 }
 
 #[derive(Clone)]
@@ -261,6 +265,9 @@ impl StartupSession {
                     evidence,
                     ready: false,
                     transcript: NativeStartupTranscript::default(),
+                    vrising: context.vrising_started.map(|started| {
+                        vrising_startup::ReadinessClock::new(started, self.timeout, deadline)
+                    }),
                 })
             })
             .collect::<Result<Vec<_>, String>>()?;
@@ -302,11 +309,12 @@ fn startup_probe(
 
 async fn wait_for_targets(
     mut targets: Vec<Target>,
-    deadline: tokio::time::Instant,
+    mut deadline: tokio::time::Instant,
     timeout: Duration,
     reservation: &RuntimeStartReservationLease,
     native_log_binding: Option<NativeLogBinding>,
 ) -> Result<(), String> {
+    let started = deadline - timeout;
     let startup_transcript_path = reservation
         .startup_session()?
         .map(|(_, receipt)| PathBuf::from(receipt.source_path));
@@ -320,14 +328,14 @@ async fn wait_for_targets(
             .map(|target| target.key.as_str())
             .collect::<Vec<_>>()
             .join(", ");
-        let expired = || {
+        let expired = |limit: tokio::time::Instant| {
             format!(
                 "Server startup timed out after {} seconds waiting for readiness from: {pending}",
-                timeout.as_secs()
+                limit.saturating_duration_since(started).as_secs()
             )
         };
         if tokio::time::Instant::now() >= deadline {
-            return Err(expired());
+            return Err(expired(deadline));
         }
         let worker_reservation = reservation.clone();
         let binding = native_log_binding.clone();
@@ -355,7 +363,7 @@ async fn wait_for_targets(
         let (observed, progress) = tokio::select! {
             biased;
             _ = reservation.cancelled() => return Err(CANCELLED.into()),
-            _ = tokio::time::sleep_until(deadline) => return Err(expired()),
+            _ = tokio::time::sleep_until(deadline) => return Err(expired(deadline)),
             result = worker => result.map_err(|error| format!("Startup readiness worker failed: {error}"))??,
         };
         targets = observed;
@@ -363,10 +371,13 @@ async fn wait_for_targets(
             return Err(CANCELLED.into());
         }
         if tokio::time::Instant::now() >= deadline {
-            return Err(expired());
+            return Err(expired(deadline));
         }
         if progress.ready {
             return Ok(());
+        }
+        if let Some(next) = progress.vrising_deadline {
+            deadline = next;
         }
         if progress.more {
             tokio::task::yield_now().await;
@@ -374,7 +385,7 @@ async fn wait_for_targets(
             tokio::select! {
                 biased;
                 _ = reservation.cancelled() => return Err(CANCELLED.into()),
-                _ = tokio::time::sleep_until(deadline) => return Err(expired()),
+                _ = tokio::time::sleep_until(deadline) => return Err(expired(deadline)),
                 _ = tokio::time::sleep(POLL_INTERVAL) => {},
             }
         }
@@ -476,6 +487,10 @@ fn poll_targets_with_transcript(
                         &current_lines,
                         observed.oversized_record,
                     )?;
+                }
+                if *managed && let Some(clock) = &mut target.vrising {
+                    progress.vrising_deadline =
+                        clock.observe(&current_lines, tokio::time::Instant::now())?;
                 }
                 for line in current_lines {
                     state.observe(line);

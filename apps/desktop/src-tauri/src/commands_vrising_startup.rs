@@ -292,6 +292,89 @@ impl StartupSession {
             cursor,
         }))
     }
+
+    fn owned_process<'a>(
+        &self,
+        processes: &'a [(ProcessLaunchPlan, app_runtime::SpawnedProcess)],
+    ) -> Result<&'a app_runtime::SpawnedProcess, String> {
+        let [(plan, process)] = processes else {
+            return Err("V Rising initialization requires exactly one owned process".into());
+        };
+        let image = fs::canonicalize(&process.process_identity.image_path)
+            .map_err(|error| error.to_string())?;
+        if image != self.executable
+            || Path::new(&process.log_path) != self.log
+            || Path::new(&plan.log_path) != self.log
+            || process.process_identity.creation_time == 0
+            || plan.launch_plan.host_surface != ProcessHostSurface::ManagedPseudoConsole
+        {
+            return Err(
+                "V Rising initialization console does not belong to this process identity".into(),
+            );
+        }
+        Ok(process)
+    }
+
+    // A wildcard bind skips listener verification. In that case the managed
+    // world log is the first barrier that can observe cold IL2CPP generation.
+    pub(in crate::commands) fn wildcard_start(
+        &self,
+        bind_ip: &str,
+        processes: &[(ProcessLaunchPlan, app_runtime::SpawnedProcess)],
+    ) -> Result<Option<tokio::time::Instant>, String> {
+        if !super::is_wildcard_bind_address(&super::normalize_strict_bind_address(bind_ip)?) {
+            return Ok(None);
+        }
+        self.owned_process(processes)?;
+        Ok(Some(self.started))
+    }
+}
+
+pub(in crate::commands) struct ReadinessClock {
+    started: tokio::time::Instant,
+    phase: PhaseClock,
+}
+
+impl ReadinessClock {
+    pub(in crate::commands) fn new(
+        started: tokio::time::Instant,
+        timeout: Duration,
+        deadline: tokio::time::Instant,
+    ) -> Self {
+        let mut phase = PhaseClock::new(timeout);
+        phase.binding_deadline = deadline.saturating_duration_since(started);
+        Self { started, phase }
+    }
+
+    // Consume the same current-run lines as world readiness, with no second
+    // file reader. Chainloader initialization alone never makes a world ready.
+    pub(in crate::commands) fn observe(
+        &mut self,
+        lines: &[&String],
+        now: tokio::time::Instant,
+    ) -> Result<Option<tokio::time::Instant>, String> {
+        if self.phase.initialized {
+            return Ok(None);
+        }
+        let mut observation = Observation::default();
+        for line in lines {
+            if line.len() <= MAX_LINE_BYTES {
+                observe_line(line.as_bytes(), &mut observation);
+            }
+            if observation.initialized || observation.failed {
+                break;
+            }
+        }
+        if observation == Observation::default() {
+            return Ok(None);
+        }
+        self.phase
+            .observe(&observation, now.saturating_duration_since(self.started))?;
+        Ok(self
+            .phase
+            .generating
+            .then(|| self.started + self.phase.deadline()))
+    }
 }
 
 pub(super) struct StartupBudget<'a> {
@@ -308,21 +391,7 @@ impl<'a> StartupBudget<'a> {
         processes: &[(ProcessLaunchPlan, app_runtime::SpawnedProcess)],
         normal: Duration,
     ) -> Result<Self, String> {
-        let [(plan, process)] = processes else {
-            return Err("V Rising initialization requires exactly one owned process".into());
-        };
-        let image = fs::canonicalize(&process.process_identity.image_path)
-            .map_err(|error| error.to_string())?;
-        if image != session.executable
-            || Path::new(&process.log_path) != session.log
-            || Path::new(&plan.log_path) != session.log
-            || process.process_identity.creation_time == 0
-            || plan.launch_plan.host_surface != ProcessHostSurface::ManagedPseudoConsole
-        {
-            return Err(
-                "V Rising initialization console does not belong to this process identity".into(),
-            );
-        }
+        let process = session.owned_process(processes)?;
         Ok(Self {
             session,
             pid: process.pid,

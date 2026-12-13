@@ -39,6 +39,7 @@ impl Fixture {
             },
             ready: false,
             transcript: NativeStartupTranscript::default(),
+            vrising: None,
         }
     }
     fn append(&self, key: &str, text: &str) {
@@ -273,6 +274,38 @@ fn early_listener_and_old_ready_output_never_complete_a_new_start() {
             .unwrap()
             .ready
     );
+}
+
+#[test]
+fn vrising_interop_extends_only_the_current_launch_and_never_marks_the_world_ready() {
+    let fixture = Fixture::new();
+    let generating = "[Info:InteropManager] Generating interop assemblies\n";
+    fixture.append("main", generating);
+    let mut targets = [fixture.target("main", "vrising")];
+    let start = tokio::time::Instant::now();
+    let normal = Duration::from_secs(600);
+    targets[0].vrising = Some(vrising_startup::ReadinessClock::new(
+        start,
+        normal,
+        start + normal,
+    ));
+    let mut poll = || poll_targets(&mut targets, |_| Ok(true), || false).unwrap();
+    fixture.append(
+        "main",
+        "[Info:Il2CppInteropGen] Unstripping method bodies\n",
+    );
+    assert!(poll().vrising_deadline.is_none());
+    fixture.append("main", generating);
+    let generation = poll();
+    assert!(generation.vrising_deadline.unwrap() > start + normal);
+    assert!(!generation.ready);
+    fixture.append("main", "[Message:BepInEx] Chainloader initialized\n");
+    assert!(!poll().ready);
+    fixture.append(
+        "main",
+        "[Server] Startup Completed - Disabling Scene Loading Systems\n",
+    );
+    assert!(poll().ready);
 }
 
 #[test]

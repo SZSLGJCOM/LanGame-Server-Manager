@@ -133,6 +133,39 @@ fn initialization_restores_binding_budget_without_claiming_listener_ready() {
 }
 
 #[test]
+fn wildcard_cold_start_allows_world_loading_after_a_long_generation() {
+    let start = tokio::time::Instant::now();
+    let timeout = Duration::from_secs(600);
+    let mut clock = ReadinessClock::new(start, timeout, start + timeout);
+    let generating =
+        String::from("[Info:InteropManager] Extracting downloaded unity base libraries");
+    let initialized = String::from("[Message:BepInEx] Chainloader initialized");
+    for seconds in [3, 580, 625] {
+        assert_eq!(
+            clock
+                .observe(&[&generating], start + Duration::from_secs(seconds))
+                .unwrap(),
+            Some(start + INITIALIZATION_LIMIT)
+        );
+    }
+    let loaded = start + Duration::from_secs(640);
+    assert_eq!(
+        clock.observe(&[&initialized], loaded).unwrap(),
+        Some(loaded + timeout)
+    );
+    assert_eq!(
+        clock.observe(&[&initialized], loaded + timeout).unwrap(),
+        None
+    );
+
+    let mut warm = ReadinessClock::new(start, timeout, start + timeout);
+    assert_eq!(
+        warm.observe(&[&initialized, &generating], start).unwrap(),
+        None
+    );
+}
+
+#[test]
 fn split_rows_are_assembled_and_overlong_rows_cannot_inject_a_marker_suffix() {
     let mut cursor = ConsoleCursor::default();
     let mut result = Observation::default();

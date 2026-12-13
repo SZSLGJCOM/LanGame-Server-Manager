@@ -166,6 +166,12 @@ impl RuntimeStart<'_> {
                 self.instance_id, plan.display_name, plan.log_path,
             )));
         }
+        let vrising_started = match vrising.as_deref() {
+            Some(session) => session
+                .wildcard_start(&launch.instance.summary.bind_ip, processes)
+                .map_err(LaunchFailure::Readiness)?,
+            None => None,
+        };
         verify_spawned_process_bind_address(
             self.state,
             self.storage,
@@ -190,6 +196,7 @@ impl RuntimeStart<'_> {
                     session_id,
                     reservation: self.reservation,
                     first_world_plan: launch.first_world.take(),
+                    vrising_started,
                 },
             )
             .await
