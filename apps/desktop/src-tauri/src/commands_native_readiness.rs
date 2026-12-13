@@ -19,6 +19,7 @@ mod minecraft_status;
 use crate::commands::commands_native_status_readiness as native_status;
 #[path = "commands_native_windrose_readiness.rs"]
 mod windrose_world;
+pub(super) use windrose_world::verified_world_id as verified_windrose_world_id;
 
 pub(super) struct ProbeBaselines {
     logs: HashMap<PathBuf, LogBaseline>,
@@ -466,7 +467,7 @@ impl SmokeManifest {
                         };
                         tokio::task::spawn_blocking(move || match fixture {
                             Some(root) => windrose_world::ready(&install, &root),
-                            None => windrose_world::ready_existing(&install),
+                            None => verified_windrose_world_id(&install).map(|id| id.is_some()),
                         })
                         .await
                         .map_err(|_| "Windrose world probe worker failed")??

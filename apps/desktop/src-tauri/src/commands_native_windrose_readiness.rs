@@ -14,13 +14,11 @@ const MAX_WORLD_ENTRIES: usize = 256;
 
 pub(super) fn ready(install_root: &Path, fixture_root: &Path) -> Result<bool, String> {
     let root = checked_root(install_root, fixture_root)?;
-    ready_in_root(&root)
+    Ok(world_id_in_root(&root)?.is_some())
 }
 
-/// Read-only inspection of the selected existing instance's effective program
-/// root, supplied by its pinned backend launch preview. No fresh-world gate,
-/// bootstrap, configuration changes or fixture cleanup is performed here.
-pub(super) fn ready_existing(install_root: &Path) -> Result<bool, String> {
+/// Resolve the selected world independently of the manager's settings.
+pub(in super::super) fn verified_world_id(install_root: &Path) -> Result<Option<String>, String> {
     for ancestor in install_root.ancestors() {
         let metadata = fs::symlink_metadata(ancestor)
             .map_err(|_| "Windrose existing runtime cannot be inspected")?;
@@ -32,19 +30,19 @@ pub(super) fn ready_existing(install_root: &Path) -> Result<bool, String> {
     let root = install_root
         .canonicalize()
         .map_err(|_| "Windrose runtime cannot be resolved")?;
-    ready_in_root(&root)
+    world_id_in_root(&root)
 }
 
-fn ready_in_root(root: &Path) -> Result<bool, String> {
+fn world_id_in_root(root: &Path) -> Result<Option<String>, String> {
     let Some(server) = read_document(root, Path::new(SERVER))? else {
-        return Ok(false);
+        return Ok(None);
     };
     let Some(selected) = server
         .pointer("/ServerDescription_Persistent/WorldIslandId")
         .and_then(Value::as_str)
         .filter(|value| !value.is_empty())
     else {
-        return Ok(false);
+        return Ok(None);
     };
     validate_world_name(selected)?;
     let mut matches = 0;
@@ -58,17 +56,17 @@ fn ready_in_root(root: &Path) -> Result<bool, String> {
         }
         matches += 1;
         let Some(world) = read_document(root, &relative)? else {
-            return Ok(false);
+            return Ok(None);
         };
         if world
             .pointer("/WorldDescription/islandId")
             .and_then(Value::as_str)
             != Some(selected)
         {
-            return Ok(false);
+            return Ok(None);
         }
     }
-    Ok(matches == 1)
+    Ok((matches == 1).then(|| selected.to_owned()))
 }
 
 pub(super) fn require_fresh(install_root: &Path, fixture_root: &Path) -> Result<(), String> {

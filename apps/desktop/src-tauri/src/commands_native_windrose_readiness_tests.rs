@@ -63,10 +63,44 @@ fn existing_acceptance_windrose_probe_reads_existing_world_without_mutation() {
     let runtime = fixture.runtime().canonicalize().unwrap();
     let server_before = fs::read(runtime.join(SERVER)).unwrap();
     assert!(require_fresh(&runtime, &fixture.0).is_err());
-    assert!(ready_existing(&runtime).unwrap());
+    assert_eq!(
+        verified_world_id(&runtime).unwrap().as_deref(),
+        Some("existing-world")
+    );
     assert_eq!(fs::read(runtime.join(SERVER)).unwrap(), server_before);
     fixture.world("build-a", "existing-world", "another-world");
-    assert!(!ready_existing(&runtime).unwrap());
+    assert!(verified_world_id(&runtime).unwrap().is_none());
+}
+
+#[test]
+fn windrose_stopped_readback_accepts_only_the_verified_first_world_binding() {
+    use super::super::super::settings_readback::verify;
+
+    let fixture = Fixture::new();
+    let check = |before: &Value, after: &Value| {
+        verify(
+            "windrose",
+            &serde_json::to_string_pretty(before).unwrap(),
+            &serde_json::to_string_pretty(after).unwrap(),
+            &fixture.runtime(),
+        )
+    };
+    let empty = json!({"world_island_id": "", "max_players": 4});
+    let selected = json!({"world_island_id": "first", "max_players": 4});
+    fixture.server("first");
+    assert!(check(&empty, &selected).is_err());
+    fixture.world("build-a", "first", "first");
+    check(&empty, &selected).unwrap();
+    check(&selected, &selected).unwrap();
+    assert!(check(&empty, &empty).is_err());
+    let changed = json!({"world_island_id": "first", "max_players": 8});
+    assert!(check(&empty, &changed).is_err());
+    let other = json!({"world_island_id": "other", "max_players": 4});
+    assert!(check(&empty, &other).is_err());
+    fixture.server("other");
+    fixture.world("build-a", "other", "other");
+    assert!(check(&selected, &other).is_err());
+    assert!(check(&selected, &selected).is_err());
 }
 
 #[test]

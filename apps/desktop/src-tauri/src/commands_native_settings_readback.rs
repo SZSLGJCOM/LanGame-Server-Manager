@@ -42,6 +42,23 @@ pub(super) fn verify(
             .map(|_| ())
             .map_err(Into::into);
     }
+    if module == "windrose" {
+        let world = readiness::verified_windrose_world_id(program_root)?
+            .ok_or("Windrose stopped readback requires one matching native world")?;
+        let mut expected: serde_json::Map<String, Value> = serde_json::from_str(before)?;
+        match expected.get("world_island_id").and_then(Value::as_str) {
+            Some("") => {
+                // First launch persists the island created by the native bootstrap.
+                expected.insert("world_island_id".into(), world.into());
+                if serde_json::to_string_pretty(&expected)? != after {
+                    return Err("Windrose settings differ from the native bootstrap result".into());
+                }
+                return Ok(());
+            }
+            Some(selected) if selected == world => {}
+            _ => return Err("Windrose stopped readback changed the selected world".into()),
+        }
+    }
     if module != "returntomoria" {
         return if before == after {
             Ok(())
