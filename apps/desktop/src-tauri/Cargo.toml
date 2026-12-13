@@ -23,7 +23,7 @@ base64 = "0.23.1"
 dunce = "=1.0.5"
 dom_query = "=0.30.0"
 encoding_rs = "0.8.44"
-if-addrs = "0.15.0"
+if-addrs = "0.16.0"
 keyring = "4.2.0"
 mlua = { version = "0.12.2", features = ["lua54", "vendored"] }
 minisign-verify = "=0.3.0"
