@@ -63,18 +63,33 @@ impl TransferBudget {
     }
 }
 
-pub(in crate::commands) fn mod_package_client() -> Result<reqwest::Client, String> {
+fn package_client_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .user_agent(concat!("LanGameServerManager/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(20))
+}
+
+pub(in crate::commands) fn mod_package_client() -> Result<reqwest::Client, String> {
+    package_client_builder()
         .build()
         .map_err(|error| format!("failed to build mod package downloader: {error}"))
 }
 
+pub(in crate::commands) fn fixed_archive_client() -> Result<reqwest::Client, String> {
+    package_client_builder()
+        .read_timeout(MOD_DOWNLOAD_IDLE_TIMEOUT)
+        .build()
+        .map_err(|error| format!("failed to build archive downloader: {error}"))
+}
+
+pub(in crate::commands) fn transfer_allowance(bytes: u64) -> Duration {
+    MOD_DOWNLOAD_STARTUP_ALLOWANCE.saturating_add(Duration::from_secs(
+        bytes / MOD_DOWNLOAD_MIN_BYTES_PER_SECOND,
+    ))
+}
+
 fn download_read_budget(elapsed: Duration, received_bytes: u64) -> Result<Duration, String> {
-    let allowance = MOD_DOWNLOAD_STARTUP_ALLOWANCE.saturating_add(Duration::from_secs(
-        received_bytes / MOD_DOWNLOAD_MIN_BYTES_PER_SECOND,
-    ));
+    let allowance = transfer_allowance(received_bytes);
     let remaining = allowance.saturating_sub(elapsed);
     if remaining.is_zero() {
         return Err("mod package transfer is too slow to continue (64 KiB/s minimum after the startup allowance)".into());

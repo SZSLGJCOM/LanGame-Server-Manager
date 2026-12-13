@@ -135,41 +135,24 @@ fn finish_release_download(
 }
 
 async fn download_release(release: &Release) -> Result<Vec<u8>, DownloadFailure> {
+    use crate::commands::commands_mods::mod_download;
     use DownloadFailure::{Local, Remote};
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(180))
+    let client = mod_download::fixed_archive_client().map_err(Local)?;
+    let request = client
+        .get("https://github.com/ToniMacaroni/RedLoader/releases/download/0.8.6/Redloader.zip")
         .build()
         .map_err(|_| Local("Cannot initialize the official RedLoader download.".into()))?;
-    let mut response = client
-        .get("https://github.com/ToniMacaroni/RedLoader/releases/download/0.8.6/Redloader.zip")
-        .send()
-        .await
-        .map_err(|_| {
-            Remote("The official RedLoader download failed; no loader files were installed.".into())
-        })?
-        .error_for_status()
-        .map_err(|_| Remote("The official RedLoader release was unavailable.".into()))?;
-    if response
-        .content_length()
-        .is_some_and(|length| length != release.archive_bytes as u64)
-    {
-        return Err(Remote(
-            "The official RedLoader archive size changed.".into(),
-        ));
-    }
-    let mut bytes = Vec::with_capacity(release.archive_bytes);
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| Remote("The official RedLoader download was interrupted.".into()))?
-    {
-        if bytes.len().saturating_add(chunk.len()) > release.archive_bytes {
-            return Err(Remote(
-                "The RedLoader archive exceeds its fixed size.".into(),
-            ));
-        }
-        bytes.extend_from_slice(&chunk);
-    }
+    // A reviewed size gives the entire transfer a fixed budget. A stalled
+    // connection still hits the same idle limit as a Mod download.
+    let bytes = app_network::read_public_bytes_from_source(
+        &client,
+        request,
+        mod_download::transfer_allowance(release.archive_bytes as u64),
+        release.archive_bytes,
+    )
+    .await
+    .map_err(|error| Remote(format!("Official RedLoader download failed: {error}")))?
+    .bytes;
     if bytes.len() != release.archive_bytes || io::digest(&bytes) != release.archive_sha256 {
         return Err(Remote(
             "The official RedLoader archive does not match the reviewed release.".into(),
