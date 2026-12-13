@@ -2,9 +2,8 @@
 
 use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 
+use super::tests::CatalogFixture;
 use super::{ModuleProgramSharing, ModuleStorageSpec};
 use crate::{ModuleDescriptor, ModuleDiscoveryError, discover_modules};
 
@@ -29,22 +28,7 @@ saves_path_template = "{{paths.instance_root}}/{{settings.level_name}}"
 target_template = "{{paths.instance_root}}/mods"
 "#;
 
-struct CatalogFixture(PathBuf);
-
 impl CatalogFixture {
-    fn new() -> Self {
-        static SEQUENCE: AtomicU64 = AtomicU64::new(0);
-        let timestamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
-        let root = std::env::temp_dir().join(format!(
-            "langame-program-sharing-{}-{}-{}",
-            std::process::id(),
-            timestamp.as_nanos(),
-            SEQUENCE.fetch_add(1, Ordering::Relaxed)
-        ));
-        fs::create_dir_all(root.join("fixture")).unwrap();
-        Self(root)
-    }
-
     fn load(&self, manifest: &toml::Value) -> Result<Vec<ModuleDescriptor>, ModuleDiscoveryError> {
         fs::write(
             self.0.join("fixture/module.toml"),
@@ -64,12 +48,6 @@ impl CatalogFixture {
             ),
             "unexpected discovery result: {error}"
         );
-    }
-}
-
-impl Drop for CatalogFixture {
-    fn drop(&mut self) {
-        fs::remove_dir_all(&self.0).expect("remove owned temporary catalog");
     }
 }
 

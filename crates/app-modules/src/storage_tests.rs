@@ -8,14 +8,14 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use super::ModuleStorageSpec;
 use crate::{ModuleDiscoveryError, discover_modules};
 
-struct CatalogFixture(PathBuf);
+pub(super) struct CatalogFixture(pub(super) PathBuf);
 
 impl CatalogFixture {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         static SEQUENCE: AtomicU64 = AtomicU64::new(0);
         let timestamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
         let root = std::env::temp_dir().join(format!(
-            "langame-retained-paths-{}-{}-{}",
+            "langame-storage-catalog-{}-{}-{}",
             std::process::id(),
             timestamp.as_nanos(),
             SEQUENCE.fetch_add(1, Ordering::Relaxed)
@@ -64,7 +64,7 @@ fn storage_retained_paths_default_to_empty_without_changing_saves() {
 }
 
 #[test]
-fn storage_retained_paths_load_literal_files_and_directories() {
+fn storage_keeps_retained_paths_and_runtime_copy_exclusions_distinct() {
     let fixture = CatalogFixture::new();
     let retained = [
         "RSDragonwilds/Saved/Config/WindowsServer/DedicatedServer.ini",
@@ -72,17 +72,27 @@ fn storage_retained_paths_load_literal_files_and_directories() {
         "Config With Spaces/server.ini",
         r"Saved\Config\WindowsServer",
     ];
+    let excluded = [
+        "mods/dedicated_server_mods_setup.lua",
+        "Saved/Config",
+        "steamapps/workshop/content",
+        r"Server\Mods",
+    ];
     fixture.write_storage(&format!(
-        "[storage]\nretained_paths = {}\n",
-        serde_json::to_string(&retained).unwrap()
+        "[storage]\nretained_paths = {}\nruntime_copy_exclusions = {}\n",
+        serde_json::to_string(&retained).unwrap(),
+        serde_json::to_string(&excluded).unwrap()
     ));
     let modules = discover_modules(&fixture.0).unwrap();
-    assert_eq!(modules[0].storage.retained_paths, retained);
-    modules[0].storage.validate_retained_paths().unwrap();
+    let storage = &modules[0].storage;
+    assert_eq!(storage.retained_paths, retained);
+    assert_eq!(storage.runtime_copy_exclusions, excluded);
+    storage.validate_retained_paths().unwrap();
+    storage.validate_runtime_copy_exclusions().unwrap();
 }
 
 #[test]
-fn storage_retained_paths_reject_unsafe_or_nonliteral_paths_at_discovery() {
+fn storage_path_lists_reject_unsafe_or_nonliteral_paths_at_discovery_and_runtime() {
     let fixture = CatalogFixture::new();
     for relative in [
         "",
@@ -112,40 +122,53 @@ fn storage_retained_paths_reject_unsafe_or_nonliteral_paths_at_discovery() {
         "{{paths.install_root}}/Config/server.ini",
         "Config/line\nbreak.ini",
     ] {
-        let spec = ModuleStorageSpec {
+        let retained = ModuleStorageSpec {
             retained_paths: vec![relative.to_owned()],
             ..Default::default()
         };
+        let excluded = ModuleStorageSpec {
+            runtime_copy_exclusions: vec![relative.to_owned()],
+            ..Default::default()
+        };
         assert!(
-            spec.validate_retained_paths().is_err(),
-            "runtime validation accepted {relative:?}"
+            retained.validate_retained_paths().is_err(),
+            "runtime accepted retained path {relative:?}"
         );
-        fixture.write_storage(&format!(
-            "[storage]\nretained_paths = {}\n",
-            serde_json::to_string(&spec.retained_paths).unwrap()
-        ));
-        let error = discover_modules(&fixture.0).unwrap_err();
         assert!(
-            matches!(
-                error,
-                ModuleDiscoveryError::InvalidStorage { ref path, ref message }
-                    if path == &fixture.0.join("fixture/module.toml")
-                        && message.contains("retained path")
-            ),
-            "unexpected discovery error for {relative:?}: {error}"
+            excluded.validate_runtime_copy_exclusions().is_err(),
+            "runtime accepted copy exclusion {relative:?}"
         );
+        let paths = serde_json::to_string(&[relative]).unwrap();
+        for (field, label) in [
+            ("retained_paths", "retained path"),
+            ("runtime_copy_exclusions", "runtime copy exclusion"),
+        ] {
+            fixture.write_storage(&format!("[storage]\n{field} = {paths}\n"));
+            let error = discover_modules(&fixture.0).unwrap_err();
+            assert!(
+                matches!(
+                    error,
+                    ModuleDiscoveryError::InvalidStorage { ref path, ref message }
+                        if path == &fixture.0.join("fixture/module.toml")
+                            && message.contains(label)
+                ),
+                "unexpected discovery error for {field} = {paths}: {error}"
+            );
+        }
     }
 }
 
 #[test]
-fn storage_retained_paths_require_a_string_list() {
+fn storage_path_lists_require_strings() {
     let fixture = CatalogFixture::new();
-    for value in ["'Config/server.ini'", "[42]"] {
-        fixture.write_storage(&format!("[storage]\nretained_paths = {value}\n"));
-        assert!(matches!(
-            discover_modules(&fixture.0).unwrap_err(),
-            ModuleDiscoveryError::ParseManifest { .. }
-        ));
+    for field in ["retained_paths", "runtime_copy_exclusions"] {
+        for value in ["'Config/server.ini'", "'Saved/Config'", "[42]"] {
+            fixture.write_storage(&format!("[storage]\n{field} = {value}\n"));
+            assert!(matches!(
+                discover_modules(&fixture.0).unwrap_err(),
+                ModuleDiscoveryError::ParseManifest { .. }
+            ));
+        }
     }
 }
 
@@ -161,80 +184,6 @@ fn storage_retained_paths_keep_dragonwilds_native_identity() {
         dragonwilds.storage.retained_paths,
         ["RSDragonwilds/Saved/Config/WindowsServer/DedicatedServer.ini"]
     );
-}
-
-#[test]
-fn storage_runtime_copy_exclusions_load_literal_files_and_directories() {
-    let fixture = CatalogFixture::new();
-    let excluded = [
-        "mods/dedicated_server_mods_setup.lua",
-        "Saved/Config",
-        "steamapps/workshop/content",
-        r"Server\Mods",
-    ];
-    fixture.write_storage(&format!(
-        "[storage]\nruntime_copy_exclusions = {}\n",
-        serde_json::to_string(&excluded).unwrap()
-    ));
-    let modules = discover_modules(&fixture.0).unwrap();
-    assert_eq!(modules[0].storage.runtime_copy_exclusions, excluded);
-    modules[0]
-        .storage
-        .validate_runtime_copy_exclusions()
-        .unwrap();
-}
-
-#[test]
-fn storage_runtime_copy_exclusions_reject_unsafe_or_nonliteral_paths() {
-    let fixture = CatalogFixture::new();
-    for relative in [
-        "",
-        "../outside",
-        "Config/../outside",
-        "/outside",
-        r"\outside",
-        "C:/outside",
-        "Config//server.ini",
-        "Config/./server.ini",
-        "Config/server.ini:identity",
-        "Config/*.ini",
-        "{{paths.install_root}}/Config/server.ini",
-    ] {
-        let spec = ModuleStorageSpec {
-            runtime_copy_exclusions: vec![relative.to_owned()],
-            ..Default::default()
-        };
-        assert!(
-            spec.validate_runtime_copy_exclusions().is_err(),
-            "runtime validation accepted {relative:?}"
-        );
-        fixture.write_storage(&format!(
-            "[storage]\nruntime_copy_exclusions = {}\n",
-            serde_json::to_string(&spec.runtime_copy_exclusions).unwrap()
-        ));
-        let error = discover_modules(&fixture.0).unwrap_err();
-        assert!(
-            matches!(
-                error,
-                ModuleDiscoveryError::InvalidStorage { ref path, ref message }
-                    if path == &fixture.0.join("fixture/module.toml")
-                        && message.contains("runtime copy exclusion")
-            ),
-            "unexpected discovery error for {relative:?}: {error}"
-        );
-    }
-}
-
-#[test]
-fn storage_runtime_copy_exclusions_require_a_string_list() {
-    let fixture = CatalogFixture::new();
-    for value in ["'Saved/Config'", "[42]"] {
-        fixture.write_storage(&format!("[storage]\nruntime_copy_exclusions = {value}\n"));
-        assert!(matches!(
-            discover_modules(&fixture.0).unwrap_err(),
-            ModuleDiscoveryError::ParseManifest { .. }
-        ));
-    }
 }
 
 fn path_is_same_or_below(path: &str, root: &str) -> bool {

@@ -7,7 +7,6 @@ const vm = require("node:vm");
 const { parseSource, sourceText, transpileTypeScript, visitSyntax } = require("../scripts/typescript_source_tools.cjs");
 
 const desktopRoot = path.resolve(__dirname, "..");
-const workspaceRoot = path.resolve(desktopRoot, "..", "..");
 
 function compileTypeScript(module, filename) {
   const source = fs.readFileSync(filename, "utf8");
@@ -16,24 +15,6 @@ function compileTypeScript(module, filename) {
 
 require.extensions[".ts"] = compileTypeScript;
 require.extensions[".tsx"] = compileTypeScript;
-
-function loadStorageInitializationModel() {
-  const sourcePath = path.join(desktopRoot, "src", "storage-initialization.ts");
-  const source = fs.readFileSync(sourcePath, "utf8");
-  const transpiled = transpileTypeScript(source, sourcePath);
-  const module = { exports: {} };
-  vm.runInNewContext(transpiled, { module, exports: module.exports, require }, { filename: sourcePath });
-  return module.exports;
-}
-
-function loadBootstrapInitializationModel() {
-  const sourcePath = path.join(desktopRoot, "src", "bootstrap-initialization.ts");
-  const source = fs.readFileSync(sourcePath, "utf8");
-  const transpiled = transpileTypeScript(source, sourcePath);
-  const module = { exports: {} };
-  vm.runInNewContext(transpiled, { module, exports: module.exports, require }, { filename: sourcePath });
-  return module.exports;
-}
 
 function deferred() {
   let resolve;
@@ -74,8 +55,8 @@ function plain(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-const model = loadStorageInitializationModel();
-const bootstrapModel = loadBootstrapInitializationModel();
+const model = require("../src/storage-initialization.ts");
+const bootstrapModel = require("../src/bootstrap-initialization.ts");
 
 test("bootstrap initialization shares one complete flight for the same attempt", async () => {
   const bootstrapGate = deferred();
@@ -426,25 +407,17 @@ test("desktop routes, counts, and storage polling stay gated until atomic initia
 });
 
 test("runtime heartbeat only reconciles an explicitly ready storage state and never initializes storage itself", () => {
-  const stateSource = fs.readFileSync(path.join(workspaceRoot, "apps", "desktop", "src-tauri", "src", "state.rs"), "utf8");
-  const commandsSource = fs.readFileSync(path.join(workspaceRoot, "apps", "desktop", "src-tauri", "src", "commands.rs"), "utf8");
-  const reconcileSource = fs.readFileSync(
-    path.join(workspaceRoot, "apps", "desktop", "src-tauri", "src", "commands_runtime_supervision.rs"),
-    "utf8"
-  );
-  const storageCommandsSource = fs.readFileSync(
-    path.join(workspaceRoot, "apps", "desktop", "src-tauri", "src", "commands_storage.rs"),
-    "utf8"
-  );
+  const readNative = (file) => fs.readFileSync(path.join(desktopRoot, "src-tauri", "src", file), "utf8");
+  const stateSource = readNative("state.rs");
+  const commandsSource = readNative("commands.rs");
+  const reconcileSource = readNative("commands_runtime_supervision.rs");
+  const storageCommandsSource = readNative("commands_storage.rs");
 
   assert.match(stateSource, /app_state\.storage = default_paths\.probe_status\(\)/);
   assert.match(commandsSource, /if !state\.is_storage_ready\(\) \{\s*continue;\s*\}[\s\S]*reconcile_runtime_state/);
 
-  const reconcileFunction = reconcileSource.slice(
-    reconcileSource.indexOf("pub(super) async fn reconcile_runtime_state"),
-    reconcileSource.indexOf("fn log_runtime_performance_refreshes")
-  );
-  assert.doesNotMatch(reconcileFunction, /initialize_database/);
+  assert.match(reconcileSource, /fn reconcile_runtime_state\b/);
+  assert.doesNotMatch(reconcileSource, /\binitialize_database\b/);
 
   const initializeIndex = storageCommandsSource.indexOf("let status = initialize_database");
   const publishReadyIndex = storageCommandsSource.indexOf("state_guard.storage = status.clone()");
