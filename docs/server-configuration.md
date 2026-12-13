@@ -292,7 +292,12 @@ Enabling BepInEx changes the selected game's runtime; Valheim's loader also mark
 
 V Rising may spend several minutes generating IL2CPP assemblies on first start. When the verified BepInEx loader reports generation in the current console session, LanGame allows up to 15 minutes from launch for initialization. With a specific bind address it then checks the owned listener for up to 180 seconds. The default bind waits up to 10 minutes for the native world-ready signal after generation. Old logs cannot extend either deadline. Cancellation keeps process ownership until preparation finishes.
 
-If the default loader stalls while fetching `2022.3.58.zip`, stop the instance. Only for that exact version, check the [original Unity library ZIP](https://unity.bepinex.dev/libraries/2022.3.58.zip) with `Get-FileHash .\2022.3.58.zip -Algorithm SHA256`. The tested digest is `37b5b6d5f3a8761ecd8415302f0283e86c552c822a456faaec33aae533ba32ae`. If it matches, place the unopened ZIP in `BepInEx/unity-libs` under the instance’s program directory. Keep existing files. [BepInEx prefers a matching local ZIP](https://github.com/BepInEx/BepInEx/blob/3a12d1810bf4dd5ca1635352ccf5bff5d95f987f/Runtimes/Unity/BepInEx.Unity.IL2CPP/Il2CppInteropManager.cs#L257-L279). After a successful start and shutdown you can remove the ZIP you added.
+If a first launch stalls while downloading Unity libraries, stop the instance and check the requested version in the loader log. For the exact versions below, download the original ZIP. Run `Get-FileHash .\2022.2.16.zip -Algorithm SHA256` with the downloaded filename. Compare it with the digest measured during testing. Only if it matches, place the unopened ZIP in the indicated directory under that instance’s program folder. Keep existing files. After a successful start and shutdown you can remove the ZIP you added.
+
+| Game and local ZIP support | Original archive | Instance directory | Tested SHA-256 |
+| --- | --- | --- | --- |
+| V Rising ([BepInEx](https://github.com/BepInEx/BepInEx/blob/3a12d1810bf4dd5ca1635352ccf5bff5d95f987f/Runtimes/Unity/BepInEx.Unity.IL2CPP/Il2CppInteropManager.cs#L257-L279)) | [2022.3.58.zip](https://unity.bepinex.dev/libraries/2022.3.58.zip) | `BepInEx/unity-libs` | `37b5b6d5f3a8761ecd8415302f0283e86c552c822a456faaec33aae533ba32ae` |
+| Sons of the Forest ([RedLoader 0.8.6](https://github.com/ToniMacaroni/RedLoader/blob/0.8.6/RedLoader/Il2CppInteropManager.cs#L230-L255)) | [2022.2.16.zip](https://unity.bepinex.dev/libraries/2022.2.16.zip) | `_Redloader/unity-libs` | `2341efc7635e0982e93c61680a8ce6c99de2ea0e2ab1bc2785d44b1d2b7f838e` |
 
 ASA's **Manifest mode** accepts numeric CurseForge project IDs separated by commas, semicolons or newlines. **Merge and enable** keeps existing active and passive settings and saves the added IDs for ASA to download and load on the next server start. Saving the list does not confirm a download or a successful load. Invalid entries block the whole update; custom `-mods` or `-passivemods` flags must be resolved before using managed Mod controls.
 
@@ -602,7 +607,12 @@ Thunderstore 包的下载、解压、复制和文件指纹校验均采用流式 
 
 V Rising 首次生成 IL2CPP 程序集可能需要数分钟。受管 BepInEx 加载器通过校验，且本次进程的控制台出现生成记录时，管理器从进程启动起最多等待 15 分钟完成初始化。指定网卡时，随后最多用 180 秒核验监听端口归属。默认绑定时，生成完成后最多等待 10 分钟，直至游戏报告世界就绪。旧日志不会延长等待。取消启动时，管理器会继续管理进程直至准备工作结束。
 
-如果默认加载器停在下载 `2022.3.58.zip`，请先停服。仅在日志明确请求该版本时，下载 [Unity 基础库原包](https://unity.bepinex.dev/libraries/2022.3.58.zip)，用 `Get-FileHash .\2022.3.58.zip -Algorithm SHA256` 校验。本次实测摘要为 `37b5b6d5f3a8761ecd8415302f0283e86c552c822a456faaec33aae533ba32ae`。匹配后将原包放入该实例程序目录下的 `BepInEx/unity-libs`，无需解压，不要覆盖已有文件。[BepInEx 优先读取同名本地包](https://github.com/BepInEx/BepInEx/blob/3a12d1810bf4dd5ca1635352ccf5bff5d95f987f/Runtimes/Unity/BepInEx.Unity.IL2CPP/Il2CppInteropManager.cs#L257-L279)。成功启动并正常停服后，可移走自己放入的 ZIP。
+首次启动时，若加载器一直停在下载 Unity 基础库，请先停服，在加载器日志中核对请求的版本。仅在版本与下表完全一致时，下载对应原包，用实际文件名执行 `Get-FileHash .\2022.2.16.zip -Algorithm SHA256`，与实测摘要比对。匹配后将原包放入该实例程序目录下的对应子目录，无需解压，不要覆盖已有文件。成功启动并正常停服后，可移走自己放入的 ZIP。
+
+| 游戏与本地包读取方式 | 原包 | 实例内子目录 | 实测 SHA-256 |
+| --- | --- | --- | --- |
+| V Rising ([BepInEx](https://github.com/BepInEx/BepInEx/blob/3a12d1810bf4dd5ca1635352ccf5bff5d95f987f/Runtimes/Unity/BepInEx.Unity.IL2CPP/Il2CppInteropManager.cs#L257-L279)) | [2022.3.58.zip](https://unity.bepinex.dev/libraries/2022.3.58.zip) | `BepInEx/unity-libs` | `37b5b6d5f3a8761ecd8415302f0283e86c552c822a456faaec33aae533ba32ae` |
+| 森林之子 ([RedLoader 0.8.6](https://github.com/ToniMacaroni/RedLoader/blob/0.8.6/RedLoader/Il2CppInteropManager.cs#L230-L255)) | [2022.2.16.zip](https://unity.bepinex.dev/libraries/2022.2.16.zip) | `_Redloader/unity-libs` | `2341efc7635e0982e93c61680a8ce6c99de2ea0e2ab1bc2785d44b1d2b7f838e` |
 
 ASA 的「清单模式」支持粘贴数字 CurseForge 项目 ID，以逗号、分号或换行分隔。「合并并启用」保留已有启用与被动加载配置，保存新增 ID，由 ASA 在下次开服时下载并加载；保存清单不代表下载或加载成功。存在无效条目时整批不写入；自定义 `-mods`、`-passivemods` 参数需先处理冲突，才能使用受管 Mod 控件。
 
