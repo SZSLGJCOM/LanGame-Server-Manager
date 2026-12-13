@@ -1,0 +1,135 @@
+status = "best_effort_verified"
+last_verified = "2026-12-13"
+notes = "Official Windows package and isolated empty lobby tested. Prospect persistence with real clients, public matchmaking and moderation remain unverified."
+
+[[sources]]
+id = "setup"
+kind = "documentation"
+path = "https://github.com/RocketWerkz/IcarusDedicatedServer/wiki/Server-Setup"
+authority = "RocketWerkz"
+description = "Anonymous SteamCMD app 2089300, Windows package, port defaults and location of the server INI. Acquire or update with app_update 2089300 validate. Never redistribute game files."
+
+[[sources]]
+id = "launch"
+kind = "launch_arg"
+path = "https://github.com/RocketWerkz/IcarusDedicatedServer/wiki/Server-Config-%26-Launch-Parameters"
+authority = "RocketWerkz"
+description = "SteamServerName is authoritative for the browser. UserDir redirects Saved and command-line ports override engine defaults."
+
+[[sources]]
+id = "server_settings"
+kind = "config_file"
+path = "https://github.com/RocketWerkz/IcarusDedicatedServer/wiki/Server-Config-%26-Launch-Parameters"
+authority = "RocketWerkz"
+description = "ServerSettings.ini section /Script/Icarus.DedicatedServerSettings, player and admin passwords, prospect loading priority, permissions and return-to-lobby timers."
+
+[[sources]]
+id = "prospects"
+kind = "documentation"
+path = "https://github.com/RocketWerkz/IcarusDedicatedServer/wiki/Migrating-prospect-from-local-Icarus"
+authority = "RocketWerkz"
+description = "Native prospect storage and migration guidance."
+
+[[sources]]
+id = "admin"
+kind = "documentation"
+path = "https://github.com/RocketWerkz/IcarusDedicatedServer/wiki/Console---RCON-Commands"
+authority = "RocketWerkz"
+description = "AdminLogin and player actions are documented for the in-game chat console."
+
+[[sources]]
+id = "windows_27305548"
+kind = "runtime_probe"
+path = "Icarus/Binaries/Win64/IcarusServer-Win64-Shipping.exe"
+authority = "isolated_windows_dedicated_server"
+description = "Windows public build 27305548 downloaded and validated anonymously. Isolated loopback probe with -nosteam and -log reached DedicatedServerEntry. A2S_INFO returned the supplied server name and five slots. A2S_PLAYER returned a zero-row response. Ctrl+C ended with LogExit and exit code 0. Adding -stdout, -FullStdOutLogOutput and -unattended resulted in exit 0xC000013A. No real clients or public discovery verified."
+
+[[items]]
+source = "launch"
+key = "-SteamServerName"
+schema_key = "server_name"
+surface = "launch_arg"
+
+[[items]]
+source = "server_settings"
+key = "MaxPlayers"
+schema_key = "max_players"
+surface = "config_file"
+
+[[items]]
+source = "server_settings"
+key = "JoinPassword"
+schema_key = "server_password"
+surface = "config_file"
+
+[[items]]
+source = "server_settings"
+key = "LoadProspect"
+schema_key = "load_prospect"
+surface = "config_file"
+
+[[items]]
+source = "server_settings"
+key = "ResumeProspect"
+schema_key = "resume_prospect"
+surface = "config_file"
+
+[[items]]
+source = "server_settings"
+key = "AdminPassword"
+schema_key = "admin_password"
+surface = "config_file"
+
+[[items]]
+source = "server_settings"
+key = "AllowNonAdminsToLaunchProspects"
+schema_key = "allow_non_admins_to_launch"
+surface = "config_file"
+
+[[items]]
+source = "server_settings"
+key = "AllowNonAdminsToDeleteProspects"
+schema_key = "allow_non_admins_to_delete"
+surface = "config_file"
+
+[[items]]
+source = "server_settings"
+key = "ShutdownIfNotJoinedFor"
+schema_key = "shutdown_if_not_joined_seconds"
+surface = "config_file"
+
+[[items]]
+source = "server_settings"
+key = "ShutdownIfEmptyFor"
+schema_key = "shutdown_if_empty_seconds"
+surface = "config_file"
+
+[[exclusions]]
+source = "launch"
+key = "PORT / QueryPort / MULTIHOME"
+reason = "Instance network bindings supply both ports and the bind address."
+
+[[exclusions]]
+source = "launch"
+key = "UserDir"
+reason = "The instance data directory owns the Saved subtree."
+
+[[exclusions]]
+source = "server_settings"
+key = "SessionName"
+reason = "The publisher directs hosts to -SteamServerName for listing the server."
+
+[[exclusions]]
+source = "server_settings"
+key = "LastProspectName"
+reason = "The running server updates this field. Preserve its value when merging the managed keys."
+
+[[exclusions]]
+source = "server_settings"
+key = "CreateProspect"
+reason = "One-shot creation needs a build-specific prospect identifier. Use the native lobby to prevent unintended world creation on subsequent starts."
+
+[[exclusions]]
+source = "admin"
+key = "AdminLogin and moderation"
+reason = "Only client chat commands are documented. No verified server-side transport for these actions."

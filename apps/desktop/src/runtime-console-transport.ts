@@ -11,7 +11,7 @@ export interface RuntimeConsoleTransportResolution {
   hint: RuntimeConsoleHint | null;
 }
 
-type TextTransport = "stdin" | "unreal_console" | "source_rcon" | "websocket_rcon" | "telnet";
+type TextTransport = "stdin" | "source_rcon" | "websocket_rcon" | "telnet";
 interface DeclaredTransport {
   transport?: string | null;
   port_name?: string | null;
@@ -31,8 +31,7 @@ function normalized(value?: string | null): string | undefined {
 function routeFor(declaration: DeclaredTransport): ConsoleRoute | null {
   const transport = normalized(declaration.transport)?.toLowerCase() ?? "stdin";
   if (transport === "stdin") return { ...nativeOptions };
-  if (transport === "unreal_console") return { transport };
-  // REST actions and HumanitZ's read-only info exchange are not arbitrary text consoles.
+  // Only include text channels supported by send_instance_runtime_command.
   if (transport !== "source_rcon" && transport !== "websocket_rcon" && transport !== "telnet") return null;
   const defaultPasswordSettingKey = transport === "telnet"
     ? "telnet_password"
@@ -65,7 +64,7 @@ function configuredBoolean(value: unknown): boolean | undefined {
 }
 
 function routeIssue(route: ConsoleRoute, settings: Record<string, unknown> | null): RuntimeConsoleHint | null {
-  if (route.transport === "stdin" || route.transport === "unreal_console") return null;
+  if (route.transport === "stdin") return null;
   if (!settings) return {
     zhCN: "实例设置不是有效的 JSON 对象，无法核实远程命令通道。",
     en: "Instance settings are not a valid JSON object; the remote command channel cannot be checked."
@@ -125,6 +124,18 @@ export function resolveRuntimeConsoleTransport(
     : declaredRoutes;
   // A command-specific shutdown fallback is not a competing interactive route.
   if (!routes.length && nativeDeclared) return { available: true, options: { ...nativeOptions }, hint: null };
+  // The lifecycle service owns the private Unreal console. It cannot receive
+  // interactive commands through the runtime command API or its stdin fallback.
+  if (!routes.length && shutdown.some(command => normalized(command.transport)?.toLowerCase() === "unreal_console")) {
+    return {
+      available: false,
+      options: undefined,
+      hint: {
+        zhCN: "此游戏的 Unreal 控制台仅用于停服。请使用停止按钮关闭服务器。",
+        en: "This game's Unreal console is reserved for shutdown. Use Stop to shut down the server."
+      }
+    };
+  }
   if (!routes.length) return {
     available: true,
     options: { ...nativeOptions },

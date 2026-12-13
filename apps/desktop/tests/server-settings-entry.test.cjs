@@ -107,7 +107,7 @@ test("all bundled schemas preserve explicit sections and expose core tabs", () =
     .map((entry) => entry.name)
     .sort();
 
-  assert.equal(moduleIds.length, 32, "the bundled schema contract covers exactly 32 modules");
+  assert.equal(moduleIds.length, 36, "the bundled schema contract covers exactly 36 modules");
 
   for (const moduleId of moduleIds) {
     const schemaJson = readSource("modules", moduleId, "schema.json");

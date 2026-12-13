@@ -16,7 +16,7 @@ fn every_packaged_game_has_a_valid_bounded_source_catalog() {
         .filter(|entry| entry.path().join("module.toml").is_file())
         .count();
     assert_eq!(catalogs.len(), games);
-    assert_eq!(catalogs.len(), 32);
+    assert_eq!(catalogs.len(), 36);
 }
 
 #[test]

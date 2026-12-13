@@ -209,7 +209,7 @@ fn configuration_fixture_snapshot(
 #[tokio::test]
 async fn shared_save_repository_modules_keep_configuration_on_commit_failure() {
     let descriptors = app_modules::discover_modules(repo_root().join("modules")).unwrap();
-    assert_eq!(descriptors.len(), 32);
+    assert_eq!(descriptors.len(), 36);
     for descriptor in descriptors {
         let root = unique_test_root();
         let mut paths = test_paths(&root);

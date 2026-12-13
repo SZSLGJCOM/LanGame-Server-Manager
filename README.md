@@ -27,7 +27,7 @@ LanGame Server Manager 是一款 Windows 桌面应用，用来安装、配置和
 - 存档导入与备份恢复
 - 可选的 LAN AI 助手（使用自己的模型服务）
 
-支持 [32 款游戏](docs/games.md#简体中文)。
+支持 [36 款游戏](docs/games.md#简体中文)。
 
 ## 下载与开始
 

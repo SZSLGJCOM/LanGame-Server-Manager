@@ -75,7 +75,7 @@ class SourceManifestTests(unittest.TestCase):
             knowledge.ROOT, dt.datetime.now(dt.timezone.utc).date()
         )
         self.assertEqual(failures, [])
-        self.assertEqual(count, 32)
+        self.assertEqual(count, 36)
         self.assertEqual({r["module"] for r in records},
                          {p.parent.name for p in (knowledge.ROOT / "modules").glob("*/module.toml")})
 

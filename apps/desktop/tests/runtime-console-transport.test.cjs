@@ -38,31 +38,45 @@ const remoteSettings = JSON.stringify({
 });
 const rcon = { transport: "source_rcon", port_name: "rcon", password_setting_key: "rcon_password", enabled_setting_key: "rcon_enabled" };
 
-test("Windrose native GUI console requires no RCON credentials or valid settings JSON", () => {
-  for (const settings of ["{}", "not-json", '{"rcon_enabled":false}']) {
-    const result = resolve(actualModule("windrose"), settings);
-    assert.equal(result.available, true);
-    assert.deepEqual(plain(result.options), { transport: "unreal_console" });
-    assert.equal(result.hint, null);
+test("private Unreal shutdown consoles cannot accept interactive commands", () => {
+  for (const id of ["starrupture", "windrose", "runescapedragonwilds"]) {
+    const module = actualModule(id);
+    for (const settings of ["{}", "not-json", remoteSettings]) {
+      const result = resolve(module, settings);
+      assert.equal(result.available, false, id);
+      assert.equal(result.options, undefined, id);
+      assert.match(result.hint.en, /reserved for shutdown/);
+      assert.match(result.hint.zhCN, /仅用于停服/);
+    }
+    assert.ok(module.runtime.shutdown.commands.some(entry =>
+      entry.transport === "unreal_console" && entry.command === "quit"), id);
   }
+});
+
+test("a separate interactive channel remains usable alongside Unreal shutdown", () => {
+  const shutdown = [{ transport: " UNREAL_CONSOLE ", command: "quit" }];
+  assert.equal(resolve(moduleWith([], shutdown), "{}").available, false);
+  assert.equal(resolve(moduleWith([rcon], shutdown), remoteSettings).options.transport, "source_rcon");
+  assert.equal(resolve(moduleWith([{ transport: "stdin" }], shutdown), "{}").options.transport, "stdin");
 });
 
 test("all current modules select their declared text channel without sending action-only protocols", () => {
   const expected = {
     abioticfactor: "stdin", arksurvivalascended: "source_rcon", arksurvivalevolved: "source_rcon",
+    armareforger: "stdin", bellwright: "stdin", icarus: "stdin", starrupture: null,
     astroneer: "stdin", barotrauma: "stdin", conanexiles: "source_rcon", corekeeper: "stdin",
     dontstarve: "stdin", enshrouded: "stdin", humanitz: "source_rcon", minecraft: "source_rcon",
     necesse: "stdin", nightingale: "stdin", palworld: "stdin", projectzomboid: "source_rcon",
-    returntomoria: "stdin", rimworld: "stdin", romestead: "stdin", runescapedragonwilds: "unreal_console",
+    returntomoria: "stdin", rimworld: "stdin", romestead: "stdin", runescapedragonwilds: null,
     rust: "websocket_rcon", satisfactory: "stdin", scum: "stdin", sevendaystodie: "telnet",
     sonsoftheforest: "stdin", soulmask: "source_rcon", squad: "source_rcon", terraria: "stdin",
-    theforest: "stdin", unturned: "stdin", valheim: "stdin", vrising: "source_rcon", windrose: "unreal_console"
+    theforest: "stdin", unturned: "stdin", valheim: "stdin", vrising: "source_rcon", windrose: null
   };
-  assert.equal(Object.keys(expected).length, 32);
+  assert.equal(Object.keys(expected).length, 36);
   for (const [id, transport] of Object.entries(expected)) {
     const result = resolve(actualModule(id), remoteSettings);
-    assert.equal(result.available, true, id);
-    assert.equal(result.options.transport, transport, id);
+    assert.equal(result.available, transport !== null, id);
+    assert.equal(result.options?.transport ?? null, transport, id);
     assert.equal(JSON.stringify(result).includes("fixture-password"), false, id);
   }
 });

@@ -1,0 +1,45 @@
+{
+  "module_id": "starrupture",
+  "verified_at": "2026-12-13",
+  "platform": "windows-x86_64",
+  "app_id": 3809400,
+  "branch": "public",
+  "build_id": 27247824,
+  "depot_manifest": "1398610634256085202",
+  "steamcmd_validate_exit": 0,
+  "executable": "StarRupture/Binaries/Win64/StarRuptureServerEOS-Win64-Shipping.exe",
+  "sha256": "b5ac14fadb2f03e26731885dbd9e9a83e7e887b44ad914f32c1a1c4f060345bb",
+  "probe": "Isolated Windows process on a private desktop, no clients, no plugins. Run from the validated install root with the DSSettings.txt values below.",
+  "arguments": [
+    "-Log", "-unattended", "-stdout", "-FullStdOutLogOutput", "-port=39655",
+    "-MULTIHOME=127.0.0.1", "-RCWebControlDisable", "-NewConsole"
+  ],
+  "settings": {
+    "SessionName": "LanGameProbe",
+    "SaveGameInterval": "30",
+    "StartNewGame": "true",
+    "LoadSavedGame": "false",
+    "SaveGameName": "AutoSave0.sav"
+  },
+  "owned_udp_ports": [39655],
+  "owned_tcp_listeners": [],
+  "log": "StarRupture/Saved/Logs/StarRupture.log",
+  "markers": [
+    "LogCommonSession: OnStartSessionComplete(SessionName: GameSession, bWasSuccessful: 1)",
+    "LogCrOnlineSessionSubsystem: Display: UCrSessionSubsystem::OnUpdateSessionComplete GameSession bWasSuccessful: 1"
+  ],
+  "shutdown": {
+    "transport": "unreal_console",
+    "command": "quit",
+    "marker": "Closing by request",
+    "exit_code": 0,
+    "elapsed_seconds": 2.97
+  },
+  "negative_load": {
+    "port": 39656,
+    "settings_override": { "StartNewGame": "false", "LoadSavedGame": "true" },
+    "error_before_session_events": "LogTemp: Error: UCrDedicatedServerSettingsComp::LoadSavedGameLocal() - Session doesn't exists",
+    "quit_exit_code": 0
+  },
+  "limits": "This direct process probe did not exercise the desktop manager, real clients, a successful existing-world load, saved game contents, elapsed autosave timing, backup restoration or moderation."
+}

@@ -214,7 +214,7 @@ async fn instance_archive_and_delete_all_repo_modules_preserve_worlds_until_expl
     let descriptors = repo_descriptors();
     assert_eq!(
         descriptors.len(),
-        32,
+        36,
         "update the fixture matrix for catalog changes"
     );
     for descriptor in descriptors {
@@ -423,7 +423,7 @@ async fn instance_archive_and_delete_all_repo_modules_preserve_worlds_until_expl
 #[tokio::test]
 async fn instance_deletion_all_repo_modules_removes_owned_data_and_preserves_library_and_peer() {
     let descriptors = repo_descriptors();
-    assert_eq!(descriptors.len(), 32);
+    assert_eq!(descriptors.len(), 36);
     for descriptor in descriptors {
         let fixture = DeletionFixture::new(&descriptor).await;
         let removed = fixture.create("Delete owned server").await;

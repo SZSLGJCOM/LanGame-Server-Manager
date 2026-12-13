@@ -109,7 +109,7 @@ fn repository_discovery_requires_storage_fixture_for_every_module() {
         .collect::<BTreeSet<_>>();
     let fixtures = discover_fixture_paths(&modules).expect("discover repository fixtures");
 
-    assert_eq!(known.len(), 32);
+    assert_eq!(known.len(), 36);
     assert_eq!(
         fixtures.keys().cloned().collect::<BTreeSet<_>>(),
         known,

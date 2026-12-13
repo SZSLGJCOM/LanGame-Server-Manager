@@ -1,0 +1,66 @@
+{
+  "fixture_version": 1,
+  "module_id": "starrupture",
+  "evidence": {
+    "status": "best_effort_verified",
+    "verified_at": "2026-12-13",
+    "build": "Steam public build 27247824, Windows x64",
+    "source_ids": [
+      "steam_public_27247824", "publisher_install", "publisher_hotfix",
+      "native_27247824", "ds_settings", "ds_reference", "save_layout"
+    ]
+  },
+  "coverage": {
+    "editable": 3,
+    "specialized": 0,
+    "derived": 0,
+    "generated": 0,
+    "excluded": 6
+  },
+  "classifications": {
+    "editable": ["ds_settings.SessionName", "ds_settings.SaveGameName", "ds_settings.SaveGameInterval"],
+    "specialized": [],
+    "derived": [],
+    "generated": [],
+    "excluded": [
+      "ds_settings.StartNewGame",
+      "ds_settings.LoadSavedGame",
+      "native_27247824.port/MULTIHOME",
+      "native_27247824.Manage Server, passwords, moderation and player lists",
+      "native_27247824.session save and Custom Game rules",
+      "native_27247824.server query, join descriptor and mods"
+    ]
+  },
+  "settings": {
+    "session_name": "LanGameProbe",
+    "save_game_name": "",
+    "save_game_interval": 30
+  },
+  "lifecycle": {
+    "save_stage": "Keep world selection and interval settings in the instance.",
+    "pre_start": "When no session data exists, select one new session and disable loading."
+  },
+  "expected": {
+    "files": [
+      {
+        "root": "install",
+        "path": "DSSettings.txt",
+        "format": "json",
+        "keys": {
+          "/SessionName": "LanGameProbe",
+          "/SaveGameName": "AutoSave0.sav",
+          "/SaveGameInterval": "30",
+          "/StartNewGame": "true",
+          "/LoadSavedGame": "false"
+        }
+      }
+    ],
+    "launch": {
+      "executable_suffix": "StarRupture/Binaries/Win64/StarRuptureServerEOS-Win64-Shipping.exe",
+      "arguments": [
+        "-Log", "-unattended", "-stdout", "-FullStdOutLogOutput", "-port=7777",
+        "-MULTIHOME=0.0.0.0", "-RCWebControlDisable", "-NewConsole"
+      ]
+    }
+  }
+}

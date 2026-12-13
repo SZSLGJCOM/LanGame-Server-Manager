@@ -1,5 +1,8 @@
 use super::*;
 
+#[path = "runtime_native_health.rs"]
+mod native_health;
+
 pub(super) struct RuntimeLogHealth {
     pub health_scan: LogTailSnapshot,
     pub log_tail: LogTailSnapshot,
@@ -24,6 +27,7 @@ pub(super) async fn read(
     let health_host = record.summary.bind_ip.clone();
     let module_paths = paths.clone();
     let config_file_path = record.config_dir.join("instance.json");
+    let native = native_health::NativeRun::for_instance(paths, record)?;
     let forest_instance = if module_id == "theforest" && matches!(status, InstanceStatus::Running) {
         Some((
             crate::instance_reconciliation::checked_instance_root(paths, &record.config_dir)?,
@@ -108,7 +112,9 @@ pub(super) async fn read(
             let spec = descriptor
                 .as_ref()
                 .and_then(|module| module.runtime.startup_readiness.as_ref());
-            let health = if spec.is_some_and(|spec| {
+            let health = if let Some(native) = native {
+                native.health(&module_id, spec, health_run.as_ref(), &health_scan)
+            } else if spec.is_some_and(|spec| {
                 matches!(
                     &spec.probe,
                     app_core::startup_readiness::StartupReadinessProbe::A2s {

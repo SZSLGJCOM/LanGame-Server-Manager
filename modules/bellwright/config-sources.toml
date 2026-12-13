@@ -1,0 +1,99 @@
+status = "best_effort_verified"
+last_verified = "2026-12-13"
+notes = "Windows public build 27248521 installed anonymously. The launch fixture follows Donkey Crew's Steam profile. Local probes disabled online services and exercised native world startup, save, reload and shutdown. Steam listing, client joins, authentication and live moderation remain unverified. The package and manager stay with their publishers."
+
+[[sources]]
+id = "steam_27248521"
+kind = "install_probe"
+path = "steamcmd +force_install_dir <server> +login anonymous +app_info_update 1 +app_info_print 4664430 +app_update 4664430 validate +quit"
+authority = "Valve SteamCMD and Donkey Crew Windows package"
+description = "The app manifest reported build 27248521 and StateFlags 4. The parent game is 1812450. Manifest_NonUFSFiles_Win64.txt identifies Bellwright/Binaries/Win64/BellwrightServer-Win64-Shipping.exe (SHA-256 17f24f18df59d8bf464df49c351bc957df19f23f60fe8a46ce2520672ce56053) and the bundled VC++ x64 redistributable. Use the actual shipping program, independent of the Steam library launcher metadata."
+
+[[sources]]
+id = "launch"
+kind = "launch_arg"
+path = "ServerManager.zip: ServerManager.Core.dll, ServerManager.App.dll"
+url = "https://www.playbellwright.com/servermanager"
+authority = "Donkey Crew Server Manager"
+description = "Read-only review of ServerManager.zip SHA-256 9288389237460e94aa5bebc0835982bb8a418a1ffaa81d6192a569527e255cc7. ServerCommandLine.Build defines Karvenia_08?listen, a standalone MaxSessionPlayers argument, Steam flags, name, save, user and mod directories, ports and frame limit. ServerProfile defaults the ports to 7850, 27165 and 27265 and frame limit to 60 with range 1–1000. ProfileEditorViewModel defaults to 16 players. WorldBackup.Import names a chosen game save with the configured prefix followed by _auto.sav, default World. ServerFolders.SaveGames resolves Saved/SaveGames below the profile."
+
+[[sources]]
+id = "environment"
+kind = "materializer"
+path = "ServerManager.Core.dll: ServerProcessLauncher; Bellwright/Binaries/Win64/BellwrightServer-Win64-Shipping.exe"
+authority = "Donkey Crew Server Manager and Steam dedicated server"
+description = "Both official programs reference MIST_SERVER_PASSWORD for join access. Set this only on the child process. The local administration port and its per-run secret have distinct names and are separate from the join password."
+
+[[sources]]
+id = "native_world"
+kind = "runtime_probe"
+path = "BellwrightServer-Win64-Shipping.exe; <user-dir>/Saved/Logs/Bellwright.log; <user-dir>/Saved/SaveGames/Trial_auto.sav"
+authority = "Isolated Windows dedicated server build 27248521"
+description = "With Steam and EOS disabled, a loopback game binding and an isolated UserDir, the server reported the requested name with spaces, frame limit 30 and ping port. World selection followed the first map load. LogGameState transitioned from WaitingToStart to InProgress. A test-only loopback Mist protocol 1 session confirmed world_ready, save prefix Trial and six slots. Its saveworld response reported saved and produced Trial_auto.sav. A second run loaded Trial on Karvenia_08 and saved again, retaining Trial_auto.sav_backup0. Both Ctrl+C stops with -log -FORCELOGFLUSH and without -unattended exited 0. A fresh unplayed world did not create a save on exit alone."
+
+[[sources]]
+id = "capacity"
+kind = "runtime_probe"
+path = "BellwrightServer-Win64-Shipping.exe MaxSessionPlayers=99; Mist protocol 1 status"
+authority = "Isolated Windows dedicated server build 27248521"
+description = "The server clamped an oversized request for 99 slots to max_players 45. A separate request for six slots returned six. No multiplayer load test was performed."
+
+[[items]]
+source = "launch"
+key = "-ServerName"
+schema_key = "server_name"
+surface = "launch_arg"
+
+[[items]]
+source = "launch"
+key = "-SaveFile"
+schema_key = "world_save_name"
+surface = "launch_arg"
+
+[[items]]
+source = "launch"
+key = "MaxSessionPlayers"
+schema_key = "max_players"
+surface = "launch_arg"
+
+[[items]]
+source = "environment"
+key = "MIST_SERVER_PASSWORD"
+schema_key = "server_password"
+surface = "materializer"
+
+[[items]]
+source = "launch"
+key = "-ServerFpsCap"
+schema_key = "server_fps_cap"
+surface = "launch_arg"
+
+[[exclusions]]
+source = "launch"
+key = "-Port, -QueryPort, -PingPort"
+reason = "The three UDP bindings come from the instance port map."
+
+[[exclusions]]
+source = "launch"
+key = "-UserDir, -ModsDir, -LOG"
+reason = "The host owns the per-instance profile and uses its native Bellwright.log. Workshop installation and load order need separate package and client validation."
+
+[[exclusions]]
+source = "launch"
+key = "-PlatformMode, -PublicIPv6, -NetRevision"
+reason = "The shipping profile targets Steam. Cross-platform registration, network version overrides and IPv6 advertisement have no validated client or discovery workflow here."
+
+[[exclusions]]
+source = "launch"
+key = "-unattended"
+reason = "A local attempt with this flag exited with Windows status 0xc000013a after Ctrl+C. The selected console and logging flags completed normal engine shutdown."
+
+[[exclusions]]
+source = "environment"
+key = "MIST_ADMIN_SECRET, MIST_ADMIN_PORT"
+reason = "The isolated verification client used an ephemeral loopback endpoint. The production module does not expose an administration listener, gameplay mutations, player queries or manual save actions."
+
+[[exclusions]]
+source = "native_world"
+key = "NoPauseWhenEmpty"
+reason = "Retain the native idle pause. Unattended world progression and its persistence need independent gameplay verification."

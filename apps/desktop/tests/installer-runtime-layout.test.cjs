@@ -14,13 +14,16 @@ const expectedModuleIds = [
   "abioticfactor",
   "arksurvivalascended",
   "arksurvivalevolved",
+  "armareforger",
   "astroneer",
   "barotrauma",
+  "bellwright",
   "conanexiles",
   "corekeeper",
   "dontstarve",
   "enshrouded",
   "humanitz",
+  "icarus",
   "minecraft",
   "necesse",
   "nightingale",
@@ -37,6 +40,7 @@ const expectedModuleIds = [
   "sonsoftheforest",
   "soulmask",
   "squad",
+  "starrupture",
   "terraria",
   "theforest",
   "unturned",
@@ -123,7 +127,7 @@ test("installer languages expose the same messages and accurately describe retai
   }
 });
 
-test("the bundled game catalog keeps all 32 module definitions and template sources", () => {
+test("the bundled game catalog keeps all 36 module definitions and template sources", () => {
   const actualModuleIds = fs
     .readdirSync(modulesRoot, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(modulesRoot, entry.name, "module.toml")))

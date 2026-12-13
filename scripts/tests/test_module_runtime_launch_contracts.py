@@ -262,11 +262,11 @@ class ManagedStdoutLaunchContractTests(unittest.TestCase):
         self.assertGreater(commands[0]["wait_after_ms"] + shutdown["grace_period_ms"], 27_205)
 
     def test_verified_unreal_quit_profiles_keep_console_and_managed_standard_output(self) -> None:
-        for module_id in ("windrose", "runescapedragonwilds"):
+        for module_id in ("windrose", "runescapedragonwilds", "starrupture"):
             with self.subTest(module=module_id):
                 manifest = module_manifest(module_id)
                 arguments = [arg.lower() for arg in manifest["process"]["args_template"]]
-                # Both game-thread quit channels require FConsoleWindow; Dragonwilds quit does not save.
+                # These game-thread quit channels require FConsoleWindow; Dragonwilds quit does not save.
                 for argument in ("-newconsole", "-stdout", "-fullstdoutlogoutput"):
                     self.assertEqual(arguments.count(argument), 1)
                 commands = manifest["runtime"]["shutdown"]["commands"]

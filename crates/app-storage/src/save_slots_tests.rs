@@ -274,3 +274,49 @@ fn shared_native_name_rules_reject_path_like_settings() {
         None
     );
 }
+
+#[test]
+fn native_world_and_session_slots_track_only_configured_names() {
+    for (module, fields, name, entries) in [
+        (
+            "bellwright",
+            json!({"world_save_name":"Village"}),
+            "Village",
+            vec![
+                file("Village_auto.sav", 4, 7),
+                file("Village_auto.sav_backup0", 2, 3),
+            ],
+        ),
+        (
+            "icarus",
+            json!({"load_prospect":"Olympus"}),
+            "Olympus",
+            vec![file("Olympus.json", 4, 9)],
+        ),
+        (
+            "starrupture",
+            json!({"session_name":"Base"}),
+            "Base",
+            vec![
+                dir("Base"),
+                file("Base/Test.sav", 3, 1),
+                file("Base/Test.met", 2, 1),
+            ],
+        ),
+        (
+            "armareforger",
+            json!({}),
+            "Campaign",
+            vec![
+                dir("Campaign"),
+                file("Campaign/playthrough000/savepoint003/meta-info.json", 33, 1),
+            ],
+        ),
+    ] {
+        let (native, slots) = group_save_slots(module, &settings(fields), &entries);
+        assert!(native, "{module}");
+        assert_partition(&entries, &slots);
+        assert_eq!(slots.len(), 1);
+        assert_eq!(slot(&slots, name).current, module != "armareforger");
+    }
+}

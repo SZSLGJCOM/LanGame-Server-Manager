@@ -1,0 +1,105 @@
+status = "best_effort_verified"
+last_verified = "2026-12-13"
+notes = "Steam app 3809400 public build 27247824, Windows x64. Isolated direct starts verified the private console, native session events, loopback UDP binding and orderly quit. No real client joined. Empty-server checks did not create a world checkpoint, so autosave timing, successful existing-world load and client connectivity remain unverified. Steam supplies the proprietary server under its own EULA."
+
+[[sources]]
+id = "steam_public_27247824"
+kind = "install_probe"
+path = "steamcmd +force_install_dir <server> +login anonymous +app_info_update 1 +app_info_print 3809400 +app_update 3809400 validate +quit"
+authority = "Valve SteamCMD public metadata and validated installation"
+description = "The free Windows x64 tool for parent app 1631270 installed public build 27247824, depot 3809401 and VC++ redistributable depot 228989. Steam metadata names StarRuptureServerEOS.exe -Log. Its shipping executable is StarRupture/Binaries/Win64/StarRuptureServerEOS-Win64-Shipping.exe. Acquire and update each installation via SteamCMD."
+url = "https://store.steampowered.com/eula/3809400_eula_0"
+
+[[sources]]
+id = "publisher_install"
+kind = "documentation"
+path = "Creepy Jar StarRupture Support article 34, installation and launch sections"
+url = "https://creepyjar.theymes.com/hc/en/starrupture/articles/dedicated-servers-steam-34"
+authority = "Creepy Jar"
+description = "The Windows instructions document anonymous app_update 3809400 validate, SRServerWithLog.bat, -Log and -port=7777. The later hotfix announcement supersedes this article's legacy branch advice."
+
+[[sources]]
+id = "publisher_hotfix"
+kind = "release"
+path = "Steam community announcement 712293936786312442"
+url = "https://steamcommunity.com/games/1631270/announcements/detail/712293936786312442"
+authority = "Creepy Jar"
+description = "Hotfix 0.4.1 on 2026-12-09 restored dedicated servers on the default public version and disabled v.0.3.5_for_ds."
+
+[[sources]]
+id = "native_27247824"
+kind = "runtime_probe"
+path = "runtime-fixtures/2026-12-13-native_27247824.json"
+authority = "Isolated Windows build 27247824 launch and shutdown probe"
+description = "Direct shipping launch from the install root with -MULTIHOME, -port, -RCWebControlDisable and -NewConsole produced the requested loopback UDP endpoint, no TCP listener and a native session update. The private FConsoleWindow accepted quit and the server exited with code 0. Ctrl+C had exited with 0xC000013A. A missing-session negative probe logged LoadSavedGameLocal failure before reporting a session update."
+
+[[sources]]
+id = "ds_settings"
+kind = "config_file"
+path = "DSSettings.txt"
+authority = "Windows build 27247824 and isolated startup comparison"
+description = "The game package contains the five session settings, AutoSave0.sav, Saved/SaveGames and the .met extension. The root JSON document uses string values. StartNewGame started a fresh session. Switching to LoadSavedGame with no saved session reached the native LoadSavedGameLocal missing-session branch. Interval bounds of 30 to 86400 seconds are LanGame operator limits."
+
+[[sources]]
+id = "save_layout"
+kind = "documentation"
+path = "Dedicated server migration guide"
+url = "https://emeraldhost.de/en/guides/gameserver/starrupture/add-savegame"
+authority = "EmeraldHost server operator guide"
+description = "Corroborates session folders up to 20 characters and matching .sav and .met files under StarRupture/Saved/SaveGames. LanGame requires a nonempty pair before selecting a save. This policy does not establish whether an individual build can read a lone .sav."
+
+[[sources]]
+id = "ds_reference"
+kind = "documentation"
+path = "StarRupture DSSettings configuration guide"
+url = "https://low.ms/knowledgebase/dssettingstxt-configuration-guide-starrupture"
+authority = "LOW.MS server operator guide"
+description = "Corroborates the five quoted JSON values, server-root location, default 300-second autosave interval, .sav extension and the paired create/load modes."
+
+[[items]]
+source = "ds_settings"
+key = "SessionName"
+schema_key = "session_name"
+surface = "config_file"
+
+[[items]]
+source = "ds_settings"
+key = "SaveGameName"
+schema_key = "save_game_name"
+surface = "config_file"
+
+[[items]]
+source = "ds_settings"
+key = "SaveGameInterval"
+schema_key = "save_game_interval"
+surface = "config_file"
+
+[[exclusions]]
+source = "ds_settings"
+key = "StartNewGame"
+reason = "Derived only for a new or empty session without a pinned save. A persistent create switch could replace progress on restart."
+
+[[exclusions]]
+source = "ds_settings"
+key = "LoadSavedGame"
+reason = "Derived together with StartNewGame from a single save scan. Explicit filenames must exist. Blank selects the newest complete pair by .sav modification time, with ties rejected."
+
+[[exclusions]]
+source = "native_27247824"
+key = "port/MULTIHOME"
+reason = "The instance owns the UDP port and bind address. Launch arguments use those bindings directly."
+
+[[exclusions]]
+source = "native_27247824"
+key = "Manage Server, passwords, moderation and player lists"
+reason = "Web control is disabled. No authenticated host-callable player or credential operation was verified on this build."
+
+[[exclusions]]
+source = "native_27247824"
+key = "session save and Custom Game rules"
+reason = "Game-client controls do not prove a safe command or a supported DSSettings representation."
+
+[[exclusions]]
+source = "native_27247824"
+key = "server query, join descriptor and mods"
+reason = "The UDP binding does not prove A2S or Steam Connect support. No server mod installation and loading contract was verified."

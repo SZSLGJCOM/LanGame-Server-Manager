@@ -230,6 +230,10 @@ fn fingerprint(
         normalize_path(&context.target)?,
         &context.settings_json,
         &context.settings,
+        // StarRupture's unpinned selection also depends on file modification times.
+        (context.record.summary.module_id == "starrupture")
+            .then(|| profiles::star_checkpoint(context, source))
+            .transpose()?,
         &tree.digest,
         target.as_ref().map(|tree| &tree.digest),
     ))?))
@@ -370,7 +374,18 @@ fn import_transaction(
     let preserved = profiles::preserved_paths(context);
     let staged_expected =
         original_source.with_preserved_files(original_target.as_ref(), preserved)?;
-    let copied = io::inventory_with_preserved(&source, Some(&staging), preserved)?;
+    let star = context.record.summary.module_id == "starrupture";
+    let copied = io::inventory_with_preserved(&source, Some(&staging), preserved, star)?;
+    if star
+        && (profiles::star_checkpoint(context, &staging)?
+            != profiles::star_checkpoint(context, &source)?
+            || fingerprint(context, &source, &original_source, &original_target)? != expected)
+    {
+        return Err(invalid(
+            &source,
+            "StarRupture checkpoint selection changed during import. Preview again.",
+        ));
+    }
     io::preserve_target_files(
         &context.target,
         &staging,

@@ -1,0 +1,18 @@
+schema_version = 1
+module_id = "icarus"
+primary_process_key = "main"
+readiness_timeout_ms = 180000
+poll_interval_ms = 1000
+stability_window_ms = 3000
+probe_mode = "all"
+
+[[probes]]
+id = "steam-query"
+kind = "player_query"
+port_name = "query"
+
+[[probes]]
+id = "lobby-loaded"
+kind = "log_marker"
+sources = [{ kind = "instance", path = "data/Saved/Logs/Icarus.log" }]
+any_of = ["LogIcarusGameInstance: HandlePostLoadMap - WorldMapName: DedicatedServerEntry"]

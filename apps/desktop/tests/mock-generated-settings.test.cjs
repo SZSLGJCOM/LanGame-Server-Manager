@@ -1,30 +1,24 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const Module = require("node:module");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+require("./helpers/register-mock-imports.cjs");
+const { mockModuleSchemasById: schemas } = require("../src/api-mock/module-assets.ts");
+const { buildMockSettingsForModule } = require("../src/api-mock/module-settings.ts");
 
 const modulesRoot = path.resolve(__dirname, "../../../modules");
-const schemas = Object.fromEntries(fs.readdirSync(modulesRoot)
-  .filter((id) => fs.existsSync(path.join(modulesRoot, id, "schema.json")))
-  .map((id) => [id, JSON.parse(fs.readFileSync(path.join(modulesRoot, id, "schema.json"), "utf8"))]));
-const filename = path.resolve(__dirname, "../src/api-mock/module-settings.ts");
-const loaded = new Module(filename, module);
-loaded.filename = filename;
-loaded.require = (id) => {
-  assert.equal(id, "./module-assets");
-  return { mockModuleSchemasById: schemas };
-};
-loaded._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
+
+test("browser settings use the schema of every game in the module catalog", () => {
+  for (const id of fs.readdirSync(modulesRoot)) {
+    const file = path.join(modulesRoot, id, "schema.json");
+    if (fs.existsSync(file)) assert.deepEqual(schemas[id], JSON.parse(fs.readFileSync(file, "utf8")), id);
+  }
+});
 
 test("new Minecraft and HumanitZ defaults preserve each native save transport and explicit RCON choice", () => {
-  require.extensions[".ts"] = (sourceModule, sourceFilename) => {
-    sourceModule._compile(transpileTypeScript(fs.readFileSync(sourceFilename, "utf8"), sourceFilename), sourceFilename);
-  };
   const { resolveWorldSaveAction } = require("../src/views/servers/world-save-action.ts");
   for (const [id, enabled] of [["minecraft", "enable_rcon"], ["humanitz", "rcon_enabled"]]) {
-    const settings = loaded.exports.buildMockSettingsForModule(id, "Local save", `${id}-save-default`);
+    const settings = buildMockSettingsForModule(id, "Local save", `${id}-save-default`);
     assert.equal(settings[enabled], true, `${id} uses the declared new-instance default`);
     assert.equal(schemas[id].properties.rcon_password["x-lsgm-default-source"], "generated_secret");
     const source = fs.readFileSync(path.join(modulesRoot, id, "module.toml"), "utf8");
@@ -59,7 +53,7 @@ test("browser instance creation honors every native generated-secret setting", (
   for (const [id, schema] of Object.entries(schemas)) {
     const fields = Object.entries(schema.properties ?? {}).filter(([, property]) => property["x-lsgm-default-source"] === "generated_secret");
     for (const instanceId of ["instance-one", "instance-two"]) {
-      const settings = loaded.exports.buildMockSettingsForModule(id, "Local co-op", instanceId);
+      const settings = buildMockSettingsForModule(id, "Local co-op", instanceId);
       for (const [key, property] of fields) {
         const value = settings[key];
         const expectedLength = Math.min(48, property["x-lsgm-generated-secret-length"] ?? 48, property.maxLength ?? 48);
@@ -89,7 +83,7 @@ test("browser generated-secret length changes defaults without imposing an input
     ]))
   };
   try {
-    const settings = loaded.exports.buildMockSettingsForModule("password_limit_fixture", "Local co-op", "bounded-secret");
+    const settings = buildMockSettingsForModule("password_limit_fixture", "Local co-op", "bounded-secret");
     for (const [index, { expected }] of cases.entries()) {
       assert.equal(settings[`password_${index}`].length, expected, `length fixture ${index}`);
       assert.match(settings[`password_${index}`], /^[a-f0-9]+$/);

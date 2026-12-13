@@ -1,0 +1,86 @@
+id = "bellwright"
+name = "Bellwright Dedicated Server"
+version = "0.1.0"
+description = "Dedicated server module for Bellwright via SteamCMD."
+steam_app_id = 4664430
+supported_platforms = ["windows"]
+
+[install]
+shared_game_dir = "bellwright"
+verification_path = "Bellwright/Binaries/Win64/BellwrightServer-Win64-Shipping.exe"
+
+[process]
+executable = "Bellwright/Binaries/Win64/BellwrightServer-Win64-Shipping.exe"
+args_template = [
+  "Karvenia_08?listen",
+  "-log",
+  "-FORCELOGFLUSH",
+  "-PlatformMode=Steam",
+  "-SteamServer=1",
+  "-SteamGSGameDir=",
+  "-SteamGSProductName=Bellwright",
+  "-SteamGSGameDesc=Bellwright",
+  "-ServerName={{settings.server_name}}",
+  "-SaveFile={{settings.world_save_name}}",
+  "-UserDir={{paths.data_dir}}",
+  "-ModsDir={{paths.data_dir}}/Mods",
+  "MaxSessionPlayers={{settings.max_players}}",
+  "-Port={{ports.game.port}}",
+  "-QueryPort={{ports.query.port}}",
+  "-PingPort={{ports.ping.port}}",
+  "-ServerFpsCap={{settings.server_fps_cap}}"
+]
+working_directory_template = "{{paths.install_root}}/Bellwright/Binaries/Win64"
+window_policy = "background"
+host_surface = "managed_terminal"
+host_notes = "LanGame starts the Windows shipping executable in Steam mode. The profile, native log and saves belong to this instance. The join password travels through MIST_SERVER_PASSWORD. The native match must enter InProgress after world selection. Ctrl+C requests engine shutdown. An empty session may exit without producing a save."
+
+[process.environment_template]
+MIST_SERVER_PASSWORD = "{{settings.server_password}}"
+
+[[default_ports]]
+name = "game"
+protocol = "udp"
+port = 7850
+
+[[default_ports]]
+name = "query"
+protocol = "udp"
+port = 27165
+
+[[default_ports]]
+name = "ping"
+protocol = "udp"
+port = 27265
+
+[[runtime.port_roles]]
+role = "player"
+port_names = ["game", "query", "ping"]
+
+[runtime.player_query]
+protocol = "none"
+
+[runtime.startup_readiness]
+timeout_ms = 600000
+
+[runtime.startup_readiness.probe]
+kind = "runtime_log"
+source = { kind = "instance", relative_path = "data/Saved/Logs/Bellwright.log" }
+
+[runtime.shutdown]
+grace_period_ms = 30000
+
+[[runtime.shutdown.commands]]
+transport = "console_ctrl_c"
+command = "CTRL_C"
+wait_after_ms = 25000
+
+[player_management]
+status = "pending_adapter"
+planned_surface = "local_mist_admin"
+reason = "No host adapter has verified identity and moderation effects against connected Bellwright players. The Steam query port alone does not establish roster support."
+verification = "Verify a live roster and target identity with multiple clients, then verify removal and persistence before exposing player actions."
+
+[storage]
+runtime_copy_exclusions = ["Bellwright/Saved"]
+saves_path_template = "{{paths.data_dir}}/Saved/SaveGames"

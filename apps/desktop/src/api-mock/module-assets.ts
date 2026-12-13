@@ -3,13 +3,16 @@ import type { ModuleDetails, ModuleSummary, PortBinding } from "../types";
 import schemaAbioticfactor from "../../../../modules/abioticfactor/schema.json";
 import schemaArksurvivalascended from "../../../../modules/arksurvivalascended/schema.json";
 import schemaArksurvivalevolved from "../../../../modules/arksurvivalevolved/schema.json";
+import schemaArmareforger from "../../../../modules/armareforger/schema.json";
 import schemaAstroneer from "../../../../modules/astroneer/schema.json";
 import schemaBarotrauma from "../../../../modules/barotrauma/schema.json";
+import schemaBellwright from "../../../../modules/bellwright/schema.json";
 import schemaConanexiles from "../../../../modules/conanexiles/schema.json";
 import schemaCorekeeper from "../../../../modules/corekeeper/schema.json";
 import schemaDontstarve from "../../../../modules/dontstarve/schema.json";
 import schemaEnshrouded from "../../../../modules/enshrouded/schema.json";
 import schemaHumanitz from "../../../../modules/humanitz/schema.json";
+import schemaIcarus from "../../../../modules/icarus/schema.json";
 import schemaMinecraft from "../../../../modules/minecraft/schema.json";
 import schemaNecesse from "../../../../modules/necesse/schema.json";
 import schemaNightingale from "../../../../modules/nightingale/schema.json";
@@ -26,6 +29,7 @@ import schemaSevendaystodie from "../../../../modules/sevendaystodie/schema.json
 import schemaSonsoftheforest from "../../../../modules/sonsoftheforest/schema.json";
 import schemaSoulmask from "../../../../modules/soulmask/schema.json";
 import schemaSquad from "../../../../modules/squad/schema.json";
+import schemaStarrupture from "../../../../modules/starrupture/schema.json";
 import schemaTerraria from "../../../../modules/terraria/schema.json";
 import schemaTheforest from "../../../../modules/theforest/schema.json";
 import schemaUnturned from "../../../../modules/unturned/schema.json";
@@ -35,13 +39,16 @@ import schemaWindrose from "../../../../modules/windrose/schema.json";
 import tomlAbioticfactor from "../../../../modules/abioticfactor/module.toml?raw";
 import tomlArksurvivalascended from "../../../../modules/arksurvivalascended/module.toml?raw";
 import tomlArksurvivalevolved from "../../../../modules/arksurvivalevolved/module.toml?raw";
+import tomlArmareforger from "../../../../modules/armareforger/module.toml?raw";
 import tomlAstroneer from "../../../../modules/astroneer/module.toml?raw";
 import tomlBarotrauma from "../../../../modules/barotrauma/module.toml?raw";
+import tomlBellwright from "../../../../modules/bellwright/module.toml?raw";
 import tomlConanexiles from "../../../../modules/conanexiles/module.toml?raw";
 import tomlCorekeeper from "../../../../modules/corekeeper/module.toml?raw";
 import tomlDontstarve from "../../../../modules/dontstarve/module.toml?raw";
 import tomlEnshrouded from "../../../../modules/enshrouded/module.toml?raw";
 import tomlHumanitz from "../../../../modules/humanitz/module.toml?raw";
+import tomlIcarus from "../../../../modules/icarus/module.toml?raw";
 import tomlMinecraft from "../../../../modules/minecraft/module.toml?raw";
 import tomlNecesse from "../../../../modules/necesse/module.toml?raw";
 import tomlNightingale from "../../../../modules/nightingale/module.toml?raw";
@@ -58,6 +65,7 @@ import tomlSevendaystodie from "../../../../modules/sevendaystodie/module.toml?r
 import tomlSonsoftheforest from "../../../../modules/sonsoftheforest/module.toml?raw";
 import tomlSoulmask from "../../../../modules/soulmask/module.toml?raw";
 import tomlSquad from "../../../../modules/squad/module.toml?raw";
+import tomlStarrupture from "../../../../modules/starrupture/module.toml?raw";
 import tomlTerraria from "../../../../modules/terraria/module.toml?raw";
 import tomlTheforest from "../../../../modules/theforest/module.toml?raw";
 import tomlUnturned from "../../../../modules/unturned/module.toml?raw";
@@ -87,13 +95,16 @@ export const mockModuleSchemasById: Record<string, MockSchemaObject> = {
   abioticfactor: schemaAbioticfactor as MockSchemaObject,
   arksurvivalascended: schemaArksurvivalascended as MockSchemaObject,
   arksurvivalevolved: schemaArksurvivalevolved as MockSchemaObject,
+  armareforger: schemaArmareforger as MockSchemaObject,
   astroneer: schemaAstroneer as MockSchemaObject,
   barotrauma: schemaBarotrauma as MockSchemaObject,
+  bellwright: schemaBellwright as MockSchemaObject,
   conanexiles: schemaConanexiles as MockSchemaObject,
   corekeeper: schemaCorekeeper as MockSchemaObject,
   dontstarve: schemaDontstarve as MockSchemaObject,
   enshrouded: schemaEnshrouded as MockSchemaObject,
   humanitz: schemaHumanitz as MockSchemaObject,
+  icarus: schemaIcarus as MockSchemaObject,
   minecraft: schemaMinecraft as MockSchemaObject,
   necesse: schemaNecesse as MockSchemaObject,
   nightingale: schemaNightingale as MockSchemaObject,
@@ -110,6 +121,7 @@ export const mockModuleSchemasById: Record<string, MockSchemaObject> = {
   sonsoftheforest: schemaSonsoftheforest as MockSchemaObject,
   soulmask: schemaSoulmask as MockSchemaObject,
   squad: schemaSquad as MockSchemaObject,
+  starrupture: schemaStarrupture as MockSchemaObject,
   terraria: schemaTerraria as MockSchemaObject,
   theforest: schemaTheforest as MockSchemaObject,
   unturned: schemaUnturned as MockSchemaObject,
@@ -122,13 +134,16 @@ export const mockModuleTomlById: Record<string, string> = {
   abioticfactor: tomlAbioticfactor,
   arksurvivalascended: tomlArksurvivalascended,
   arksurvivalevolved: tomlArksurvivalevolved,
+  armareforger: tomlArmareforger,
   astroneer: tomlAstroneer,
   barotrauma: tomlBarotrauma,
+  bellwright: tomlBellwright,
   conanexiles: tomlConanexiles,
   corekeeper: tomlCorekeeper,
   dontstarve: tomlDontstarve,
   enshrouded: tomlEnshrouded,
   humanitz: tomlHumanitz,
+  icarus: tomlIcarus,
   minecraft: tomlMinecraft,
   necesse: tomlNecesse,
   nightingale: tomlNightingale,
@@ -145,6 +160,7 @@ export const mockModuleTomlById: Record<string, string> = {
   sonsoftheforest: tomlSonsoftheforest,
   soulmask: tomlSoulmask,
   squad: tomlSquad,
+  starrupture: tomlStarrupture,
   terraria: tomlTerraria,
   theforest: tomlTheforest,
   unturned: tomlUnturned,

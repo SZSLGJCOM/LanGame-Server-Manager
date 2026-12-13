@@ -1,0 +1,104 @@
+{
+  "fixture_version": 1,
+  "module_id": "icarus",
+  "evidence": {
+    "status": "best_effort_verified",
+    "verified_at": "2026-12-13",
+    "build": "Windows Steam public 27305548",
+    "source_ids": [
+      "setup",
+      "launch",
+      "server_settings",
+      "prospects",
+      "admin",
+      "windows_27305548"
+    ]
+  },
+  "initial": {
+    "files": [
+      {
+        "root": "instance",
+        "path": "data/Saved/Config/WindowsServer/ServerSettings.ini",
+        "content": "[/Script/Icarus.DedicatedServerSettings]\nMaxPlayers=1\nLastProspectName=EarlierBase\nUnknownFuture=keep\n"
+      }
+    ]
+  },
+  "coverage": {
+    "editable": 10,
+    "specialized": 0,
+    "derived": 0,
+    "generated": 0,
+    "excluded": 6
+  },
+  "classifications": {
+    "editable": [
+      "launch.-SteamServerName",
+      "server_settings.MaxPlayers",
+      "server_settings.JoinPassword",
+      "server_settings.LoadProspect",
+      "server_settings.ResumeProspect",
+      "server_settings.AdminPassword",
+      "server_settings.AllowNonAdminsToLaunchProspects",
+      "server_settings.AllowNonAdminsToDeleteProspects",
+      "server_settings.ShutdownIfNotJoinedFor",
+      "server_settings.ShutdownIfEmptyFor"
+    ],
+    "specialized": [],
+    "derived": [],
+    "generated": [],
+    "excluded": [
+      "launch.PORT / QueryPort / MULTIHOME",
+      "launch.UserDir",
+      "server_settings.SessionName",
+      "server_settings.LastProspectName",
+      "server_settings.CreateProspect",
+      "admin.AdminLogin and moderation"
+    ]
+  },
+  "settings": {
+    "server_name": "Orbital Station",
+    "max_players": 5,
+    "server_password": "fixture-server-password",
+    "load_prospect": "OlympusBase",
+    "resume_prospect": false,
+    "admin_password": "fixture-admin-password",
+    "allow_non_admins_to_launch": false,
+    "allow_non_admins_to_delete": true,
+    "shutdown_if_not_joined_seconds": -1,
+    "shutdown_if_empty_seconds": 303
+  },
+  "expected": {
+    "files": [
+      {
+        "root": "instance",
+        "path": "data/Saved/Config/WindowsServer/ServerSettings.ini",
+        "format": "ini",
+        "keys": {
+          "/Script/Icarus.DedicatedServerSettings.MaxPlayers": "5",
+          "/Script/Icarus.DedicatedServerSettings.JoinPassword": "fixture-server-password",
+          "/Script/Icarus.DedicatedServerSettings.LoadProspect": "OlympusBase",
+          "/Script/Icarus.DedicatedServerSettings.ResumeProspect": "false",
+          "/Script/Icarus.DedicatedServerSettings.AdminPassword": "fixture-admin-password",
+          "/Script/Icarus.DedicatedServerSettings.AllowNonAdminsToLaunchProspects": "false",
+          "/Script/Icarus.DedicatedServerSettings.AllowNonAdminsToDeleteProspects": "true",
+          "/Script/Icarus.DedicatedServerSettings.ShutdownIfNotJoinedFor": "-1",
+          "/Script/Icarus.DedicatedServerSettings.ShutdownIfEmptyFor": "303",
+          "/Script/Icarus.DedicatedServerSettings.LastProspectName": "EarlierBase",
+          "/Script/Icarus.DedicatedServerSettings.UnknownFuture": "keep"
+        }
+      }
+    ],
+    "launch": {
+      "executable_suffix": "Icarus/Binaries/Win64/IcarusServer-Win64-Shipping.exe",
+      "arguments": [
+        "-log",
+        "-FORCELOGFLUSH",
+        "-UserDir={{paths.data_dir}}",
+        "-SteamServerName=Orbital Station",
+        "-PORT=17777",
+        "-QueryPort=27015",
+        "-MULTIHOME=0.0.0.0"
+      ]
+    }
+  }
+}

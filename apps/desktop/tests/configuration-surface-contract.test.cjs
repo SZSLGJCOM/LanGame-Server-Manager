@@ -54,7 +54,7 @@ function savedValue(property) {
 }
 
 test("the surface matrix covers every bundled settings module", () => {
-  assert.equal(moduleIds.length, 32);
+  assert.equal(moduleIds.length, 36);
   assert.deepEqual(moduleIds, fs.readdirSync(modulesRoot)
     .filter((id) => fs.existsSync(path.join(modulesRoot, id, "schema.json"))).sort());
 });

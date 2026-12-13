@@ -62,6 +62,7 @@ fn corekeeper_password_validation_preserves_existing_native_supported_values() {
 const SECRET_FIELDS: &[(&str, &[&str])] = &[
     ("arksurvivalascended", &["admin_password"]),
     ("arksurvivalevolved", &["admin_password"]),
+    ("armareforger", &["admin_password"]),
     ("conanexiles", &["admin_password", "rcon_password"]),
     ("corekeeper", &["join_password"]),
     (
@@ -74,6 +75,7 @@ const SECRET_FIELDS: &[(&str, &[&str])] = &[
         ],
     ),
     ("humanitz", &["rcon_password"]),
+    ("icarus", &["admin_password"]),
     ("necesse", &["password"]),
     ("palworld", &["admin_password"]),
     ("projectzomboid", &["admin_password", "rcon_password"]),

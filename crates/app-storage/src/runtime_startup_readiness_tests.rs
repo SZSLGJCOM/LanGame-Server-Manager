@@ -66,7 +66,7 @@ fn necesse_recognizes_native_stdout_without_accepting_embedded_messages() {
 
 // These messages come from the existing health/native-signal regressions and
 // module smoke contracts; they are parser fixtures, not a new native run.
-const READY_LINES: [(&str, &[&str]); 29] = [
+const READY_LINES: [(&str, &[&str]); 33] = [
     (
         "abioticfactor",
         &["LogAbiotic: Warning: Session short code: XGSJP"],
@@ -76,6 +76,10 @@ const READY_LINES: [(&str, &[&str]); 29] = [
         &[
             "[2026.10.11-03.45.40:098][235]Server has completed startup and is now advertising for join. (10.31GB Mem)",
         ],
+    ),
+    (
+        "armareforger",
+        &["16:56:55.873 DEFAULT      : Entered online game state."],
     ),
     ("barotrauma", &["Server started"]),
     (
@@ -94,6 +98,22 @@ const READY_LINES: [(&str, &[&str]); 29] = [
     (
         "humanitz",
         &["[2026.10.11-03.45.40:098][235]LogHZSuccess: Display: Success => Session created!"],
+    ),
+    (
+        "bellwright",
+        &["LogGameState: Match State Changed from WaitingToStart to InProgress"],
+    ),
+    (
+        "starrupture",
+        &[
+            "LogCrOnlineSessionSubsystem: Display: UCrSessionSubsystem::OnUpdateSessionComplete GameSession bWasSuccessful: 1",
+        ],
+    ),
+    (
+        "icarus",
+        &[
+            "[2026.12.13-08.49.10:161][  0]LogIcarusGameInstance: HandlePostLoadMap - WorldMapName: DedicatedServerEntry",
+        ],
     ),
     (
         "minecraft",
@@ -661,4 +681,58 @@ fn valheim_crossplay_requires_world_and_an_active_network_and_revokes_disconnect
         health.matched_line, None,
         "health must not retain the join code"
     );
+}
+
+#[test]
+fn unreal_launch_values_cannot_turn_a_healthy_start_into_a_fatal_error() {
+    for (module, flag, ready) in [
+        (
+            "bellwright",
+            "-ServerName",
+            "LogGameState: Match State Changed from WaitingToStart to InProgress",
+        ),
+        (
+            "icarus",
+            "-SteamServerName",
+            "LogIcarusGameInstance: HandlePostLoadMap - WorldMapName: DedicatedServerEntry",
+        ),
+    ] {
+        let mut observer = StartupLogReadiness::new(module).unwrap();
+        observer.observe(&format!(
+            r#"LogInit: Command Line: -log {flag}="Fatal Frontier""#
+        ));
+        observer.observe("[2026.12.13-08.49.10:161][  0]LogGame: Display: [ServerBootstrap] Server name: Fatal Frontier");
+        observer.observe("LogLoad: LoadMap: /Game/Map -SaveFile=\"Fatal Frontier\"");
+        observer.observe(ready);
+        assert!(observer.is_ready(), "{module}");
+        for failure in [
+            "LogWindows: Error: Fatal error: [File:Engine.cpp]",
+            "LogTemp: Fatal: world unavailable",
+            "LogWindows: Error: Unhandled Exception: EXCEPTION_ACCESS_VIOLATION",
+            "LowLevelFatalError [File:Engine.cpp]",
+        ] {
+            observer.reset();
+            observer.observe(failure);
+            observer.observe(ready);
+            assert!(observer.has_failed(), "{module} / {failure}");
+            assert!(!observer.is_ready());
+            assert_eq!(observer.terminal_error(), None);
+        }
+    }
+}
+
+#[test]
+fn starrupture_session_advertisement_cannot_override_a_failed_load() {
+    let mut observer = StartupLogReadiness::new("starrupture").unwrap();
+    let error = "LogTemp: Error: UCrDedicatedServerSettingsComp::LoadSavedGameLocal() - Session doesn't exists";
+    observer.observe(&format!("Chat: {error}"));
+    assert!(!observer.has_failed());
+    observer.observe(&format!("[2026.12.13-08.49.10:161][  0]{error}"));
+    observer.observe("LogCrOnlineSessionSubsystem: Display: UCrSessionSubsystem::OnUpdateSessionComplete GameSession bWasSuccessful: 1");
+    observer.observe("Fatal error: later generic diagnostic");
+    assert!(observer.has_failed());
+    assert!(!observer.is_ready());
+    assert!(observer.terminal_error().unwrap().contains("selected save"));
+    observer.reset();
+    assert_eq!(observer.terminal_error(), None);
 }

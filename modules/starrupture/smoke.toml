@@ -1,0 +1,26 @@
+schema_version = 1
+module_id = "starrupture"
+primary_process_key = "main"
+readiness_timeout_ms = 600000
+poll_interval_ms = 1000
+stability_window_ms = 3000
+probe_mode = "all"
+
+[[probes]]
+id = "game-endpoint"
+kind = "process_endpoint"
+process_key = "main"
+port_name = "game"
+protocol = "udp"
+
+[[probes]]
+id = "session-started"
+kind = "log_marker"
+sources = [{ kind = "install", path = "StarRupture/Saved/Logs/StarRupture.log" }]
+any_of = ["LogCommonSession: OnStartSessionComplete(SessionName: GameSession, bWasSuccessful: 1)"]
+
+[[probes]]
+id = "session-updated"
+kind = "log_marker"
+sources = [{ kind = "install", path = "StarRupture/Saved/Logs/StarRupture.log" }]
+any_of = ["LogCrOnlineSessionSubsystem: Display: UCrSessionSubsystem::OnUpdateSessionComplete GameSession bWasSuccessful: 1"]

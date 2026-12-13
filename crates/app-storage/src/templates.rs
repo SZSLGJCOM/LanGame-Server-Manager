@@ -58,6 +58,8 @@ use templates_render_scum::*;
 mod templates_render_scum_tests;
 #[path = "templates_render_soulmask.rs"]
 mod templates_render_soulmask;
+#[path = "templates_starrupture.rs"]
+pub(crate) mod templates_starrupture;
 use templates_render_soulmask::*;
 #[cfg(test)]
 #[path = "templates_render_soulmask_tests.rs"]
@@ -229,7 +231,6 @@ const ARK_PRIORITY_JOIN_FILE: &str = "PlayersJoinNoCheckList.txt";
 const BAROTRAUMA_CONFIG_PLAYER_FILE: &str = "config_player.xml";
 const BAROTRAUMA_LOCAL_MODS_DIR: &str = "LocalMods";
 const BAROTRAUMA_WORKSHOP_APP_ID: &str = "602960";
-const TERRARIA_TMODLOADER_WORKSHOP_APP_ID: &str = "1281930";
 const TERRARIA_TMODLOADER_WORKSHOP_ITEM_IDS_KEY: &str = "tmodloader_workshop_item_ids";
 const CONAN_ENGINE_FILE: &str = "Engine.ini";
 const CONAN_GAME_FILE: &str = "Game.ini";
@@ -442,6 +443,9 @@ fn render_template_text(
             let token = cursor[token_start..close_index].trim();
             let replacement = if token == "enshrouded.bans_json" {
                 render_enshrouded_banned_accounts_json(context.settings)?
+            } else if token == "starrupture.startup_settings" && context.module_id == "starrupture"
+            {
+                templates_starrupture::render_settings(context)?
             } else {
                 resolve_template_token(token, context).unwrap_or_default()
             };

@@ -351,7 +351,7 @@ async fn instance_deletion_preserves_probed_library_install_state_for_all_repo_m
     let storage = bootstrap_storage()?;
     initialize_database(&storage.paths).await?;
     let descriptors = discover_modules(&storage.paths.modules_root)?;
-    assert_eq!(descriptors.len(), 32, "update the catalog fixture matrix");
+    assert_eq!(descriptors.len(), 36, "update the catalog fixture matrix");
     sync_modules(&storage.paths, &descriptors).await?;
     let app = tauri::test::mock_builder()
         .manage(DesktopState::default())

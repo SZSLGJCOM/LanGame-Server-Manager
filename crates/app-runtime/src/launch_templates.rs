@@ -17,6 +17,10 @@ use launch_templates_abiotic::{render_abioticfactor_mod_args, render_abioticfact
 mod abiotic_command_line_tests;
 
 #[cfg(test)]
+#[path = "launch_templates_unreal_argv_tests.rs"]
+mod unreal_argv_tests;
+
+#[cfg(test)]
 #[path = "launch_templates_returntomoria_tests.rs"]
 mod returntomoria_tests;
 
@@ -1836,6 +1840,16 @@ pub(super) fn quote_launch_argument(executable: &Path, argument: &str) -> String
         // Native FParse also stops unquoted values at commas and parentheses.
         return format!("{key}={}", quote_command_segment_with_mode(value, true));
     }
+    if let Some((key, value)) = argument.split_once('=')
+        && value.contains([',', ')'])
+        && !value.contains(' ')
+        && unreal_argv_value_needs_quotes(name, key)
+    {
+        // These builds reconstruct the Unreal command line from argv and put
+        // quotes back around values with spaces only. Preserve literal quotes
+        // through CRT parsing or e.g. Village,01 silently loads Village.
+        return quote_command_segment(&format!("{key}=\"{value}\""));
+    }
     if name.eq_ignore_ascii_case("AbioticFactorServer-Win64-Shipping.exe")
         && let Some((key, value)) = argument.split_once('=')
         && [
@@ -1856,6 +1870,18 @@ pub(super) fn quote_launch_argument(executable: &Path, argument: &str) -> String
         return format!("{key}=\"{value}\"");
     }
     quote_command_segment(argument)
+}
+
+fn unreal_argv_value_needs_quotes(executable: &str, key: &str) -> bool {
+    let keys: &[&str] = if executable.eq_ignore_ascii_case("BellwrightServer-Win64-Shipping.exe") {
+        &["-ServerName", "-SaveFile", "-UserDir", "-ModsDir"]
+    } else if executable.eq_ignore_ascii_case("IcarusServer-Win64-Shipping.exe") {
+        &["-SteamServerName", "-UserDir"]
+    } else {
+        return false;
+    };
+    keys.iter()
+        .any(|candidate| key.eq_ignore_ascii_case(candidate))
 }
 
 pub(super) fn quote_command_segment(segment: &str) -> String {

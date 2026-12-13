@@ -26,11 +26,16 @@ pub fn startup_log_line_is_current(identity: &app_core::ProcessIdentity, line: &
 pub struct StartupLogReadiness {
     module_id: &'static str,
     ready: bool,
-    failed: bool,
+    failure: Option<StartupFailure>,
     squad: squad_health::Readiness,
     soulmask: soulmask_health::Readiness,
     unturned: unturned_health::Readiness,
     valheim: ValheimReadiness,
+}
+
+enum StartupFailure {
+    Diagnostic,
+    StarRuptureLoad,
 }
 
 impl StartupLogReadiness {
@@ -39,11 +44,14 @@ impl StartupLogReadiness {
             "abioticfactor" => "abioticfactor",
             "arksurvivalascended" => "arksurvivalascended",
             "arksurvivalevolved" => "arksurvivalevolved",
+            "bellwright" => "bellwright",
+            "armareforger" => "armareforger",
             "barotrauma" => "barotrauma",
             "conanexiles" => "conanexiles",
             "corekeeper" => "corekeeper",
             "enshrouded" => "enshrouded",
             "humanitz" => "humanitz",
+            "icarus" => "icarus",
             "minecraft" => "minecraft",
             "necesse" => "necesse",
             "nightingale" => "nightingale",
@@ -59,6 +67,7 @@ impl StartupLogReadiness {
             "sonsoftheforest" => "sonsoftheforest",
             "soulmask" => "soulmask",
             "squad" => "squad",
+            "starrupture" => "starrupture",
             "terraria" => "terraria",
             "theforest" => "theforest",
             "unturned" => "unturned",
@@ -74,7 +83,7 @@ impl StartupLogReadiness {
         Ok(Self {
             module_id,
             ready: false,
-            failed: false,
+            failure: None,
             squad: Default::default(),
             soulmask: Default::default(),
             unturned: Default::default(),
@@ -96,8 +105,18 @@ impl StartupLogReadiness {
         {
             return;
         }
-        if !crate::runtime_fatal_log_lines(self.module_id, &[line.to_owned()]).is_empty() {
-            self.failed = true;
+        if self.module_id == "starrupture"
+            && unreal_message(line).is_some_and(|message| {
+                message.starts_with(
+                    "LogTemp: Error: UCrDedicatedServerSettingsComp::LoadSavedGameLocal()",
+                )
+            })
+        {
+            self.failure = Some(StartupFailure::StarRuptureLoad);
+        } else if self.failure.is_none()
+            && !crate::runtime_fatal_log_lines(self.module_id, &[line.to_owned()]).is_empty()
+        {
+            self.failure = Some(StartupFailure::Diagnostic);
         }
         // ASA's shared native filename can retain prior runs. Unlike the
         // legacy health fixtures, startup requires its native timestamp and
@@ -118,7 +137,7 @@ impl StartupLogReadiness {
                 Some(
                     dragonwilds_health::Event::Fatal | dragonwilds_health::Event::OwnerInvalid,
                 ) => {
-                    self.failed = true;
+                    self.failure = Some(StartupFailure::Diagnostic);
                 }
                 None => {}
             },
@@ -143,7 +162,9 @@ impl StartupLogReadiness {
             "sonsoftheforest" => match sonsoftheforest_health::event(line) {
                 Some(sonsoftheforest_health::Event::Ready) => self.ready = true,
                 Some(sonsoftheforest_health::Event::Starting) => self.ready = false,
-                Some(sonsoftheforest_health::Event::Fatal) => self.failed = true,
+                Some(sonsoftheforest_health::Event::Fatal) => {
+                    self.failure = Some(StartupFailure::Diagnostic)
+                }
                 None => {}
             },
             "theforest" => {
@@ -173,20 +194,20 @@ impl StartupLogReadiness {
                     && super::analyze_abiotic_factor_runtime_health(&[line.to_owned()])
                         .is_some_and(|health| health.status == "error")
                 {
-                    self.failed = true;
+                    self.failure = Some(StartupFailure::Diagnostic);
                 }
                 if self.module_id == "projectzomboid"
                     && line
                         .contains("WorldDictionary: Cannot load world due to WorldDictionary error")
                 {
-                    self.failed = true;
+                    self.failure = Some(StartupFailure::Diagnostic);
                 }
             }
         }
     }
 
     pub fn is_ready(&self) -> bool {
-        self.ready && !self.failed
+        self.ready && !self.has_failed()
     }
 
     pub(super) fn valheim_state(&self) -> Option<ValheimReadiness> {
@@ -194,13 +215,24 @@ impl StartupLogReadiness {
     }
 
     pub fn has_failed(&self) -> bool {
-        self.failed
+        self.failure.is_some()
+    }
+
+    /// Only a confirmed native failure can end the barrier early. Generic
+    /// diagnostics may still be superseded by a new log generation.
+    pub fn terminal_error(&self) -> Option<&'static str> {
+        match self.failure {
+            Some(StartupFailure::StarRuptureLoad) => Some(
+                "StarRupture could not load the selected save. Check the session name and the matching .sav and .met files.",
+            ),
+            _ => None,
+        }
     }
 
     /// Begin a new log generation; no readiness survives rotation/replacement.
     pub fn reset(&mut self) {
         self.ready = false;
-        self.failed = false;
+        self.failure = None;
         self.squad = Default::default();
         self.soulmask = Default::default();
         self.unturned = Default::default();
@@ -226,11 +258,22 @@ pub(super) fn simple_ready_signal(module_id: &str, line: &str) -> bool {
             .and_then(|message| message.strip_prefix("Session short code:"))
             .is_some_and(|code| !code.trim().is_empty()),
         "corekeeper" => line == "timescale = 0",
+        "armareforger" => line.strip_suffix(" DEFAULT      : Entered online game state.").is_some_and(|time| {
+            time.len() == 12 && time.bytes().enumerate().all(|(index, byte)| match index {
+                2 | 5 => byte == b':',
+                8 => byte == b'.',
+                _ => byte.is_ascii_digit(),
+            }) && &time[..2] < "24" && &time[3..5] < "60" && &time[6..8] < "60"
+        }),
         "barotrauma" => line == "Server started",
         // Terraria starts its input thread before printing readiness. Its
         // native Console.Write(": ") prompt can share that completed row.
         "terraria" => matches!(line, "Server started" | ": Server started"),
         "romestead" => line == "Server ready",
+        "bellwright" => unreal_message(line) == Some("LogGameState: Match State Changed from WaitingToStart to InProgress"),
+        "starrupture" => unreal_message(line) == Some("LogCrOnlineSessionSubsystem: Display: UCrSessionSubsystem::OnUpdateSessionComplete GameSession bWasSuccessful: 1"),
+        "icarus" => unreal_message(line)
+            == Some("LogIcarusGameInstance: HandlePostLoadMap - WorldMapName: DedicatedServerEntry"),
         "minecraft" => super::clock_log_message(line)
             .and_then(|message| message.strip_prefix(" [Server thread/INFO]: Done ("))
             .and_then(|message| message.strip_suffix("s)! For help, type \"help\""))
@@ -390,7 +433,7 @@ fn palworld_endpoint(endpoint: &str) -> bool {
     })
 }
 
-fn unreal_message(line: &str) -> Option<&str> {
+pub(crate) fn unreal_message(line: &str) -> Option<&str> {
     if line.starts_with('[') {
         ark_readiness::ark_native_log_message(line).map(|(_, message)| message)
     } else {

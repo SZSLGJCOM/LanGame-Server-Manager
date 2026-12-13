@@ -10,6 +10,7 @@ export interface NativeSavePolicy {
 export const NATIVE_SAVE_POLICIES: Readonly<Record<string, NativeSavePolicy>> = {
   arksurvivalascended: { autosave: ["auto_save_period_minutes"], backups: [] },
   arksurvivalevolved: { autosave: ["auto_save_period_minutes"], backups: ["max_num_of_save_backups"] },
+  armareforger: { autosave: ["autosave_interval_minutes"], backups: ["save_retention"] },
   astroneer: { autosave: ["auto_save_interval_seconds"], backups: ["backup_save_interval_seconds"] },
   dontstarve: { autosave: ["autosaver_enabled"], backups: ["max_snapshots"] },
   humanitz: { autosave: ["save_interval_seconds"], backups: [] },
@@ -22,6 +23,7 @@ export const NATIVE_SAVE_POLICIES: Readonly<Record<string, NativeSavePolicy>> = 
   satisfactory: { autosave: [], backups: ["rotating_autosaves"] },
   sonsoftheforest: { autosave: ["save_interval"], backups: [] },
   soulmask: { autosave: ["save_interval_seconds"], backups: ["backup_interval_seconds"] },
+  starrupture: { autosave: ["save_game_interval"], backups: [] },
   terraria: { autosave: [], backups: ["worldrollbackstokeep"] },
   theforest: { autosave: ["autosave_interval_minutes"], backups: [] },
   unturned: { autosave: ["managed_save_interval_seconds"], backups: [] },

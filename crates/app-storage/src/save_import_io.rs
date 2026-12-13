@@ -107,13 +107,14 @@ pub(super) fn digest(bytes: impl AsRef<[u8]>) -> String {
 /// One bounded walk hashes the exact bytes read through verified handles. A
 /// second walk after staging rejects changes between preview, copy and commit.
 pub(super) fn inventory(root: &Path, copy_to: Option<&Path>) -> Result<Inventory, StorageError> {
-    inventory_with_preserved(root, copy_to, &[])
+    inventory_with_preserved(root, copy_to, &[], false)
 }
 
 pub(super) fn inventory_with_preserved(
     root: &Path,
     copy_to: Option<&Path>,
     preserved: &[&str],
+    preserve_modified: bool,
 ) -> Result<Inventory, StorageError> {
     normalize_path(root)?;
     let _root_guard =
@@ -218,6 +219,12 @@ pub(super) fn inventory_with_preserved(
                 ));
             }
             if let Some(target) = target {
+                if preserve_modified {
+                    metadata
+                        .modified()
+                        .and_then(|time| target.file.set_modified(time))
+                        .map_err(|error| invalid(&path, error.to_string()))?;
+                }
                 target
                     .file
                     .sync_all()

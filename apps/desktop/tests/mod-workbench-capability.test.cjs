@@ -38,9 +38,9 @@ const details = (id) => ({
   mods: exportsObject.parseMockModsFromModuleToml(id)
 });
 
-test("all 32 actual modules expose only their declared Mod workspaces", () => {
-  assert.equal(moduleIds.length, 32);
-  const hidden = ["nightingale", "returntomoria", "rimworld", "romestead", "runescapedragonwilds", "scum", "theforest"];
+test("all 36 actual modules expose only their declared Mod workspaces", () => {
+  assert.equal(moduleIds.length, 36);
+  const hidden = ["armareforger", "bellwright", "icarus", "starrupture", "nightingale", "returntomoria", "rimworld", "romestead", "runescapedragonwilds", "scum", "theforest"];
   for (const id of moduleIds) assert.equal(moduleHasModWorkbench(id, details(id)), !hidden.includes(id), id);
   assert.equal(moduleHasModWorkbench("unknown", {}), false);
   assert.equal(moduleHasModWorkbench(null, details("dontstarve")), false);

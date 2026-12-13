@@ -1,0 +1,69 @@
+{
+  "fixture_version": 1,
+  "module_id": "bellwright",
+  "evidence": {
+    "status": "best_effort_verified",
+    "verified_at": "2026-12-13",
+    "build": "Steam Windows public 27248521",
+    "source_ids": ["steam_27248521", "launch", "environment", "native_world", "capacity"]
+  },
+  "coverage": {
+    "editable": 5,
+    "specialized": 0,
+    "derived": 0,
+    "generated": 0,
+    "excluded": 6
+  },
+  "classifications": {
+    "editable": [
+      "launch.-ServerName",
+      "launch.-SaveFile",
+      "launch.MaxSessionPlayers",
+      "environment.MIST_SERVER_PASSWORD",
+      "launch.-ServerFpsCap"
+    ],
+    "specialized": [],
+    "derived": [],
+    "generated": [],
+    "excluded": [
+      "launch.-Port, -QueryPort, -PingPort",
+      "launch.-UserDir, -ModsDir, -LOG",
+      "launch.-PlatformMode, -PublicIPv6, -NetRevision",
+      "launch.-unattended",
+      "environment.MIST_ADMIN_SECRET, MIST_ADMIN_PORT",
+      "native_world.NoPauseWhenEmpty"
+    ]
+  },
+  "settings": {
+    "server_name": "LanGame Smoke",
+    "world_save_name": "Trial",
+    "max_players": 6,
+    "server_password": "fixture-server-password",
+    "server_fps_cap": 30
+  },
+  "expected": {
+    "files": [],
+    "launch": {
+      "executable_suffix": "Bellwright/Binaries/Win64/BellwrightServer-Win64-Shipping.exe",
+      "arguments": [
+        "Karvenia_08?listen",
+        "-log",
+        "-FORCELOGFLUSH",
+        "-PlatformMode=Steam",
+        "-SteamServer=1",
+        "-SteamGSGameDir=",
+        "-SteamGSProductName=Bellwright",
+        "-SteamGSGameDesc=Bellwright",
+        "-ServerName=LanGame Smoke",
+        "-SaveFile=Trial",
+        "-UserDir={{paths.data_dir}}",
+        "-ModsDir={{paths.data_dir}}/Mods",
+        "MaxSessionPlayers=6",
+        "-Port=7850",
+        "-QueryPort=27165",
+        "-PingPort=27265",
+        "-ServerFpsCap=30"
+      ]
+    }
+  }
+}

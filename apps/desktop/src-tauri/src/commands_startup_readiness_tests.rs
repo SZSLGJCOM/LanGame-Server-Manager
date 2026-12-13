@@ -159,6 +159,58 @@ fn native_startup_transcript_keeps_repeated_rows_and_complete_byte_boundary() {
 }
 
 #[test]
+fn starrupture_load_failure_ends_the_first_poll_even_if_the_session_is_advertised() {
+    let fixture = Fixture::new();
+    let mut targets = [fixture.target("main", "starrupture")];
+    fixture.append("main", "LogTemp: Error: UCrDedicatedServerSettingsComp::LoadSavedGameLocal() - Session doesn't exists\nLogCrOnlineSessionSubsystem: Display: UCrSessionSubsystem::OnUpdateSessionComplete GameSession bWasSuccessful: 1\n");
+    let error = poll_targets(&mut targets, |_| Ok(true), || false)
+        .err()
+        .expect("a failed native load must not wait for the startup deadline");
+    assert!(error.contains("StarRupture") && error.contains(".sav") && error.contains(".met"));
+}
+
+#[test]
+fn oversized_first_native_batch_retains_process_identity_without_hiding_log_bytes() {
+    let fixture = Fixture::new();
+    let mut target = fixture.target("main", "bellwright");
+    if let Evidence::Log { managed, .. } = &mut target.evidence {
+        *managed = false;
+    }
+    let (receipt, _writer) =
+        app_storage::startup_sessions::begin(&fixture.0, "test", "initial-limit", 11).unwrap();
+    let path = Path::new(&receipt.source_path);
+    let mut targets = [target];
+    fixture.append(
+        "main",
+        &format!(
+            "{}\nLogGameState: Match State Changed from WaitingToStart to InProgress\n",
+            "x".repeat(32 * 1024)
+        ),
+    );
+    assert!(
+        poll_targets_with_transcript(&mut targets, |_| Ok(true), || false, Some(path))
+            .unwrap()
+            .ready
+    );
+    let saved = app_storage::startup_sessions::read_latest(&fixture.0, "test")
+        .unwrap()
+        .unwrap();
+    let native = fixture.0.join("main.log");
+    let mut file = fs::File::open(&native).unwrap();
+    assert_eq!(saved.native_sources.len(), 1);
+    assert_eq!(
+        saved.native_sources[0]
+            .validated_offset(
+                &native,
+                &mut file,
+                targets[0].process.identity.creation_time
+            )
+            .unwrap(),
+        Some(0),
+    );
+}
+
+#[test]
 fn oversized_native_record_never_advances_the_handoff_over_unretained_rows() {
     let fixture = Fixture::new();
     let mut target = fixture.target("main", "terraria");

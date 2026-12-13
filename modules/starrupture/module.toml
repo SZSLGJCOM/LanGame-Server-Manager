@@ -1,0 +1,70 @@
+id = "starrupture"
+name = "StarRupture Dedicated Server"
+version = "0.1.0"
+description = "Dedicated server module for StarRupture via SteamCMD."
+steam_app_id = 3809400
+supported_platforms = ["windows"]
+
+[install]
+shared_game_dir = "starrupture"
+verification_path = "StarRupture/Binaries/Win64/StarRuptureServerEOS-Win64-Shipping.exe"
+
+[process]
+executable = "StarRupture/Binaries/Win64/StarRuptureServerEOS-Win64-Shipping.exe"
+args_template = [
+  "-Log",
+  "-unattended",
+  "-stdout",
+  "-FullStdOutLogOutput",
+  "-port={{ports.game.port}}",
+  "-MULTIHOME={{instance.bind_ip}}",
+  "-RCWebControlDisable",
+  "-NewConsole"
+]
+working_directory_template = "{{paths.install_root}}"
+window_policy = "background"
+host_surface = "managed_terminal"
+host_notes = "LanGame starts the Windows shipping server directly and writes DSSettings.txt in the install root. The game loads the chosen session without enabling the remote web control interface. Use direct connection over the configured UDP game port. The private Unreal console accepts quit for orderly shutdown. A stop does not guarantee a new checkpoint."
+
+[[default_ports]]
+name = "game"
+protocol = "udp"
+port = 7777
+
+[runtime.bind_address]
+mode = "strict"
+port_names = ["game"]
+startup_timeout_ms = 180000
+
+[[runtime.port_roles]]
+role = "player"
+port_names = ["game"]
+
+[runtime.player_query]
+protocol = "none"
+
+[runtime.startup_readiness]
+timeout_ms = 600000
+
+[runtime.startup_readiness.probe]
+kind = "runtime_log"
+source = { kind = "install", relative_path = "StarRupture/Saved/Logs/StarRupture.log" }
+
+[runtime.shutdown]
+grace_period_ms = 30000
+
+[[runtime.shutdown.commands]]
+transport = "unreal_console"
+command = "quit"
+wait_after_ms = 25000
+
+[player_management]
+status = "pending_adapter"
+planned_surface = "dedicated_server_console_or_upstream_admin_surface"
+reason = "The in-game Manage Server screen does not establish a server-side player API. The managed launch disables web control and exposes no roster, password or moderation commands."
+verification = "Verify a host-callable authenticated roster with real clients and confirm each operation and target identity on the current public server before enabling player actions."
+
+[storage]
+runtime_copy_exclusions = ["StarRupture/Saved", "DSSettings.txt"]
+saves_path_template = "{{paths.install_root}}/StarRupture/Saved/SaveGames"
+retained_paths = ["DSSettings.txt", "StarRupture/Saved/Config"]

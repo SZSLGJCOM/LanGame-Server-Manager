@@ -34,6 +34,7 @@ const copy = (key, _params, fallback) => EN_US_EXTRA_MESSAGES[key] ?? fallback ?
 const expectedFields = {
   arksurvivalascended: ["auto_save_period_minutes"],
   arksurvivalevolved: ["auto_save_period_minutes", "max_num_of_save_backups"],
+  armareforger: ["autosave_interval_minutes", "save_retention"],
   astroneer: ["auto_save_interval_seconds", "backup_save_interval_seconds"],
   dontstarve: ["autosaver_enabled", "max_snapshots"],
   humanitz: ["save_interval_seconds"],
@@ -43,6 +44,7 @@ const expectedFields = {
   satisfactory: ["rotating_autosaves"],
   sonsoftheforest: ["save_interval"],
   soulmask: ["save_interval_seconds", "backup_interval_seconds"],
+  starrupture: ["save_game_interval"],
   terraria: ["worldrollbackstokeep"],
   theforest: ["autosave_interval_minutes"],
   unturned: ["managed_save_interval_seconds"],
@@ -65,9 +67,9 @@ function parse(module, surface, locale = "en-US") {
   return parsed;
 }
 
-test("all 32 games assign save policies and explicit world maintenance to their sole Maintenance owner", () => {
-  assert.equal(modules.length, 32);
-  assert.equal(Object.values(expectedFields).flat().length, 30);
+test("all 36 games assign save policies and explicit world maintenance to their sole Maintenance owner", () => {
+  assert.equal(modules.length, 36);
+  assert.equal(Object.values(expectedFields).flat().length, 33);
   for (const module of modules) {
     const expected = [...(expectedFields[module.id] ?? [])].sort();
     assert.deepEqual([...nativeSavePolicyKeys(module.id)].sort(), expected, module.id);
@@ -140,7 +142,7 @@ test("Maintenance retains native numeric schema boundaries and rejects invalid n
       }
     }
   }
-  assert.equal(numericFields, 25);
+  assert.equal(numericFields, 28);
 });
 
 test("native boolean and retention-expression edits retain their values and unrelated settings", () => {
@@ -160,7 +162,7 @@ test("native boolean and retention-expression edits retain their values and unre
 
 test("games without native save policies expose only independently owned maintenance fields", () => {
   const withoutNativePolicy = modules.filter((module) => !expectedFields[module.id]);
-  assert.equal(withoutNativePolicy.length, 16);
+  assert.equal(withoutNativePolicy.length, 18);
   for (const module of withoutNativePolicy) {
     const maintenance = parse(module, "maintenance");
     assert.deepEqual(maintenance.fields.map((field) => field.key), expectedOtherMaintenanceFields[module.id] ?? [], module.id);

@@ -1,6 +1,6 @@
 # 玩家中心能力矩阵 / Player Center capability matrix
 
-当前 32 款游戏中，31 款已声明在线名单采集器，其中部分接口需要额外配置、扩展或公开玩家名称。本表记录模块声明的采集方式和操作归属，不表示已对每款游戏执行真实在线服务器验收。契约测试根据模块清单、Schema、模拟投影和响应样本校验 32 款游戏；协议解析及传输边界由 Rust 测试验证。
+当前 36 款游戏中，33 款已声明在线名单采集器，其中部分接口需要额外配置、扩展或公开玩家名称。本表记录模块声明的采集方式和操作归属，不表示已对每款游戏执行真实在线服务器验收。契约测试根据模块清单、Schema、模拟投影和响应样本校验 36 款游戏；协议解析及传输边界由 Rust 测试验证。
 
 ## 展示与操作规则
 
@@ -46,13 +46,16 @@ Conan、Palworld 的目录和格式由安装包读写函数核对；Necesse、Un
 | `abioticfactor` | read_only | — | `admin` | `codec:a2s_players` |
 | `arksurvivalascended` | structured | `unban_player`, `allow_no_check`, `disallow_no_check` | `admin`, `allow`, `priority` | `codec:ark_list_players` |
 | `arksurvivalevolved` | structured | `unban_player` | `admin`, `allow`, `priority` | `codec:ark_list_players` |
+| `armareforger` | read_only | — | — | `codec:a2s_players` |
 | `astroneer` | read_only | — | — | `codec:astroneer_players` |
 | `barotrauma` | read_only | — | `admin` | `codec:barotrauma_players` |
+| `bellwright` | unsupported | — | — | `unavailable:pending_adapter` |
 | `conanexiles` | structured | `unban_player` | — | `codec:conan_list_players` |
 | `corekeeper` | read_only | — | `admin`, `block` | `codec:a2s_players` |
 | `dontstarve` | structured | — | `admin`, `allow`, `block` | `codec:dst_client_table_v1` |
 | `enshrouded` | structured | `unban_player` | `block` | `codec:enshrouded_native_players` |
 | `humanitz` | structured | — | `admin`, `block`, `priority` | `codec:humanitz_players` |
+| `icarus` | read_only | — | — | `codec:a2s_players` |
 | `minecraft` | read_only | `kick_player`, `ban_player`, `unban_player`, `op_player`, `deop_player`, `whitelist_add`, `whitelist_remove` | `admin`, `allow`, `block` | `codec:minecraft_players` |
 | `necesse` | read_only | `check_permission`, `set_permission`, `ban_player`, `unban_player` | `admin` | `codec:necesse_players` |
 | `nightingale` | read_only | — | — | `codec:nightingale_players` |
@@ -69,6 +72,7 @@ Conan、Palworld 的目录和格式由安装包读写函数核对；Necesse、Un
 | `sonsoftheforest` | read_only | — | `admin` | `codec:a2s_players` |
 | `soulmask` | read_only | `kick_player`, `ban_player`, `unban_player` | — | `codec:soulmask_players` |
 | `squad` | structured | `kick_player_id`, `ban_player_id` | `admin`, `priority` | `codec:squad_list_players` |
+| `starrupture` | unsupported | — | — | `unavailable:pending_adapter` |
 | `terraria` | read_only | `kick_player`, `ban_player` | `block` | `codec:terraria_players` |
 | `theforest` | read_only | — | — | `codec:a2s_players` |
 | `unturned` | read_only | `add_admin`, `remove_admin`, `kick_player`, `ban_player`, `unban_player`, `permit_player`, `unpermit_player` | `admin` | `codec:a2s_players` |
@@ -122,8 +126,8 @@ Source RCON、WebSocket 和 Telnet 的完整命令交换限时 8 秒，HumanitZ 
 
 This page is maintained in Chinese; the capability table above uses bilingual headers and module IDs. Key points:
 
-- Of the current 32 games, 31 declare an online roster collector; some interfaces need extra configuration, an extension, or public player names. The table records the collection method and action ownership declared by each module; it does not mean a real online-server acceptance has been run for every game. Contract tests check all 32 games against module manifests, schemas, mock projections and response samples; protocol parsing and transport bounds are verified by Rust tests.
-- Online modes in the table: `structured` (11 modules: live snapshot plus row actions explicitly declared in the manifest), `read_only` (20 modules: live names or identities without row actions; a name is not a manageable account ID), `manual_id` (1 module, RimWorld Together: no reliable live roster parser, existing manual-target actions are kept) and `unsupported` (no live roster or manual player actions).
+- Of the current 36 games, 33 declare an online roster collector; some interfaces need extra configuration, an extension, or public player names. The table records the collection method and action ownership declared by each module; it does not mean a real online-server acceptance has been run for every game. Contract tests check all 36 games against module manifests, schemas, mock projections and response samples; protocol parsing and transport bounds are verified by Rust tests.
+- Online modes in the table: `structured` (11 modules: live snapshot plus row actions explicitly declared in the manifest), `read_only` (22 modules: live names or identities without row actions; a name is not a manageable account ID), `manual_id` (1 module, RimWorld Together: no reliable live roster parser, existing manual-target actions are kept) and `unsupported` (2 modules, no live roster or manual player actions).
 - Access lists (admin, allow, block, priority) are independent from the online roster and are never used to generate online players.
 - The native ban list reads each game's own persistent file and remains viewable after the server stops or players go offline. Unbanning requires a successful refresh and selecting an exact native identity; a submitted native command is not reported as a successful unban until the list is re-read. Except for Squad, unbanning requires the server to be running; Squad edits the persistent file, can be used while stopped, and takes effect after restart.
 - Roster refresh checks the current running instance, process and configuration, and transports are bounded by total time, frames, bytes and lines. Authentication failures, missing configuration, incomplete responses, unpublished names and missing adapters are shown separately; a failure is never displayed as "nobody online".

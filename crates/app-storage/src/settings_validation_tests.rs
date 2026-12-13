@@ -5,6 +5,79 @@ use crate::settings_value_formats::is_iso_calendar_date;
 use serde_json::{Map, Value, json};
 
 #[test]
+fn native_launch_names_are_validated_before_persisting_settings() {
+    let modules = app_modules::discover_modules(super::repo_root().join("modules")).unwrap();
+    for (module, key, rejected, allowed) in [
+        (
+            "bellwright",
+            "server_name",
+            ["  ", "x\u{85}y", "x\"y"],
+            ["Fatal Frontier", "Village 1"],
+        ),
+        (
+            "icarus",
+            "server_name",
+            [" \u{3000} ", "x\u{9f}y", "x\"y"],
+            ["Fatal Frontier", "探险 1"],
+        ),
+        (
+            "bellwright",
+            "world_save_name",
+            ["NUL", "Lpt².sav", "x."],
+            ["Village 1", "COM10"],
+        ),
+        (
+            "icarus",
+            "load_prospect",
+            ["COM1", "ConIn$", "area "],
+            ["", "Olympus"],
+        ),
+        (
+            "starrupture",
+            "session_name",
+            ["CON", "lpt³", "area "],
+            ["Base", "Community"],
+        ),
+        (
+            "starrupture",
+            "save_game_name",
+            ["NUL.sav", "COM1 .sav", "AUX.sav"],
+            ["", "A.sav"],
+        ),
+    ] {
+        let descriptor = modules.iter().find(|d| d.summary.id == module).unwrap();
+        let defaults = crate::instances::merge_schema_defaults_with_settings(
+            Some(descriptor),
+            Map::new(),
+            crate::templates::SchemaDefaultContext {
+                instance_id: Some("native-name-test"),
+                instance_name: Some("Community"),
+            },
+        )
+        .unwrap();
+        let validate = |name: &str| {
+            let mut settings = defaults.clone();
+            settings.insert(key.to_owned(), json!(name));
+            crate::settings_validation::validate_settings_against_schema(
+                Some(descriptor),
+                &settings,
+                SettingsValidationPhase::Complete,
+            )
+        };
+        for name in rejected {
+            let error = validate(name).expect_err("invalid native name");
+            assert!(
+                matches!(&error, crate::StorageError::InvalidModuleSetting { field, .. } if field == key),
+                "{module}.{key} rejected {name:?} for the wrong reason: {error}"
+            );
+        }
+        for name in allowed {
+            validate(name).unwrap();
+        }
+    }
+}
+
+#[test]
 fn dst_playstyle_conflicts_are_rejected_at_save_boundary() {
     let mut descriptor = super::test_descriptor(std::path::Path::new("."));
     descriptor.summary.id = "dontstarve".to_owned();

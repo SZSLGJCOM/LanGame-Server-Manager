@@ -158,7 +158,7 @@ async fn real_official_corpus_sync_and_retrieval() -> Result<()> {
         .as_deref()
         .map(|value| value.split(',').map(str::trim).collect())
         .unwrap_or_default();
-    assert!(games.len() <= 32 && games.iter().all(|game| !game.is_empty()));
+    assert!(games.len() <= 36 && games.iter().all(|game| !game.is_empty()));
     let progress = Arc::new(|progress: crate::SyncProgress| {
         if progress.phase != "model_download"
             || progress.downloaded_bytes == progress.total_download_bytes

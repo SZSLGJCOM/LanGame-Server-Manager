@@ -1,0 +1,21 @@
+schema_version = 1
+module_id = "bellwright"
+primary_process_key = "main"
+readiness_timeout_ms = 600000
+poll_interval_ms = 1000
+stability_window_ms = 3000
+probe_mode = "all"
+
+# Initial map loading and UDP bind occur before the selected world starts.
+[[probes]]
+id = "world-in-progress"
+kind = "log_marker"
+sources = [{ kind = "instance", path = "data/Saved/Logs/Bellwright.log" }]
+any_of = ["LogGameState: Match State Changed from WaitingToStart to InProgress"]
+
+[[probes]]
+id = "ping-endpoint"
+kind = "process_endpoint"
+process_key = "main"
+port_name = "ping"
+protocol = "udp"

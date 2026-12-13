@@ -1,0 +1,286 @@
+status = "best_effort_verified"
+last_verified = "2026-12-13"
+notes = "Verified Windows Steam public build 26634883 on loopback with Conflict Everon. Reopening the saved game in a fresh profile succeeded. Other missions, real client joins, moderation and LanGame archive restoration remain unverified."
+
+[[sources]]
+id = "server_hosting"
+kind = "documentation"
+path = "https://community.bistudio.com/wiki/Arma_Reforger:Server_Hosting"
+authority = "bohemia_interactive_community_wiki"
+description = "The server package links here in docs/ServerHostingDocs.bat. SteamCMD anonymous app_update 1874900 installs and updates the stable server. The Windows executable uses -config to load JSON."
+
+[[sources]]
+id = "server_config"
+kind = "config_file"
+path = "server.json"
+url = "https://community.bistudio.com/wiki/Arma_Reforger:Server_Config"
+authority = "bohemia_interactive_community_wiki"
+description = "Case-sensitive server JSON keys, IPv4 bindings, A2S, admission, mission resource IDs, property ranges, operating settings and persistence. LanGame keeps the server hidden by default and generates a separate admin password for each instance."
+
+[[sources]]
+id = "startup_parameters"
+kind = "launch_arg"
+path = "ArmaReforgerServer.exe"
+url = "https://community.bistudio.com/wiki/Arma_Reforger:Startup_Parameters"
+authority = "bohemia_interactive_community_wiki"
+description = "The absolute -profile argument selects the parent of the profile folder. A separate -logsDir selects a stable native console file. -maxFPS caps the server frame rate, -noThrow suppresses modal errors and -autoshutdown requests termination instead of self-relaunch."
+
+[[sources]]
+id = "administration"
+kind = "documentation"
+path = "https://community.bistudio.com/wiki/Arma_Reforger:Server_Management"
+authority = "bohemia_interactive_community_wiki"
+description = "The in-game administrator uses #login. That facility alone cannot verify a host-side moderation protocol."
+
+[[sources]]
+id = "steam_public_26634883"
+kind = "install_probe"
+path = "steamcmd +force_install_dir <install-root> +login anonymous +app_info_update 1 +app_info_print 1874900 +app_update 1874900 validate +quit"
+url = "https://store.steampowered.com/eula/1874900_eula_1"
+authority = "steamcmd_public_branch"
+description = "2026-12-13: anonymous SteamCMD reported parent 1874880, Windows x64 and public build 26634883. The validated install manifest matched and ArmaReforgerServer.exe reported version 1.9.0.42. Steam declares the VC 2022 runtime depot. The package License.txt and Steam EULA restrict redistribution, commercial use and use with third-party software. Confirm the scope of any permission for an external manager with Bohemia Interactive. No game files are redistributed."
+
+[[sources]]
+id = "windows_26634883"
+kind = "runtime_probe"
+path = "ArmaReforgerServer.exe -config <config>/server.json -profile <data> -maxFPS 30 -noThrow -autoshutdown"
+authority = "isolated_windows_dedicated_server"
+description = "2026-12-13: four private Conflict Everon runs on loopback IPv4 with two nondefault UDP ports and generated passwords. Native JSON validation passed. A2S_INFO reported the configured name and 0 of 12 players. A2S_PLAYER returned an empty roster. One-minute autosaves and Ctrl+C shutdown saves completed. All four exits returned 0. Repeated launches with -logsDir <data>/native-logs rewrote console.log with fresh Session restored and Entered online game state records. The engine emitted nonfatal resource warnings. Public discovery, populated rosters and moderation were not tested."
+
+[[sources]]
+id = "save_layout"
+kind = "runtime_probe"
+path = "<data>/profile/.save/game/ECC61978EDCC2B5A-23-Campaign/playthrough000/savepoint000"
+authority = "isolated_windows_dedicated_server"
+description = "Build 26634883 created meta-info.json with m_Id, m_sMissionResource, m_iPlaythroughNr and m_iSavePointNr alongside WorldState/<uuid>.blob. With saveRetention set to 3 the fourth checkpoint replaced the oldest. After shutdown, copying only profile/.save/game into a fresh profile restored the same scenario and allowed a subsequent shutdown save. Exclude profile/ownerToken.bin, settings, add-ons and logs. Other missions may implement different persistence rules."
+
+[[items]]
+source = "server_config"
+key = "game.name"
+schema_key = "server_name"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "game.maxPlayers"
+schema_key = "max_players"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "game.password"
+schema_key = "server_password"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "game.scenarioId"
+schema_key = "scenario_id"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "game.visible"
+schema_key = "visible"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "game.crossPlatform"
+schema_key = "cross_platform"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "game.passwordAdmin"
+schema_key = "admin_password"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "operating.joinQueue.maxSize"
+schema_key = "join_queue_size"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "operating.slotReservationTimeout"
+schema_key = "slot_reservation_seconds"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "game.gameProperties.disableThirdPerson"
+schema_key = "disable_third_person"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "game.gameProperties.VONDisableUI"
+schema_key = "disable_voice_ui"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "game.gameProperties.VONDisableDirectSpeechUI"
+schema_key = "disable_proximity_voice_ui"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "game.gameProperties.VONCanTransmitCrossFaction"
+schema_key = "cross_faction_radio"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "game.gameProperties.persistence.loadSessionSave"
+schema_key = "load_session_save"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "game.gameProperties.persistence.keepSessionSave"
+schema_key = "keep_session_save"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "game.gameProperties.persistence.autoSaveInterval"
+schema_key = "autosave_interval_minutes"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "game.gameProperties.persistence.saveRetention"
+schema_key = "save_retention"
+surface = "config_file"
+
+[[items]]
+source = "startup_parameters"
+key = "-maxFPS"
+schema_key = "max_fps"
+surface = "launch_arg"
+
+[[items]]
+source = "server_config"
+key = "game.gameProperties.serverMaxViewDistance"
+schema_key = "max_view_distance"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "game.gameProperties.networkViewDistance"
+schema_key = "network_view_distance"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "operating.disableAI"
+schema_key = "disable_ai"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "operating.aiLimit"
+schema_key = "ai_limit"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "publicAddress"
+schema_key = "public_address"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "operating.disableServerShutdown"
+schema_key = "disable_server_shutdown"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "operating.lobbyPlayerSynchronise"
+schema_key = "lobby_player_sync"
+surface = "config_file"
+
+[[items]]
+source = "server_config"
+key = "operating.disableCrashReporter"
+schema_key = "disable_crash_reporter"
+surface = "config_file"
+
+[[exclusions]]
+source = "server_config"
+key = "bindAddress / bindPort / publicPort"
+reason = "Instance IPv4 and the allocated game port own the binding and advertised port. Separate external port remapping is outside this profile."
+
+[[exclusions]]
+source = "server_config"
+key = "a2s.address / a2s.port"
+reason = "The query socket uses the same instance IPv4 address and the allocated UDP query port."
+
+[[exclusions]]
+source = "server_config"
+key = "rcon"
+reason = "A separate UDP administration endpoint requires independent authentication, permissions and command validation."
+
+[[exclusions]]
+source = "server_config"
+key = "game.admins"
+reason = "The identity and Steam ID list has distinct priority rules. No host roster adapter has verified these grants."
+
+[[exclusions]]
+source = "server_config"
+key = "game.supportedPlatforms"
+reason = "The publisher recommends controlling accepted platforms with game.crossPlatform alone."
+
+[[exclusions]]
+source = "server_config"
+key = "game.mods / game.modsRequiredByDefault"
+reason = "Bohemia Workshop installation, failures and per-instance cleanup have not been verified."
+
+[[exclusions]]
+source = "server_config"
+key = "game.gameProperties.fastValidation / battlEye"
+reason = "Keep both protections enabled. The developer recommends fast validation for internet servers."
+
+[[exclusions]]
+source = "server_config"
+key = "game.gameProperties.serverMinGrassDistance"
+reason = "Native distance uses a disjoint domain of 0 or 50 through 150 meters. Omit it so the engine leaves the client setting unchanged."
+
+[[exclusions]]
+source = "server_config"
+key = "game.gameProperties.missionHeader"
+reason = "Mission-specific overrides depend on the installed scenario. The selected mission owns those defaults."
+
+[[exclusions]]
+source = "server_config"
+key = "game.gameProperties.persistence.hiveId / databases / storages"
+reason = "A shared or external database would move save ownership outside the verified local checkpoint tree."
+
+[[exclusions]]
+source = "server_config"
+key = "operating.disableNavmeshStreaming"
+reason = "Navmesh component identifiers depend on the selected terrain and mission."
+
+[[exclusions]]
+source = "server_config"
+key = "operating.playerSaveTime"
+reason = "Player storage cadence is separate from scenario checkpoints. No player storage readback was tested."
+
+[[exclusions]]
+source = "startup_parameters"
+key = "-config / -profile / -logsDir"
+reason = "LanGame owns these instance paths. Exposing raw overrides could redirect configuration, saves or readiness evidence."
+
+[[exclusions]]
+source = "startup_parameters"
+key = "-noThrow / -autoshutdown"
+reason = "The process plan suppresses interactive error dialogs and keeps process ownership with the host."
+
+[[exclusions]]
+source = "administration"
+key = "remote player actions"
+reason = "An empty A2S roster verifies neither identity mapping nor kick, ban or administrator operations."

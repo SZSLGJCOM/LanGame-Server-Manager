@@ -809,7 +809,15 @@ pub fn build_launch_plan_with_override(
         &instance.ports,
     ));
     validation_issues.extend(collect_abioticfactor_mod_path_issues(&context));
-    if let Err(error) = validate_environment(&environment, module.runtime.requires_admin) {
+    if let Err(error) =
+        validate_environment(&environment, module.runtime.requires_admin).and_then(|()| {
+            process_environment::validate_password_binding(
+                &module.summary.id,
+                &environment,
+                &settings_value,
+            )
+        })
+    {
         validation_issues.push(LaunchValidationIssue {
             code: String::from("launch_environment_invalid"),
             context: BTreeMap::new(),
@@ -886,6 +894,36 @@ fn collect_module_launch_setting_issues(
     }
     if module_id == "abioticfactor" {
         return collect_abioticfactor_launch_setting_issues(settings);
+    }
+    if matches!(module_id, "bellwright" | "icarus") {
+        // The saved settings may predate validation or have been edited externally.
+        return ["server_name", "world_save_name", "server_password"]
+            .into_iter()
+            .filter(|field| module_id == "bellwright" || *field == "server_name")
+            .filter(|field| {
+                settings.get(*field).is_some_and(|value| {
+                    let Some(value) = value.as_str() else {
+                        return true;
+                    };
+                    match *field {
+                        "world_save_name" => !app_core::is_windows_save_name(value),
+                        "server_name" => {
+                            value.trim().is_empty()
+                                || value.contains('"')
+                                || value.chars().any(char::is_control)
+                        }
+                        _ => value.chars().any(char::is_control),
+                    }
+                })
+            })
+            .map(|field| LaunchValidationIssue {
+                code: "invalid_launch_setting".into(),
+                context: BTreeMap::from([("field".into(), field.into())]),
+                severity: "error".into(),
+                message: format!("Invalid value for {field}. Check the server configuration."),
+                path: None,
+            })
+            .collect();
     }
     let (field, managed_options): (&str, &[&str]) = match module_id {
         "returntomoria"

@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 pub mod abiotic_output;
 mod live_players;
 pub mod maintenance_schedule;
+mod save_name;
+pub use save_name::is_windows_save_name;
 mod storage_migration;
 pub use live_players::*;
 pub use storage_migration::*;
@@ -887,6 +889,21 @@ pub struct LaunchValidationIssue {
     pub context: BTreeMap<String, String>,
 }
 
+pub const BELLWRIGHT_PASSWORD_ENV: &str = "MIST_SERVER_PASSWORD";
+
+// Preview and start responses share this plan. The join password is needed
+// only when spawning the native process, never by an IPC consumer.
+fn serialize_launch_environment<S: serde::Serializer>(
+    environment: &BTreeMap<String, String>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.collect_map(
+        environment
+            .iter()
+            .filter(|(key, _)| !key.eq_ignore_ascii_case(BELLWRIGHT_PASSWORD_ENV)),
+    )
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LaunchPlan {
     pub instance_id: String,
@@ -905,6 +922,7 @@ pub struct LaunchPlan {
     pub ready_to_launch: bool,
     pub validation_issues: Vec<LaunchValidationIssue>,
     pub args: Vec<String>,
+    #[serde(serialize_with = "serialize_launch_environment")]
     pub environment: BTreeMap<String, String>,
     pub command_line: String,
     pub window_policy: ProcessWindowPolicy,

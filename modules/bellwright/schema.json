@@ -1,0 +1,72 @@
+{
+  "type": "object",
+  "title": "Bellwright Dedicated Server",
+  "properties": {
+    "server_name": {
+      "type": "string",
+      "title": "Server Name",
+      "description": "Players search for this name in the Bellwright server browser.",
+      "default": "Bellwright Server",
+      "x-lsgm-default-source": "instance_name",
+      "minLength": 1,
+      "pattern": "^[^\"\\x00-\\x1f\\x7f-\\x9f]*[^\"\\s\\x00-\\x1f\\x7f-\\x9f][^\"\\x00-\\x1f\\x7f-\\x9f]*$",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 0,
+      "x-lsgm-source": "launch",
+      "x-lsgm-source-key": "-ServerName",
+      "x-lsgm-source-surface": "launch_arg"
+    },
+    "world_save_name": {
+      "type": "string",
+      "title": "World Save Name",
+      "description": "Enter the save prefix without _auto.sav. A new name starts a new world and leaves the previous save in place.",
+      "default": "World",
+      "minLength": 1,
+      "pattern": "^[^<>:\"/\\\\|?*\\x00-\\x1f\\x7f-\\x9f]+$",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 10,
+      "x-lsgm-source": "launch",
+      "x-lsgm-source-key": "-SaveFile",
+      "x-lsgm-source-surface": "launch_arg"
+    },
+    "max_players": {
+      "type": "integer",
+      "title": "Max Players",
+      "description": "Maximum number of players who can join at the same time.",
+      "default": 16,
+      "minimum": 1,
+      "maximum": 45,
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 20,
+      "x-lsgm-source": "launch",
+      "x-lsgm-source-key": "MaxSessionPlayers",
+      "x-lsgm-source-surface": "launch_arg"
+    },
+    "server_password": {
+      "type": "string",
+      "format": "password",
+      "title": "Join Password",
+      "description": "Leave blank to allow anyone to join. LanGame passes the password to the server through its process environment.",
+      "default": "",
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 30,
+      "x-lsgm-source": "environment",
+      "x-lsgm-source-key": "MIST_SERVER_PASSWORD",
+      "x-lsgm-source-surface": "materializer"
+    },
+    "server_fps_cap": {
+      "type": "integer",
+      "title": "Server Frame Rate Limit",
+      "description": "Maximum server frames per second. A higher limit can increase CPU usage.",
+      "default": 60,
+      "minimum": 1,
+      "maximum": 1000,
+      "x-lsgm-section": "performance",
+      "x-lsgm-order": 100,
+      "x-lsgm-source": "launch",
+      "x-lsgm-source-key": "-ServerFpsCap",
+      "x-lsgm-source-surface": "launch_arg"
+    }
+  }
+}

@@ -99,6 +99,35 @@
     ]
   },
   {
+    "moduleId": "armareforger",
+    "server": {
+      "status": "conditional",
+      "zh": "使用相同场景与所需模组，导入前在配置中开启「继续最近的存档」。",
+      "en": "Match the scenario and required addons. Enable Resume Latest Save in Configuration before importing."
+    },
+    "singlePlayer": {
+      "status": "unverified",
+      "zh": "尚未验证单人场景的存档迁移。",
+      "en": "Transfer of single-player scenarios is unverified."
+    },
+    "source": {
+      "zh": "选择 profile/.save/game。保留完整场景目录、playthrough、savepoint、meta-info.json 与 WorldState 下的 .blob 文件。",
+      "en": "Select profile/.save/game with the complete scenario, playthrough and savepoint folders, meta-info.json and WorldState/*.blob."
+    },
+    "cautions": [
+      {
+        "zh": "请勿选择整个 profile 或携带 ownerToken.bin。检查场景 ID 与存档中的任务资源是否一致。",
+        "en": "Exclude ownerToken.bin and the rest of the profile. Match the configured scenario ID to the mission resource in the save."
+      }
+    ],
+    "references": [
+      {
+        "label": "Bohemia Interactive · Persistence",
+        "url": "https://community.bistudio.com/wiki/Arma_Reforger:Persistence_System"
+      }
+    ]
+  },
+  {
     "moduleId": "astroneer",
     "server": {
       "status": "direct",
@@ -157,6 +186,35 @@
       {
         "label": "Barotrauma upstream: MultiPlayerCampaign",
         "url": "https://raw.githubusercontent.com/Regalis11/Barotrauma/master/Barotrauma/BarotraumaShared/SharedSource/GameSession/GameModes/MultiPlayerCampaign.cs"
+      }
+    ]
+  },
+  {
+    "moduleId": "bellwright",
+    "server": {
+      "status": "conditional",
+      "zh": "先将世界存档名设为原存档使用的名称。",
+      "en": "Configure the original world save name before import."
+    },
+    "singlePlayer": {
+      "status": "conditional",
+      "zh": "先用官方服务器管理器准备专服存档，保留单机原件。",
+      "en": "Use the official server manager to prepare a dedicated save and retain the solo original."
+    },
+    "source": {
+      "zh": "选择包含 <世界存档名>_auto.sav 的 Saved/SaveGames 目录，保留对应备份。",
+      "en": "Select Saved/SaveGames containing <world_save_name>_auto.sav and its backups."
+    },
+    "cautions": [
+      {
+        "zh": "空服可能没有生成存档。请先确认文件存在且非空。",
+        "en": "An empty server may have no save. Confirm that the autosave exists and contains data."
+      }
+    ],
+    "references": [
+      {
+        "label": "Donkey Crew · Bellwright Server Manager",
+        "url": "https://www.playbellwright.com/servermanager"
       }
     ]
   },
@@ -314,6 +372,35 @@
       {
         "label": "HumanitZ developer: Host_Offline save identity",
         "url": "https://steamcommunity.com/app/1766060/discussions/0/562535810309813537/"
+      }
+    ]
+  },
+  {
+    "moduleId": "icarus",
+    "server": {
+      "status": "conditional",
+      "zh": "保留原始任务文件名。将 LoadProspect 设为任务名。若要进入大厅选择任务，请清空 LoadProspect 并关闭 ResumeProspect。",
+      "en": "Keep the original prospect filenames. Set LoadProspect to the prospect name. To choose in the lobby, clear LoadProspect and disable ResumeProspect."
+    },
+    "singlePlayer": {
+      "status": "conditional",
+      "zh": "按官方迁移指南，从本地账号的 Prospects 目录复制任务文件。",
+      "en": "Follow the official migration guide to copy prospect files from the local account."
+    },
+    "source": {
+      "zh": "专服选择 Saved/PlayerData/DedicatedServer/Prospects，本地来源通常为 %LOCALAPPDATA%/Icarus/Saved/PlayerData/<SteamID>/Prospects。",
+      "en": "Select Saved/PlayerData/DedicatedServer/Prospects on a server or %LOCALAPPDATA%/Icarus/Saved/PlayerData/<SteamID>/Prospects on a PC."
+    },
+    "cautions": [
+      {
+        "zh": "文件名应与 ProspectID 一致。导入范围仅限任务，不含账号或角色资料。",
+        "en": "Match each filename to its ProspectID. Only prospect data transfers. Keep account and character data separate."
+      }
+    ],
+    "references": [
+      {
+        "label": "RocketWerkz · Migrating a local prospect",
+        "url": "https://github.com/RocketWerkz/IcarusDedicatedServer/wiki/Migrating-prospect-from-local-Icarus"
       }
     ]
   },
@@ -814,6 +901,35 @@
       {
         "label": "Offworld server administration policies",
         "url": "https://www.joinsquad.com/server-licensing-and-administration-policies"
+      }
+    ]
+  },
+  {
+    "moduleId": "starrupture",
+    "server": {
+      "status": "conditional",
+      "zh": "匹配会话名，保留同名的 .sav 与 .met 文件。",
+      "en": "Match the session name and keep each .sav file paired with its .met file."
+    },
+    "singlePlayer": {
+      "status": "unverified",
+      "zh": "尚未验证从单机存档转换角色和会话。",
+      "en": "Solo character and session conversion is unverified."
+    },
+    "source": {
+      "zh": "选择 StarRupture/Saved/SaveGames，保留其下的会话目录。",
+      "en": "Select StarRupture/Saved/SaveGames and include the session folder."
+    },
+    "cautions": [
+      {
+        "zh": "留空时按 .sav 的修改时间选择最新的完整存档。时间相同时，先在配置中填写并保存要导入的 .sav 文件名，再导入。启动后请在游戏内确认进度。",
+        "en": "With no filename set, the newest complete pair wins by .sav modification time. For ties, save the desired .sav filename in Configuration before importing. Verify progress in game after startup."
+      }
+    ],
+    "references": [
+      {
+        "label": "Creepy Jar · Dedicated servers",
+        "url": "https://creepyjar.theymes.com/hc/en/starrupture/articles/dedicated-servers-steam-34"
       }
     ]
   },

@@ -1,0 +1,359 @@
+{
+  "type": "object",
+  "title": "Arma Reforger Dedicated Server",
+  "properties": {
+    "server_name": {
+      "type": "string",
+      "default": "Arma Reforger Server",
+      "x-lsgm-default-source": "instance_name",
+      "maxLength": 100,
+      "title": "Server Name",
+      "description": "Name shown to players in the server browser. Up to 100 characters.",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 0,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "game.name",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "max_players": {
+      "type": "integer",
+      "default": 64,
+      "minimum": 1,
+      "maximum": 128,
+      "title": "Player Slots",
+      "description": "Maximum number of players who can join at the same time.",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 10,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "game.maxPlayers",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "server_password": {
+      "type": "string",
+      "default": "",
+      "title": "Join Password",
+      "description": "Leave empty to let players join without a password.",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 20,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "game.password",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "scenario_id": {
+      "type": "string",
+      "default": "{ECC61978EDCC2B5A}Missions/23_Campaign.conf",
+      "pattern": "^\\{[0-9A-Fa-f]{16}\\}(?:[a-zA-Z0-9_ -]+/)+[a-zA-Z0-9_ -]+\\.conf$",
+      "x-lsgm-suggestions": [
+        {
+          "value": "{ECC61978EDCC2B5A}Missions/23_Campaign.conf",
+          "label": "Conflict – Everon",
+          "x-lsgm-label-zh-CN": "冲突 · 埃弗伦岛"
+        },
+        {
+          "value": "{C41618FD18E9D714}Missions/23_Campaign_Arland.conf",
+          "label": "Conflict – Arland",
+          "x-lsgm-label-zh-CN": "冲突 · 阿兰岛"
+        },
+        {
+          "value": "{59AD59368755F41A}Missions/21_GM_Eden.conf",
+          "label": "Game Master – Everon",
+          "x-lsgm-label-zh-CN": "游戏大师 · 埃弗伦岛"
+        },
+        {
+          "value": "{2BBBE828037C6F4B}Missions/22_GM_Arland.conf",
+          "label": "Game Master – Arland",
+          "x-lsgm-label-zh-CN": "游戏大师 · 阿兰岛"
+        },
+        {
+          "value": "{F45C6C15D31252E6}Missions/27_GM_Cain.conf",
+          "label": "Game Master – Kolguyev",
+          "x-lsgm-label-zh-CN": "游戏大师 · 科尔古耶夫岛"
+        },
+        {
+          "value": "{DFAC5FABD11F2390}Missions/26_CombatOpsEveron.conf",
+          "label": "Combat Ops – Everon",
+          "x-lsgm-label-zh-CN": "作战行动 · 埃弗伦岛"
+        },
+        {
+          "value": "{DAA03C6E6099D50F}Missions/24_CombatOps.conf",
+          "label": "Combat Ops – Arland",
+          "x-lsgm-label-zh-CN": "作战行动 · 阿兰岛"
+        },
+        {
+          "value": "{CB347F2F10065C9C}Missions/CombatOpsCain.conf",
+          "label": "Combat Ops – Kolguyev",
+          "x-lsgm-label-zh-CN": "作战行动 · 科尔古耶夫岛"
+        }
+      ],
+      "title": "Scenario",
+      "description": "Choose a scenario or enter the complete resource ID and .conf path from -listScenarios. Changing the scenario changes which saves are available.",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 30,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "game.scenarioId",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "visible": {
+      "type": "boolean",
+      "default": false,
+      "title": "Show in Server Browser",
+      "description": "Controls whether the server appears in the public list. Use a join password to restrict access.",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 40,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "game.visible",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "cross_platform": {
+      "type": "boolean",
+      "default": false,
+      "title": "Crossplay",
+      "description": "Allow Xbox and PlayStation players to join PC players.",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 50,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "game.crossPlatform",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "admin_password": {
+      "type": "string",
+      "x-lsgm-default-source": "generated_secret",
+      "minLength": 1,
+      "pattern": "^\\S+$",
+      "title": "Admin Password",
+      "description": "Used with #login in game. New instances receive a unique password. Spaces are not allowed.",
+      "x-lsgm-section": "access",
+      "x-lsgm-order": 60,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "game.passwordAdmin",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "join_queue_size": {
+      "type": "integer",
+      "default": 0,
+      "minimum": 0,
+      "maximum": 50,
+      "title": "Join Queue Size",
+      "description": "Maximum number of waiting players when the server is full. Set to 0 to turn off queuing.",
+      "x-lsgm-section": "access",
+      "x-lsgm-order": 70,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "operating.joinQueue.maxSize",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "slot_reservation_seconds": {
+      "type": "integer",
+      "default": 60,
+      "minimum": 5,
+      "maximum": 300,
+      "title": "Reconnect Window (Seconds)",
+      "description": "Reserve a slot after a replication disconnect. Set to 5 to use the normal disconnect timeout.",
+      "x-lsgm-section": "access",
+      "x-lsgm-order": 80,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "operating.slotReservationTimeout",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "disable_third_person": {
+      "type": "boolean",
+      "default": false,
+      "title": "First Person Only",
+      "description": "Require players to use first-person view.",
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 90,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "game.gameProperties.disableThirdPerson",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "disable_voice_ui": {
+      "type": "boolean",
+      "default": false,
+      "title": "Hide Voice Indicators",
+      "description": "Hide the voice chat interface while leaving voice communication available.",
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 100,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "game.gameProperties.VONDisableUI",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "disable_proximity_voice_ui": {
+      "type": "boolean",
+      "default": false,
+      "title": "Hide Proximity Voice Indicators",
+      "description": "Hide the on-screen indicator for nearby direct speech.",
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 110,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "game.gameProperties.VONDisableDirectSpeechUI",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "cross_faction_radio": {
+      "type": "boolean",
+      "default": false,
+      "title": "Cross-Faction Radio",
+      "description": "Allow players to transmit on another faction’s radio. When off, they can only listen.",
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 120,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "game.gameProperties.VONCanTransmitCrossFaction",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "load_session_save": {
+      "type": "boolean",
+      "default": true,
+      "title": "Resume Latest Save",
+      "description": "On startup, load the latest available save for the selected scenario.",
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 130,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "game.gameProperties.persistence.loadSessionSave",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "keep_session_save": {
+      "type": "boolean",
+      "default": false,
+      "title": "Keep Completed Sessions",
+      "description": "Retain save points when a mission ends.",
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 140,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "game.gameProperties.persistence.keepSessionSave",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "autosave_interval_minutes": {
+      "type": "integer",
+      "default": 10,
+      "minimum": 0,
+      "maximum": 60,
+      "title": "Autosave Interval (Minutes)",
+      "description": "Interval between automatic saves in scenarios that support them. Set to 0 to disable autosaving.",
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 150,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "game.gameProperties.persistence.autoSaveInterval",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "save_retention": {
+      "type": "integer",
+      "default": 10,
+      "minimum": 1,
+      "maximum": 128,
+      "title": "Save Points to Keep",
+      "description": "Maximum number of native save points retained for the current mission.",
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 160,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "game.gameProperties.persistence.saveRetention",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "max_fps": {
+      "type": "integer",
+      "default": 30,
+      "minimum": 1,
+      "title": "Server Frame Rate Limit",
+      "description": "Cap the server frame rate to reduce CPU use. Higher values may increase load.",
+      "x-lsgm-section": "performance",
+      "x-lsgm-order": 170,
+      "x-lsgm-source": "startup_parameters",
+      "x-lsgm-source-key": "-maxFPS",
+      "x-lsgm-source-surface": "launch_arg"
+    },
+    "max_view_distance": {
+      "type": "integer",
+      "default": 1600,
+      "minimum": 500,
+      "maximum": 10000,
+      "title": "Maximum View Distance (m)",
+      "description": "Upper limit on how far players can see.",
+      "x-lsgm-section": "performance",
+      "x-lsgm-order": 180,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "game.gameProperties.serverMaxViewDistance",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "network_view_distance": {
+      "type": "integer",
+      "default": 1500,
+      "minimum": 500,
+      "maximum": 5000,
+      "title": "Network View Distance (m)",
+      "description": "Maximum distance at which the server sends entity updates to players.",
+      "x-lsgm-section": "performance",
+      "x-lsgm-order": 190,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "game.gameProperties.networkViewDistance",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "disable_ai": {
+      "type": "boolean",
+      "default": false,
+      "title": "Disable AI",
+      "description": "Skip AI initialization and updates. Missions that require AI may stop progressing.",
+      "x-lsgm-section": "performance",
+      "x-lsgm-order": 200,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "operating.disableAI",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "ai_limit": {
+      "type": "integer",
+      "default": -1,
+      "minimum": -1,
+      "title": "AI Limit",
+      "description": "Stop spawning AI at this count. Use -1 for no server limit.",
+      "x-lsgm-section": "performance",
+      "x-lsgm-order": 210,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "operating.aiLimit",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "public_address": {
+      "type": "string",
+      "default": "",
+      "pattern": "^(?:|local|(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9]))$",
+      "title": "Advertised IPv4 Address",
+      "description": "Leave empty for automatic public address detection. Use local to detect the network card’s address, or enter the IPv4 address players use.",
+      "x-lsgm-section": "network",
+      "x-lsgm-order": 220,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "publicAddress",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "disable_server_shutdown": {
+      "type": "boolean",
+      "default": false,
+      "title": "Stay Online after Backend Disconnect",
+      "description": "Keep the process running if the session service disconnects. Connection to other services can still fail.",
+      "x-lsgm-section": "network",
+      "x-lsgm-order": 230,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "operating.disableServerShutdown",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "lobby_player_sync": {
+      "type": "boolean",
+      "default": true,
+      "title": "Synchronize Lobby Player Count",
+      "description": "Include player identities in service heartbeats so the lobby can show the current player count.",
+      "x-lsgm-section": "network",
+      "x-lsgm-order": 240,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "operating.lobbyPlayerSynchronise",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "disable_crash_reporter": {
+      "type": "boolean",
+      "default": false,
+      "title": "Disable Automatic Crash Reports",
+      "description": "Stop the server from automatically sending crash reports to Bohemia Interactive.",
+      "x-lsgm-section": "advanced",
+      "x-lsgm-order": 250,
+      "x-lsgm-source": "server_config",
+      "x-lsgm-source-key": "operating.disableCrashReporter",
+      "x-lsgm-source-surface": "config_file"
+    }
+  },
+  "required": [
+    "admin_password"
+  ]
+}

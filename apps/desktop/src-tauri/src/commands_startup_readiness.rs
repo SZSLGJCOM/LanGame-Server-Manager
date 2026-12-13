@@ -454,6 +454,7 @@ fn poll_targets_with_transcript(
                 let observed = cursor.poll(&cancelled)?;
                 if observed.reset {
                     state.reset();
+                    target.transcript = NativeStartupTranscript::default();
                 }
                 let current_lines = observed
                     .lines
@@ -478,6 +479,9 @@ fn poll_targets_with_transcript(
                 }
                 for line in current_lines {
                     state.observe(line);
+                }
+                if let Some(error) = state.terminal_error() {
+                    return Err(if cancelled() { CANCELLED } else { error }.into());
                 }
                 progress.more |= observed.more;
                 if state.has_failed() || observed.more {

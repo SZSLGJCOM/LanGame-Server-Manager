@@ -1,0 +1,32 @@
+schema_version = 1
+module_id = "armareforger"
+primary_process_key = "main"
+readiness_timeout_ms = 180000
+poll_interval_ms = 1000
+stability_window_ms = 3000
+probe_mode = "all"
+
+[fixture.settings]
+visible = false
+public_address = "127.0.0.1"
+disable_crash_reporter = true
+autosave_interval_minutes = 1
+save_retention = 3
+
+[[probes]]
+id = "game-endpoint"
+kind = "process_endpoint"
+process_key = "main"
+port_name = "game"
+protocol = "udp"
+
+[[probes]]
+id = "steam-query"
+kind = "player_query"
+port_name = "query"
+
+[[probes]]
+id = "online-game"
+kind = "log_marker"
+sources = [{ kind = "instance", path = "data/native-logs/console.log" }]
+any_of = ["DEFAULT      : Entered online game state."]

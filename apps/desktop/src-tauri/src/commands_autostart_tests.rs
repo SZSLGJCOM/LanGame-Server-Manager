@@ -481,7 +481,7 @@ async fn autostart_persists_and_dispatches_every_repository_game() {
     let descriptors = discover_modules(&fixture.storage.paths.modules_root).unwrap();
     assert_eq!(
         descriptors.len(),
-        32,
+        36,
         "verify the complete supported catalog"
     );
     sync_modules(&fixture.storage.paths, &descriptors)

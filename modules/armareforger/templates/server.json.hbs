@@ -1,0 +1,46 @@
+{
+  "bindAddress": "{{instance.bind_ip}}",
+  "bindPort": {{ports.game.port}},
+  "publicAddress": {{json.settings.public_address}},
+  "publicPort": {{ports.game.port}},
+  "a2s": {
+    "address": "{{instance.bind_ip}}",
+    "port": {{ports.query.port}}
+  },
+  "game": {
+    "name": {{json.settings.server_name}},
+    "password": {{json.settings.server_password}},
+    "passwordAdmin": {{json.settings.admin_password}},
+    "scenarioId": {{json.settings.scenario_id}},
+    "maxPlayers": {{settings.max_players}},
+    "visible": {{settings.visible}},
+    "crossPlatform": {{settings.cross_platform}},
+    "gameProperties": {
+      "serverMaxViewDistance": {{settings.max_view_distance}},
+      "networkViewDistance": {{settings.network_view_distance}},
+      "disableThirdPerson": {{settings.disable_third_person}},
+      "fastValidation": true,
+      "battlEye": true,
+      "VONDisableUI": {{settings.disable_voice_ui}},
+      "VONDisableDirectSpeechUI": {{settings.disable_proximity_voice_ui}},
+      "VONCanTransmitCrossFaction": {{settings.cross_faction_radio}},
+      "persistence": {
+        "autoSaveInterval": {{settings.autosave_interval_minutes}},
+        "saveRetention": {{settings.save_retention}},
+        "loadSessionSave": {{settings.load_session_save}},
+        "keepSessionSave": {{settings.keep_session_save}}
+      }
+    }
+  },
+  "operating": {
+    "lobbyPlayerSynchronise": {{settings.lobby_player_sync}},
+    "disableCrashReporter": {{settings.disable_crash_reporter}},
+    "disableServerShutdown": {{settings.disable_server_shutdown}},
+    "disableAI": {{settings.disable_ai}},
+    "aiLimit": {{settings.ai_limit}},
+    "slotReservationTimeout": {{settings.slot_reservation_seconds}},
+    "joinQueue": {
+      "maxSize": {{settings.join_queue_size}}
+    }
+  }
+}

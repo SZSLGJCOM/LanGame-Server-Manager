@@ -41,6 +41,7 @@ pub(crate) fn configuration_paths(module_id: &str, runtime: &Path, id: &str) -> 
         "scum" => &["SCUM/Saved/Config/WindowsServer"],
         "soulmask" => &["WS/Saved/GameplaySettings/GameXishu.json"],
         "squad" => &["SquadGame/ServerConfig"],
+        "starrupture" => &["DSSettings.txt"],
         "windrose" => &["R5/ServerDescription.json"],
         // All other built-ins keep config in their instance root, or use the
         // identities below. Do not treat their shared installation as writable config.

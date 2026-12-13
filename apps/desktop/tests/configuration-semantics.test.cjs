@@ -344,6 +344,10 @@ test("7 Days to Die validates sandbox codes, separates semantic sections and ren
 
 const roomInventories = {
   abioticfactor: ["server_name", "world_save_name", "max_server_players", "server_password", "lan_only"],
+  armareforger: ["server_name", "max_players", "server_password", "scenario_id", "visible", "cross_platform"],
+  bellwright: ["server_name", "world_save_name", "max_players", "server_password"],
+  icarus: ["server_name", "max_players", "server_password", "load_prospect", "resume_prospect"],
+  starrupture: ["session_name", "save_game_name"],
   astroneer: ["server_name", "max_players", "server_password", "active_save_file_name"],
   barotrauma: ["server_name", "server_message", "server_password", "max_players", "public_server", "play_style", "language"],
   conanexiles: ["server_name", "server_message_of_the_day", "excluded_regions", "max_players", "server_region", "public_server", "server_password", "show_online_players"],

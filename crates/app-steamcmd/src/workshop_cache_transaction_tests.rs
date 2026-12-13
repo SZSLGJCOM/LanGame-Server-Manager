@@ -359,6 +359,74 @@ fn workshop_actual_deployment_requires_exact_old_files_and_hashes() {
 }
 
 #[test]
+fn tmodloader_updates_only_replace_verified_root_workshop_metadata() {
+    let fixture = Fixture::new();
+    let cancel = InstallCancellation::new();
+    let workshop = fixture.install.join("steamapps/workshop");
+    let content = workshop.join("content/1281930");
+    let cached = content.join(ID);
+    let deployed = fixture.root.join("deployed");
+    for root in [&cached, &deployed] {
+        fs::create_dir_all(root.join("2026.9")).unwrap();
+        fs::write(root.join("2026.9/Example.tmod"), b"mod").unwrap();
+        fs::write(root.join("workshop.json"), b"{}").unwrap();
+    }
+    fs::write(
+        workshop.join("appworkshop_1281930.acf"),
+        format!(
+            r#""AppWorkshop" {{ "appid" "1281930" "WorkshopItemsInstalled" {{ "{ID}" {{ "manifest" "17" "size" "5" }} }} }}"#
+        ),
+    )
+    .unwrap();
+    let capture = |ids: &[String]| {
+        WorkshopCacheTransaction::capture(
+            1_281_930,
+            &fixture.install,
+            &fixture.native,
+            std::slice::from_ref(&content),
+            ids,
+            &cancel,
+        )
+        .unwrap()
+    };
+    let retain = |path: &str| path.ends_with(".json");
+    let protect = |tx: &WorkshopCacheTransaction| match tx.verified_cache() {
+        Some(cache) => cache.protect_deployed_item_with_retained_files(
+            ID,
+            &deployed,
+            retain,
+            |_| false,
+            &cancel,
+        ),
+        None => {
+            tx.protect_uncertified_deployment_with_retained_files(ID, &deployed, retain, &cancel)
+        }
+    };
+    let mut unverified = capture(&[ID.into()]);
+    assert!(protect(&unverified).unwrap().is_some());
+    unverified.commit().unwrap();
+
+    integrity::record_item(&content, 1_281_930, ID, &cancel).unwrap();
+    let mut verified = capture(&[ID.into()]);
+    assert!(verified.verified_cache().is_some());
+    assert!(protect(&verified).unwrap().is_none());
+    fs::write(deployed.join("workshop.json"), b"[]").unwrap();
+    assert!(protect(&verified).is_err());
+    fs::write(deployed.join("workshop.json"), b"{}").unwrap();
+    fs::write(deployed.join("2026.9/workshop.json"), b"user").unwrap();
+    assert!(protect(&verified).unwrap().is_some());
+    verified.commit().unwrap();
+
+    fs::remove_file(deployed.join("2026.9/workshop.json")).unwrap();
+    let mut mixed = capture(&[ID.into(), "123457".into()]);
+    assert!(mixed.verified_cache().is_none());
+    assert!(protect(&mixed).unwrap().is_none());
+    fs::write(deployed.join("workshop.json"), b"[]").unwrap();
+    assert!(protect(&mixed).unwrap().is_some());
+    assert!(mixed.rollback().unwrap().is_none());
+}
+
+#[test]
 fn workshop_original_operator_data_is_preserved_without_accepting_new_partial_payloads() {
     let fixture = Fixture::new();
     let mut transaction = fixture.prepare();

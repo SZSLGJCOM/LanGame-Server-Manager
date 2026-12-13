@@ -446,7 +446,7 @@ fn valheim_private_readiness_requires_both_owned_endpoints_and_fresh_opened_log(
 fn native_readiness_contracts_cover_all_repo_modules() {
     let modules = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../modules");
     let descriptors = app_modules::discover_modules(&modules).unwrap();
-    assert_eq!(descriptors.len(), 32);
+    assert_eq!(descriptors.len(), 36);
     for descriptor in descriptors {
         SmokeManifest::load(&descriptor)
             .unwrap_or_else(|error| panic!("{}: {error}", descriptor.summary.id));

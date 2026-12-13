@@ -63,9 +63,9 @@ function sectionDefinitions(moduleId, definition, properties) {
   return sections;
 }
 
-test("all 32 bundled schemas have one valid explicit presentation per property", () => {
+test("all 36 bundled schemas have one valid explicit presentation per property", () => {
   const moduleIds = listSettingsModuleIds();
-  assert.equal(moduleIds.length, 32);
+  assert.equal(moduleIds.length, 36);
   assert.deepEqual(
     moduleIds,
     fs.readdirSync(modulesRoot)

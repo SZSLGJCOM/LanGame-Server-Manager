@@ -111,7 +111,7 @@ async fn soulmask_shutdown_is_unavailable_through_ordinary_runtime_transport() {
 
 #[tokio::test]
 async fn unreal_console_supported_modules_reach_runtime_ownership_validation() {
-    for module_id in ["windrose", "runescapedragonwilds"] {
+    for module_id in ["windrose", "runescapedragonwilds", "starrupture"] {
         let details = unreal_console_details(module_id);
         let error = dispatch_instance_runtime_transport(
             &DesktopState::default(),
@@ -142,7 +142,10 @@ async fn unreal_console_rejects_every_other_catalog_module_before_runtime_dispat
     let mut rejected = 0;
     for module in modules {
         let module_id = module.summary.id;
-        if matches!(module_id.as_str(), "windrose" | "runescapedragonwilds") {
+        if matches!(
+            module_id.as_str(),
+            "windrose" | "runescapedragonwilds" | "starrupture"
+        ) {
             continue;
         }
         let details = unreal_console_details(&module_id);
@@ -166,7 +169,28 @@ async fn unreal_console_rejects_every_other_catalog_module_before_runtime_dispat
         );
         rejected += 1;
     }
-    assert_eq!(rejected, 30);
+    assert_eq!(rejected, 33);
+}
+
+#[tokio::test]
+async fn starrupture_unreal_console_only_accepts_the_verified_quit_command() {
+    for command in ["save", "quit\nplayers", "quit; players"] {
+        let error = dispatch_instance_runtime_transport(
+            &DesktopState::default(),
+            &unreal_console_details("starrupture"),
+            &RuntimeTransportRequest {
+                command,
+                transport: "unreal_console",
+                process_key: None,
+                port_name: None,
+                password_setting_key: None,
+                enabled_setting_key: None,
+            },
+        )
+        .await
+        .expect_err("unverified console commands must fail before dispatch");
+        assert_eq!(error, "StarRupture console transport only accepts quit");
+    }
 }
 
 #[tokio::test]

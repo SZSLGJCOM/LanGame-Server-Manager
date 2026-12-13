@@ -1,0 +1,17 @@
+schema_version = 1
+module_id = "icarus"
+scope = "Windows dedicated server installation, ports, prospect management, administration, updates and migration."
+gaps = ["In-game chat commands do not establish a remote administration protocol. Check current prospect identifiers against the installed game."]
+
+[[sources]]
+id = "rocketwerkz-server-wiki"
+title = "ICARUS dedicated server guide"
+authority = "RocketWerkz"
+kind = "official"
+seeds = ["https://github.com/RocketWerkz/IcarusDedicatedServer/wiki/Server-Setup", "https://github.com/RocketWerkz/IcarusDedicatedServer/wiki/Server-Config-%26-Launch-Parameters", "https://github.com/RocketWerkz/IcarusDedicatedServer/wiki/Console---RCON-Commands", "https://github.com/RocketWerkz/IcarusDedicatedServer/wiki/Migrating-prospect-from-local-Icarus", "https://github.com/RocketWerkz/IcarusDedicatedServer/wiki/Updating-Dedicated-Server-and-Running-your-Server"]
+allowed_prefixes = []
+discover_links = false
+max_pages = 5
+authority_evidence = "https://github.com/RocketWerkz/IcarusDedicatedServer"
+license_note = "RocketWerkz retains copyright. Link to upstream guidance and preserve attribution. No game package or manual is bundled."
+reviewed_on = "2026-12-13"

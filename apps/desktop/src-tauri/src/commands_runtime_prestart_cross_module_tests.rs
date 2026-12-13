@@ -817,13 +817,13 @@ fn shipped_catalog_allows_repairable_states_for_all_managed_sources() -> TestRes
     let descriptors = discover_modules(workspace().join("modules"))?;
     let settings = app_core::AppSettings::default();
     let absent_root = std::env::temp_dir().join(format!("cross-catalog-{}", uuid::Uuid::new_v4()));
-    assert_eq!(descriptors.len(), 32);
+    assert_eq!(descriptors.len(), 36);
     assert_eq!(
         descriptors
             .iter()
             .filter(|module| module.summary.steam_app_id.is_some())
             .count(),
-        29
+        33
     );
     for descriptor in descriptors {
         let mut module = map_module_details_with_install_state(

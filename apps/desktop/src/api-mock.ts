@@ -107,6 +107,7 @@ import { buildMockRuntimeDiagnostics, buildMockRuntimeHealth } from "./api-mock/
 import { MockLivePlayerStore, mockSteamQueryVisibilityIssue } from "./api-mock/live-players";
 import { buildMockSevenDaysBanSettings } from "./api-mock/seven-days-player-actions";
 import { resolveMockDeclaredRuntimeAction } from "./api-mock/runtime-actions";
+import { mockInstancePaths, mockManifestLaunch } from "./api-mock/manifest-preview";
 import { mockBindAddressCandidates, mockBootstrap, mockOverlays } from "./api-mock/bootstrap";
 import { MockDstWorldStateStore } from "./api-mock/dst-world-state";
 import { isArkModule } from "./ark-clusters";
@@ -762,11 +763,8 @@ function buildMockRuntimeWindowSnapshot(instanceId: string): RuntimeWindowSnapsh
 function buildMockLaunchPlan(instanceId: string): LaunchPlan {
   const details = ensureMockInstanceDetails(instanceId);
   const module = buildMockModuleDetails(details.summary.module_id);
-  const installRoot = `D:/LanGame/instances/${details.summary.id}/runtime`;
-  const configRoot = `D:/LanGame/instances/${details.summary.id}/config`;
-  const dataRoot = `D:/LanGame/instances/${details.summary.id}/data`;
-  const logsRoot = `D:/LanGame/instances/${details.summary.id}/logs`;
-  const instanceRoot = `D:/LanGame/instances/${details.summary.id}`;
+  const paths = mockInstancePaths(details.summary.id);
+  const { install_root: installRoot, config_dir: configRoot, data_dir: dataRoot, logs_dir: logsRoot, instance_root: instanceRoot } = paths;
   const isDontStarve = String(module.summary.id).toLowerCase() === "dontstarve";
   const isAbioticFactor = String(module.summary.id).toLowerCase() === "abioticfactor";
   const isArkSurvivalAscended = String(module.summary.id).toLowerCase() === "arksurvivalascended";
@@ -848,6 +846,7 @@ function buildMockLaunchPlan(instanceId: string): LaunchPlan {
           path: executablePath
         }
       ];
+  const manifest = mockManifestLaunch(module, details, settings, paths, executablePath);
   const args = isDontStarve
     ? [
         "-persistent_storage_root",
@@ -1071,7 +1070,7 @@ function buildMockLaunchPlan(instanceId: string): LaunchPlan {
           instanceRoot,
           ...(bindIpEnabled ? ["-bindAddress", bindIp] : [])
         ]
-    : [`--instance=${details.summary.id}`, `--bind=${details.summary.bind_ip}`, `--port=${primaryPort}`];
+    : manifest?.args ?? [`--instance=${details.summary.id}`, `--bind=${details.summary.bind_ip}`, `--port=${primaryPort}`];
 
   return {
     instance_id: details.summary.id,
@@ -1103,16 +1102,16 @@ function buildMockLaunchPlan(instanceId: string): LaunchPlan {
         ? installRoot
       : isTerraria
         ? installRoot
-      : installRoot,
+      : manifest?.working_directory ?? installRoot,
     executable_path: executablePath,
     executable_exists: executableExists,
     ready_to_launch: validationIssues.length === 0,
     validation_issues: validationIssues,
     args,
-    environment: Object.fromEntries(Object.entries(module.process?.environment_template ?? {}).map(
-      ([key, value]) => [key, value.split("{{paths.data_dir}}").join(dataRoot)]
-    )),
-    command_line: [`"${executablePath}"`, ...args].join(" "),
+    environment: Object.fromEntries(Object.entries(module.process?.environment_template ?? {})
+      .filter(([key]) => key.toUpperCase() !== "MIST_SERVER_PASSWORD")
+      .map(([key, value]) => [key, value.split("{{paths.data_dir}}").join(dataRoot)])),
+    command_line: manifest?.command_line ?? [`"${executablePath}"`, ...args].join(" "),
     window_policy: module.process?.window_policy ?? "background",
     uses_script_entrypoint: executablePath.toLowerCase().endsWith(".bat") || executablePath.toLowerCase().endsWith(".cmd"),
     host_surface: module.process?.host_surface ?? "managed_terminal",
@@ -2486,6 +2485,9 @@ export async function invokeMock<T>(command: string, args?: Record<string, unkno
         ?? (String(input.processKey ?? (isArkModule(details.summary.module_id) ? "main" : "master")).trim() || (isArkModule(details.summary.module_id) ? "main" : "master"));
       const transport = declaredAction?.transport
         ?? (String(input.transport ?? "stdin").trim().toLowerCase() || "stdin");
+      if (transport === "unreal_console") {
+        throw new Error("unsupported runtime command transport `unreal_console`");
+      }
       if (transport === "palworld_rest" && !declaredAction) {
         throw new Error("Palworld REST requests must use a declared runtime action.");
       }

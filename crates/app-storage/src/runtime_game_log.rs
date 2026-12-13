@@ -3,6 +3,7 @@ use crate::startup_sessions::NativeStartupSource;
 
 #[path = "runtime_game_log_window.rs"]
 mod window;
+pub(super) use window::read as read_native_window;
 
 static GAME_LOG_READ_SEQUENCE: std::sync::Mutex<u64> = std::sync::Mutex::new(0);
 
@@ -95,7 +96,13 @@ fn read_current_game_log_snapshot(
     max_lines: usize,
     boundary: Option<&NativeStartupSource>,
 ) -> LogTailSnapshot {
-    let (mut snapshot, mut current) = window::read(source_path, process, boundary);
+    let (mut snapshot, offset) = read_native_window(
+        source_path,
+        process,
+        boundary,
+        RUNTIME_STARTUP_SCAN_LINE_LIMIT,
+    );
+    let mut current = offset.is_some_and(|value| value > 0);
     snapshot.lines.retain(|line| {
         if ark_readiness::native_line_timestamp(line).is_some() {
             current = ark_readiness::native_line_is_current(process, line);

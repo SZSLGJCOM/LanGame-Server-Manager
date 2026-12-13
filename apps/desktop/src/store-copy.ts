@@ -455,6 +455,38 @@ export const ZH_CN_MODULE_STORE_COPY: Record<string, ModuleStoreCopy> = {
 };
 
 const EN_US_RECENT_MODULE_STORE_COPY: Record<string, ModuleStoreCopy> = {
+  armareforger: {
+    storeName: "Arma Reforger",
+    shortDescription:
+      "Organize multiplayer scenarios on Cold War islands, capture objectives as a team or direct a session as Game Master.",
+    genres: ["Action", "Simulation", "Strategy"],
+    categories: ["Single-player", "Multi-player", "PvP", "Online PvP", "Co-op", "Online Co-op", "Cross-Platform Multiplayer", "Steam Achievements", "Full controller support", "Captions available", "Steam Cloud"],
+    releaseDate: "Nov 16, 2023"
+  },
+  bellwright: {
+    storeName: "Bellwright",
+    shortDescription:
+      "Recruit villagers and build a settlement with friends as you lead a rebellion against the Crown.",
+    genres: ["Action", "RPG", "Simulation", "Strategy", "Early Access"],
+    categories: ["Single-player", "Multi-player", "Co-op", "Online Co-op", "Steam Achievements", "Steam Workshop", "Custom Volume Controls", "Adjustable Difficulty", "Playable without Timed Input", "Save Anytime", "Stereo Sound", "Partial Controller Support", "Steam Cloud", "HDR available", "Family Sharing"],
+    releaseDate: "Apr 23, 2024"
+  },
+  icarus: {
+    storeName: "ICARUS",
+    shortDescription:
+      "Explore Icarus with a crew of prospectors. Choose a mission or build a permanent base in an open world.",
+    genres: ["Action", "Adventure", "Simulation"],
+    categories: ["Single-player", "Multi-player", "Co-op", "Online Co-op", "Steam Achievements", "Steam Trading Cards", "Steam Cloud", "Family Sharing"],
+    releaseDate: "Dec 3, 2021"
+  },
+  starrupture: {
+    storeName: "StarRupture",
+    shortDescription:
+      "Build and automate production lines on an alien planet where recurring stellar eruptions reshape the landscape.",
+    genres: ["Action", "Adventure", "Indie", "Simulation", "Early Access"],
+    categories: ["Single-player", "Multi-player", "Co-op", "Online Co-op", "Custom Volume Controls", "Playable without Timed Input", "Save Anytime", "Stereo Sound", "Steam Cloud", "Family Sharing"],
+    releaseDate: "Jan 6, 2026"
+  },
   barotrauma: {
     storeName: "Barotrauma",
     shortDescription:
@@ -554,6 +586,38 @@ const EN_US_RECENT_MODULE_STORE_COPY: Record<string, ModuleStoreCopy> = {
 };
 
 const ZH_CN_RECENT_MODULE_STORE_COPY: Record<string, ModuleStoreCopy> = {
+  armareforger: {
+    storeName: "武装突袭 重铸者 Arma Reforger",
+    shortDescription:
+      "在冷战时期的岛屿上与队友争夺据点，也可以担任游戏主持人，编排多人任务。",
+    genres: ["动作", "模拟", "策略"],
+    categories: ["单人", "多人", "玩家对战", "线上玩家对战", "合作", "在线合作", "跨平台多人", "Steam 成就", "完全支持控制器", "支持字幕", "Steam 云"],
+    releaseDate: "2023 年 11 月 16 日"
+  },
+  bellwright: {
+    storeName: "颂钟长鸣 Bellwright",
+    shortDescription:
+      "你因王子遇刺案被迫逃亡，在荒野中从一间小屋开始建立聚落。与好友招募村民、安排耕作与锻造，带领队伍解放沿途的村庄，逐步查清当年的真相。",
+    genres: ["动作", "角色扮演", "模拟", "策略", "抢先体验"],
+    categories: ["单人", "多人", "合作", "在线合作", "Steam 成就", "Steam 创意工坊", "自定义音量控制", "可调整难度", "无需应对快速反应事件", "随时保存", "立体声", "部分支持控制器", "Steam 云", "可用 HDR", "家庭共享"],
+    releaseDate: "2024 年 4 月 23 日"
+  },
+  icarus: {
+    storeName: "翼星求生 ICARUS",
+    shortDescription:
+      "与勘探队一起探索伊卡洛斯，选择限时任务，或在开放世界里建设长期基地。",
+    genres: ["动作", "冒险", "模拟"],
+    categories: ["单人", "多人", "合作", "在线合作", "Steam 成就", "Steam 集换式卡牌", "Steam 云", "家庭共享"],
+    releaseDate: "2021 年 12 月 3 日"
+  },
+  starrupture: {
+    storeName: "星际裂变 (StarRupture)",
+    shortDescription:
+      "在恒星周期性喷发的外星世界搭建自动化生产线，和队友一起守护基地。",
+    genres: ["动作", "冒险", "独立", "模拟", "抢先体验"],
+    categories: ["单人", "多人", "合作", "在线合作", "自定义音量控制", "无需应对快速反应事件", "随时保存", "立体声", "Steam 云", "家庭共享"],
+    releaseDate: "2026 年 1 月 6 日"
+  },
   barotrauma: {
     storeName: "Barotrauma 潜渊症",
     shortDescription:

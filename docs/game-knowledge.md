@@ -5,7 +5,7 @@
 ## 简体中文
 
 LAN 的 `search_game_docs` 与 `read_game_doc` 使用同步到本机的上游正文。来源范围维护在
-`modules/<game>/knowledge-sources.toml`，覆盖全部 32 个受支持模块。来源目录、正文同步状态、
+`modules/<game>/knowledge-sources.toml`，覆盖全部 36 个受支持模块。来源目录、正文同步状态、
 文档版本适用性分别记录；目录覆盖不等于每个发行商都公开了完整手册，也不等于所有页面都能抓取。
 具体出处与已知缺口见 [来源矩阵](game-knowledge-sources.md)。
 
@@ -94,7 +94,7 @@ python -B -m unittest scripts.tests.test_verify_game_knowledge
 Rust 常规测试覆盖解析、网络边界、事务回滚、重开读回、引用和分页。真实模型及公开站点验收为显式 ignored tests，
 要求 `LANGAME_EMBEDDING_MODEL_DIR` 或 `LANGAME_KNOWLEDGE_LIVE_ROOT` 指向仓库外的隔离缓存。
 公开同步验收可用 `LANGAME_KNOWLEDGE_LIVE_GAME` 指定单个游戏或以逗号分隔的游戏 ID；省略时检查全目录。
-真实站点失败会写入验收报告；mock、离线检查和测试通过不能当作 32 份官方完整手册全部可用的证明。
+真实站点失败会写入验收报告；mock、离线检查和测试通过不能当作 36 份官方完整手册全部可用的证明。
 
 Windows x64 构建需要稳定版 MSVC Build Tools 的 x64 零售 CRT。构建脚本校验微软官方 ONNX Runtime NuGet 包的
 大小和 SHA-256，并将原生库、CRT 与许可清单内嵌进可执行文件，不依赖开发机的 Python 环境或用户的 DLL 搜索路径。
@@ -103,7 +103,7 @@ Windows x64 构建需要稳定版 MSVC Build Tools 的 x64 零售 CRT。构建�
 ## English
 
 LAN retrieves complete upstream document bodies cached locally from the reviewed
-`modules/<game>/knowledge-sources.toml` catalogs. All 32 modules have source policies;
+`modules/<game>/knowledge-sources.toml` catalogs. All 36 modules have source policies;
 actual body availability, authority, scope gaps and update failures are reported separately.
 Open Game knowledge from the LAN header independently of AI settings. The page shows cached
 document counts and retrieval status; expand Sources and coverage or Update details for provenance,

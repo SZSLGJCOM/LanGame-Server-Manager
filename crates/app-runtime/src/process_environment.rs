@@ -50,13 +50,35 @@ pub(super) fn validate_environment(
                 .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
             || !names.insert(key.to_ascii_uppercase())
             || value.contains('\0')
-            || value.contains("{{")
-            || value.contains("}}")
+            // This value is bound directly to the original setting when the
+            // plan is built. Braces in a password are literal input.
+            || (key != app_core::BELLWRIGHT_PASSWORD_ENV
+                && (value.contains("{{") || value.contains("}}")))
         {
             return Err(invalid(
                 "The process environment contains an invalid or unresolved entry.",
             ));
         }
+    }
+    Ok(())
+}
+
+pub(super) fn validate_password_binding(
+    module_id: &str,
+    environment: &BTreeMap<String, String>,
+    settings: &serde_json::Value,
+) -> io::Result<()> {
+    if let Some(password) = environment.get(app_core::BELLWRIGHT_PASSWORD_ENV)
+        && (module_id != "bellwright"
+            || settings
+                .get("server_password")
+                .and_then(serde_json::Value::as_str)
+                != Some(password.as_str()))
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "The Bellwright join password could not be resolved from the instance settings.",
+        ));
     }
     Ok(())
 }

@@ -45,6 +45,8 @@ fn native_save_policy_settings(module_id: &str) -> Map<String, Value> {
         "arksurvivalevolved" => json!({
             "auto_save_period_minutes": 23.5, "max_num_of_save_backups": 13
         }),
+        "armareforger" => json!({ "autosave_interval_minutes": 17, "save_retention": 7 }),
+        "starrupture" => json!({ "save_game_interval": 421 }),
         "astroneer" => json!({
             "auto_save_interval_seconds": 1230, "backup_save_interval_seconds": 5430
         }),
@@ -111,6 +113,17 @@ fn assert_native_save_configuration(
         }
     };
     match module_id {
+        "armareforger" => {
+            let native: Value =
+                serde_json::from_slice(&fs::read(config.join("server.json")).unwrap()).unwrap();
+            let persistence = &native["game"]["gameProperties"]["persistence"];
+            assert_eq!(persistence["autoSaveInterval"], 17);
+            assert_eq!(persistence["saveRetention"], 7);
+        }
+        "starrupture" => assert_native_json(
+            &install_root.join("DSSettings.txt"),
+            json!({"SaveGameInterval": "421"}),
+        ),
         "arksurvivalascended" | "arksurvivalevolved" => check(
             "GameUserSettings.ini",
             Some(install_root.join("ShooterGame/Saved/Config/WindowsServer/GameUserSettings.ini")),
@@ -206,7 +219,7 @@ async fn save_policy_updates_persist_for_all_games_and_materialize_native_config
     let fixture = SavePolicyFixture::new().await;
     assert_eq!(
         fixture.modules.len(),
-        32,
+        36,
         "review save-policy coverage when the catalog changes"
     );
     let mut native_modules = 0;
@@ -311,6 +324,6 @@ async fn save_policy_updates_persist_for_all_games_and_materialize_native_config
             );
         }
     }
-    assert_eq!(native_modules, 15);
-    assert_eq!(native_fields, 29);
+    assert_eq!(native_modules, 17);
+    assert_eq!(native_fields, 32);
 }

@@ -32,6 +32,9 @@ pub(crate) async fn apply_module_prestart_support(
     if context.module_id == "projectzomboid" {
         super::projectzomboid_policy::validate_before_start(context.settings)?;
     }
+    if context.module_id == "starrupture" {
+        super::templates_starrupture::validate_before_start(context, settings_lock).await?;
+    }
     if context.module_id == "barotrauma" {
         let install = context.install_root.to_owned();
         let instance = context.config_dir.to_owned();

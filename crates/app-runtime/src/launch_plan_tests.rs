@@ -3041,3 +3041,24 @@ fn build_launch_plan_reports_unavailable_udp_port() {
     drop(occupied_socket);
     let _ = std::fs::remove_dir_all(temp_root);
 }
+
+#[test]
+fn unreal_server_launch_settings_reject_unsafe_names_and_control_characters() {
+    for module in ["bellwright", "icarus"] {
+        for name in ["", "x\"\r\n-port=1234", "x\0y", "x\"y"] {
+            let issues = collect_module_launch_setting_issues(
+                module,
+                &serde_json::json!({"server_name":name}),
+                &[],
+            );
+            assert_eq!(issues.len(), 1);
+            assert_eq!(issues[0].context["field"], "server_name");
+        }
+    }
+    let values = serde_json::json!({"server_name":"Private game", "world_save_name":"../escape","server_password":"secret\nx"});
+    let issues = collect_module_launch_setting_issues("bellwright", &values, &[]);
+    assert_eq!(issues.len(), 2);
+    assert!(!serde_json::to_string(&issues).unwrap().contains("secret"));
+    let valid = serde_json::json!({"server_name":"Private game","world_save_name":"世界 1","server_password":""});
+    assert!(collect_module_launch_setting_issues("bellwright", &valid, &[]).is_empty());
+}

@@ -28,6 +28,36 @@ function issues(field, settings) {
   return validateGuidedSettingsObject({ fields: [field], sections: [] }, settings);
 }
 
+test("native server names and Windows save components reject unusable values before saving", () => {
+  for (const [id, key, invalid, valid] of [
+    ["bellwright", "server_name", ["   ", "x\u0085y", 'x"y'], ["村庄 1", "Fatal Frontier"]],
+    ["icarus", "server_name", [" \u3000 ", "x\u009fy", 'x"y'], ["探险 1", "Fatal Frontier"]],
+    ["bellwright", "world_save_name", ["NUL", "Lpt².sav", "x."], ["Village 1", "COM10"]],
+    ["icarus", "load_prospect", ["COM1", "ConIn$", "area "], ["", "Olympus", "COM10"]],
+    ["starrupture", "session_name", ["CON", "lpt³", "area "], ["Base", "Community"]],
+    ["starrupture", "save_game_name", ["NUL.sav", "COM1 .sav", "AUX.sav"], ["", "AutoSave0.sav", "A.sav"]]
+  ]) {
+    const schema = parseGuidedSettingsSchema({
+      summary: { id, name: id },
+      schema_json: fs.readFileSync(path.resolve(__dirname, "../../../modules", id, "schema.json"), "utf8")
+    }, "en-US");
+    const field = schema.fields.find(candidate => candidate.key === key);
+    assert.ok(field, id + "." + key);
+    const definition = resolveSettingsModuleDefinition(id);
+    const validate = value => definition.getFieldValidationMessage({
+      field, value, settings: { [key]: value }, locale: "en-US", t: message => message
+    });
+    for (const value of invalid) {
+      assert.ok(validate(value), id + "." + key + " " + JSON.stringify(value));
+      if (key === "server_name") assert.ok(issues(field, { [key]: value }).length);
+    }
+    for (const value of valid) {
+      assert.equal(validate(value), undefined, id + "." + key);
+      assert.deepEqual(issues(field, { [key]: value }), [], id + "." + key);
+    }
+  }
+});
+
 test("Core Keeper preserves existing 32-character passwords through input and save validation", () => {
   const schema = parseGuidedSettingsSchema({
     summary: { id: "corekeeper", name: "Core Keeper" },
@@ -221,7 +251,7 @@ test("optional ASA boolean controls preserve an explicit false and can return to
 test("every bundled module preserves omitted boolean overrides and valid numeric defaults", () => {
   const modulesRoot = path.resolve(__dirname, "../../../modules");
   const modules = fs.readdirSync(modulesRoot).filter((id) => fs.existsSync(path.join(modulesRoot, id, "schema.json")));
-  assert.equal(modules.length, 32);
+  assert.equal(modules.length, 36);
   const copy = { concealSecret: "Hide", revealSecret: "Show", restartScopes: {} };
   const specializedBooleanFields = [];
   for (const id of modules) {

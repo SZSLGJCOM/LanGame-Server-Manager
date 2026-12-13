@@ -1,0 +1,47 @@
+{
+  "type": "object",
+  "title": "StarRupture Dedicated Server",
+  "properties": {
+    "session_name": {
+      "type": "string",
+      "default": "LanGame",
+      "minLength": 1,
+      "maxLength": 20,
+      "x-lsgm-max-utf16-length": 20,
+      "pattern": "^[^\\x00-\\x1F\\\\/:*?\"<>|. ](?:[^\\x00-\\x1F\\\\/:*?\"<>|.]*[^\\x00-\\x1F\\\\/:*?\"<>|. ])?$",
+      "title": "Session Name",
+      "description": "Folder under StarRupture/Saved/SaveGames. Use up to 20 characters. Changing this name selects a different world.",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 10,
+      "x-lsgm-source": "ds_settings",
+      "x-lsgm-source-key": "SessionName",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "save_game_name": {
+      "type": "string",
+      "default": "",
+      "maxLength": 128,
+      "pattern": "^(?:[^\\x00-\\x1F\\\\/:*?\"<>|. ](?:[^\\x00-\\x1F\\\\/:*?\"<>|]*[^\\x00-\\x1F\\\\/:*?\"<>|. ])?\\.[sS][aA][vV])?$",
+      "title": "Save File",
+      "description": "Leave blank to create an empty session or load its most recently modified .sav with a matching .met file. Enter a .sav filename to always load that file.",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 20,
+      "x-lsgm-source": "ds_settings",
+      "x-lsgm-source-key": "SaveGameName",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "save_game_interval": {
+      "type": "integer",
+      "default": 300,
+      "minimum": 30,
+      "maximum": 86400,
+      "title": "Autosave Interval (seconds)",
+      "description": "Time between native autosaves. Shorter intervals reduce the amount of progress at risk if the server stops unexpectedly.",
+      "x-lsgm-section": "runtime",
+      "x-lsgm-order": 100,
+      "x-lsgm-source": "ds_settings",
+      "x-lsgm-source-key": "SaveGameInterval",
+      "x-lsgm-source-surface": "config_file"
+    }
+  }
+}

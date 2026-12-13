@@ -1932,8 +1932,8 @@ mod tests {
 
         assert_eq!(
             modules.len(),
-            32,
-            "the reviewed repository catalog should contain all 32 game modules"
+            36,
+            "the reviewed repository catalog should contain all 36 game modules"
         );
 
         let mut managed_terminal_count = 0;
@@ -1982,10 +1982,16 @@ mod tests {
                     .iter()
                     .filter(|arg| arg.eq_ignore_ascii_case("-newconsole"))
                     .count(),
-                usize::from(matches!(module_id, "windrose" | "runescapedragonwilds")),
+                usize::from(matches!(
+                    module_id,
+                    "windrose" | "runescapedragonwilds" | "starrupture"
+                )),
                 "{module_id} must use only its declared native GUI command channel"
             );
-            if matches!(module_id, "windrose" | "runescapedragonwilds") {
+            if matches!(
+                module_id,
+                "windrose" | "runescapedragonwilds" | "starrupture"
+            ) {
                 let shutdown = descriptor
                     .runtime
                     .shutdown
@@ -2003,7 +2009,7 @@ mod tests {
             }
         }
 
-        assert_eq!(managed_terminal_count, 28);
+        assert_eq!(managed_terminal_count, 32);
         assert_eq!(
             managed_pseudo_console_modules,
             managed_pseudo_console_exceptions

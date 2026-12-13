@@ -1,0 +1,18 @@
+schema_version = 1
+module_id = "bellwright"
+scope = "Dedicated server availability, official setup tool and Steam server browser."
+gaps = ["The release announcement links to the Windows Server Manager. Detailed launch and save contracts are available in that tool, outside the scope of the text index."]
+
+[[sources]]
+id = "dedicated-server-release"
+title = "Bellwright dedicated servers and the official Server Manager"
+authority = "Donkey Crew"
+kind = "official"
+seeds = ["https://store.steampowered.com/news/posts/?appids=1812450&enddate=1796662892&feed=steam_community_announcements"]
+allowed_prefixes = []
+discover_links = false
+max_pages = 1
+content_selector = "#post_1851095567588230 .body"
+authority_evidence = "https://steamcommunity.com/app/1812450/announcements/"
+license_note = "Publisher copyright and Steam terms apply. This directory references the developer announcement without redistributing the announcement, game or server manager."
+reviewed_on = "2026-12-13"

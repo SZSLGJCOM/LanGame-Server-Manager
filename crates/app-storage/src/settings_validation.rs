@@ -88,6 +88,26 @@ pub(crate) fn validate_settings_against_schema(
     if descriptor.summary.id == "enshrouded" {
         validate_enshrouded_settings(settings)?;
     }
+    let save_names: &[&str] = match descriptor.summary.id.as_str() {
+        "bellwright" => &["world_save_name"],
+        "icarus" => &["load_prospect"],
+        "starrupture" => &["session_name", "save_game_name"],
+        _ => &[],
+    };
+    for &key in save_names {
+        if let Some(name) = settings.get(key).and_then(Value::as_str)
+            && !(matches!(key, "load_prospect" | "save_game_name") && name.is_empty())
+            && !app_core::is_windows_save_name(name)
+        {
+            return Err(StorageError::InvalidModuleSetting {
+                module_id: descriptor.summary.id.clone(),
+                field: key.into(),
+                message:
+                    "Use a single Windows save name without a directory or reserved device name."
+                        .into(),
+            });
+        }
+    }
     if descriptor.summary.id == "unturned" {
         crate::templates::validate_unturned_native_settings(settings)?;
     }

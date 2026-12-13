@@ -9,13 +9,16 @@ import modWorkspaceSections from "./mod-workspace-sections.json";
 import { abioticFactorSettingsDefinition } from "./modules/abioticfactor";
 import { arkSurvivalAscendedSettingsDefinition } from "./modules/ark-asa";
 import { arkSurvivalEvolvedSettingsDefinition } from "./modules/ark-ase";
+import { armaReforgerSettingsDefinition } from "./modules/armareforger";
 import { astroneerSettingsDefinition } from "./modules/astroneer";
 import { barotraumaSettingsDefinition } from "./modules/barotrauma";
+import { bellwrightSettingsDefinition } from "./modules/bellwright";
 import { conanExilesSettingsDefinition } from "./modules/conanexiles";
 import { coreKeeperSettingsDefinition } from "./modules/corekeeper";
 import { dontStarveSettingsDefinition } from "./modules/dontstarve";
 import { enshroudedSettingsDefinition } from "./modules/enshrouded";
 import { humanitzSettingsDefinition } from "./modules/humanitz";
+import { icarusSettingsDefinition } from "./modules/icarus";
 import { minecraftSettingsDefinition } from "./modules/minecraft";
 import { necesseSettingsDefinition } from "./modules/necesse";
 import { nightingaleSettingsDefinition } from "./modules/nightingale";
@@ -32,6 +35,7 @@ import { sevenDaysToDieSettingsDefinition } from "./modules/sevendaystodie";
 import { soulmaskSettingsDefinition } from "./modules/soulmask";
 import { sonsOfTheForestSettingsDefinition } from "./modules/sonsoftheforest";
 import { squadSettingsDefinition } from "./modules/squad";
+import { starRuptureSettingsDefinition } from "./modules/starrupture";
 import { terrariaSettingsDefinition } from "./modules/terraria";
 import { theforestSettingsDefinition } from "./modules/theforest";
 import { unturnedSettingsDefinition } from "./modules/unturned";
@@ -43,13 +47,16 @@ const SECRET_FIELD_KEYS_BY_MODULE: Readonly<Record<string, readonly string[]>> =
   abioticfactor: ["server_password", "admin_password"],
   arksurvivalascended: ["server_password", "admin_password"],
   arksurvivalevolved: ["spectator_password", "server_password", "admin_password"],
+  armareforger: ["server_password", "admin_password"],
   astroneer: ["server_password", "console_password"],
   barotrauma: ["server_password"],
+  bellwright: ["server_password"],
   conanexiles: ["server_password", "admin_password", "rcon_password"],
   corekeeper: ["join_password"],
   dontstarve: ["cluster_password", "cluster_token"],
   enshrouded: ["admin_password", "friend_password", "guest_password", "visitor_password"],
   humanitz: ["server_password", "admin_password", "rcon_password"],
+  icarus: ["server_password", "admin_password"],
   minecraft: ["rcon_password", "management_server_secret", "management_server_tls_keystore_password"],
   necesse: ["password"],
   nightingale: ["server_password", "admin_password"],
@@ -314,13 +321,16 @@ const BASE_SETTINGS_MODULE_DEFINITIONS: Record<string, SettingsModuleDefinition>
   [abioticFactorSettingsDefinition.id]: abioticFactorSettingsDefinition,
   [arkSurvivalEvolvedPresentation.id]: arkSurvivalEvolvedPresentation,
   [arkSurvivalAscendedPresentation.id]: arkSurvivalAscendedPresentation,
+  [armaReforgerSettingsDefinition.id]: armaReforgerSettingsDefinition,
   [astroneerSettingsDefinition.id]: astroneerSettingsDefinition,
   [barotraumaPresentation.id]: barotraumaPresentation,
+  [bellwrightSettingsDefinition.id]: bellwrightSettingsDefinition,
   [conanExilesPresentation.id]: conanExilesPresentation,
   [coreKeeperSettingsDefinition.id]: coreKeeperSettingsDefinition,
   [dontStarvePresentation.id]: dontStarvePresentation,
   [enshroudedSettingsDefinition.id]: enshroudedSettingsDefinition,
   [humanitzSettingsDefinition.id]: humanitzSettingsDefinition,
+  [icarusSettingsDefinition.id]: icarusSettingsDefinition,
   [minecraftSettingsDefinition.id]: minecraftSettingsDefinition,
   [necesseSettingsDefinition.id]: necesseSettingsDefinition,
   [nightingaleSettingsDefinition.id]: nightingaleSettingsDefinition,
@@ -344,6 +354,7 @@ const BASE_SETTINGS_MODULE_DEFINITIONS: Record<string, SettingsModuleDefinition>
   [soulmaskPresentation.id]: soulmaskPresentation,
   [sonsOfTheForestSettingsDefinition.id]: sonsOfTheForestSettingsDefinition,
   [squadSettingsDefinition.id]: squadSettingsDefinition,
+  [starRuptureSettingsDefinition.id]: starRuptureSettingsDefinition,
   [terrariaSettingsDefinition.id]: terrariaSettingsDefinition,
   [theforestSettingsDefinition.id]: theforestSettingsDefinition,
   [unturnedPresentation.id]: unturnedPresentation,

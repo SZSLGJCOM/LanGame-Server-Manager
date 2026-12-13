@@ -1,0 +1,83 @@
+id = "armareforger"
+name = "Arma Reforger Dedicated Server"
+version = "0.1.0"
+description = "Windows dedicated server for Arma Reforger via anonymous SteamCMD."
+steam_app_id = 1874900
+supported_platforms = ["windows"]
+
+[install]
+shared_game_dir = "armareforger"
+verification_path = "ArmaReforgerServer.exe"
+
+[process]
+executable = "ArmaReforgerServer.exe"
+args_template = [
+  "-config",
+  "{{paths.config_dir}}/server.json",
+  "-profile",
+  "{{paths.data_dir}}",
+  "-logsDir",
+  "{{paths.data_dir}}/native-logs",
+  "-maxFPS",
+  "{{settings.max_fps}}",
+  "-noThrow",
+  "-autoshutdown"
+]
+working_directory_template = "{{paths.install_root}}"
+window_policy = "background"
+host_surface = "managed_terminal"
+host_notes = "Launch the Windows server with an instance-owned JSON configuration, profile parent and native log directory. The native console file contains complete lines even when redirected stdout drops them. The game registers with Bohemia services even when hidden in the public browser. Use IPv4 for both UDP sockets."
+
+[[default_ports]]
+name = "game"
+protocol = "udp"
+port = 2001
+
+[[default_ports]]
+name = "query"
+protocol = "udp"
+port = 17777
+
+[[runtime.port_roles]]
+role = "player"
+port_names = ["game", "query"]
+
+[runtime.bind_address]
+mode = "strict"
+port_names = ["game", "query"]
+startup_timeout_ms = 180000
+
+[runtime.player_query]
+protocol = "a2s_info"
+port_names = ["query"]
+
+[runtime.player_list]
+source = "server_query"
+response_codec = "a2s_players"
+identity_kind = "player_name"
+refresh_interval_ms = 30000
+
+[runtime.shutdown]
+grace_period_ms = 30000
+
+[[runtime.shutdown.commands]]
+transport = "console_ctrl_c"
+command = "CTRL_C"
+wait_after_ms = 25000
+
+[player_management]
+status = "pending_adapter"
+planned_surface = "native_udp_rcon"
+reason = "Build 26634883 returned A2S_INFO and a complete empty A2S_PLAYER response. In-game admin login does not prove authenticated host commands or player identity mapping."
+verification = "Keep moderation commands hidden until live targets, permissions and side effects have been verified through authenticated UDP RCON."
+
+[storage]
+saves_path_template = "{{paths.data_dir}}/profile/.save/game"
+
+[runtime.startup_readiness]
+timeout_ms = 600000
+
+[runtime.startup_readiness.probe]
+kind = "a2s"
+port_name = "query"
+ready_log = { kind = "instance", relative_path = "data/native-logs/console.log" }

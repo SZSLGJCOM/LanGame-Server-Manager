@@ -14,7 +14,7 @@ LAN's shared voice applies to ordinary chat, investigations and focused writing 
 
 ### Game documentation
 
-`search_game_docs` and `read_game_doc` retrieve synchronized upstream document bodies for the selected game through local multilingual vectors and exact-term retrieval. Source policies cover all 32 supported games; results include source URLs, authority, body hashes, retrieval time and update state. Configuration defaults still come from schema tools, and current server facts still require instance reads.
+`search_game_docs` and `read_game_doc` retrieve synchronized upstream document bodies for the selected game through local multilingual vectors and exact-term retrieval. Source policies cover all 36 supported games; results include source URLs, authority, body hashes, retrieval time and update state. Configuration defaults still come from schema tools, and current server facts still require instance reads.
 
 The runtime checks upstream sources every 24 hours by default, with manual refresh and cancellation in LAN settings. Failed updates preserve the last usable source snapshot and expose the failure. Publisher, officially endorsed community and independent community sources remain distinct. Missing or restricted documents remain explicit gaps; source coverage does not guarantee every publisher has a complete public manual. See [game knowledge](game-knowledge.md#english) for synchronization, model download, citations and limits.
 
@@ -208,7 +208,7 @@ LAN 用于诊断和操作 LanGame Server Manager 管理的服务器。在应用�
 
 ### 游戏资料
 
-`search_game_docs` 和 `read_game_doc` 用本地多语向量与精确词项检索当前游戏已同步的上游正文。来源策略覆盖全部 32 个已支持游戏，保留来源链接、类别、正文哈希、抓取时间和更新状态，LAN 可据此给出带引用的开服说明。配置默认值仍从配置模型读取，当前服务器事实仍需要实例工具取得。
+`search_game_docs` 和 `read_game_doc` 用本地多语向量与精确词项检索当前游戏已同步的上游正文。来源策略覆盖全部 36 个已支持游戏，保留来源链接、类别、正文哈希、抓取时间和更新状态，LAN 可据此给出带引用的开服说明。配置默认值仍从配置模型读取，当前服务器事实仍需要实例工具取得。
 
 后台默认每 24 小时检查上游来源，LAN 设置可立即更新、取消或修改周期。更新失败保留上一份可用快照并显示错误。发行商、官方推荐社区和独立社区来源分别标注；尚未同步或限制访问的正文明确显示缺口，来源目录覆盖不等于每个发行商都有完整公开手册。正文同步、模型下载、引用和限制见[游戏知识库说明](game-knowledge.md#简体中文)。
 

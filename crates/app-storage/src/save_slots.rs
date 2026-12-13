@@ -156,6 +156,30 @@ fn layouts(module_id: &str) -> &'static [Layout] {
             depth: 1,
             label: "world",
         }],
+        "armareforger" => &[Directories {
+            parent: &[],
+            depth: 1,
+            label: "campaign",
+        }],
+        "starrupture" => &[Directories {
+            parent: &[],
+            depth: 1,
+            label: "session",
+        }],
+        "bellwright" => &[Files {
+            parent: &[],
+            key: bellwright_key,
+            label: "world",
+        }],
+        "icarus" => &[Files {
+            parent: &[],
+            key: |name| {
+                name.strip_suffix(".json")
+                    .filter(|key| !key.is_empty())
+                    .map(str::to_owned)
+            },
+            label: "world",
+        }],
         "romestead" => &[Directories {
             parent: &[],
             depth: 1,
@@ -263,6 +287,9 @@ fn current_slot(module_id: &str, settings: &Map<String, Value>) -> Option<Curren
         "unturned" => name("map"),
         "windrose" => name("world_island_id"),
         "vrising" => name("save_name"),
+        "bellwright" => name("world_save_name"),
+        "icarus" => name("load_prospect"),
+        "starrupture" => name("session_name"),
         "romestead" => name("auto_start_world_name"),
         "valheim" | "necesse" => name("world_name"),
         "astroneer" => Some(Current::Name(
@@ -315,6 +342,14 @@ fn terraria_key(name: &str) -> Option<String> {
         .strip_suffix(".wld.bak")
         .or_else(|| name.strip_suffix(".wld"))?;
     (!stem.is_empty()).then(|| stem.to_owned())
+}
+
+fn bellwright_key(name: &str) -> Option<String> {
+    let (world, suffix) = name.rsplit_once("_auto.sav")?;
+    let backup = suffix.strip_prefix("_backup").is_some_and(|number| {
+        !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
+    });
+    (!world.is_empty() && (suffix.is_empty() || backup)).then(|| world.to_owned())
 }
 
 fn corekeeper_key(name: &str) -> Option<String> {

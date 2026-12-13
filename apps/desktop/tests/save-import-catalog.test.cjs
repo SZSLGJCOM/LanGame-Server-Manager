@@ -5,11 +5,11 @@ const test = require("node:test");
 const root = path.resolve(__dirname, "../../..");
 const guides = JSON.parse(fs.readFileSync(path.join(__dirname, "../src/save-import/guides.json"), "utf8"));
 
-test("save migration guidance covers the current 32 game modules exactly once", () => {
+test("save migration guidance covers the current 36 game modules exactly once", () => {
   const modules = fs.readdirSync(path.join(root, "modules"), { withFileTypes: true })
     .filter(entry => entry.isDirectory() && fs.existsSync(path.join(root, "modules", entry.name, "module.toml")))
     .map(entry => entry.name).sort();
-  assert.equal(modules.length, 32);
+  assert.equal(modules.length, 36);
   assert.deepEqual(guides.map(guide => guide.moduleId).sort(), modules);
   for (const guide of guides) {
     for (const kind of ["server", "singlePlayer"]) {
@@ -24,6 +24,14 @@ test("save migration guidance covers the current 32 game modules exactly once", 
       assert.equal(url.username + url.password, "");
       assert.ok(reference.label.trim());
     }
+  }
+});
+
+test("ICARUS lobby guidance covers both prospect startup settings in each language", () => {
+  const guide = guides.find(item => item.moduleId === "icarus");
+  for (const language of ["zh", "en"]) {
+    assert.match(guide.server[language], /LoadProspect/);
+    assert.match(guide.server[language], /ResumeProspect/);
   }
 });
 

@@ -1,0 +1,64 @@
+{
+  "fixture_version": 1,
+  "module_id": "starrupture",
+  "evidence": {
+    "status": "best_effort_verified",
+    "verified_at": "2026-12-13",
+    "build": "Steam public build 27247824, deterministic selection with synthetic filenames",
+    "source_ids": ["save_layout", "ds_reference", "ds_settings"]
+  },
+  "initial": {
+    "files": [
+      {
+        "root": "install",
+        "path": "DSSettings.txt",
+        "content": { "StartNewGame": "true", "Future": { "Retained": true } }
+      },
+      { "root": "saves", "path": "Base Camp/Manual 1.sav", "content": "save marker" },
+      { "root": "saves", "path": "Base Camp/Manual 1.met", "content": "metadata marker" }
+    ]
+  },
+  "coverage": {
+    "editable": 3,
+    "specialized": 0,
+    "derived": 0,
+    "generated": 0,
+    "excluded": 2
+  },
+  "classifications": {
+    "editable": ["ds_settings.SessionName", "ds_settings.SaveGameName", "ds_settings.SaveGameInterval"],
+    "specialized": [],
+    "derived": [],
+    "generated": [],
+    "excluded": ["ds_settings.StartNewGame", "ds_settings.LoadSavedGame"]
+  },
+  "settings": {
+    "session_name": "Base Camp",
+    "save_game_name": "Manual 1.sav",
+    "save_game_interval": 480
+  },
+  "expected": {
+    "files": [
+      {
+        "root": "install",
+        "path": "DSSettings.txt",
+        "format": "json",
+        "keys": {
+          "/SessionName": "Base Camp",
+          "/SaveGameName": "Manual 1.sav",
+          "/SaveGameInterval": "480",
+          "/StartNewGame": "false",
+          "/LoadSavedGame": "true",
+          "/Future/Retained": true
+        }
+      }
+    ],
+    "launch": {
+      "executable_suffix": "StarRupture/Binaries/Win64/StarRuptureServerEOS-Win64-Shipping.exe",
+      "arguments": [
+        "-Log", "-unattended", "-stdout", "-FullStdOutLogOutput", "-port=7777",
+        "-MULTIHOME=0.0.0.0", "-RCWebControlDisable", "-NewConsole"
+      ]
+    }
+  }
+}

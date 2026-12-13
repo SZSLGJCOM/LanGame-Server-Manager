@@ -4,13 +4,16 @@ import { ARK_EDITORS_EN } from "./ark-editors.en";
 import { EN_US_ABIOTIC_FACTOR_MESSAGES } from "./abioticfactor.en";
 import { EN_US_ARK_SURVIVAL_ASCENDED_MESSAGES } from "./arksurvivalascended.en";
 import { EN_US_ARK_SURVIVAL_EVOLVED_MESSAGES } from "./arksurvivalevolved.en";
+import { EN_US_ARMAREFORGER_MESSAGES } from "./armareforger.en";
 import { EN_US_ASTRONEER_MESSAGES } from "./astroneer.en";
 import { EN_US_BAROTRAUMA_MESSAGES } from "./barotrauma.en";
+import { EN_US_BELLWRIGHT_MESSAGES } from "./bellwright.en";
 import { EN_US_CONAN_EXILES_MESSAGES } from "./conanexiles.en";
 import { EN_US_CORE_KEEPER_MESSAGES } from "./corekeeper.en";
 import { EN_US_DONT_STARVE_MESSAGES } from "./dontstarve.en";
 import { EN_US_ENSHROUDED_MESSAGES } from "./enshrouded.en";
 import { EN_US_HUMANITZ_MESSAGES } from "./humanitz.en";
+import { EN_US_ICARUS_MESSAGES } from "./icarus.en";
 import { EN_US_MINECRAFT_MESSAGES } from "./minecraft.en";
 import { EN_US_NECESSE_MESSAGES } from "./necesse.en";
 import { EN_US_NIGHTINGALE_MESSAGES } from "./nightingale.en";
@@ -29,6 +32,7 @@ import { EN_US_SOULMASK_MESSAGES } from "./soulmask.en";
 import { EN_US_SQUAD_MESSAGES } from "./squad.en";
 import { EN_US_SCHEMA_GENERATED_MESSAGES } from "./schema-generated.en";
 import { EN_US_THE_FOREST_MESSAGES } from "./theforest.en";
+import { EN_US_STARRUPTURE_MESSAGES } from "./starrupture.en";
 import { EN_US_TERRARIA_MESSAGES } from "./terraria.en";
 import { EN_US_UNTURNED_MESSAGES } from "./unturned.en";
 import { EN_US_VALHEIM_MESSAGES } from "./valheim.en";
@@ -41,13 +45,16 @@ export const EN_US_GAME_MESSAGES: MessageCatalog = {
   ...EN_US_SCHEMA_GENERATED_MESSAGES,
   ...EN_US_ARK_SURVIVAL_ASCENDED_MESSAGES,
   ...EN_US_ARK_SURVIVAL_EVOLVED_MESSAGES,
+  ...EN_US_ARMAREFORGER_MESSAGES,
   ...EN_US_ASTRONEER_MESSAGES,
   ...EN_US_BAROTRAUMA_MESSAGES,
+  ...EN_US_BELLWRIGHT_MESSAGES,
   ...EN_US_CONAN_EXILES_MESSAGES,
   ...EN_US_CORE_KEEPER_MESSAGES,
   ...EN_US_DONT_STARVE_MESSAGES,
   ...EN_US_ENSHROUDED_MESSAGES,
   ...EN_US_HUMANITZ_MESSAGES,
+  ...EN_US_ICARUS_MESSAGES,
   ...EN_US_MINECRAFT_MESSAGES,
   ...EN_US_NECESSE_MESSAGES,
   ...EN_US_NIGHTINGALE_MESSAGES,
@@ -65,6 +72,7 @@ export const EN_US_GAME_MESSAGES: MessageCatalog = {
   ...EN_US_SONS_OF_THE_FOREST_MESSAGES,
   ...EN_US_SOULMASK_MESSAGES,
   ...EN_US_SQUAD_MESSAGES,
+  ...EN_US_STARRUPTURE_MESSAGES,
   ...EN_US_TERRARIA_MESSAGES,
   ...EN_US_THE_FOREST_MESSAGES,
   ...EN_US_UNTURNED_MESSAGES,

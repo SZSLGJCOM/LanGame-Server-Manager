@@ -75,6 +75,25 @@ impl WorkshopDeploymentProtection {
     }
 }
 
+fn replaceable_deployment(
+    app: u32,
+    package: &Files,
+    deployed: &Files,
+    retain: fn(&str) -> bool,
+) -> bool {
+    deployed.iter().all(|(name, digest)| {
+        let Some(original) = package.get(name) else {
+            return false;
+        };
+        // tModLoader ships workshop.json at the item root. Only the verified
+        // package's own copy may be replaced along with the mod.
+        !retain(name)
+            || (app == app_core::terraria::TML_WORKSHOP_APP_ID
+                && name.eq_ignore_ascii_case("workshop.json")
+                && digest == original)
+    })
+}
+
 impl VerifiedWorkshopCache {
     /// Capture the exact payload that this invocation's native validate selected.
     /// Only the owned prefetch runner may establish this proof without an older
@@ -160,10 +179,7 @@ impl VerifiedWorkshopCache {
                 "operator configuration supplied by the Mod was modified; automatic replacement refused to preserve its bytes",
             ));
         }
-        if files
-            .keys()
-            .all(|name| item.files.contains_key(name) && !retain(name))
-        {
+        if replaceable_deployment(self.result.consumer_app_id, &item.files, &files, retain) {
             return Ok(None);
         }
         if item
@@ -248,6 +264,7 @@ struct Entry {
     path: PathBuf,
     backup: PathBuf,
     saved: Saved,
+    verified_app: Option<u32>,
 }
 
 impl Entry {
@@ -316,13 +333,17 @@ impl WorkshopCacheTransaction {
         retain: fn(&str) -> bool,
         cancellation: &InstallCancellation,
     ) -> io::Result<Option<WorkshopDeploymentProtection>> {
-        let mut cache_names = std::collections::BTreeSet::new();
+        let mut sources = Vec::new();
+        let mut verified = None;
         let mut requested = false;
         for entry in &self.entries {
             if entry.path.file_name().and_then(|name| name.to_str()) == Some(id) {
                 requested = true;
                 if let Saved::Directory(files) = &entry.saved {
-                    cache_names.extend(files.keys().cloned());
+                    sources.push(files);
+                    if let Some(app) = entry.verified_app {
+                        verified.get_or_insert((app, files));
+                    }
                 }
             }
         }
@@ -334,9 +355,13 @@ impl WorkshopCacheTransaction {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error),
         };
-        if files
-            .keys()
-            .all(|name| cache_names.contains(name) && !retain(name))
+        // A newly requested item can prevent batch fallback without invalidating
+        // the per-item evidence collected before SteamCMD ran.
+        if verified
+            .is_some_and(|(app, package)| replaceable_deployment(app, package, &files, retain))
+            || files
+                .keys()
+                .all(|name| sources.iter().any(|source| source.contains_key(name)) && !retain(name))
         {
             return Ok(None);
         }
@@ -600,6 +625,7 @@ impl WorkshopCacheTransaction {
                 |result: &mut Self, path: PathBuf, local_stage: &Path| -> io::Result<()> {
                     integrity::check_cancel(cancellation)?;
                     let backup = local_stage.join(result.entries.len().to_string());
+                    let mut verified_app = None;
                     let saved = match fs::symlink_metadata(&path) {
                         Ok(metadata) if metadata.is_dir() => {
                             let proof = evidence.take(&path);
@@ -615,6 +641,7 @@ impl WorkshopCacheTransaction {
                                 && proof.verify(installed, &files, &sha1s).is_ok()
                             {
                                 certified.insert(path.clone(), result.entries.len());
+                                verified_app = Some(app);
                             }
                             Saved::Directory(files)
                         }
@@ -633,6 +660,7 @@ impl WorkshopCacheTransaction {
                         path,
                         backup,
                         saved,
+                        verified_app,
                     });
                     Ok(())
                 };

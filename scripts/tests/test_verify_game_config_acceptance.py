@@ -553,7 +553,7 @@ surface = "config_file"
 
     def test_require_all_demands_the_canonical_module_set(self) -> None:
         failures = acceptance.verify_repository(self.repo.root, [], True, "check")
-        self.assert_contains(failures, "--require-all requires exactly the canonical 32 modules")
+        self.assert_contains(failures, "--require-all requires exactly the canonical 36 modules")
 
     def test_require_all_rejects_duplicate_module_selection(self) -> None:
         selected = [*acceptance.CANONICAL_MODULE_IDS, acceptance.CANONICAL_MODULE_IDS[0]]
@@ -561,14 +561,14 @@ surface = "config_file"
             acceptance, "discover_module_ids", return_value=set(acceptance.CANONICAL_MODULE_IDS)
         ):
             failures = acceptance.verify_repository(self.repo.root, selected, True, "check")
-        self.assertEqual(failures, ["--require-all requires exactly the canonical 32 modules"])
+        self.assertEqual(failures, ["--require-all requires exactly the canonical 36 modules"])
 
     def test_require_all_rejects_explicit_empty_module_selection(self) -> None:
         with mock.patch.object(
             acceptance, "discover_module_ids", return_value=set(acceptance.CANONICAL_MODULE_IDS)
         ):
             failures = acceptance.verify_repository(self.repo.root, [], True, "check")
-        self.assertEqual(failures, ["--require-all requires exactly the canonical 32 modules"])
+        self.assertEqual(failures, ["--require-all requires exactly the canonical 36 modules"])
 
     def test_require_all_rejects_orphan_generated_records(self) -> None:
         self.repo.fixture()

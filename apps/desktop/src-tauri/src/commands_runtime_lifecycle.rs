@@ -1844,9 +1844,12 @@ pub(super) async fn dispatch_instance_runtime_transport(
     if transport.eq_ignore_ascii_case("unreal_console") {
         if !matches!(
             details.summary.module_id.as_str(),
-            "windrose" | "runescapedragonwilds"
+            "windrose" | "runescapedragonwilds" | "starrupture"
         ) {
             return Err("Unreal GUI console is not declared for this module".into());
+        }
+        if details.summary.module_id == "starrupture" && command != "quit" {
+            return Err("StarRupture console transport only accepts quit".into());
         }
         let runtime = state.runtime_supervisor.clone();
         let instance_id = details.summary.id.clone();

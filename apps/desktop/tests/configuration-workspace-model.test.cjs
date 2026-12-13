@@ -111,9 +111,9 @@ test("keeps the network editor and hides a runtime section with no native settin
   assert.deepEqual(model.actionableSectionIds, ["network"]);
 });
 
-test("all 32 modules leave autostart out of Configuration while preserving native runtime settings", () => {
+test("all 36 modules leave autostart out of Configuration while preserving native runtime settings", () => {
   const moduleIds = listSettingsModuleIds();
-  assert.equal(moduleIds.length, 32);
+  assert.equal(moduleIds.length, 36);
   for (const moduleId of moduleIds) {
     const parsed = parseGuidedSettingsSchema({
       summary: { id: moduleId, name: moduleId },
@@ -128,7 +128,13 @@ test("all 32 modules leave autostart out of Configuration while preserving nativ
       assert.ok(nodes.some((node) => node.id === "runtime"), moduleId);
     }
     if (!parsed.sections.some((node) => node.parentId === "runtime") && runtimeFields.length === 0) {
-      assert.ok(!nodes.some((node) => node.id === "runtime"), moduleId);
+      // Maintenance fields stay in the classification model, never in Configuration navigation.
+      const runtime = nodes.find((node) => node.id === "runtime");
+      if (runtime) {
+        assert.ok(runtime.items.length > 0 && runtime.items.every((item) => item.owner === "maintenance"), moduleId);
+        assert.equal(runtime.actionable, false, moduleId);
+      }
+      assert.ok(!flattenNodes(configurationNavigationRoots(model.roots)).some((node) => node.id === "runtime"), moduleId);
     }
   }
 });

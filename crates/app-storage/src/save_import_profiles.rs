@@ -3,6 +3,10 @@ use super::*;
 pub(super) fn support(context: &Context) -> InstanceSaveImportSupport {
     let settings = &context.settings;
     let hint = match context.record.summary.module_id.as_str() {
+        "armareforger" => Some(format!("Enable Resume Latest Save and select profile/.save/game containing a complete playthrough and savepoint for {}. Leave ownerToken.bin and the rest of the profile outside the import.", text(settings, "scenario_id"))),
+        "bellwright" => Some(format!("Select SaveGames containing {}_auto.sav. Set the matching world save name before importing.", text(settings, "world_save_name"))),
+        "icarus" => Some("Select Prospects containing the original <name>.json files. Set LoadProspect to the prospect name, or clear LoadProspect and disable ResumeProspect to choose in the lobby.".into()),
+        "starrupture" => Some(format!("Select SaveGames containing session {} and its paired .sav and .met files. Select a filename or leave it empty to load the newest complete pair.", text(settings, "session_name"))),
         "minecraft" => Some("Select the complete Java world directory containing level.dat and region/. The current level_name selects the destination; use matching game and Mod versions.".into()),
         "terraria" => Some(format!("Select a directory containing the configured world_file: {}. Change World Save File in Configuration first if needed. Include its .wld.bak; tModLoader worlds are not accepted by this vanilla importer.", text(settings, "world_file"))),
         "valheim" => Some(format!("Select a save root containing worlds_local/{}.fwl + .db, or worlds_local/{}/ with complete committed .fwl2 + .db2 + .ok generations. Match world_name in Configuration first; keep the entire native world tree.", text(settings, "world_name"), text(settings, "world_name"))),
@@ -112,6 +116,25 @@ pub(super) fn validate(
     }
     io::reject_non_save_entries(tree, source, &native_files)?;
     match module {
+        "armareforger" => {
+            if settings.get("load_session_save").and_then(Value::as_bool) != Some(true) {
+                return Err(invalid(
+                    source,
+                    "Enable Resume Latest Save (load_session_save) in Configuration before importing an Arma Reforger save.",
+                ));
+            }
+            validate_reforger(source, tree, &text(settings, "scenario_id"))?;
+        }
+        "bellwright" => {
+            let world = selected(settings, "world_save_name", source)?;
+            require_file(tree, source, format!("{world}_auto.sav"))?;
+        }
+        "icarus" => validate_prospects(source, tree, &text(settings, "load_prospect"))?,
+        "starrupture" => {
+            let checkpoint = star_checkpoint(context, source)?;
+            require_file(tree, source, &checkpoint)?;
+            require_file(tree, source, checkpoint.with_extension("met"))?;
+        }
         "necesse" => {
             let world = selected(settings, "world_name", source)?;
             match settings.get("zip_saves").and_then(Value::as_bool) {
@@ -366,7 +389,12 @@ pub(super) fn validate(
         _ => return Err(invalid(source, "No native save profile is available.")),
     }
     let mut warnings = vec!["Import replaces the destination save directory after creating a safeguard backup. The source stays unchanged. Game version, Mods, player ownership and successful in-game loading must be verified after starting the server.".into()];
-    if module == "abioticfactor" {
+    if module == "icarus"
+        && text(settings, "load_prospect").is_empty()
+        && settings.get("resume_prospect").and_then(Value::as_bool) == Some(true)
+    {
+        warnings.push("ResumeProspect is enabled. ICARUS may resume the previous prospect if it is present. To start in the lobby, keep LoadProspect empty and disable ResumeProspect.".into());
+    } else if module == "abioticfactor" {
         warnings.push("Source SandboxSettings.ini is excluded. The existing destination SandboxSettings.ini and LGSM Configuration remain authoritative.".into());
     } else if module == "valheim" {
         warnings.push("Source adminlist.txt, bannedlist.txt and permittedlist.txt are excluded. Existing destination access lists and LGSM Configuration are preserved.".into());
@@ -380,6 +408,146 @@ pub(super) fn validate(
         warnings.push("After import, select and load the campaign in the game's campaign interface. Import preserves paired campaign and character files but does not convert a single-player character or choose a campaign automatically.".into());
     }
     Ok(warnings)
+}
+
+pub(super) fn star_checkpoint(context: &Context, source: &Path) -> Result<PathBuf, StorageError> {
+    let session = selected(&context.settings, "session_name", source)?;
+    if !app_core::is_windows_save_name(&session) {
+        return Err(invalid(source, "Invalid StarRupture session folder."));
+    }
+    let file = crate::templates::templates_starrupture::select_save(
+        &source.join(&session),
+        &text(&context.settings, "save_game_name"),
+    )?
+    .ok_or_else(|| {
+        invalid(
+            source,
+            "Select SaveGames with a complete .sav and .met pair for this session.",
+        )
+    })?;
+    Ok(Path::new(&session).join(file))
+}
+
+fn read_native_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, StorageError> {
+    let mut input = crate::instance_archive_files::native::open_verified_file(path, false)
+        .map_err(|error| invalid(path, error.to_string()))?;
+    // Skip the potentially large world payload without deserializing its content.
+    serde_json::from_reader(std::io::BufReader::new(input.reader())).map_err(|_| {
+        invalid(
+            path,
+            "Invalid native save metadata. Keep original files unmodified.",
+        )
+    })
+}
+
+fn validate_prospects(
+    source: &Path,
+    tree: &io::Inventory,
+    selected: &str,
+) -> Result<(), StorageError> {
+    #[derive(serde::Deserialize)]
+    struct Prospect {
+        #[serde(rename = "ProspectInfo")]
+        info: ProspectInfo,
+        #[serde(rename = "ProspectBlob")]
+        _blob: serde::de::IgnoredAny,
+    }
+    #[derive(serde::Deserialize)]
+    struct ProspectInfo {
+        #[serde(rename = "ProspectID")]
+        id: String,
+    }
+    let mut found = false;
+    for (path, entry) in &tree.entries {
+        if entry.is_none()
+            || path.components().count() != 1
+            || !path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
+        {
+            continue;
+        }
+        let prospect: Prospect = read_native_json(&source.join(path))?;
+        let id = prospect.info.id;
+        if !app_core::is_windows_save_name(&id)
+            || path.file_stem() != Some(std::ffi::OsStr::new(&id))
+        {
+            return Err(invalid(
+                path,
+                "Keep the original ICARUS filename matching ProspectID.",
+            ));
+        }
+        found |= selected.is_empty() || selected == id;
+    }
+    if !found {
+        return Err(invalid(
+            source,
+            "Select Prospects containing the configured ICARUS prospect, or clear LoadProspect and disable ResumeProspect to choose in the lobby.",
+        ));
+    }
+    Ok(())
+}
+
+fn validate_reforger(
+    source: &Path,
+    tree: &io::Inventory,
+    scenario: &str,
+) -> Result<(), StorageError> {
+    #[derive(serde::Deserialize)]
+    struct SavePoint {
+        #[serde(rename = "m_sMissionResource")]
+        scenario: String,
+    }
+    let mut states = std::collections::BTreeSet::new();
+    let mut points = Vec::new();
+    for (path, entry) in &tree.entries {
+        let Some((length, _)) = entry else { continue };
+        if path
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case("ownerToken.bin"))
+        {
+            return Err(invalid(
+                source,
+                "Import only profile/.save/game. Exclude the server owner token.",
+            ));
+        }
+        let Some(parent) = path.parent() else {
+            continue;
+        };
+        if path.components().count() == 5
+            && parent.ends_with("WorldState")
+            && path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("blob"))
+            && *length > 0
+        {
+            if let Some(point) = parent.parent() {
+                states.insert(point);
+            }
+        } else if path.components().count() == 4 && path.ends_with("meta-info.json") {
+            points.push((parent, path));
+        }
+    }
+    let mut found = false;
+    for (parent, path) in points {
+        let point: SavePoint = read_native_json(&source.join(path))?;
+        if point.scenario == scenario && !scenario.is_empty() {
+            if !states.contains(parent) {
+                return Err(invalid(
+                    path,
+                    "The Arma Reforger savepoint has no WorldState/*.blob.",
+                ));
+            }
+            found = true;
+        }
+    }
+    if !found {
+        return Err(invalid(
+            source,
+            "Select profile/.save/game with a complete savepoint matching scenario_id.",
+        ));
+    }
+    Ok(())
 }
 
 fn validate_barotrauma(source: &Path, tree: &io::Inventory) -> Result<(), StorageError> {

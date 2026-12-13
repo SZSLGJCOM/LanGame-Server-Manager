@@ -49,6 +49,7 @@ pub use valheim_health::{ValheimLogHandoff, record_valheim_native_log};
 pub use windrose_health::{WindroseNativeStage, windrose_native_stage};
 #[path = "runtime_startup_readiness.rs"]
 mod startup_readiness;
+pub(crate) use startup_readiness::unreal_message;
 pub use startup_readiness::{StartupLogReadiness, startup_log_line_is_current};
 #[path = "runtime_returntomoria_health.rs"]
 mod returntomoria_health;

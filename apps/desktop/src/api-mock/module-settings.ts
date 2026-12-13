@@ -1,4 +1,5 @@
 import type { InstanceSummary, PortBinding } from "../types";
+import { mockManifestSavesPath } from "./manifest-preview";
 import {
   mockModuleSchemasById,
   parseMockDefaultPortsFromModuleToml,
@@ -754,5 +755,5 @@ export function buildMockSavesPath(
     return `D:/LanGame/instances/${summary.id}/Saves`;
   }
 
-  return `D:/LanGame/instances/${summary.id}/saves`;
+  return mockManifestSavesPath(summary) ?? `D:/LanGame/instances/${summary.id}/saves`;
 }

@@ -416,8 +416,10 @@ fn save_import_rejects_excessive_tree_depth() {
     assert!(preview(&fixture.context, &fixture.source).is_err());
 }
 
-async fn database_fixture(fixture: &Fixture) -> StoragePaths {
-    let root = &fixture.root;
+async fn module_database(
+    root: &Path,
+    module_id: &str,
+) -> (StoragePaths, app_modules::ModuleDescriptor) {
     let repo = fs::canonicalize(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
     let paths = StoragePaths {
         app_data_root: root.join("appdata"),
@@ -433,19 +435,26 @@ async fn database_fixture(fixture: &Fixture) -> StoragePaths {
     };
     fs::create_dir_all(&paths.app_data_root).unwrap();
     fs::create_dir_all(&paths.games_root).unwrap();
+    crate::initialize_database(&paths).await.unwrap();
+    let descriptor = app_modules::discover_modules(&paths.modules_root)
+        .unwrap()
+        .into_iter()
+        .find(|module| module.summary.id == module_id)
+        .unwrap();
+    crate::sync_modules(&paths, std::slice::from_ref(&descriptor))
+        .await
+        .unwrap();
+    (paths, descriptor)
+}
+
+async fn database_fixture(fixture: &Fixture) -> StoragePaths {
+    let (paths, _) = module_database(&fixture.root, "minecraft").await;
     fs::create_dir_all(&fixture.context.install).unwrap();
     fs::write(
         fixture.context.install.join(".langame-private-runtime"),
         b"managed\n",
     )
     .unwrap();
-    crate::initialize_database(&paths).await.unwrap();
-    let descriptor = app_modules::discover_modules(&paths.modules_root)
-        .unwrap()
-        .into_iter()
-        .find(|module| module.summary.id == "minecraft")
-        .unwrap();
-    crate::sync_modules(&paths, &[descriptor]).await.unwrap();
     let pool = connect_pool(&paths).await.unwrap();
     sqlx::query("INSERT INTO instances(id,name,module_id,data_path,config_path,logs_path,saves_path,runtime_mode,status) VALUES('example','Example','minecraft',?1,?2,?3,?4,'independent','stopped')")
         .bind(instance_root(&fixture.context.record).join("data").to_string_lossy().as_ref())

@@ -2,13 +2,16 @@ module,status,schema_fields,ledger_items,exclusions,sources
 abioticfactor,best_effort_verified,67,67,12,20
 arksurvivalascended,best_effort_verified,283,295,315,58
 arksurvivalevolved,exhaustive_verified,375,414,137,36
+armareforger,best_effort_verified,26,26,15,7
 astroneer,best_effort_verified,20,20,6,21
 barotrauma,best_effort_verified,125,125,7,41
+bellwright,best_effort_verified,5,5,6,5
 conanexiles,best_effort_verified,305,305,47,38
 corekeeper,verified_with_direct_connection,16,26,19,28
 dontstarve,best_effort_verified,335,335,32,35
 enshrouded,best_effort_verified,75,75,10,32
 humanitz,best_effort_verified,98,98,27,34
+icarus,best_effort_verified,10,10,6,6
 minecraft,exhaustive_verified,77,77,5,24
 necesse,best_effort_verified,19,19,41,15
 nightingale,best_effort_verified,8,8,5,10
@@ -25,6 +28,7 @@ sevendaystodie,best_effort_verified,70,70,6,29
 sonsoftheforest,exhaustive_verified,44,44,4,19
 soulmask,best_effort_verified,292,293,6,20
 squad,best_effort_verified,64,64,6,40
+starrupture,best_effort_verified,3,3,6,7
 terraria,best_effort_verified,40,40,10,20
 theforest,exhaustive_verified,22,22,6,17
 unturned,best_effort_verified,301,301,13,64

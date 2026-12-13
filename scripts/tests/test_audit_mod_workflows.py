@@ -13,12 +13,12 @@ class ModWorkflowAuditTests(unittest.TestCase):
 
     def test_all_shipped_modules_have_explicit_current_coverage(self) -> None:
         self.assertEqual(set(self.rows), set(audit.module_ids()))
-        self.assertEqual(len(self.rows), 32)
+        self.assertEqual(len(self.rows), 36)
         self.assertEqual(Counter(row["workflow_kind"] for row in self.rows.values()), {
-            "steam_workshop": 10, "community_packages": 15, "not_modelled": 7,
+            "steam_workshop": 10, "community_packages": 15, "not_modelled": 11,
         })
         self.assertEqual(Counter(row["status"] for row in self.rows.values()), {
-            "supported": 11, "managed_files": 12, "external_manager": 2, "not_modelled": 7,
+            "supported": 11, "managed_files": 12, "external_manager": 2, "not_modelled": 11,
         })
         self.assertEqual(sum(row["frontend_tab"] == "True" for row in self.rows.values()), 25)
         self.assertEqual(sum(row["frontend_apply"] == "True" for row in self.rows.values()), 23)
@@ -29,7 +29,7 @@ class ModWorkflowAuditTests(unittest.TestCase):
                           rimworld["frontend_guardrail"], rimworld["collections"]),
                          ("not_modelled", "False", "False", "True", "False"))
         hidden = {name for name, row in self.rows.items() if row["frontend_tab"] == "False"}
-        self.assertEqual(hidden, {"nightingale", "returntomoria", "rimworld", "romestead", "runescapedragonwilds", "scum", "theforest"})
+        self.assertEqual(hidden, {"armareforger", "bellwright", "icarus", "starrupture", "nightingale", "returntomoria", "rimworld", "romestead", "runescapedragonwilds", "scum", "theforest"})
         self.assertEqual(self.rows["runescapedragonwilds"]["frontend_guardrail"], "False")
 
     def test_managed_file_support_preserves_native_enablement_and_modrinth_boundaries(self) -> None:

@@ -437,11 +437,13 @@ def workshop_materialized_settings(module_id: str, schema_properties: set[str]) 
 def read_rendered_surfaces(module_id: str) -> str:
     module_root = MODULES_DIR / module_id
     module_toml = read_module_toml(module_id)
-    args = module_toml.get("process", {}).get("args_template", [])
+    process = module_toml.get("process", {})
+    args = process.get("args_template", [])
     if not isinstance(args, list):
         args = []
 
-    template_texts = []
+    environment = process.get("environment_template", {})
+    template_texts = list(environment.values()) if isinstance(environment, dict) else []
     for template_path in sorted((module_root / "templates").glob("**/*.hbs")):
         template_texts.append(template_path.read_text(encoding="utf-8-sig"))
     for relative_path in MODULE_SCHEMA_USAGE_ADDITIONAL_SOURCES.get(module_id, ()):

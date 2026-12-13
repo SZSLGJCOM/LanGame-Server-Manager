@@ -277,6 +277,88 @@
       }
     ]
   },
+  "armareforger": {
+    "storeSource": "steam",
+    "storeAppId": 1874880,
+    "storeName": "武装突袭 重铸者",
+    "coverUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1874880/header.jpg?t=1793882747",
+    "shortDescription": "",
+    "aboutParagraphs": [],
+    "genres": [
+      "动作",
+      "模拟",
+      "策略"
+    ],
+    "categories": [
+      "单人",
+      "多人",
+      "玩家对战",
+      "线上玩家对战",
+      "合作",
+      "在线合作",
+      "跨平台多人",
+      "Steam 成就",
+      "完全支持控制器",
+      "支持字幕",
+      "Steam 云"
+    ],
+    "developers": [
+      "Bohemia Interactive"
+    ],
+    "publishers": [
+      "Bohemia Interactive"
+    ],
+    "releaseDate": "2023 年 11 月 16 日",
+    "storeUrl": "https://store.steampowered.com/app/1874880/",
+    "screenshots": [
+      {
+        "id": 0,
+        "label": "Screenshot 1",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1874880/ss_70d3b4416f7c191d01b96253957bee9b6cab47be.1920x1080.jpg?t=1793882747"
+      },
+      {
+        "id": 1,
+        "label": "Screenshot 2",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1874880/ss_e89540e53a4969f3de49ad6238fe29ff859ecfd2.1920x1080.jpg?t=1793882747"
+      },
+      {
+        "id": 2,
+        "label": "Screenshot 3",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1874880/ss_c09c59c3d65086cc4020fd55659cc5ffaaa79333.1920x1080.jpg?t=1793882747"
+      },
+      {
+        "id": 3,
+        "label": "Screenshot 4",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1874880/ss_3f3ff3f68acb3194931fb6cffd4565325c98d833.1920x1080.jpg?t=1793882747"
+      },
+      {
+        "id": 4,
+        "label": "Screenshot 5",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1874880/ss_f7ea90e5ffd1c59453b358fa446eb0b1759ba9c7.1920x1080.jpg?t=1793882747"
+      },
+      {
+        "id": 5,
+        "label": "Screenshot 6",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1874880/ss_a05d4a7f125269a9e990b97b0dfac4e1e0ba8965.1920x1080.jpg?t=1793882747"
+      }
+    ],
+    "trailers": [
+      {
+        "id": 257344117,
+        "name": "Arma Reforger 1.7.0 update",
+        "posterUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257344117/58c57812452dfc521bb1c216992f9123fd328597/movie_600x337.jpg?t=1779966147",
+        "streamUrl": "https://video.akamai.steamstatic.com/store_trailers/1874880/1752910051/d27c08b8bea83e4a696a40ba42e8efb97a02ba25/1779888429/hls_264_master.m3u8?t=1779966147",
+        "highlight": true
+      },
+      {
+        "id": 257224612,
+        "name": "Arma Reforger 1.6.0 Update",
+        "posterUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257224612/e2b3b6ccb29bfb14db8632f72ff09b16053708ef/movie_600x337.jpg?t=1761828189",
+        "streamUrl": "https://video.akamai.steamstatic.com/store_trailers/1874880/1891381795/20349220e2c77bd74e8c3f90a8137e1f90b23013/1761823310/hls_264_master.m3u8?t=1761828189",
+        "highlight": true
+      }
+    ]
+  },
   "astroneer": {
     "storeSource": "steam",
     "storeAppId": 361420,
@@ -440,6 +522,95 @@
         "name": "UntoTheBreach_CHs",
         "posterUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257067394/5bea5cf73b205b8a843e6c5cb6ea33cb6541cd10/movie_600x337.jpg?t=1729607771",
         "streamUrl": "https://video.akamai.steamstatic.com/store_trailers/602960/775515/f2d719f766e863c3d050238843305f23ab368bc1/1750561008/hls_264_master.m3u8?t=1729607771",
+        "highlight": true
+      }
+    ]
+  },
+  "bellwright": {
+    "storeSource": "steam",
+    "storeAppId": 1812450,
+    "storeName": "颂钟长鸣",
+    "coverUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1812450/c3beb0e01c523f96e215092488dca15111fc83b5/header_alt_assets_3_schinese.jpg?t=1796668304",
+    "shortDescription": "",
+    "aboutParagraphs": [],
+    "genres": [
+      "动作",
+      "角色扮演",
+      "模拟",
+      "策略",
+      "抢先体验"
+    ],
+    "categories": [
+      "单人",
+      "多人",
+      "合作",
+      "在线合作",
+      "Steam 成就",
+      "Steam 创意工坊",
+      "自定义音量控制",
+      "可调整难度",
+      "无需应对快速反应事件",
+      "随时保存",
+      "立体声",
+      "部分支持控制器",
+      "Steam 云",
+      "可用 HDR",
+      "家庭共享"
+    ],
+    "developers": [
+      "Donkey Crew"
+    ],
+    "publishers": [
+      "Donkey Crew",
+      "Snail Games USA"
+    ],
+    "releaseDate": "2024 年 4 月 23 日",
+    "storeUrl": "https://store.steampowered.com/app/1812450/",
+    "screenshots": [
+      {
+        "id": 0,
+        "label": "Screenshot 1",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1812450/20978d647965392769193ec018cb7a294328d301/ss_20978d647965392769193ec018cb7a294328d301.1920x1080.jpg?t=1796668304"
+      },
+      {
+        "id": 1,
+        "label": "Screenshot 2",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1812450/163bb1ec87980b668c8714714508ad88e72df9f8/ss_163bb1ec87980b668c8714714508ad88e72df9f8.1920x1080.jpg?t=1796668304"
+      },
+      {
+        "id": 2,
+        "label": "Screenshot 3",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1812450/066cd430d902453ba14802581c25b4def16fd1fc/ss_066cd430d902453ba14802581c25b4def16fd1fc.1920x1080.jpg?t=1796668304"
+      },
+      {
+        "id": 3,
+        "label": "Screenshot 4",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1812450/6cb050b99a32d8d0e8add8f53ca86fb25640c27d/ss_6cb050b99a32d8d0e8add8f53ca86fb25640c27d.1920x1080.jpg?t=1796668304"
+      },
+      {
+        "id": 4,
+        "label": "Screenshot 5",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1812450/771dfca2656026a8778f3f75651832c305f9375d/ss_771dfca2656026a8778f3f75651832c305f9375d.1920x1080.jpg?t=1796668304"
+      },
+      {
+        "id": 5,
+        "label": "Screenshot 6",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1812450/ss_01d5217f3736701fc4a29c7ab208c2959e84407c.1920x1080.jpg?t=1796668304"
+      }
+    ],
+    "trailers": [
+      {
+        "id": 257542635,
+        "name": "Bellwright | The Noble Steeds",
+        "posterUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257542635/f5536c8c307db966954098877d46cbf32bf4ad80/movie_600x337.jpg?t=1796668302",
+        "streamUrl": "https://video.akamai.steamstatic.com/store_trailers/1812450/261430341/92f1f06cfb6e86e231647c9b269f6d76063c5781/1796666786/hls_264_master.m3u8?t=1796668302",
+        "highlight": true
+      },
+      {
+        "id": 257355403,
+        "name": "Bellwright | Summer 2026",
+        "posterUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257355403/a6e014cf99015b3f944006fe04b9c7d8df711bd3/movie_600x337.jpg?t=1781123579",
+        "streamUrl": "https://video.akamai.steamstatic.com/store_trailers/1812450/1032869980/1accebc4fe6cd041aee167967a7316419902f25f/1781118241/hls_264_master.m3u8?t=1781123579",
         "highlight": true
       }
     ]
@@ -880,6 +1051,85 @@
         "name": "1.0 RDA",
         "posterUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257264562/b7658af3baf84763442be65c43cfb7db3553018f/movie_600x337.jpg?t=1770400712",
         "streamUrl": "https://video.akamai.steamstatic.com/store_trailers/1766060/1861121702/daf5f6a61cc77605cb1a037e28c6382948386f89/1768375439/hls_264_master.m3u8?t=1770400712",
+        "highlight": true
+      }
+    ]
+  },
+  "icarus": {
+    "storeSource": "steam",
+    "storeAppId": 1149460,
+    "storeName": "翼星求生 ICARUS",
+    "coverUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1149460/a488275e9860a6170c82ed9b1eca77fb766eb789/header.jpg?t=1796853765",
+    "shortDescription": "",
+    "aboutParagraphs": [],
+    "genres": [
+      "动作",
+      "冒险",
+      "模拟"
+    ],
+    "categories": [
+      "单人",
+      "多人",
+      "合作",
+      "在线合作",
+      "Steam 成就",
+      "Steam 集换式卡牌",
+      "Steam 云",
+      "家庭共享"
+    ],
+    "developers": [
+      "RocketWerkz"
+    ],
+    "publishers": [
+      "RocketWerkz"
+    ],
+    "releaseDate": "2021 年 12 月 3 日",
+    "storeUrl": "https://store.steampowered.com/app/1149460/",
+    "screenshots": [
+      {
+        "id": 0,
+        "label": "Screenshot 1",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1149460/ss_71323ca651735d89764fa9e62c5d1756a9b64d4f.1920x1080.jpg?t=1796853765"
+      },
+      {
+        "id": 1,
+        "label": "Screenshot 2",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1149460/ss_aa5a09717e6432d3bd61e6d7b20ac622c6f27502.1920x1080.jpg?t=1796853765"
+      },
+      {
+        "id": 2,
+        "label": "Screenshot 3",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1149460/ss_30776e22c695c02c12a2bb28967e3dae52615e39.1920x1080.jpg?t=1796853765"
+      },
+      {
+        "id": 3,
+        "label": "Screenshot 4",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1149460/d0178d44204d89d100e5e900409bf35c2d500d0b/ss_d0178d44204d89d100e5e900409bf35c2d500d0b.1920x1080.jpg?t=1796853765"
+      },
+      {
+        "id": 4,
+        "label": "Screenshot 5",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1149460/ss_d9da7ae25c3675277b9982cef8180469cb5081c4.1920x1080.jpg?t=1796853765"
+      },
+      {
+        "id": 5,
+        "label": "Screenshot 6",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1149460/ss_c7178f83bce2cff9872632ec9bc83da9daf11355.1920x1080.jpg?t=1796853765"
+      }
+    ],
+    "trailers": [
+      {
+        "id": 257295273,
+        "name": "Dangerous Horizons Trailer",
+        "posterUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257295273/ec01214151b3e46f5849a587d7e1b62803303919/movie_600x337.jpg?t=1772168963",
+        "streamUrl": "https://video.akamai.steamstatic.com/store_trailers/1149460/1481106927/31c87eafd82dd4353b083dc61613de180e593539/1772168256/hls_264_master.m3u8?t=1772168963",
+        "highlight": true
+      },
+      {
+        "id": 256863259,
+        "name": "Icarus: No Rescue_SC",
+        "posterUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/256863259/movie.293x165.jpg?t=1685749044",
+        "streamUrl": "https://video.akamai.steamstatic.com/store_trailers/1149460/421898/a5ecc53210c43f6006a8280aee283474b15073ea/1750628480/hls_264_master.m3u8?t=1685749044",
         "highlight": true
       }
     ]
@@ -2162,6 +2412,89 @@
         "name": "Welcome to Squad",
         "posterUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257058446/7ce024610266a2c2a0363bc76dab3f6ae46fc4e2/movie_600x337.jpg?t=1761665571",
         "streamUrl": "https://video.akamai.steamstatic.com/store_trailers/393380/761271/2e3c65f1c249a0beff07bd2a2171262e8b3ddc97/1750525143/hls_264_master.m3u8?t=1761665571",
+        "highlight": true
+      }
+    ]
+  },
+  "starrupture": {
+    "storeSource": "steam",
+    "storeAppId": 1631270,
+    "storeName": "星际裂变 (StarRupture)",
+    "coverUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1631270/header_schinese.jpg?t=1795184368",
+    "shortDescription": "",
+    "aboutParagraphs": [],
+    "genres": [
+      "动作",
+      "冒险",
+      "独立",
+      "模拟",
+      "抢先体验"
+    ],
+    "categories": [
+      "单人",
+      "多人",
+      "合作",
+      "在线合作",
+      "自定义音量控制",
+      "无需应对快速反应事件",
+      "随时保存",
+      "立体声",
+      "Steam 云",
+      "家庭共享"
+    ],
+    "developers": [
+      "Creepy Jar"
+    ],
+    "publishers": [
+      "Creepy Jar"
+    ],
+    "releaseDate": "2026 年 1 月 6 日",
+    "storeUrl": "https://store.steampowered.com/app/1631270/",
+    "screenshots": [
+      {
+        "id": 0,
+        "label": "Screenshot 1",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1631270/b05df255d587a11047903affc746afa2e379bab2/ss_b05df255d587a11047903affc746afa2e379bab2.1920x1080.jpg?t=1795184368"
+      },
+      {
+        "id": 1,
+        "label": "Screenshot 2",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1631270/6c9adebbfb70d7d2b3567778a0da6ef9d4cb0dbf/ss_6c9adebbfb70d7d2b3567778a0da6ef9d4cb0dbf.1920x1080.jpg?t=1795184368"
+      },
+      {
+        "id": 2,
+        "label": "Screenshot 3",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1631270/b1e57f9735d8f50037f89829aa55f60c1b5f7553/ss_b1e57f9735d8f50037f89829aa55f60c1b5f7553.1920x1080.jpg?t=1795184368"
+      },
+      {
+        "id": 3,
+        "label": "Screenshot 4",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1631270/d749d2d79811279cce6d5b8b0537963959e3f3b0/ss_d749d2d79811279cce6d5b8b0537963959e3f3b0.1920x1080.jpg?t=1795184368"
+      },
+      {
+        "id": 4,
+        "label": "Screenshot 5",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1631270/e44ac89c308c5f5fab1ac283d7063d4caea226c2/ss_e44ac89c308c5f5fab1ac283d7063d4caea226c2.1920x1080.jpg?t=1795184368"
+      },
+      {
+        "id": 5,
+        "label": "Screenshot 6",
+        "sourceUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1631270/14669febdcf85fa92bef2e35deeb536eab88eaba/ss_14669febdcf85fa92bef2e35deeb536eab88eaba.1920x1080.jpg?t=1795184368"
+      }
+    ],
+    "trailers": [
+      {
+        "id": 257503305,
+        "name": "StarRupture - Update 3 Launch Trailer CN",
+        "posterUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257503305/08bf38b1655762b51028776ab1a95c1adda3f78c/movie_600x337.jpg?t=1795084170",
+        "streamUrl": "https://video.akamai.steamstatic.com/store_trailers/1631270/643469562/495e442465d0a0e2677c44835c9705acf2e2dbe1/1794479334/hls_264_master.m3u8?t=1795084170",
+        "highlight": true
+      },
+      {
+        "id": 257258330,
+        "name": "StarRupture - Early Access Launch Trailer CN",
+        "posterUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257258330/d558433b44cf15ac5ab0f5e00f27a3a4abd5ac8f/movie_600x337.jpg?t=1767707738",
+        "streamUrl": "https://video.akamai.steamstatic.com/store_trailers/1631270/812588658/cd4294722a8a5eaf49d9e5e557a47cb768abe0eb/1767367474/hls_264_master.m3u8?t=1767707738",
         "highlight": true
       }
     ]

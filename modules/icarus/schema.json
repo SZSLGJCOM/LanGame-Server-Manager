@@ -1,0 +1,133 @@
+{
+  "type": "object",
+  "title": "ICARUS Dedicated Server",
+  "properties": {
+    "server_name": {
+      "type": "string",
+      "default": "ICARUS",
+      "x-lsgm-default-source": "instance_name",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[^\"\\x00-\\x1f\\x7f-\\x9f]*[^\"\\s\\x00-\\x1f\\x7f-\\x9f][^\"\\x00-\\x1f\\x7f-\\x9f]*$",
+      "title": "Server name",
+      "description": "Name shown in the dedicated server browser. Use up to 64 characters without double quotes.",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 100,
+      "x-lsgm-source": "launch",
+      "x-lsgm-source-key": "-SteamServerName",
+      "x-lsgm-source-surface": "launch_arg"
+    },
+    "max_players": {
+      "type": "integer",
+      "default": 8,
+      "minimum": 1,
+      "maximum": 8,
+      "title": "Max players",
+      "description": "Up to eight prospectors can join at once.",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 110,
+      "x-lsgm-source": "server_settings",
+      "x-lsgm-source-key": "MaxPlayers",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "server_password": {
+      "type": "string",
+      "default": "",
+      "pattern": "^[^\"\\u0000-\\u001F\\u007F]*$",
+      "title": "Join password",
+      "description": "Players must enter this password to join. Leave blank for an open server.",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 120,
+      "x-lsgm-source": "server_settings",
+      "x-lsgm-source-key": "JoinPassword",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "load_prospect": {
+      "type": "string",
+      "default": "",
+      "pattern": "^[^\\\\/:*?\"<>|.\\u0000-\\u001F\\u007F]*$",
+      "title": "Prospect to load",
+      "description": "Enter the existing prospect name without a path or file extension. This takes priority over resuming the last prospect.",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 130,
+      "x-lsgm-source": "server_settings",
+      "x-lsgm-source-key": "LoadProspect",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "resume_prospect": {
+      "type": "boolean",
+      "default": true,
+      "title": "Resume last prospect",
+      "description": "Resume the last prospect when no name is specified. Turn this off and clear the name to start in the lobby.",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 140,
+      "x-lsgm-source": "server_settings",
+      "x-lsgm-source-key": "ResumeProspect",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "admin_password": {
+      "type": "string",
+      "x-lsgm-default-source": "generated_secret",
+      "minLength": 1,
+      "pattern": "^[^\"\\s\\u0000-\\u001F\\u007F]+$",
+      "title": "Admin password",
+      "description": "Each instance gets a unique password for in-game /AdminLogin. Keep it private.",
+      "x-lsgm-section": "access",
+      "x-lsgm-order": 150,
+      "x-lsgm-source": "server_settings",
+      "x-lsgm-source-key": "AdminPassword",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "allow_non_admins_to_launch": {
+      "type": "boolean",
+      "default": true,
+      "title": "Let players start prospects",
+      "description": "Allow players in the lobby to create or load a prospect without admin access.",
+      "x-lsgm-section": "access",
+      "x-lsgm-order": 160,
+      "x-lsgm-source": "server_settings",
+      "x-lsgm-source-key": "AllowNonAdminsToLaunchProspects",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "allow_non_admins_to_delete": {
+      "type": "boolean",
+      "default": false,
+      "title": "Let players delete prospects",
+      "description": "Anyone in the lobby can delete a saved prospect when enabled. Leave off to reserve deletion for admins.",
+      "x-lsgm-section": "access",
+      "x-lsgm-order": 170,
+      "x-lsgm-source": "server_settings",
+      "x-lsgm-source-key": "AllowNonAdminsToDeleteProspects",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "shutdown_if_not_joined_seconds": {
+      "type": "integer",
+      "default": 300,
+      "minimum": -1,
+      "title": "Wait for first player (seconds)",
+      "description": "How long to wait for the first player before returning to the lobby. Set 0 to return immediately or -1 to wait indefinitely.",
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 180,
+      "x-lsgm-source": "server_settings",
+      "x-lsgm-source-key": "ShutdownIfNotJoinedFor",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "shutdown_if_empty_seconds": {
+      "type": "integer",
+      "default": 300,
+      "minimum": -1,
+      "title": "Wait after last player leaves (seconds)",
+      "description": "How long to keep an empty prospect open before returning to the lobby. Set 0 to return immediately or -1 to wait indefinitely.",
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 190,
+      "x-lsgm-source": "server_settings",
+      "x-lsgm-source-key": "ShutdownIfEmptyFor",
+      "x-lsgm-source-surface": "config_file"
+    }
+  },
+  "required": [
+    "server_name",
+    "max_players",
+    "admin_password"
+  ]
+}

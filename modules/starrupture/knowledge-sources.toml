@@ -1,0 +1,21 @@
+schema_version = 1
+module_id = "starrupture"
+scope = "Dedicated server availability, default branch selection and multiplayer changes in StarRupture 0.4.1."
+gaps = [
+    "The older Creepy Jar support guide still identifies the retired v.0.3.5_for_ds branch. Its host disallows automated retrieval. Treat the 9 December 2026 publisher announcement as the branch reference.",
+    "The announcement does not document DSSettings.txt, world migration or remote administration."
+]
+
+[[sources]]
+id = "publisher-dedicated-servers"
+title = "StarRupture dedicated server support restored in hotfix 0.4.1"
+authority = "Creepy Jar"
+kind = "official"
+seeds = ["https://store.steampowered.com/news/posts/?appids=1631270&enddate=1796940000&feed=steam_community_announcements"]
+allowed_prefixes = []
+discover_links = false
+max_pages = 1
+content_selector = "#post_1851729137110394 .body"
+authority_evidence = "https://steamcommunity.com/games/1631270/announcements/detail/712293936786312442"
+license_note = "Publisher copyright applies. Retain attribution and review the publisher's terms before redistributing any content."
+reviewed_on = "2026-12-13"

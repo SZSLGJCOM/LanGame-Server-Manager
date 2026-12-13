@@ -98,6 +98,7 @@ fn field(module_id: &str, first: bool) -> (&'static str, Value) {
         "SecondConfig123"
     };
     match module_id {
+        "starrupture" => ("/session_name", json!(text)),
         "scum" => ("/server_general/server_name", json!(text)),
         "satisfactory" => ("/max_players", json!(if first { 3 } else { 2 })),
         "nightingale" => (
@@ -285,6 +286,7 @@ async fn verify_module(
     let expected = match descriptor.summary.id.as_str() {
         "scum"
         | "satisfactory"
+        | "starrupture"
         | "nightingale"
         | "romestead"
         | "necesse"
@@ -428,7 +430,7 @@ async fn all_catalog_modules_create_clean_second_instances_after_first_configura
     let _serial = command_smoke_lock().lock().await;
     let descriptors = discover_modules(workspace_root().join("modules"))?;
     check(
-        descriptors.len() == 32,
+        descriptors.len() == 36,
         "update creation matrix when catalog changes",
     )?;
     let mut failures = Vec::new();

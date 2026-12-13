@@ -84,8 +84,13 @@ fn copy_creation_file_with<T>(
             input.stream_position().map_err(read_error)?,
         );
     }
-    let permissions = input.metadata().map_err(read_error)?.permissions();
-    fs::set_permissions(destination, permissions).map_err(copy_error)?;
+    // Owned files can be copied twice (archive payload and restoration). Their
+    // modification times determine native checkpoint order, e.g. StarRupture.
+    let metadata = input.metadata().map_err(read_error)?;
+    output
+        .set_modified(metadata.modified().map_err(read_error)?)
+        .map_err(copy_error)?;
+    fs::set_permissions(destination, metadata.permissions()).map_err(copy_error)?;
     Ok(result)
 }
 

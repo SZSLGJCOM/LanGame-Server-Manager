@@ -1,0 +1,76 @@
+id = "icarus"
+name = "ICARUS Dedicated Server"
+version = "0.1.0"
+description = "Windows dedicated server for ICARUS via anonymous SteamCMD."
+steam_app_id = 2089300
+supported_platforms = ["windows"]
+
+[install]
+shared_game_dir = "icarus"
+verification_path = "Icarus/Binaries/Win64/IcarusServer-Win64-Shipping.exe"
+
+[process]
+executable = "Icarus/Binaries/Win64/IcarusServer-Win64-Shipping.exe"
+args_template = [
+  "-log",
+  "-FORCELOGFLUSH",
+  "-UserDir={{paths.data_dir}}",
+  "-SteamServerName={{settings.server_name}}",
+  "-PORT={{ports.game.port}}",
+  "-QueryPort={{ports.query.port}}",
+  "-MULTIHOME={{instance.bind_ip}}"
+]
+working_directory_template = "{{paths.install_root}}/Icarus/Binaries/Win64"
+window_policy = "background"
+host_surface = "managed_terminal"
+host_notes = "SteamCMD installs the Windows tool without a game license. The native log stays under the instance data directory. Build 27305548 requires the log console for orderly Ctrl+C shutdown. With -stdout it exited abnormally. Start a prospect from the lobby or select an existing prospect by name."
+
+[[default_ports]]
+name = "game"
+protocol = "udp"
+port = 17777
+
+[[default_ports]]
+name = "query"
+protocol = "udp"
+port = 27015
+
+[[runtime.port_roles]]
+role = "player"
+port_names = ["game", "query"]
+
+[runtime.player_query]
+protocol = "a2s_info"
+port_names = ["query"]
+
+[runtime.player_list]
+source = "server_query"
+response_codec = "a2s_players"
+identity_kind = "player_name"
+refresh_interval_ms = 30000
+
+[runtime.shutdown]
+grace_period_ms = 30000
+
+[[runtime.shutdown.commands]]
+transport = "console_ctrl_c"
+command = "CTRL_C"
+wait_after_ms = 20000
+
+[player_management]
+status = "pending_adapter"
+planned_surface = "in_game_administration"
+reason = "The isolated Windows lobby returned A2S_INFO and an empty A2S_PLAYER response. In-game chat administration does not establish a host-callable moderation protocol."
+verification = "Verify nonempty player identities and authenticated host commands with test clients before exposing moderation controls."
+
+[storage]
+runtime_copy_exclusions = ["Icarus/Saved"]
+saves_path_template = "{{paths.instance_root}}/data/Saved/PlayerData/DedicatedServer/Prospects"
+
+[runtime.startup_readiness]
+timeout_ms = 600000
+
+[runtime.startup_readiness.probe]
+kind = "a2s"
+port_name = "query"
+ready_log = { kind = "instance", relative_path = "data/Saved/Logs/Icarus.log" }

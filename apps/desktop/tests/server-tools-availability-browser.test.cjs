@@ -13,7 +13,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 960, height: 600 
     assert.deepEqual(report.viewport, viewport);
     assert.deepEqual(report.browser_errors, []);
     assert.equal(report.supported_modules, 3);
-    assert.equal(report.unsupported_modules, 29);
+    assert.equal(report.unsupported_modules, 33);
     assert.ok(report.checks >= 17, "Availability, tooltip and in-flight tab navigation checks must complete");
     console.log(`SERVER_TOOLS_AVAILABILITY_BROWSER ${JSON.stringify(report)}`);
   });

@@ -3,6 +3,9 @@ pub fn runtime_fatal_log_lines(module_id: &str, lines: &[String]) -> Vec<String>
     let module_id = module_id.trim();
     let is_dst = module_id.eq_ignore_ascii_case("dontstarve");
     let is_enshrouded = module_id.eq_ignore_ascii_case("enshrouded");
+    let unreal = ["bellwright", "icarus", "starrupture"]
+        .iter()
+        .any(|id| module_id.eq_ignore_ascii_case(id));
     let mut generation_completed = false;
     let mut completed_retry = false;
     let mut failures = Vec::new();
@@ -23,28 +26,68 @@ pub fn runtime_fatal_log_lines(module_id: &str, lines: &[String]) -> Vec<String>
                 _ => {}
             }
         }
-        let diagnostic = if is_enshrouded {
+        // A failed StarRupture load can still advertise the online session.
+        if module_id.eq_ignore_ascii_case("starrupture")
+            && crate::runtime::unreal_message(line.trim()).is_some_and(|message| {
+                message.starts_with("LogTemp: Error: UCrDedicatedServerSettingsComp::")
+            })
+        {
+            failures.push(line.clone());
+            continue;
+        }
+        let diagnostic = if unreal {
+            // The UE command line, bootstrap and map travel logs repeat user
+            // input (including server names and save paths) as normal text.
+            let message = crate::runtime::unreal_message(line.trim()).unwrap_or(line);
+            if let Some((category, body)) = message.split_once(": ")
+                && category.starts_with("Log")
+                && category
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            {
+                let body = body.trim_start();
+                if !body.starts_with("Error:") && !unreal_crash_prefix(body) {
+                    continue;
+                }
+                body
+            } else {
+                message
+            }
+        } else if is_enshrouded {
             enshrouded_after_steam_lock_delay(line).unwrap_or(line)
         } else {
             line
         };
         let normalized = diagnostic.to_ascii_lowercase();
-        if [
-            "fatal",
-            "unhandled exception",
-            "segmentation fault",
-            "access violation",
-            "assertion failed",
-            "panic:",
-        ]
-        .iter()
-        .any(|pattern| normalized.contains(pattern))
+        if FATAL_PATTERNS
+            .iter()
+            .any(|pattern| normalized.contains(pattern))
         {
             failures.push(line.clone());
         }
     }
     failures.reverse();
     failures
+}
+
+const FATAL_PATTERNS: &[&str] = &[
+    "fatal",
+    "unhandled exception",
+    "segmentation fault",
+    "access violation",
+    "assertion failed",
+    "panic:",
+];
+
+fn unreal_crash_prefix(body: &str) -> bool {
+    FATAL_PATTERNS
+        .iter()
+        .copied()
+        .chain(["lowlevelfatalerror", "apperror called:"])
+        .any(|prefix| {
+            body.get(..prefix.len())
+                .is_some_and(|s| s.eq_ignore_ascii_case(prefix))
+        })
 }
 
 // SteamNetworkingSockets emits this timing warning through its assertion logger.

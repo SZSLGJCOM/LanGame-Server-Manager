@@ -159,6 +159,47 @@ fn inspect_plan(
             .all(|value| !value.contains("{{") && !value.contains("}}")),
         format!("{label}: unresolved environment"),
     );
+    if plan.module_id == "bellwright" {
+        record(
+            failures,
+            plan.environment.contains_key("MIST_SERVER_PASSWORD")
+                && serde_json::to_value(&plan)?["environment"]
+                    .get("MIST_SERVER_PASSWORD")
+                    .is_none(),
+            format!("{label}: join password must stay in the native process environment"),
+        );
+        let mut literal = details.clone();
+        let mut values: serde_json::Value = serde_json::from_str(&literal.settings_json)?;
+        let literal_input = "fixture{{paths.missing}}tail{{";
+        values["server_password"] = serde_json::json!(literal_input);
+        literal.settings_json = values.to_string();
+        let bound = build_instance_launch_preview(settings, descriptor, &literal)?;
+        record(
+            failures,
+            bound.ready_to_launch
+                && bound
+                    .environment
+                    .get(app_core::BELLWRIGHT_PASSWORD_ENV)
+                    .map(String::as_str)
+                    == Some(literal_input)
+                && !serde_json::to_string(&bound)?.contains(literal_input),
+            format!(
+                "{label}: a literal password must be preserved only in the private environment"
+            ),
+        );
+        values.as_object_mut().unwrap().remove("server_password");
+        literal.settings_json = values.to_string();
+        let unresolved = build_instance_launch_preview(settings, descriptor, &literal)?;
+        record(
+            failures,
+            !unresolved.ready_to_launch
+                && unresolved
+                    .validation_issues
+                    .iter()
+                    .any(|issue| issue.code == "launch_environment_invalid"),
+            format!("{label}: an unresolved password template must still fail preflight"),
+        );
+    }
     let expected_root = match descriptor.storage.program_sharing {
         app_modules::ModuleProgramSharing::Shared => library_root.to_path_buf(),
         app_modules::ModuleProgramSharing::Independent => Path::new(&details.config_file_path)
@@ -533,7 +574,7 @@ async fn all_catalog_modules_preserve_instance_isolation_with_declared_program_o
         discover_modules(&storage.paths.modules_root).expect("repository module catalog");
     assert_eq!(
         descriptors.len(),
-        32,
+        36,
         "review lifecycle coverage when catalog changes"
     );
     app_storage::sync_modules(&storage.paths, &descriptors)
@@ -556,6 +597,6 @@ async fn all_catalog_modules_preserve_instance_isolation_with_declared_program_o
         failures.join("\n")
     );
     println!(
-        "Verified 32 module contracts and 96 instance preparations; no game programs executed."
+        "Verified 36 module contracts and 108 instance preparations; no game programs executed."
     );
 }

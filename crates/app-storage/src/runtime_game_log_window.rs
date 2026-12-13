@@ -1,17 +1,15 @@
 use super::*;
 use crate::managed_console_log::owned_fs::{identity, reject_links};
 
-pub(super) fn read(
+pub(in crate::runtime) fn read(
     source_path: String,
     process: &InstanceProcessState,
     boundary: Option<&NativeStartupSource>,
-) -> (LogTailSnapshot, bool) {
+    window_lines: usize,
+) -> (LogTailSnapshot, Option<u64>) {
     // Keep the existing timestamp-based reader for runs without a checkpoint.
     let Some(boundary) = boundary.filter(|value| value.process_key == process.process_key) else {
-        return (
-            read_log_snapshot(Some(source_path), RUNTIME_STARTUP_SCAN_LINE_LIMIT),
-            false,
-        );
+        return (read_log_snapshot(Some(source_path), window_lines), None);
     };
     let path = Path::new(&source_path);
     let result = (|| -> std::io::Result<_> {
@@ -25,8 +23,10 @@ pub(super) fn read(
         let offset = boundary.validated_offset(path, &mut file, creation_time)?;
         let floor = offset.unwrap_or(0);
         let length = file.metadata()?.len();
-        let start = floor
-            .max(length.saturating_sub(log_tail_read_byte_limit(RUNTIME_STARTUP_SCAN_LINE_LIMIT)));
+        if length < floor {
+            return Err(std::io::Error::other("Native log shrank during its read"));
+        }
+        let start = floor.max(length.saturating_sub(log_tail_read_byte_limit(window_lines)));
         let pending_lf = if start == floor && floor > 0 {
             file.seek(SeekFrom::Start(floor - 1))?;
             let mut previous = [0];
@@ -40,9 +40,13 @@ pub(super) fn read(
         (&mut file).take(length - start).read_to_end(&mut bytes)?;
         // Do not label bytes read from a replaced file as the current document.
         reject_links(path)?;
-        if identity(&fs::File::open(path)?)? != captured_identity {
+        if identity(&fs::File::open(path)?)? != captured_identity
+            || bytes.len() as u64 != length - start
+            || (offset.is_some()
+                && boundary.validated_offset(path, &mut file, creation_time)? != offset)
+        {
             return Err(std::io::Error::other(
-                "Native log changed identity during its read",
+                "Native log changed identity or startup boundary during its read",
             ));
         }
         // A checkpoint may end at CR before the producer writes its paired LF.
@@ -64,10 +68,10 @@ pub(super) fn read(
             .lines()
             .map(app_core::abiotic_output::redact_modio_token_text)
             .collect::<Vec<_>>();
-        Ok((lines, truncated, offset.is_some_and(|value| value > 0)))
+        Ok((lines, truncated, offset))
     })();
     match result {
-        Ok((lines, truncated, current)) => (
+        Ok((lines, truncated, offset)) => (
             LogTailSnapshot {
                 source_path: Some(source_path),
                 total_lines: lines.len(),
@@ -75,7 +79,7 @@ pub(super) fn read(
                 truncated,
                 read_error: None,
             },
-            current,
+            offset,
         ),
         Err(error) => (
             LogTailSnapshot {
@@ -85,7 +89,7 @@ pub(super) fn read(
                 truncated: false,
                 read_error: Some(error.to_string()),
             },
-            false,
+            None,
         ),
     }
 }

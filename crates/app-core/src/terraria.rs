@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value};
 
 pub const TML_RELEASE: &str = "v2026.10.3.1";
+pub const TML_WORKSHOP_APP_ID: u32 = 1_281_930;
 /// Terraria.Main.curRelease in this stable build (Terraria 1.4.4.9).
 /// https://docs.tmodloader.net/docs/stable/class_main.html
 pub const TML_MAX_WORLD_VERSION: i32 = 279;

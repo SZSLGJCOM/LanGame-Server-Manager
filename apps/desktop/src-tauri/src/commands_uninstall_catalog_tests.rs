@@ -24,7 +24,7 @@ async fn every_catalog_module_uninstalls_and_reinstalls_without_losing_instance_
     let descriptors = discover_modules(&storage.paths.modules_root)?;
     assert_eq!(
         descriptors.len(),
-        32,
+        36,
         "update the lifecycle matrix when the catalog changes"
     );
     sync_modules(&storage.paths, &descriptors).await?;

@@ -104,6 +104,20 @@ fn materialize_module_support_files_pending(
         "corekeeper" => materialize_corekeeper_support_files(context, files)?,
         "dontstarve" => sync_dst_mod_setup(context, files)?,
         "enshrouded" => materialize_enshrouded_support_files(context, files, native_bans)?,
+        "icarus" => {
+            let user_dir = context
+                .config_dir
+                .parent()
+                .unwrap_or(context.config_dir)
+                .join("data");
+            merge_rendered_ini_file(
+                &context.config_dir.join("ServerSettings.ini"),
+                &user_dir.join("Saved/Config/WindowsServer/ServerSettings.ini"),
+                context.module_id,
+                &[],
+                files,
+            )?;
+        }
         "minecraft" => materialize_minecraft_support_files(context, files)?,
         "necesse" => materialize_necesse_support_dirs(context, files)?,
         "nightingale" => materialize_nightingale_support_files(context, files)?,
@@ -122,6 +136,12 @@ fn materialize_module_support_files_pending(
         "vrising" => materialize_vrising_support_files(context, files)?,
         "windrose" => materialize_windrose_support_files(context, files)?,
         "squad" => materialize_squad_support_files(context, files)?,
+        "starrupture" if context.install_root.exists() => merge_rendered_json_object_file(
+            &context.config_dir.join("DSSettings.txt"),
+            &context.install_root.join("DSSettings.txt"),
+            context.module_id,
+            files,
+        )?,
         "scum" => materialize_scum_support_files(context, files)?,
         "sonsoftheforest" => materialize_sonsoftheforest_support_files(context, files)?,
         _ => {}
@@ -238,7 +258,7 @@ fn materialize_terraria_support_files(
         .join("steamapps")
         .join("workshop")
         .join("content")
-        .join(TERRARIA_TMODLOADER_WORKSHOP_APP_ID);
+        .join(app_core::terraria::TML_WORKSHOP_APP_ID.to_string());
 
     fs::create_dir_all(&mods_root).map_err(|source| StorageError::CreatePath {
         path: mods_root.clone(),

@@ -1,0 +1,24 @@
+# Source directory only. Content retrieved from upstream stays in the local cache.
+schema_version = 1
+module_id = "armareforger"
+scope = "Windows dedicated server setup, SteamCMD updates, scenario selection, configuration, networking, persistence and in-game administration."
+gaps = ["The publisher wiki is community editable and may restrict automated access. Confirm scenario IDs with -listScenarios on the installed build."]
+
+[[sources]]
+id = "bohemia-server-guides"
+title = "Arma Reforger dedicated server guides"
+authority = "Bohemia Interactive Community Wiki"
+kind = "official_community"
+seeds = [
+  "https://community.bistudio.com/wiki/Arma_Reforger:Server_Hosting",
+  "https://community.bistudio.com/wiki/Arma_Reforger:Server_Config",
+  "https://community.bistudio.com/wiki/Arma_Reforger:Startup_Parameters",
+  "https://community.bistudio.com/wiki/Arma_Reforger:Server_Management",
+  "https://community.bistudio.com/wiki/Arma_Reforger:Persistence_System"
+]
+allowed_prefixes = []
+discover_links = false
+max_pages = 5
+authority_evidence = "https://community.bistudio.com/wiki/Arma_Reforger:Server_Hosting"
+license_note = "Bohemia Interactive Community Wiki terms apply. Preserve attribution and check the terms before redistributing upstream text."
+reviewed_on = "2026-12-13"

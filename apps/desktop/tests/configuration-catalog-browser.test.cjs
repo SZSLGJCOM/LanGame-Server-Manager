@@ -82,7 +82,7 @@ for (const viewport of [{ width: 1560, height: 900 }, { width: 960, height: 600 
         ? path.join(process.env.LANGAME_CONFIGURATION_REVIEW_DIR, `configuration-${viewport.width}x${viewport.height}.png`)
         : undefined
     });
-    assert.equal(report.modules.length, 32);
+    assert.equal(report.modules.length, 36);
     assert.equal(report.mock_save_readback, true);
     assert.equal(report.native_enum_save_readbacks, 5);
     assert.deepEqual(report.browser_errors, []);

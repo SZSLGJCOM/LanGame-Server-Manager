@@ -6,24 +6,26 @@ use super::*;
 mod dst;
 
 async fn native_fixture(shipped_config: bool) -> CleanCreationFixture {
+    let fixture = native_module_fixture("enshrouded", "enshrouded_server.exe").await;
+    if shipped_config {
+        fs::write(fixture.source.join("enshrouded_server.json"), b"{}").unwrap();
+    }
+    fixture
+}
+
+async fn native_module_fixture(module: &str, executable: &str) -> CleanCreationFixture {
     let mut fixture = CleanCreationFixture::new().await;
     fixture.paths.modules_root = fs::canonicalize(repo_root().join("modules")).unwrap();
     fixture.descriptor = app_modules::discover_modules(&fixture.paths.modules_root)
         .unwrap()
         .into_iter()
-        .find(|descriptor| descriptor.summary.id == "enshrouded")
+        .find(|descriptor| descriptor.summary.id == module)
         .unwrap();
-    fixture.source = fixture.paths.games_root.join("enshrouded");
-    fs::create_dir_all(&fixture.source).unwrap();
-    fs::write(
-        fixture.source.join("enshrouded_server.exe"),
-        b"official fixture executable",
-    )
-    .unwrap();
+    fixture.source = fixture.paths.games_root.join(module);
+    let executable = fixture.source.join(executable);
+    fs::create_dir_all(executable.parent().unwrap()).unwrap();
+    fs::write(executable, b"official fixture executable").unwrap();
     fs::write(fixture.source.join("payload.bin"), vec![7; 512 * 1024 + 1]).unwrap();
-    if shipped_config {
-        fs::write(fixture.source.join("enshrouded_server.json"), b"{}").unwrap();
-    }
     sync_modules(&fixture.paths, std::slice::from_ref(&fixture.descriptor))
         .await
         .unwrap();
@@ -201,6 +203,63 @@ async fn modified_initial_only_defaults_are_preserved_and_never_reused_in_place(
         fs::read(next.effective_install_root.join("payload.bin")).unwrap(),
         vec![7; 512 * 1024 + 1]
     );
+}
+
+#[tokio::test]
+async fn starrupture_exclusive_archive_preserves_checkpoint_order_for_the_next_launch() {
+    let fixture = native_module_fixture(
+        "starrupture",
+        "StarRupture/Binaries/Win64/StarRuptureServerEOS-Win64-Shipping.exe",
+    )
+    .await;
+    let first = record_and_create(&fixture).await;
+    assert_reused(&fixture, &first);
+    let id = &first.provisioning.summary.id;
+    let details = read_instance_details(&fixture.paths, id).await.unwrap();
+    let session = Path::new(&details.saves_path).join("LanGame");
+    fs::create_dir_all(&session).unwrap();
+    // Copy order is alphabetical. The newest file must remain the first one.
+    let checkpoints = [("A", 1_700_000_050), ("B", 1_700_000_000)];
+    for (name, seconds) in checkpoints {
+        let path = session.join(format!("{name}.sav"));
+        fs::write(&path, name).unwrap();
+        fs::write(session.join(format!("{name}.met")), b"metadata").unwrap();
+        fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(UNIX_EPOCH + Duration::from_secs(seconds))
+            .unwrap();
+    }
+    let check_selection = || {
+        let settings: Value =
+            serde_json::from_slice(&fs::read(fixture.source.join("DSSettings.txt")).unwrap())
+                .unwrap();
+        assert_eq!(settings["SaveGameName"], "A.sav");
+        assert_eq!(settings["LoadSavedGame"], "true");
+        assert_eq!(settings["StartNewGame"], "false");
+    };
+    crate::materialize_instance_configuration_for_start(&fixture.paths, id)
+        .await
+        .unwrap();
+    check_selection();
+    let archived = crate::archive_instance(&fixture.paths, id).await.unwrap();
+    assert!(!session.join("A.sav").exists());
+    crate::restore_instance_archive(&fixture.paths, &archived.archive_id)
+        .await
+        .unwrap();
+    crate::materialize_instance_configuration_for_start(&fixture.paths, id)
+        .await
+        .unwrap();
+    check_selection();
+    for (name, seconds) in checkpoints {
+        let path = session.join(format!("{name}.sav"));
+        assert_eq!(fs::read_to_string(&path).unwrap(), name);
+        assert_eq!(
+            fs::metadata(path).unwrap().modified().unwrap(),
+            UNIX_EPOCH + Duration::from_secs(seconds)
+        );
+    }
 }
 
 #[tokio::test]

@@ -12,9 +12,9 @@ const { invokeMock } = require(path.join(desktopRoot, "src", "api-mock.ts"));
 
 const { listSettingsModuleIds } = require(path.join(desktopRoot, 'src/views/settings/module-registry.ts'));
 
-test('all 32 modules default autostart off and save it independently from native settings and backup policy', async () => {
+test('all 36 modules default autostart off and save it independently from native settings and backup policy', async () => {
   const ids = listSettingsModuleIds();
-  assert.equal(ids.length, 32);
+  assert.equal(ids.length, 36);
   for (const moduleId of ids) {
     const created = await invokeMock('create_instance_record', { input: { name: 'Autostart fixture', module_id: moduleId } });
     const instanceId = created.summary.id;

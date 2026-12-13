@@ -6,10 +6,14 @@
 
 在服务器实例的 **维护 → 导入存档** 中选择来源文件并检查导入内容。
 
-32 款游戏中，31 款支持已有专服存档迁入；Squad 没有可迁入的持久世界。
+36 款游戏中，35 款支持已有专服存档迁入；Squad 没有可迁入的持久世界。
 
 | 游戏 | 导入范围与必要条件 |
 | --- | --- |
+| Arma Reforger | 先在配置中开启「继续最近的存档」，核对场景 ID。选择 profile/.save/game，保留完整的存档点和 WorldState，排除 ownerToken.bin |
+| Bellwright | 选择 Saved/SaveGames，保留与世界名匹配的 `<世界名>_auto.sav` 及备份 |
+| ICARUS | 选择 Prospects，保留与 ProspectID 匹配的原始 JSON 文件名。将 LoadProspect 设为任务名。若要进入大厅选择任务，请清空 LoadProspect 并关闭 ResumeProspect |
+| StarRupture | 选择 SaveGames，保留目标会话目录内同名的 .sav 和 .met。未指定文件时选择修改时间最新的完整存档。时间相同时，先在配置中保存要导入的 .sav 文件名。导入完成前无法启动该存档 |
 | ARK ASE / ASA | 当前地图、玩家和部落；来源服务器 ID 映射到目标实例，集群数据另行处理 |
 | Conan Exiles | 原生 game_0.db 或旧 Game.db；由游戏执行版本升级 |
 | HumanitZ | 完整 SaveGames，匹配 SaveName |
@@ -37,10 +41,14 @@
 
 Choose the source files in the server instance under **Maintenance → Import save** and review what will be imported.
 
-Of the 32 games, 31 support importing existing dedicated-server saves; Squad has no persistent world to import.
+Of the 36 games, 35 support importing existing dedicated-server saves; Squad has no persistent world to import.
 
 | Game | Import scope and requirements |
 | --- | --- |
+| Arma Reforger | Enable Resume Latest Save in Configuration, then select profile/.save/game for the configured scenario. Keep each savepoint and WorldState intact and exclude ownerToken.bin |
+| Bellwright | Select Saved/SaveGames with the matching `<world>_auto.sav` and its backups |
+| ICARUS | Select Prospects and keep original JSON filenames matching ProspectID. Set LoadProspect to the prospect name. To choose in the lobby, clear LoadProspect and disable ResumeProspect |
+| StarRupture | Select SaveGames with the session directory and matching .sav and .met pairs. A blank filename selects the newest complete pair by .sav modification time. For ties, save the desired .sav filename in Configuration before importing. Startup requires the selected pair to be present |
 | ARK ASE / ASA | Current map, players and tribes; source server IDs are mapped to the target instance, cluster data is handled separately |
 | Conan Exiles | Native game_0.db or legacy Game.db; the game performs the version upgrade |
 | HumanitZ | Complete SaveGames matching SaveName |
