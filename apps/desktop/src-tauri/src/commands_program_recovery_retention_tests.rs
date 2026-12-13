@@ -222,9 +222,7 @@ async fn library_cleanup_terraria_recovery_executable_is_never_an_installed_prog
             .contains("{{")
     );
     let program = fixture.base.join(relative);
-    fs::create_dir_all(program.parent().unwrap())?;
-    fs::write(&program, b"verified official Terraria entry")?;
-    app_storage::record_library_program_baseline(&fixture.base, &fixture.descriptor, true, None)?;
+    assert!(program.is_file());
     let recovery = fixture.base.join(format!(
         ".langame-archive-recovery-{}",
         uuid::Uuid::new_v4()

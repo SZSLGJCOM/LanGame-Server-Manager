@@ -63,18 +63,19 @@ pub(super) async fn verify_archived_native_data(
     let Ok(relative) = original.strip_prefix(program_root) else {
         return verify_preserved(original, previous_instance, archive, expected, label);
     };
-    let entries = external["files"]
+    let mut entries = external["files"]
         .as_object()
         .ok_or("external archive has no files")?
         .iter()
-        .collect::<BTreeMap<_, _>>();
+        .collect::<Vec<_>>();
+    // Archive payload numbers follow the manifest's BTreeMap key order.
+    entries.sort_unstable_by_key(|(name, _)| *name);
     for (file, bytes) in expected {
         let key = relative.join(file).to_string_lossy().replace('\\', "/");
-        let (index, (_, entry)) = entries
-            .iter()
-            .enumerate()
-            .find(|(_, (name, _))| name.as_str() == key)
-            .ok_or("native data is missing from the external archive manifest")?;
+        let index = entries
+            .binary_search_by(|(name, _)| name.as_str().cmp(&key))
+            .map_err(|_| "native data is missing from the external archive manifest")?;
+        let entry = entries[index].1;
         if entry["stored"] != true {
             return Err("native data was treated as rebuildable program".into());
         }

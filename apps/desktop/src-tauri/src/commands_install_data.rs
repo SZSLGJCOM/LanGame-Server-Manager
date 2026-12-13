@@ -76,10 +76,9 @@ pub(super) fn contains_preserved_data(path: &Path) -> Result<bool, String> {
             let entry = entry.map_err(|error| data_check_error(&directory, &error))?;
             entries_seen += 1;
             if entries_seen > MAX_DATA_ENTRIES {
-                return Err(format!(
-                    "检查存档目录 {} 时超过 {MAX_DATA_ENTRIES} 个目录项上限，已拒绝卸载",
-                    path.display()
-                ));
+                // Workshop caches can leave thousands of empty directories.
+                // Retain the whole candidate when we cannot prove it is empty.
+                return Ok(true);
             }
             let entry_path = entry.path();
             let metadata = fs::symlink_metadata(&entry_path)

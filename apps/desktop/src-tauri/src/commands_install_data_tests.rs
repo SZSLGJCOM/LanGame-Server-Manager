@@ -248,16 +248,8 @@ fn path_inspection_errors_are_not_classified_as_empty_data() {
 }
 
 #[test]
-fn empty_directory_scans_enforce_entry_and_depth_limits() {
+fn empty_directory_scans_enforce_depth_limit() {
     let root = TestRoot::new();
-    let broad = root.path().join("broad");
-    fs::create_dir(&broad).unwrap();
-    for index in 0..=MAX_DATA_ENTRIES {
-        fs::create_dir(broad.join(index.to_string())).unwrap();
-    }
-    let error = contains_preserved_data(&broad).unwrap_err();
-    assert!(error.contains(&format!("{MAX_DATA_ENTRIES} 个目录项")));
-
     let deep = root.path().join("deep");
     let mut leaf = deep.clone();
     for _ in 0..=MAX_DATA_DEPTH {

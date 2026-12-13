@@ -108,10 +108,20 @@ async fn seed_library(
             b"inert official fixture runtime",
         )?;
     } else {
-        fs::write(
-            root.join("AstroServer.exe"),
-            b"inert official fixture server",
-        )?;
+        let entry = descriptor
+            .install
+            .as_ref()
+            .and_then(|install| install.verification_path.as_deref())
+            .or_else(|| {
+                descriptor
+                    .process
+                    .as_ref()
+                    .map(|process| process.executable.as_str())
+            })
+            .expect("fixture module declares a server entry");
+        let program = root.join(entry);
+        fs::create_dir_all(program.parent().unwrap())?;
+        fs::write(program, b"inert official fixture server")?;
         fs::write(root.join("original.dll"), b"official library bytes")?;
     }
     app_storage::record_library_program_baseline(root, descriptor, true, None)?;
@@ -164,6 +174,41 @@ fn reports_root(roots: &[String], root: &Path) -> bool {
 fn normalized(path: &Path) -> PathBuf {
     app_storage::program_removal_files::normalize_path(path)
         .expect("fixture paths must normalize even after a managed directory is removed")
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn uninstall_unturned_retains_large_workshop_tree_and_nested_data() -> TestResult {
+    let _guard = command_smoke_lock().lock().await;
+    let fixture = Fixture::new("unturned").await?;
+    let servers = fixture.base.join("Servers");
+    let content = servers.join("world/Workshop/Steam/content/304930");
+    fs::create_dir_all(&content)?;
+    // A California2 installation leaves over 7,000 directories after instance deletion.
+    for index in 0..7_076 {
+        fs::create_dir(content.join(index.to_string()))?;
+    }
+    let protected = crate::commands::commands_mods::collect_protected_install_data_paths(
+        &fixture.storage.paths,
+        &fixture.descriptor,
+        &fixture.base,
+    )
+    .await?;
+    assert!(
+        protected
+            .iter()
+            .any(|data| data.path.as_ref() == Some(&servers))
+    );
+    let saved = content.join("0/operator.dat");
+    fs::write(&saved, b"retained data")?;
+
+    let result = fixture.uninstall().await?;
+    assert!(matches!(result.install_state, InstallState::NotInstalled));
+    assert!(result.cleanup.retained_installs.is_empty());
+    assert!(!fixture.base.join("Unturned.exe").exists());
+    assert!(reports_root(&result.cleanup.preserved_data_paths, &servers));
+    assert_eq!(fs::read_dir(&content)?.count(), 7_076);
+    assert_eq!(fs::read(saved)?, b"retained data");
+    Ok(())
 }
 
 #[tokio::test(flavor = "current_thread")]
