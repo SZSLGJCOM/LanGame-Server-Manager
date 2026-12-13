@@ -112,6 +112,8 @@ class RustLicenseGeneratorTests(unittest.TestCase):
         blocks = inventory.split("Package / 软件包: ")[1:]
         packages = generator.load_locked_registry_packages()
         self.assertEqual(len(blocks), len(packages))
+        self.assertIn(f"Locked external crates / 锁定外部 crate: {len(packages)}", inventory.splitlines())
+        self.assertTrue({"tauri", "sqlx", "reqwest", "unrar-rs"} <= {p["name"] for p in packages})
         for block, package in zip(blocks, packages, strict=True):
             with self.subTest(package=package["name"], version=package["version"]):
                 lines = block.splitlines()
@@ -122,6 +124,12 @@ class RustLicenseGeneratorTests(unittest.TestCase):
                     f"{package['name']}-{package['version'].replace('+', '%2B')}.crate"
                 )
                 self.assertEqual([line for line in lines if line.startswith("Source archive / ")], [expected])
+                if package["name"] == "unrar-rs":
+                    self.assertIn("Declared license / 声明许可证: license-file: LICENSE (custom terms)", lines)
+                    self.assertIn("Apache-2.0 with the additional UnRAR restriction", block)
+        self.assertIn("cannot be\nused to develop RAR (WinRAR) compatible archiver", document)
+        self.assertIn("A binary distribution must include this file.", document)
+        self.assertIn("Copyright (c) 2018 Jack O'Connor", document)
 
     def test_rejects_cached_archive_that_does_not_match_lock(self) -> None:
         payload = crate_archive("sample-crate", "1.2.3")
@@ -141,13 +149,13 @@ class RustLicenseGeneratorTests(unittest.TestCase):
             / "apps/desktop/src-tauri/src/test_fixtures/mod_archives/LICENSE-unrar-rs"
         ).read_bytes()
         payload = crate_archive(
-            "unrar-rs", "0.16.9", license_text=license_text,
+            "unrar-rs", "0.16.11", license_text=license_text,
             declared_license=None, license_file="LICENSE",
             repository="https://github.com/scryer-media/rarpar",
-            vcs_sha1="2c45d3c4347490fa4a215316bb8273aef295f9ca",
+            vcs_sha1="428aeb1f19e219d2404c3c335642ca864f0f002a",
         )
         package = {
-            "name": "unrar-rs", "version": "0.16.9",
+            "name": "unrar-rs", "version": "0.16.11",
             "checksum": hashlib.sha256(payload).hexdigest(),
             "source": generator.CRATES_IO_SOURCE,
         }
@@ -168,7 +176,7 @@ class RustLicenseGeneratorTests(unittest.TestCase):
         options = {
             "license_text": license_text, "declared_license": None,
             "license_file": "LICENSE", "repository": "https://github.com/scryer-media/rarpar",
-            "vcs_sha1": "2c45d3c4347490fa4a215316bb8273aef295f9ca",
+            "vcs_sha1": "428aeb1f19e219d2404c3c335642ca864f0f002a",
         }
         for changed in (
             {"license_text": None},
@@ -179,9 +187,9 @@ class RustLicenseGeneratorTests(unittest.TestCase):
             {"vcs_sha1": "b" * 40},
         ):
             with self.subTest(changed=tuple(changed)):
-                payload = crate_archive("unrar-rs", "0.16.9", **(options | changed))
+                payload = crate_archive("unrar-rs", "0.16.11", **(options | changed))
                 package = {
-                    "name": "unrar-rs", "version": "0.16.9",
+                    "name": "unrar-rs", "version": "0.16.11",
                     "checksum": hashlib.sha256(payload).hexdigest(),
                     "source": generator.CRATES_IO_SOURCE,
                 }

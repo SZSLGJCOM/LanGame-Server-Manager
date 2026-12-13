@@ -38,7 +38,7 @@ Archive SHA-256 后按 gzip tar 归档解压，即可取得上游源码及其声
 LanGame 项目许可不限制接收者依 MPL 获得的源码权利。
 条款见 Mozilla Public License 2.0 第 3.1-3.3 节：https://www.mozilla.org/MPL/2.0/
 
-Locked external crates / 锁定外部 crate: 664
+Locked external crates / 锁定外部 crate: 663
 Reviewed missing-file rules / 缺失文件审计规则: 49
 Unique legal texts / 唯一法律文本: 402
 
@@ -996,17 +996,6 @@ Authors metadata / 作者元数据: The Servo Project Developers
 Legal text / 法律文本: 62065228e42caebca7e7d7db1204cbb867033de5982ca4009928915e4095f3a3 — checksum-verified crate file core-foundation-0.10.1/LICENSE-MIT
 Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file core-foundation-0.10.1/LICENSE-APACHE
 --------------------------------------------------------------------------------
-Package / 软件包: core-foundation@0.9.4
-Declared license / 声明许可证: MIT OR Apache-2.0
-Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: 91e195e091a93c46f7102ec7818a2aa394e1e1771c3ab4825963fa03e45afb8f
-Source archive / 源码归档: https://static.crates.io/crates/core-foundation/core-foundation-0.9.4.crate
-Repository / 仓库: https://github.com/servo/core-foundation-rs
-VCS commit / 版本提交: 795398aa3775bbdaf03419fcd2cc0dad7ebbc4dc
-Authors metadata / 作者元数据: The Servo Project Developers
-Legal text / 法律文本: 62065228e42caebca7e7d7db1204cbb867033de5982ca4009928915e4095f3a3 — checksum-verified crate file core-foundation-0.9.4/LICENSE-MIT
-Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file core-foundation-0.9.4/LICENSE-APACHE
---------------------------------------------------------------------------------
 Package / 软件包: core-graphics-types@0.2.0
 Declared license / 声明许可证: MIT OR Apache-2.0
 Selected reviewed terms / 选用审计条款: packaged upstream texts
@@ -1794,16 +1783,16 @@ Authors metadata / 作者元数据: Diggory Blake <diggsey@googlemail.com>
 Legal text / 法律文本: 9dd44491b4cf95dcfa2963943b3ae91bff9a78d13049a9e0b53e0d0b0a9c8f4e — checksum-verified crate file field-offset-0.3.6/LICENSE-MIT
 Legal text / 法律文本: a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9 — checksum-verified crate file field-offset-0.3.6/LICENSE-APACHE
 --------------------------------------------------------------------------------
-Package / 软件包: filetime@0.2.29
+Package / 软件包: filetime@0.2.30
 Declared license / 声明许可证: MIT/Apache-2.0
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: 5c287a33c7f0a620c38e641e7f60827713987b3c0f26e8ddc9462cc69cf75759
-Source archive / 源码归档: https://static.crates.io/crates/filetime/filetime-0.2.29.crate
+Archive SHA-256: e1255e7a9f1902190d4c10a75f2f7f495d3d3ce13e9ba26e6c48683a0f4dbed7
+Source archive / 源码归档: https://static.crates.io/crates/filetime/filetime-0.2.30.crate
 Repository / 仓库: https://github.com/alexcrichton/filetime
-VCS commit / 版本提交: ab5ee65b5e4fe2de19dbe7d4fe08bc31e945949c
+VCS commit / 版本提交: 13bf4e976d2488444a9c0245fe05bf177126cb28
 Authors metadata / 作者元数据: Alex Crichton <alex@alexcrichton.com>
-Legal text / 法律文本: 378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397 — checksum-verified crate file filetime-0.2.29/LICENSE-MIT
-Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file filetime-0.2.29/LICENSE-APACHE
+Legal text / 法律文本: 378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397 — checksum-verified crate file filetime-0.2.30/LICENSE-MIT
+Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file filetime-0.2.30/LICENSE-APACHE
 --------------------------------------------------------------------------------
 Package / 软件包: find-msvc-tools@0.1.14
 Declared license / 声明许可证: MIT OR Apache-2.0
@@ -2418,15 +2407,15 @@ Legal text / 法律文本: 709e3175b4212f7b13aa93971c9f62ff8c69ec45ad8c6532a7e0c
 Legal text / 法律文本: 7cfafc877eccc46c0e346ccbaa5c51bb6b894d2b818e617d970211e232785ad4 — checksum-verified crate file hyper-rustls-0.27.10/LICENSE-ISC
 Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file hyper-rustls-0.27.10/LICENSE-APACHE
 --------------------------------------------------------------------------------
-Package / 软件包: hyper-util@0.1.21
+Package / 软件包: hyper-util@0.1.22
 Declared license / 声明许可证: MIT
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: ddc03d96684f9226b8a787cdb71488417b53ab5ea8fdb1dac946cb9431cc8bff
-Source archive / 源码归档: https://static.crates.io/crates/hyper-util/hyper-util-0.1.21.crate
+Archive SHA-256: 94af64f0498600fb68aac31ebe9a148489f3f12b989fc22072be2b82368e268a
+Source archive / 源码归档: https://static.crates.io/crates/hyper-util/hyper-util-0.1.22.crate
 Repository / 仓库: https://github.com/hyperium/hyper-util
-VCS commit / 版本提交: 23a868965964c1d6bb1b94f30ba4c420a4bebe7c
+VCS commit / 版本提交: 7924e45446deb477537eefa8daabdfc2c54a7c6f
 Authors metadata / 作者元数据: Sean McArthur <sean@seanmonstar.com>
-Legal text / 法律文本: 9e0a97848ea543aef745c98e84fde696a9a3e0735538f6daefdd3cb1942effc1 — checksum-verified crate file hyper-util-0.1.21/LICENSE
+Legal text / 法律文本: 9e0a97848ea543aef745c98e84fde696a9a3e0735538f6daefdd3cb1942effc1 — checksum-verified crate file hyper-util-0.1.22/LICENSE
 --------------------------------------------------------------------------------
 Package / 软件包: hyper@1.12.0
 Declared license / 声明许可证: MIT
@@ -4376,14 +4365,14 @@ VCS commit / 版本提交: de8f9f9c87411871903b778519c8b264afe1df5b
 Authors metadata / 作者元数据: Jose Narvaez <goyox86@gmail.com>; Wesley Hershberger <mggmugginsmc@gmail.com>
 Legal text / 法律文本: e6a8ae2d796083783efc94b1e66271aa2929dc4dfb231d34239aa9c7db8396db — checksum-verified crate file redox_users-0.5.3/LICENSE
 --------------------------------------------------------------------------------
-Package / 软件包: reedsolomon-rs@0.4.12
+Package / 软件包: reedsolomon-rs@0.6.0
 Declared license / 声明许可证: Apache-2.0
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: cf1e4e028b1a313a24f4fb7155a7ce374a53fb2d2d0ab7b4de38cb2d2c6ab12a
-Source archive / 源码归档: https://static.crates.io/crates/reedsolomon-rs/reedsolomon-rs-0.4.12.crate
+Archive SHA-256: 394afb354f883a85e1e8085280eb38be85cc04016e33a39cfc1a239de7ec853a
+Source archive / 源码归档: https://static.crates.io/crates/reedsolomon-rs/reedsolomon-rs-0.6.0.crate
 Repository / 仓库: https://github.com/scryer-media/rarpar
-VCS commit / 版本提交: 7f76af2587a759336d505cbf1bb263c6a156069d
-Legal text / 法律文本: 43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1 — checksum-verified crate file reedsolomon-rs-0.4.12/LICENSE
+VCS commit / 版本提交: 428aeb1f19e219d2404c3c335642ca864f0f002a
+Legal text / 法律文本: 43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1 — checksum-verified crate file reedsolomon-rs-0.6.0/LICENSE
 --------------------------------------------------------------------------------
 Package / 软件包: ref-cast-impl@1.0.27
 Declared license / 声明许可证: MIT OR Apache-2.0
@@ -4913,16 +4902,16 @@ Authors metadata / 作者元数据: RustCrypto Developers
 Legal text / 法律文本: a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5 — checksum-verified crate file sha2-0.10.9/LICENSE-APACHE
 Legal text / 法律文本: b4eb00df6e2a4d22518fcaa6a2b4646f249b3a3c9814509b22bd2091f1392ff1 — checksum-verified crate file sha2-0.10.9/LICENSE-MIT
 --------------------------------------------------------------------------------
-Package / 软件包: sha2@0.11.1
+Package / 软件包: sha2@0.11.3
 Declared license / 声明许可证: MIT OR Apache-2.0
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: 47d7069beb7d6ac7b9acd1039986e73443f24234f41074da099d6f994ac9ad19
-Source archive / 源码归档: https://static.crates.io/crates/sha2/sha2-0.11.1.crate
+Archive SHA-256: 820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c
+Source archive / 源码归档: https://static.crates.io/crates/sha2/sha2-0.11.3.crate
 Repository / 仓库: https://github.com/RustCrypto/hashes
-VCS commit / 版本提交: 138dc5a05b93f8e49cda177fc6cfd7cc43673e5d
+VCS commit / 版本提交: 9efc7ca3478f4618751e7ad3391f86e774d753f1
 Authors metadata / 作者元数据: RustCrypto Developers
-Legal text / 法律文本: 831e0f43ad0bf014c1c4fec5767aae470434c1d66d6e671be2d823e729063e25 — checksum-verified crate file sha2-0.11.1/LICENSE-MIT
-Legal text / 法律文本: a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5 — checksum-verified crate file sha2-0.11.1/LICENSE-APACHE
+Legal text / 法律文本: 831e0f43ad0bf014c1c4fec5767aae470434c1d66d6e671be2d823e729063e25 — checksum-verified crate file sha2-0.11.3/LICENSE-MIT
+Legal text / 法律文本: a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5 — checksum-verified crate file sha2-0.11.3/LICENSE-APACHE
 --------------------------------------------------------------------------------
 Package / 软件包: shlex@2.0.1
 Declared license / 声明许可证: MIT OR Apache-2.0
@@ -5310,16 +5299,16 @@ Authors metadata / 作者元数据: Mullvad VPN
 Legal text / 法律文本: 000cbb5bea6f21829c8f0d9e1fe87410bd5ef0453412ffc017845982a3e19824 — checksum-verified crate file system-configuration-sys-0.6.0/LICENSE-MIT
 Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file system-configuration-sys-0.6.0/LICENSE-APACHE
 --------------------------------------------------------------------------------
-Package / 软件包: system-configuration@0.7.0
+Package / 软件包: system-configuration@0.8.0
 Declared license / 声明许可证: MIT OR Apache-2.0
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: a13f3d0daba03132c0aa9767f98351b3488edc2c100cda2d2ec2b04f3d8d3c8b
-Source archive / 源码归档: https://static.crates.io/crates/system-configuration/system-configuration-0.7.0.crate
+Archive SHA-256: 501336eb7ba9e417300a6a0fa985721065467aa83a6dcf0422a8e43e4c0328fa
+Source archive / 源码归档: https://static.crates.io/crates/system-configuration/system-configuration-0.8.0.crate
 Repository / 仓库: https://github.com/mullvad/system-configuration-rs
-VCS commit / 版本提交: bc5958ccec74c724fc60bbd64ebeae44511cae2c
+VCS commit / 版本提交: 53a45d9aecae7ac564e6c8c54e227335a44d1a57
 Authors metadata / 作者元数据: Mullvad VPN
-Legal text / 法律文本: 000cbb5bea6f21829c8f0d9e1fe87410bd5ef0453412ffc017845982a3e19824 — checksum-verified crate file system-configuration-0.7.0/LICENSE-MIT
-Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file system-configuration-0.7.0/LICENSE-APACHE
+Legal text / 法律文本: 000cbb5bea6f21829c8f0d9e1fe87410bd5ef0453412ffc017845982a3e19824 — checksum-verified crate file system-configuration-0.8.0/LICENSE-MIT
+Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file system-configuration-0.8.0/LICENSE-APACHE
 --------------------------------------------------------------------------------
 Package / 软件包: system-deps@7.0.8
 Declared license / 声明许可证: MIT OR Apache-2.0
@@ -5689,15 +5678,15 @@ VCS commit / 版本提交: b53b2001ed2ccfd9b87e32a0c6da1a1eebdc80b8
 Authors metadata / 作者元数据: Tokio Contributors <team@tokio.rs>
 Legal text / 法律文本: 253cd04c6714889df2d32f3f64d669179a1c95c76ac43c40882c52eb06bc3552 — checksum-verified crate file tokio-1.54.1/LICENSE
 --------------------------------------------------------------------------------
-Package / 软件包: toml@1.2.1+spec-1.1.0
+Package / 软件包: toml@1.2.3+spec-1.1.0
 Declared license / 声明许可证: MIT OR Apache-2.0
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: d5755c51863cdac711f1956baf8eb9588e060755f7d3c4c979e70ea1e1f32cd7
-Source archive / 源码归档: https://static.crates.io/crates/toml/toml-1.2.1%2Bspec-1.1.0.crate
+Archive SHA-256: 26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073
+Source archive / 源码归档: https://static.crates.io/crates/toml/toml-1.2.3%2Bspec-1.1.0.crate
 Repository / 仓库: https://github.com/toml-rs/toml
-VCS commit / 版本提交: 563cb1a5d133e39d1008d4d4148ef35d3bba379f
-Legal text / 法律文本: 249fdb6694467dd615b259f7ddde07be3f8ae5a72cecebb0e24f6629af4215fe — checksum-verified crate file toml-1.2.1+spec-1.1.0/LICENSE-APACHE
-Legal text / 法律文本: 6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6 — checksum-verified crate file toml-1.2.1+spec-1.1.0/LICENSE-MIT
+VCS commit / 版本提交: 23bd8f1290ba88362568a322c21725986a67d37e
+Legal text / 法律文本: 249fdb6694467dd615b259f7ddde07be3f8ae5a72cecebb0e24f6629af4215fe — checksum-verified crate file toml-1.2.3+spec-1.1.0/LICENSE-APACHE
+Legal text / 法律文本: 6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6 — checksum-verified crate file toml-1.2.3+spec-1.1.0/LICENSE-MIT
 --------------------------------------------------------------------------------
 Package / 软件包: toml_datetime@1.1.3+spec-1.1.0
 Declared license / 声明许可证: MIT OR Apache-2.0
@@ -5719,15 +5708,15 @@ VCS commit / 版本提交: ceac6e4412420d5a5c19e4f7293ad005cf1a31b2
 Legal text / 法律文本: 249fdb6694467dd615b259f7ddde07be3f8ae5a72cecebb0e24f6629af4215fe — checksum-verified crate file toml_edit-0.25.17+spec-1.1.0/LICENSE-APACHE
 Legal text / 法律文本: 6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6 — checksum-verified crate file toml_edit-0.25.17+spec-1.1.0/LICENSE-MIT
 --------------------------------------------------------------------------------
-Package / 软件包: toml_parser@1.1.5+spec-1.1.0
+Package / 软件包: toml_parser@1.1.7+spec-1.1.0
 Declared license / 声明许可证: MIT OR Apache-2.0
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: baa693a8032d7e1cada7d0041e96126df243179ff061456783ac7f12bda4744c
-Source archive / 源码归档: https://static.crates.io/crates/toml_parser/toml_parser-1.1.5%2Bspec-1.1.0.crate
+Archive SHA-256: 0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a
+Source archive / 源码归档: https://static.crates.io/crates/toml_parser/toml_parser-1.1.7%2Bspec-1.1.0.crate
 Repository / 仓库: https://github.com/toml-rs/toml
-VCS commit / 版本提交: ceac6e4412420d5a5c19e4f7293ad005cf1a31b2
-Legal text / 法律文本: 249fdb6694467dd615b259f7ddde07be3f8ae5a72cecebb0e24f6629af4215fe — checksum-verified crate file toml_parser-1.1.5+spec-1.1.0/LICENSE-APACHE
-Legal text / 法律文本: 6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6 — checksum-verified crate file toml_parser-1.1.5+spec-1.1.0/LICENSE-MIT
+VCS commit / 版本提交: 23bd8f1290ba88362568a322c21725986a67d37e
+Legal text / 法律文本: 249fdb6694467dd615b259f7ddde07be3f8ae5a72cecebb0e24f6629af4215fe — checksum-verified crate file toml_parser-1.1.7+spec-1.1.0/LICENSE-APACHE
+Legal text / 法律文本: 6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6 — checksum-verified crate file toml_parser-1.1.7+spec-1.1.0/LICENSE-MIT
 --------------------------------------------------------------------------------
 Package / 软件包: toml_writer@1.2.0+spec-1.1.0
 Declared license / 声明许可证: MIT OR Apache-2.0
@@ -5941,17 +5930,18 @@ Legal text / 法律文本: 23860c2a7b5d96b21569afedf033469bab9fe14a1b24a35068b86
 Legal text / 法律文本: 7b63ecd5f1902af1b63729947373683c32745c16a10e8e6292e2e2dcd7e90ae0 — checksum-verified crate file unicode-normalization-alignments-0.1.12/LICENSE-MIT
 Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file unicode-normalization-alignments-0.1.12/LICENSE-APACHE
 --------------------------------------------------------------------------------
-Package / 软件包: unicode-normalization@0.1.25
-Declared license / 声明许可证: MIT OR Apache-2.0
+Package / 软件包: unicode-normalization@0.1.26
+Declared license / 声明许可证: (MIT OR Apache-2.0) AND Unicode-3.0
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: 5fd4f6878c9cb28d874b009da9e8d183b5abc80117c40bbd187a1fde336be6e8
-Source archive / 源码归档: https://static.crates.io/crates/unicode-normalization/unicode-normalization-0.1.25.crate
+Archive SHA-256: 75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d
+Source archive / 源码归档: https://static.crates.io/crates/unicode-normalization/unicode-normalization-0.1.26.crate
 Repository / 仓库: https://github.com/unicode-rs/unicode-normalization
-VCS commit / 版本提交: 5a69b3bafb625caccdec7871a42bed0d9a6604d1
+VCS commit / 版本提交: 16c9597b73ec5b6b8ed55f4249a5ac854892544c
 Authors metadata / 作者元数据: kwantam <kwantam@gmail.com>; Manish Goregaokar <manishsmail@gmail.com>
-Legal text / 法律文本: 23860c2a7b5d96b21569afedf033469bab9fe14a1b24a35068b8641c578ce24d — checksum-verified crate file unicode-normalization-0.1.25/COPYRIGHT
-Legal text / 法律文本: 7b63ecd5f1902af1b63729947373683c32745c16a10e8e6292e2e2dcd7e90ae0 — checksum-verified crate file unicode-normalization-0.1.25/LICENSE-MIT
-Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file unicode-normalization-0.1.25/LICENSE-APACHE
+Legal text / 法律文本: 23860c2a7b5d96b21569afedf033469bab9fe14a1b24a35068b8641c578ce24d — checksum-verified crate file unicode-normalization-0.1.26/COPYRIGHT
+Legal text / 法律文本: 7b63ecd5f1902af1b63729947373683c32745c16a10e8e6292e2e2dcd7e90ae0 — checksum-verified crate file unicode-normalization-0.1.26/LICENSE-MIT
+Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file unicode-normalization-0.1.26/LICENSE-APACHE
+Legal text / 法律文本: f7db81051789b729fea528a63ec4c938fdcb93d9d61d97dc8cc2e9df6d47f2a1 — checksum-verified crate file unicode-normalization-0.1.26/LICENSE-UNICODE
 --------------------------------------------------------------------------------
 Package / 软件包: unicode-properties@0.1.4
 Declared license / 声明许可证: MIT/Apache-2.0
@@ -5988,14 +5978,14 @@ Authors metadata / 作者元数据: Sean Gillespie <sean@swgillespie.me>
 Legal text / 法律文本: 98a817e7b85e5fe4e79d165c656a4a139793b8b643d0f3d9cbcc3538ef82ec82 — checksum-verified crate file unicode_categories-0.1.1/LICENSE-MIT
 Legal text / 法律文本: c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08 — checksum-verified crate file unicode_categories-0.1.1/LICENSE-APACHE
 --------------------------------------------------------------------------------
-Package / 软件包: unrar-rs@0.16.9
+Package / 软件包: unrar-rs@0.16.11
 Declared license / 声明许可证: license-file: LICENSE (custom terms)
 Selected reviewed terms / 选用审计条款: Apache-2.0 with the additional UnRAR restriction (custom license)
-Archive SHA-256: 436d9eea5ddce42bba3eb37f6d7d7103e42703a75e133a48d7d9d9686fa5afb7
-Source archive / 源码归档: https://static.crates.io/crates/unrar-rs/unrar-rs-0.16.9.crate
+Archive SHA-256: e152293453b33823c73c2b2b1160bf9e86ae968d9352a4ada3e4c490f745c9f0
+Source archive / 源码归档: https://static.crates.io/crates/unrar-rs/unrar-rs-0.16.11.crate
 Repository / 仓库: https://github.com/scryer-media/rarpar
-VCS commit / 版本提交: 2c45d3c4347490fa4a215316bb8273aef295f9ca
-Legal text / 法律文本: 97dfd1950dfb0901afbf6e51cae496e12281e97f670fdb2a2aab3252d2561086 — checksum-verified crate file unrar-rs-0.16.9/LICENSE
+VCS commit / 版本提交: 428aeb1f19e219d2404c3c335642ca864f0f002a
+Legal text / 法律文本: 97dfd1950dfb0901afbf6e51cae496e12281e97f670fdb2a2aab3252d2561086 — checksum-verified crate file unrar-rs-0.16.11/LICENSE
 --------------------------------------------------------------------------------
 Package / 软件包: untrusted@0.9.0
 Declared license / 声明许可证: ISC
@@ -7120,7 +7110,7 @@ Legal text / 法律文本: 23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a
 LEGAL TEXT CATALOG / 法律文本目录
 ================================================================================
 Text SHA-256 / 文本 SHA-256: 000cbb5bea6f21829c8f0d9e1fe87410bd5ef0453412ffc017845982a3e19824
-Source / 来源: checksum-verified crate file system-configuration-0.7.0/LICENSE-MIT
+Source / 来源: checksum-verified crate file system-configuration-0.8.0/LICENSE-MIT
 Source / 来源: checksum-verified crate file system-configuration-sys-0.6.0/LICENSE-MIT
 --------------------------------------------------------------------------------
 Copyright (c) 2024 Mullvad VPN AB
@@ -10648,7 +10638,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 23860c2a7b5d96b21569afedf033469bab9fe14a1b24a35068b8641c578ce24d
-Source / 来源: checksum-verified crate file unicode-normalization-0.1.25/COPYRIGHT
+Source / 来源: checksum-verified crate file unicode-normalization-0.1.26/COPYRIGHT
 Source / 来源: checksum-verified crate file unicode-normalization-alignments-0.1.12/COPYRIGHT
 Source / 来源: checksum-verified crate file unicode-properties-0.1.4/COPYRIGHT
 Source / 来源: checksum-verified crate file unicode-segmentation-1.13.3/COPYRIGHT
@@ -10801,10 +10791,10 @@ DEALINGS IN THE SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 249fdb6694467dd615b259f7ddde07be3f8ae5a72cecebb0e24f6629af4215fe
 Source / 来源: checksum-verified crate file serde_spanned-1.1.3/LICENSE-APACHE
-Source / 来源: checksum-verified crate file toml-1.2.1+spec-1.1.0/LICENSE-APACHE
+Source / 来源: checksum-verified crate file toml-1.2.3+spec-1.1.0/LICENSE-APACHE
 Source / 来源: checksum-verified crate file toml_datetime-1.1.3+spec-1.1.0/LICENSE-APACHE
 Source / 来源: checksum-verified crate file toml_edit-0.25.17+spec-1.1.0/LICENSE-APACHE
-Source / 来源: checksum-verified crate file toml_parser-1.1.5+spec-1.1.0/LICENSE-APACHE
+Source / 来源: checksum-verified crate file toml_parser-1.1.7+spec-1.1.0/LICENSE-APACHE
 Source / 来源: checksum-verified crate file toml_writer-1.2.0+spec-1.1.0/LICENSE-APACHE
 --------------------------------------------------------------------------------
                                  Apache License
@@ -12933,7 +12923,7 @@ Text SHA-256 / 文本 SHA-256: 378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be07
 Source / 来源: checksum-verified crate file cc-1.8.0/LICENSE-MIT
 Source / 来源: checksum-verified crate file cfg-if-1.0.5/LICENSE-MIT
 Source / 来源: checksum-verified crate file cmake-0.1.58/LICENSE-MIT
-Source / 来源: checksum-verified crate file filetime-0.2.29/LICENSE-MIT
+Source / 来源: checksum-verified crate file filetime-0.2.30/LICENSE-MIT
 Source / 来源: checksum-verified crate file find-msvc-tools-0.1.14/LICENSE-MIT
 Source / 来源: checksum-verified crate file jobserver-0.1.35/LICENSE-MIT
 Source / 来源: checksum-verified crate file js-sys-0.3.106/LICENSE-MIT
@@ -13669,7 +13659,7 @@ DEALINGS IN THE SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1
 Source / 来源: checksum-verified crate file lzma-rust2-0.26.0/LICENSE
-Source / 来源: checksum-verified crate file reedsolomon-rs-0.4.12/LICENSE
+Source / 来源: checksum-verified crate file reedsolomon-rs-0.6.0/LICENSE
 Source / 来源: checksum-verified crate file sevenz-rust2-0.27.0/LICENSE
 --------------------------------------------------------------------------------
                                  Apache License
@@ -17044,7 +17034,6 @@ SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 62065228e42caebca7e7d7db1204cbb867033de5982ca4009928915e4095f3a3
 Source / 来源: checksum-verified crate file core-foundation-0.10.1/LICENSE-MIT
-Source / 来源: checksum-verified crate file core-foundation-0.9.4/LICENSE-MIT
 Source / 来源: checksum-verified crate file core-foundation-sys-0.8.7/LICENSE-MIT
 Source / 来源: checksum-verified crate file core-graphics-0.25.0/LICENSE-MIT
 Source / 来源: checksum-verified crate file core-graphics-types-0.2.0/LICENSE-MIT
@@ -18856,10 +18845,10 @@ DEALINGS IN THE SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6
 Source / 来源: checksum-verified crate file serde_spanned-1.1.3/LICENSE-MIT
-Source / 来源: checksum-verified crate file toml-1.2.1+spec-1.1.0/LICENSE-MIT
+Source / 来源: checksum-verified crate file toml-1.2.3+spec-1.1.0/LICENSE-MIT
 Source / 来源: checksum-verified crate file toml_datetime-1.1.3+spec-1.1.0/LICENSE-MIT
 Source / 来源: checksum-verified crate file toml_edit-0.25.17+spec-1.1.0/LICENSE-MIT
-Source / 来源: checksum-verified crate file toml_parser-1.1.5+spec-1.1.0/LICENSE-MIT
+Source / 来源: checksum-verified crate file toml_parser-1.1.7+spec-1.1.0/LICENSE-MIT
 Source / 来源: checksum-verified crate file toml_writer-1.2.0+spec-1.1.0/LICENSE-MIT
 --------------------------------------------------------------------------------
 Copyright (c) Individual contributors
@@ -20274,7 +20263,7 @@ SOFTWARE.
 Text SHA-256 / 文本 SHA-256: 7b63ecd5f1902af1b63729947373683c32745c16a10e8e6292e2e2dcd7e90ae0
 Source / 来源: checksum-verified crate file heck-0.5.0/LICENSE-MIT
 Source / 来源: checksum-verified crate file unicode-bidi-0.3.18/LICENSE-MIT
-Source / 来源: checksum-verified crate file unicode-normalization-0.1.25/LICENSE-MIT
+Source / 来源: checksum-verified crate file unicode-normalization-0.1.26/LICENSE-MIT
 Source / 来源: checksum-verified crate file unicode-normalization-alignments-0.1.12/LICENSE-MIT
 Source / 来源: checksum-verified crate file unicode-properties-0.1.4/LICENSE-MIT
 Source / 来源: checksum-verified crate file unicode-segmentation-1.13.3/LICENSE-MIT
@@ -20691,7 +20680,7 @@ limitations under the License.
 Text SHA-256 / 文本 SHA-256: 831e0f43ad0bf014c1c4fec5767aae470434c1d66d6e671be2d823e729063e25
 Source / 来源: checksum-verified crate file md-5-0.11.0/LICENSE-MIT
 Source / 来源: checksum-verified crate file sha1-0.11.0/LICENSE-MIT
-Source / 来源: checksum-verified crate file sha2-0.11.1/LICENSE-MIT
+Source / 来源: checksum-verified crate file sha2-0.11.3/LICENSE-MIT
 --------------------------------------------------------------------------------
 Copyright (c) 2016-2026 The RustCrypto Project Developers
 Copyright (c) 2016 Artyom Pavlov
@@ -23502,7 +23491,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 97dfd1950dfb0901afbf6e51cae496e12281e97f670fdb2a2aab3252d2561086
-Source / 来源: checksum-verified crate file unrar-rs-0.16.9/LICENSE
+Source / 来源: checksum-verified crate file unrar-rs-0.16.11/LICENSE
 --------------------------------------------------------------------------------
 unrar-rs license
 
@@ -24140,7 +24129,7 @@ The above copyright notice and this permission notice (including the next paragr
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 9e0a97848ea543aef745c98e84fde696a9a3e0735538f6daefdd3cb1942effc1
-Source / 来源: checksum-verified crate file hyper-util-0.1.21/LICENSE
+Source / 来源: checksum-verified crate file hyper-util-0.1.22/LICENSE
 --------------------------------------------------------------------------------
 Copyright (c) 2023-2025 Sean McArthur
 
@@ -24681,7 +24670,6 @@ Source / 来源: checksum-verified crate file cfg-if-1.0.5/LICENSE-APACHE
 Source / 来源: checksum-verified crate file cmake-0.1.58/LICENSE-APACHE
 Source / 来源: checksum-verified crate file concurrent-queue-2.5.0/LICENSE-APACHE
 Source / 来源: checksum-verified crate file core-foundation-0.10.1/LICENSE-APACHE
-Source / 来源: checksum-verified crate file core-foundation-0.9.4/LICENSE-APACHE
 Source / 来源: checksum-verified crate file core-foundation-sys-0.8.7/LICENSE-APACHE
 Source / 来源: checksum-verified crate file core-graphics-0.25.0/LICENSE-APACHE
 Source / 来源: checksum-verified crate file core-graphics-types-0.2.0/LICENSE-APACHE
@@ -24698,7 +24686,7 @@ Source / 来源: checksum-verified crate file euclid-0.20.14/LICENSE-APACHE
 Source / 来源: checksum-verified crate file event-listener-5.4.2/LICENSE-APACHE
 Source / 来源: checksum-verified crate file event-listener-strategy-0.5.4/LICENSE-APACHE
 Source / 来源: checksum-verified crate file fastrand-2.5.0/LICENSE-APACHE
-Source / 来源: checksum-verified crate file filetime-0.2.29/LICENSE-APACHE
+Source / 来源: checksum-verified crate file filetime-0.2.30/LICENSE-APACHE
 Source / 来源: checksum-verified crate file find-msvc-tools-0.1.14/LICENSE-APACHE
 Source / 来源: checksum-verified crate file flate2-1.1.10/LICENSE-APACHE
 Source / 来源: checksum-verified crate file fnv-1.0.7/LICENSE-APACHE
@@ -24774,7 +24762,7 @@ Source / 来源: checksum-verified crate file socket2-0.6.5/LICENSE-APACHE
 Source / 来源: checksum-verified crate file stable_deref_trait-1.2.1/LICENSE-APACHE
 Source / 来源: checksum-verified crate file string_cache-0.11.0/LICENSE-APACHE
 Source / 来源: checksum-verified crate file string_cache_codegen-0.11.2/LICENSE-APACHE
-Source / 来源: checksum-verified crate file system-configuration-0.7.0/LICENSE-APACHE
+Source / 来源: checksum-verified crate file system-configuration-0.8.0/LICENSE-APACHE
 Source / 来源: checksum-verified crate file system-configuration-sys-0.6.0/LICENSE-APACHE
 Source / 来源: checksum-verified crate file system-deps-7.0.8/LICENSE-APACHE
 Source / 来源: checksum-verified crate file system-deps-9.0.1/LICENSE-APACHE
@@ -24785,7 +24773,7 @@ Source / 来源: checksum-verified crate file tendril-0.5.1/LICENSE-APACHE
 Source / 来源: checksum-verified crate file tray-icon-0.27.0/LICENSE-APACHE
 Source / 来源: checksum-verified crate file ttf-parser-0.25.1/LICENSE-APACHE
 Source / 来源: checksum-verified crate file unicode-bidi-0.3.18/LICENSE-APACHE
-Source / 来源: checksum-verified crate file unicode-normalization-0.1.25/LICENSE-APACHE
+Source / 来源: checksum-verified crate file unicode-normalization-0.1.26/LICENSE-APACHE
 Source / 来源: checksum-verified crate file unicode-normalization-alignments-0.1.12/LICENSE-APACHE
 Source / 来源: checksum-verified crate file unicode-properties-0.1.4/LICENSE-APACHE
 Source / 来源: checksum-verified crate file unicode-segmentation-1.13.3/LICENSE-APACHE
@@ -25470,7 +25458,7 @@ Source / 来源: checksum-verified crate file md-5-0.10.6/LICENSE-APACHE
 Source / 来源: checksum-verified crate file md-5-0.11.0/LICENSE-APACHE
 Source / 来源: checksum-verified crate file sha1-0.11.0/LICENSE-APACHE
 Source / 来源: checksum-verified crate file sha2-0.10.9/LICENSE-APACHE
-Source / 来源: checksum-verified crate file sha2-0.11.1/LICENSE-APACHE
+Source / 来源: checksum-verified crate file sha2-0.11.3/LICENSE-APACHE
 --------------------------------------------------------------------------------
                               Apache License
                         Version 2.0, January 2004
@@ -32995,6 +32983,7 @@ SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: f7db81051789b729fea528a63ec4c938fdcb93d9d61d97dc8cc2e9df6d47f2a1
 Source / 来源: checksum-verified crate file unicode-ident-1.0.27/LICENSE-UNICODE
+Source / 来源: checksum-verified crate file unicode-normalization-0.1.26/LICENSE-UNICODE
 --------------------------------------------------------------------------------
 UNICODE LICENSE V3
 

@@ -59,7 +59,7 @@ test("hls.js attribution and derived-work terms are preserved verbatim", () => {
   assert.match(output, /derived from the HLS library for video\.js/);
 });
 
-test("Vite frontendDist distribution keeps the public license artifact", () => {
+test("Vite and Tauri ship the npm and Rust license inventories", () => {
   const viteConfig = fs.readFileSync(path.join(desktopRoot, "vite.config.ts"), "utf8");
   const tauriConfig = JSON.parse(
     fs.readFileSync(path.join(desktopRoot, "src-tauri", "tauri.conf.json"), "utf8")
@@ -69,4 +69,7 @@ test("Vite frontendDist distribution keeps the public license artifact", () => {
   assert.match(viteConfig, /outDir:\s*["']dist["']/);
   assert.doesNotMatch(viteConfig, /publicDir\s*:/);
   assert.equal(tauriConfig.build.frontendDist, "../dist");
+  const resources = tauriConfig.bundle.resources;
+  assert.equal(resources["../public/THIRD_PARTY_LICENSES.txt"], "THIRD_PARTY_LICENSES-NPM.txt");
+  assert.equal(resources["THIRD_PARTY_LICENSES-RUST.txt"], "THIRD_PARTY_LICENSES-RUST.txt");
 });

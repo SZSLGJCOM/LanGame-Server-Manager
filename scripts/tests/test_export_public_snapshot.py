@@ -42,6 +42,18 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 
 
 class PublicSnapshotTests(unittest.TestCase):
+    def test_snapshot_includes_rust_license_inventory_and_verification_inputs(self):
+        for item in (
+            "apps/desktop/src-tauri/THIRD_PARTY_LICENSES-RUST.txt",
+            "scripts/generate_rust_third_party_licenses.py",
+            "scripts/rust_license_policy.py",
+            "scripts/third_party_license_sources/rust/blake2-simd-47714dc3-LICENSE",
+        ):
+            with self.subTest(path=item):
+                self.assertIn(item, PUBLIC_SNAPSHOT_REQUIRED_PATHS)
+                self.assertTrue((REPOSITORY_ROOT / item).is_file())
+                self.assertIsNone(exclusion_reason(Path(item), frozenset()))
+
     def test_snapshot_requires_the_locked_react_three_fiber_license(self):
         repository = Path(__file__).resolve().parents[2]
         lock = json.loads(
