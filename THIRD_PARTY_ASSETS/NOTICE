@@ -109,13 +109,12 @@ copied from that crate's LICENSE-MIT and LICENSE-APACHE. The package publishes n
 separate fixture license or additional copyright line in these license files;
 this ledger preserves the package's attribution without inventing one.
 
-LICENSE-unrar-rs is a separate notice for the production unrar-rs 0.15.3 decoder,
-copied from its checksum-locked LICENSE. It is Apache-2.0 with an additional
-UnRAR restriction, not plain Apache-2.0 or MIT. It permits handling RAR archives
-but restricts developing a RAR-compatible archiver or recreating RAR compression.
-Its complete terms, including the required UnRAR paragraph, are retained in the
-installed Rust license inventory. Do not apply the fixture package's MIT option
-to this production decoder.
+LICENSE-unrar-rs was copied from the checksum-locked unrar-rs 0.15.3 package.
+It retains Apache-2.0 and the additional UnRAR restriction. The license allows
+handling RAR archives and restricts developing a RAR-compatible archiver or
+recreating RAR compression. The installed Rust inventory identifies the current
+production decoder and its full terms. The MIT option above applies only to
+the unrar fixture package.
 
 Evidence verified: 2026-11-11. The two fixture source crates were downloaded from
 the official static.crates.io URLs above and matched the cached archives exactly;
