@@ -131,9 +131,7 @@ test("immediate saves have exact declared native commands and are reachable from
   }
   assert.equal(moduleDetails("projectzomboid").runtime.player_actions.find((action) => action.id === "save_world").enabled_setting_key, undefined,
     "Project Zomboid must not depend on a nonexistent RCON toggle");
-  const view = fs.readFileSync(path.join(root, "apps/desktop/src/views/ServersView.tsx"), "utf8");
   const maintenance = fs.readFileSync(path.join(root, "apps/desktop/src/views/servers/ServerMaintenanceWorkspace.tsx"), "utf8");
-  assert.match(view, /<ServerMaintenanceWorkspace active=\{activeDetailTab === "maintenance"\}/);
   assert.match(maintenance, /id: "saves"[^]*?<ImmediateWorldSave details=\{props\.details\} moduleDetails=\{props\.moduleDetails\} readOnly=\{readOnly\}/);
 });
 

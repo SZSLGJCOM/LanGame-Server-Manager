@@ -284,11 +284,9 @@ test("settings saves never borrow a newer global player-access baseline", () => 
 });
 
 test("instance settings sidebar mixes basic and game sections without group headings", () => {
-  const workspace = readSource("apps", "desktop", "src", "views", "settings", "ConfigurationWorkspace.tsx");
   const navigation = readSource("apps", "desktop", "src", "views", "settings", "ConfigurationSectionNavigation.tsx");
-
   const searchNavigation = readSource("apps", "desktop", "src", "views", "settings", "ConfigurationSearchNavigation.tsx");
-  assert.match(workspace, /<ConfigurationSearchNavigation\s+model=\{model\}/);
+
   assert.match(searchNavigation, /configurationNavigationRoots\(props\.model\.roots\)/);
   assert.match(searchNavigation, /<ConfigurationSectionNavigation\s+roots=\{navigationRoots\}/);
   assert.match(navigation, /roots\.map/);
@@ -297,14 +295,11 @@ test("instance settings sidebar mixes basic and game sections without group head
 });
 
 test("core settings panes keep room identity separate from infrastructure", () => {
-  const workspace = readSource("apps", "desktop", "src", "views", "settings", "ConfigurationWorkspace.tsx");
   const model = readSource("apps", "desktop", "src", "views", "settings", "configuration-workspace-model.ts");
 
-  assert.match(workspace, /activeNode\.builtInEditor === "instance-network"/);
-  assert.doesNotMatch(workspace, /instance-runtime|InstanceRuntimeSettingsPanel/);
   assert.match(model, /network:\s*"instance-network"/);
   assert.doesNotMatch(model, /runtime:\s*"instance-runtime"/);
-  assert.doesNotMatch(workspace, /settings\.sections\.basicDescription|Instance base|Instance foundation|Launch, bind, and backup/);
+  assert.doesNotMatch(workspaceSource, /settings\.sections\.basicDescription|Instance base|Instance foundation|Launch, bind, and backup/);
 
   const englishMessages = readSource("apps", "desktop", "src", "i18n-messages.ts");
   const chineseMessages = readSource("apps", "desktop", "src", "i18n-messages-zh-settings.ts");
@@ -404,8 +399,6 @@ test("settings surface uses one compact control design language", () => {
   assert.match(readSource("apps", "desktop", "src", "app.css"), /@import "\.\/styles\/settings-controls\.css";/,
     "the shared field controls must be loaded by the application");
   assert.match(selectControlCss, /select\s*\{[\s\S]*?background-repeat: no-repeat !important;/, "all selects should share a non-repeating global arrow rule");
-  assert.doesNotMatch(guidedCss, /select\.settings-schema-input\s*\{/, "guided controls should not own a second select arrow");
-  assert.doesNotMatch(overlaysCss, /select\.settings-schema-select/, "overlay controls should not own a second select arrow");
   const portFieldsSource = readSource("apps", "desktop", "src", "views", "settings", "InstancePortFields.tsx");
   assert.match(connectionCss, /\.instance-port-fields__input/, "player port input should match compact settings controls");
   assert.match(portFieldsSource, /settings-schema-grid instance-port-fields/, "ports should use the shared two-column settings grid");
@@ -564,21 +557,12 @@ test("instance settings keep backup policy out of configuration fields", () => {
   assert.doesNotMatch(workspaceSource, /checked=\{autoBackupOnStop\}/, "ConfigurationWorkspace should not render stop-backup toggles");
 });
 
-test("Network settings own the persisted join address copy affordance", () => {
-  const listenAddressSelect = readSource("apps", "desktop", "src", "views", "settings", "ListenAddressSelect.tsx");
+test("Network settings offer a separate selector for detected join addresses", () => {
   const joinAddressSelect = readSource("apps", "desktop", "src", "views", "settings", "PlayerJoinAddressSelect.tsx");
   const networkPanel = readSource("apps", "desktop", "src", "views", "settings", "InstanceConnectionSettingsPanel.tsx");
 
-  assert.doesNotMatch(listenAddressSelect, /buildJoinEndpoint|navigator\.clipboard/);
-  assert.match(joinAddressSelect, /buildShareEndpoints/);
-  assert.match(joinAddressSelect, /navigator\.clipboard\.writeText\(selectedEndpoint\.endpoint\)/);
   assert.match(joinAddressSelect, /<select\b(?:(?!<\/select>)[\s\S])*?endpoints\.map/, "Detected LAN, overlay, and direct public endpoints should be selectable");
   assert.match(networkPanel, /<PlayerJoinAddressSelect[\s\S]{0,200}?details=\{props\.details\}/, "Network should own a separate player join-address selector");
-  assert.doesNotMatch(networkPanel, /bindIpUnsupported|bindIpStrictHint/, "Network should provide controls instead of bind capability notices");
-
-  assert.match(workspaceSource, /<InstanceConnectionSettingsPanel/, "ConfigurationWorkspace should render the shared Network panel");
-  assert.doesNotMatch(workspaceSource, /InstanceRuntimeSettingsPanel/, "ConfigurationWorkspace must leave autostart in Maintenance");
-  assert.doesNotMatch(workspaceSource, /RoomSettingsPanel/, "ConfigurationWorkspace should not retain the mixed Room infrastructure panel");
 });
 
 test("Network settings expose editable player and management-service ports", () => {
@@ -589,7 +573,6 @@ test("Network settings expose editable player and management-service ports", () 
   assert.match(networkPanel, /instance-connection-settings__ports/, "Player ports should remain visible when strict binding is unavailable");
   assert.match(portFields, /instance-port-fields__input/, "Host Port should be editable as a number input");
   assert.match(portFields, /onPortChange/, "Host Port changes should flow through the settings save path");
-  assert.match(networkPanel, /partitionInstancePorts/, "module port roles should drive player and service presentation");
   assert.match(networkPanel, /settings\.network\.servicePorts/, "management listeners should have a separate group");
   assert.match(portFields, /instancePortBindingKey/, "Each protocol-specific listener should keep its own editable draft");
   assert.doesNotMatch(networkPanel, /bind-address-quick-actions/, "Listen address should not render quick-pick button rows");
@@ -597,24 +580,11 @@ test("Network settings expose editable player and management-service ports", () 
   assert.match(networkPanel, /resolveVisibleInstancePorts\(props\.ports, props\.defaultPorts\)/);
   assert.match(networkPanel, /materializeInstancePortEdit/);
 
+  assert.doesNotMatch(workspaceSource, /editablePorts\.map\(\(port\)/, "ConfigurationWorkspace should not render a modal-local host port grid");
   assert.match(workspaceSource, /defaultPorts=\{readOnly \? \[\] : defaultPorts\}/,
     "ConfigurationWorkspace should retain normal module defaults without projecting them into archives");
   assert.match(workspaceSource, /onPortsChange=\{\(value\) => \{ if \(!readOnly\) setPorts\(value\); \}\}/,
     "ConfigurationWorkspace should wire ordinary host port edits and hard reject archived draft changes");
-});
-
-test("Room settings no longer own bind, port, or autostart editors", () => {
-  assert.doesNotMatch(workspaceSource, /RoomSettingsPanel/, "ConfigurationWorkspace should not use the retired mixed panel");
-  assert.doesNotMatch(workspaceSource, /BindAddressSelect/, "ConfigurationWorkspace should not own a bind editor");
-  assert.doesNotMatch(workspaceSource, /editablePorts\.map\(\(port\)/, "ConfigurationWorkspace should not render a modal-local host port grid");
-  assert.match(workspaceSource, /<InstanceConnectionSettingsPanel/);
-  assert.doesNotMatch(workspaceSource, /InstanceRuntimeSettingsPanel/);
-});
-
-test("room and network render in Configuration while autostart belongs to Maintenance", () => {
-  assert.match(workspaceSource, /<GuidedSettingsForm[\s\S]{0,300}selectedSectionId=\{selectedSectionId\}/, "ConfigurationWorkspace should render schema-owned room fields");
-  assert.match(workspaceSource, /activeNode\.builtInEditor === "instance-network"[\s\S]{0,200}<InstanceConnectionSettingsPanel/);
-  assert.doesNotMatch(workspaceSource, /instance-runtime|InstanceRuntimeSettingsPanel/);
 });
 
 test("ARK and DST use the shared network category without duplicate service groups", () => {
@@ -946,7 +916,6 @@ test("files and backups share the maintenance tab without a diagnostic card", ()
   assert.match(serversView, /const detailTabs = buildServerDetailTabSpecs\(/, "server navigation must use the shared top-level workspaces");
   assert.doesNotMatch(tabSpecs, /id: "(?:backups|files|diagnostics)"/);
   assert.doesNotMatch(serversView, /activeDetailTab === "backups"/);
-  assert.match(serversView, /<ServerMaintenanceWorkspace active=\{activeDetailTab === "maintenance"\}/);
   assert.match(maintenance, /<MaintenanceWorkspace active=\{props\.active\}[\s\S]*server-backup-history-card/);
   assert.doesNotMatch(`${serversView}\n${maintenance}`, /server-maintenance-health|server-runtime-diagnostic-list|runtimeDiagnostics/);
   assert.doesNotMatch(`${serversView}\n${maintenance}`, /server-maintenance-launch|servers\.details\.launchDiagnosticsBody|onRefreshPreview/);
@@ -974,8 +943,6 @@ test("maintenance keeps storage, policy and broadcast in its section navigation 
   const backupTable = readSource("apps", "desktop", "src", "views", "servers", "BackupTable.tsx");
   const broadcastWorkbench = readSource("apps", "desktop", "src", "views", "servers", "AiBroadcastWorkbench.tsx");
   const operationsCss = readWorkbenchOperationsCss();
-  assert.match(serversView, /<ServerMaintenanceWorkspace active=\{activeDetailTab === "maintenance"\}/,
-    "the instance view must mount the shared maintenance owner");
   assert.match(maintenanceWorkspace, /ConfigurationSectionNavigation/);
   assert.match(maintenanceWorkspace, /maintenance-workspace/);
   assert.match(

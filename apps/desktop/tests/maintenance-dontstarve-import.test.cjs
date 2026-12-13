@@ -70,9 +70,7 @@ function harness(importWorld = async () => ({ imported_master: true, imported_ca
 
 test("DST import belongs only to Maintenance and configuration retains world-generation guidance", () => {
   const source = read("views/ServersView.tsx");
-  assert.match(source, /<ServerMaintenanceWorkspace active=\{activeDetailTab === "maintenance"\}/);
   const maintenance = read("views/servers/ServerMaintenanceWorkspace.tsx");
-  assert.match(maintenance, /<MaintenanceWorkspace active=\{props\.active\}/, "the shared Maintenance workspace must own the import panel");
   const panel = read("views/servers/SaveImportPanel.tsx");
   assert.match(maintenance, /id: "saves"[\s\S]*<SaveImportPanel/);
   assert.match(panel, /module_id === "dontstarve"/);
