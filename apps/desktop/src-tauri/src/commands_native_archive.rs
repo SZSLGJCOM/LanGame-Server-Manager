@@ -1,8 +1,10 @@
 #![cfg(test)]
 
 use super::inventory::save_inventory;
+use crate::commands::commands_autostart::update_instance_autostart;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use tauri::Manager;
 
 /// Instance archiving retains its personal files. Declared data outside that
 /// directory must remain at its original path instead of following the archive.
@@ -398,7 +400,11 @@ pub(super) async fn verify_retirement_with_library<R: tauri::Runtime>(
         );
     }
     let library_files = super::inventory::program_files(runtime.descriptor, &library.install_root)?;
-    let details = app_storage::read_instance_details(paths, &created.summary.id).await?;
+    // This disposable instance is never launched. Its enabled preference must
+    // survive in the preview but must not be rearmed by restoration.
+    let details =
+        update_instance_autostart((*runtime.state).clone(), created.summary.id.clone(), true)
+            .await?;
     let root = super::creation::instance_root(&details)?.to_owned();
     let sentinel =
         prepare_retirement_sentinel(&runtime.package.root, &root, Path::new(&details.saves_path))?;
@@ -430,12 +436,12 @@ pub(super) async fn verify_retirement_with_library<R: tauri::Runtime>(
         "NATIVE_LIFECYCLE module={module_id} phase=archive_with_library program_storage={} omitted_bytes={} library=preserved",
         summary.program_storage, summary.omitted_program_bytes
     );
-    management::restore_instance_archive(
-        runtime.app.clone(),
-        management::InstanceArchiveInput {
-            archive_id: archived.archive_id,
-        },
-    )
+    Box::pin(restore_enabled_archive(
+        runtime.app,
+        &created.summary.id,
+        archived.archive_id,
+        &backup.backup_id,
+    ))
     .await?;
     if std::fs::read(&sentinel)? != b"disposable retirement world" {
         return Err("native archive restoration changed its world bytes".into());
@@ -483,6 +489,59 @@ pub(super) async fn verify_retirement_with_library<R: tauri::Runtime>(
         "NATIVE_LIFECYCLE module={module_id} phase=permanent_delete library=installed peer=preserved owned_files=removed"
     );
     Ok(())
+}
+
+async fn restore_enabled_archive<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    instance_id: &str,
+    archive_id: String,
+    backup_id: &str,
+) -> Result<super::InstanceDetails, Box<dyn std::error::Error>> {
+    use crate::commands::commands_storage_management as management;
+    let state = app.state::<crate::state::DesktopState>();
+    let preview = management::read_instance_archive_details(
+        state.clone(),
+        management::InstanceArchiveInput {
+            archive_id: archive_id.clone(),
+        },
+    )
+    .await?;
+    let config: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&preview.instance.config_file_path)?)?;
+    if preview.instance.summary.id != instance_id
+        || !preview.maintenance.autostart
+        || config["autostart"] != true
+        || !preview
+            .backups
+            .entries
+            .iter()
+            .any(|item| item.backup_id == backup_id)
+    {
+        return Err("archive preview lost the instance, enabled autostart or backup".into());
+    }
+    management::restore_instance_archive(
+        app.clone(),
+        management::InstanceArchiveInput { archive_id },
+    )
+    .await?;
+    let restored = Box::pin(super::read_instance_details_from_storage(
+        state,
+        instance_id.into(),
+    ))
+    .await?;
+    let config: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&restored.config_file_path)?)?;
+    if restored.summary.autostart
+        || config["autostart"] != false
+        || !matches!(restored.summary.status, app_core::InstanceStatus::Stopped)
+    {
+        return Err("restored instance must be stopped with autostart disabled".into());
+    }
+    println!(
+        "NATIVE_LIFECYCLE module={} phase=archive_autostart preview=enabled restored=disabled backup=listed",
+        restored.summary.module_id
+    );
+    Ok(restored)
 }
 
 fn prepare_retirement_sentinel(
@@ -535,11 +594,118 @@ fn prepare_retirement_sentinel(
     Ok(sentinel)
 }
 
+struct ArchiveWorkspace(PathBuf);
+
+impl Drop for ArchiveWorkspace {
+    fn drop(&mut self) {
+        assert_eq!(self.0.parent(), Some(std::env::temp_dir().as_path()));
+        std::fs::remove_dir_all(&self.0).unwrap();
+    }
+}
+
+#[cfg(windows)]
+#[tokio::test(flavor = "current_thread")]
+async fn native_archive_migration_queues_only_the_enabled_peer()
+-> Result<(), Box<dyn std::error::Error>> {
+    use crate::commands::{commands_storage, commands_storage_migration, tests};
+    use crate::state::DesktopState;
+    use std::fs;
+
+    let _serial = tests::command_smoke_lock().lock().await;
+    let workspace = ArchiveWorkspace(tests::temp_test_dir("archive-move"));
+    let root = &workspace.0;
+    let source = super::workspace_root();
+    let storage = app_storage::bootstrap_storage_with_paths(app_storage::StoragePaths {
+        app_data_root: root.join("state"),
+        settings_path: root.join("state/settings.json"),
+        database_path: root.join("state/db/lgs.db"),
+        logs_root: root.join("state/logs"),
+        modules_root: source.join("modules"),
+        migrations_root: source.join("migrations"),
+        steamcmd_root: root.join("steamcmd"),
+        games_root: root.join("games"),
+        instances_root: root.join("instances"),
+        archives_root: root.join("instances/.trash"),
+    })?;
+    let app = tauri::test::mock_builder()
+        .manage(DesktopState::from_storage(&storage))
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))?;
+    let state = app.state::<DesktopState>();
+    commands_storage::ensure_storage_ready(state.clone()).await?;
+    let modules = app_modules::discover_modules(&storage.paths.modules_root)?;
+    app_storage::sync_modules(&storage.paths, &modules).await?;
+    let create = async |module: &str| -> Result<_, Box<dyn std::error::Error>> {
+        let descriptor = crate::commands::find_descriptor(&modules, module)?;
+        tests::prepare_fake_registered_program(&storage.paths, descriptor).await?;
+        let created = app_storage::create_instance(
+            &storage.paths,
+            descriptor,
+            app_core::CreateInstanceInput {
+                name: module.into(),
+                module_id: module.into(),
+            },
+        )
+        .await?;
+        Ok(update_instance_autostart(state.clone(), created.summary.id, true).await?)
+    };
+    let enabled = create("terraria").await?;
+    let retiring = create("valheim").await?;
+    let id = retiring.summary.id.clone();
+    let sentinel = prepare_retirement_sentinel(
+        root,
+        super::creation::instance_root(&retiring)?,
+        Path::new(&retiring.saves_path),
+    )?;
+    let backup = commands_storage::create_instance_backup(state.clone(), id.clone()).await?;
+    let archive = super::archive_instance_record(app.handle().clone(), id.clone()).await?;
+    let moved = root.join("moved-instances");
+    commands_storage_migration::tests::migrate(
+        &app,
+        app_core::AppPathSettingsInput {
+            servers_root: moved.to_string_lossy().into_owned(),
+            archives_root: moved.join(".trash").to_string_lossy().into_owned(),
+            games_root: storage.settings.games_root,
+            steamcmd_root: storage.settings.steamcmd_root,
+        },
+    )
+    .await?;
+    let restored = Box::pin(restore_enabled_archive(
+        app.handle(),
+        &id,
+        archive.archive_id,
+        &backup.backup_id,
+    ))
+    .await?;
+    assert!(!sentinel.exists());
+    let saves = Path::new(&restored.saves_path);
+    assert!(saves.starts_with(&moved));
+    assert_eq!(
+        fs::read(saves.join("retirement-world.fixture"))?,
+        b"disposable retirement world"
+    );
+
+    // Stop at the desktop's startup queue. Neither inert program is executed.
+    state.autostart.mark_modules_ready()?;
+    commands_storage::list_instances_from_storage(state.clone()).await?;
+    let batch = state
+        .autostart
+        .take()?
+        .ok_or("enabled peer was not queued")?;
+    assert_eq!(batch.storage.paths.instances_root, moved);
+    assert_eq!(batch.instances.len(), 1);
+    assert_eq!(batch.instances[0].id, enabled.summary.id);
+    let disabled = update_instance_autostart(state.clone(), enabled.summary.id, false).await?;
+    assert!(!state.autostart.is_eligible(&disabled.summary.id)?);
+    let config: serde_json::Value = serde_json::from_slice(&fs::read(&disabled.config_file_path)?)?;
+    assert_eq!(config["autostart"], false);
+    Ok(())
+}
+
 #[test]
 fn native_archive_checks_moved_native_config_and_preserved_external_saves() {
     use std::fs;
-    let root = std::env::temp_dir().join(format!("native-archive-{}", uuid::Uuid::new_v4()));
-    fs::create_dir(&root).unwrap();
+    let workspace = ArchiveWorkspace(crate::commands::tests::temp_test_dir("archive"));
+    let root = &workspace.0;
     let instance = root.join("instance");
     let native_config = instance.join("runtime/Configs/server.ini");
     let external_saves = root.join("external-saves");
@@ -561,6 +727,4 @@ fn native_archive_checks_moved_native_config_and_preserved_external_saves() {
     assert!(verify_preserved(&native_config, &instance, &archive, &config, "config").is_err());
     fs::remove_file(external_saves.join("world.sav")).unwrap();
     assert!(verify_preserved(&external_saves, &instance, &archive, &saves, "saves").is_err());
-    assert_eq!(root.parent(), Some(std::env::temp_dir().as_path()));
-    fs::remove_dir_all(root).unwrap();
 }

@@ -740,6 +740,23 @@ async fn run_native_package(
     } else {
         "0.0.0.0"
     };
+    // Parallel fixtures have separate databases but share the host's ports.
+    let mut ports = initial.ports;
+    if let Some(value) = std::env::var_os("LANGAME_NATIVE_PORT_OFFSET") {
+        let offset = value
+            .to_str()
+            .and_then(|value| value.parse::<u16>().ok())
+            .ok_or("LANGAME_NATIVE_PORT_OFFSET must be an integer between 0 and 65535")?;
+        for binding in &mut ports {
+            binding.port = binding.port.checked_add(offset).ok_or_else(|| {
+                format!(
+                    "native port offset {offset} overflows binding {}",
+                    binding.name
+                )
+            })?;
+        }
+        println!("NATIVE_LIFECYCLE module={module_id} phase=configuration port_offset={offset}");
+    }
     let details = app_storage::update_instance(
         &storage.paths,
         UpdateInstanceInput {
@@ -748,7 +765,7 @@ async fn run_native_package(
             auto_backup_on_stop: false,
             backup_retention_count: 2,
             settings_json: serde_json::to_string(&settings)?,
-            ports: initial.ports,
+            ports,
         },
     )
     .await?;

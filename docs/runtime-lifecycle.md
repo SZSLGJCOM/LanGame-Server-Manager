@@ -74,7 +74,7 @@ Valheim 自定义 `-logFile` 的健康观察接续本次启动的最终日志来
 
 恢复目录替换使用持久化恢复记录。中断后保留恢复副本并阻止不安全写入；重新恢复时先核对归属及内容，完成回滚或恢复。清理受阻时报告保留位置，不删除未确认归属或已改变的内容。
 
-归档在停服后保存既有清单所覆盖的配置、存档、日志、备份和程序依赖。程序更新、卸载与归档恢复检查共享程序及归档依赖，不能因移除一个实例而破坏其他实例。恢复后启动仍经过相同的归属、环境和世界就绪检查。
+归档在停服后保存既有清单所覆盖的配置、存档、日志、备份和程序依赖。程序更新、卸载与归档恢复检查共享程序及归档依赖，不能因移除一个实例而破坏其他实例。还原前检查实例实际使用的存档目录是否与其他实例冲突。归档预览保留原自启动设置，恢复后的实例处于停止状态，自启动默认关闭。
 
 ### 验证边界
 
@@ -144,7 +144,7 @@ Refreshing the instance list and stopping a server both reconcile process exits.
 
 File backups and restores require a stopped instance. A save request does not establish online-copy consistency. Backup creation publishes a completed temporary directory and preserves existing backups. Restore replacement uses a persistent recovery journal; interrupted operations retain recovery copies and block unsafe writes until ownership and contents are verified. Cleanup failures report retained locations instead of discarding uncertain data.
 
-Archival preserves the configuration, saves, logs, backups and program dependencies covered by its manifest. Program maintenance and removal check shared and archived dependencies so that one instance cannot invalidate another. Restored instances pass through the same startup checks.
+Archival preserves the configuration, saves, logs, backups and program dependencies covered by its manifest. Program maintenance and removal check shared and archived dependencies so that one instance cannot invalidate another. Restore checks the actual save directory for conflicts with other instances. The archive preview shows the original autostart preference. Restored instances remain stopped with autostart disabled.
 
 ### Verification
 

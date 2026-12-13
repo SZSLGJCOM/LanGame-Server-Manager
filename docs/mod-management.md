@@ -54,6 +54,8 @@ Nexus 网站宿主的原生定向验收使用带 `desktop-reliability` 特性的
 
 Nexus 已识别的根说明文档在内容未被用户修改时按元数据更新，不因 `.txt` 扩展名被误当成配置。用户改过的说明文档、嵌套 `.txt` 文件和既有配置保护规则保持有效。
 
+下载和保存始终针对发起操作的实例。切换实例后，新的编辑区只显示当前实例的设置。保存前会重新读取已存配置，保留其他字段的变更。如果同一字段已被改成另一个值，请重新加载后再编辑。
+
 Steam Workshop 商店可以连续添加下载，匿名下载同时运行两项，其余排队。每项分别显示下载、等待部署和安装状态；同一实例按添加顺序部署并保存配置，后添加的 Mod 不会先覆盖前面的设置。失败项可以单独重试，切换页面不会中断已接受的队列。需要 Steam 账号权限的内容继续使用已有登录流程并串行下载；并发不会改变 Steam 的内容访问权限。
 
 由 LanGame 管理更新的 Mod 在启动、重启及自动启动时遵循实例的「Mod 更新策略」。「启动前更新」会查询已启用的 Steam 创意工坊项目。服务端也开启启动前更新时，两组查询并行执行。「优先使用本地」会直接复用已就绪的工坊项目。多个实例同时查询同一项时共享本次请求。版本相同的旧实例可用官方文件清单或先前成功校验的逐文件摘要原地核验，补全启动记录。再次启动只比对文件大小和修改时间，时间变化时复核相应文件。需要交给 SteamCMD 修复或更新的项目才进入备份与部署流程。
@@ -184,6 +186,8 @@ To keep the same test session, append `--profile-from <previous probe evidence d
 - **Delete** checks dependencies and removes the package from the loading directory. Only unchanged recorded non-configuration files are deleted. Configuration, saves, additional files and modified files remain in the recovery location shown in the result. Dependencies and loaders are never removed automatically.
 
 Reimports and online updates also retain existing configuration. Conflicting defaults reject the entire update; configuration omitted from the new package is retained.
+
+Downloads and edits stay with the instance where they began. Switching instances opens the selected instance’s settings. Before saving, the editor reads the latest configuration and preserves changes to other fields. If the same field has changed to a different value, reload before editing it again.
 
 Steam Workshop Store downloads accept successive requests, run two anonymous requests concurrently and queue the rest. Each request shows download, waiting-for-deployment and installation states. Deployment and configuration saves follow submission order within an instance. Failed requests can be retried individually, and navigation does not interrupt accepted work. Content requiring a Steam account retains the existing login flow and serialized downloads; concurrency does not change Steam access permissions.
 
