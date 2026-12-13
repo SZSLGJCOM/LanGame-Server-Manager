@@ -22,6 +22,7 @@ struct StartupProbe {
     pending: Option<ConsoleWrite>,
     log: ProbeLog,
     schedule: startup_probe::ProbeSchedule,
+    progress: protocol::WorldProgress,
 }
 
 struct ProbeLog {
@@ -102,6 +103,7 @@ pub(super) async fn wait_until_ready(
                 pending: None,
                 log: ProbeLog::new(&plan.log_path),
                 schedule: startup_probe::ProbeSchedule::new(Instant::now()),
+                progress: protocol::WorldProgress::default(),
             })
         })
         .collect::<Result<Vec<_>, String>>()?;
@@ -156,7 +158,7 @@ pub(super) async fn wait_until_ready(
                     ));
                 }
                 probe.schedule.observe(&line, &nonce);
-                if protocol::world_generation_progress(&line) {
+                if probe.progress.observe(&line) {
                     watchdog.observe_progress(Instant::now());
                 }
             }
@@ -195,7 +197,7 @@ pub(super) async fn wait_until_ready(
                 .collect::<Vec<_>>()
                 .join(", ");
             return Err(format!(
-                "DST world initialization timed out ({waiting}; {} seconds elapsed, {} seconds without generation progress or {} seconds total). Check shard logs, world settings, mods and the enabled shard connections.",
+                "DST world initialization timed out ({waiting}; {} seconds elapsed, {} seconds without world generation or loading progress, or {} seconds total). Check shard logs, world settings, mods and the enabled shard connections.",
                 started.elapsed().as_secs(),
                 startup_watchdog::IDLE_LIMIT.as_secs(),
                 startup_watchdog::TOTAL_LIMIT.as_secs(),

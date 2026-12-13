@@ -4,17 +4,48 @@ use super::*;
 
 #[test]
 fn generation_progress_ignores_commands_and_periodic_server_noise() {
-    assert!(world_generation_progress(
-        "[00:01:03]: An error occured during world gen we will retry! [was 1 of 5]"
-    ));
-    assert!(world_generation_progress("[00:01:04]: Creating story..."));
+    let mut progress = WorldProgress::default();
+    assert!(
+        progress
+            .observe("[00:01:03]: An error occured during world gen we will retry! [was 1 of 5]")
+    );
+    assert!(progress.observe("[00:01:04]: Creating story..."));
     for line in [
         "[00:01:04]: RemoteCommandInput: print('Creating story...')",
         "[00:01:04]: [LGSM-DST-READY:abc]",
         "[00:01:04]: SendWorldState",
         "[00:01:04]: ModManager: Loading workshop-1",
     ] {
-        assert!(!world_generation_progress(line));
+        assert!(!progress.observe(line));
+    }
+}
+
+#[test]
+fn existing_world_progress_advances_once_per_shard_before_console_readiness() {
+    let session = "[00:03:05]: Loading world: session/ABCDEF0123456789/0000000007\t";
+    let version = "[00:03:06]: Save file is at version 5.00\t";
+    let backend = "[00:03:53]: LOAD BE\t";
+    let mut master = WorldProgress::default();
+    let mut caves = WorldProgress::default();
+    for line in [
+        version,
+        backend,
+        "[00:02:24]: RemoteCommandInput: print('Loading world: session/ABCDEF0123456789/0000000007')",
+        "[00:02:24]: Loading world: session/ABCDEF0123456789/0000000007.meta",
+        "[00:02:24]: [LGSM-DST-PROBE:abc]",
+    ] {
+        assert!(!master.observe(line), "{line}");
+    }
+    assert!(master.observe(session));
+    assert!(!master.observe(session));
+    assert!(!master.observe("[00:03:06]: Save file is at version unknown"));
+    assert!(master.observe(version));
+    assert!(!master.observe(version));
+    assert!(!master.observe("[00:03:07]: LOAD BE failed"));
+    assert!(master.observe(backend));
+    for line in [session, version, backend] {
+        assert!(!master.observe(line), "{line}");
+        assert!(caves.observe(line), "{line}");
     }
 }
 

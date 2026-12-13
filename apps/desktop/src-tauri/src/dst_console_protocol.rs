@@ -57,10 +57,52 @@ fn log_body(line: &str) -> &str {
     app_storage::native_dst_log_body(line).unwrap_or_else(|| line.trim())
 }
 
-/// Only native world-generation milestones extend startup, never console echoes,
-/// periodic network messages or repeated readiness probes.
-pub(super) fn world_generation_progress(line: &str) -> bool {
-    let body = log_body(line);
+/// Existing worlds skip generation. Count each load milestone once per shard,
+/// even if the game repeats a line or retries the same snapshot.
+#[derive(Default)]
+pub(super) enum WorldProgress {
+    #[default]
+    Waiting,
+    LoadingSnapshot,
+    ReadingSave,
+    LoadingBackend,
+}
+
+impl WorldProgress {
+    pub(super) fn observe(&mut self, line: &str) -> bool {
+        let body = log_body(line);
+        *self = match self {
+            Self::Waiting if loading_snapshot(body) => Self::LoadingSnapshot,
+            Self::LoadingSnapshot if has_save_version(body) => Self::ReadingSave,
+            Self::LoadingSnapshot | Self::ReadingSave if body == "LOAD BE" => Self::LoadingBackend,
+            _ => return world_generation_progress(body),
+        };
+        true
+    }
+}
+
+fn digits(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+fn has_save_version(body: &str) -> bool {
+    body.strip_prefix("Save file is at version ")
+        .is_some_and(|version| version.split('.').all(digits))
+}
+
+fn loading_snapshot(body: &str) -> bool {
+    body.strip_prefix("Loading world: session/")
+        .and_then(|path| path.split_once('/'))
+        .is_some_and(|(session, snapshot)| {
+            !session.is_empty()
+                && session
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+                && digits(snapshot)
+        })
+}
+
+fn world_generation_progress(body: &str) -> bool {
     [
         "Generating world with these parameters:",
         "Creating story...",
