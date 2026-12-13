@@ -251,6 +251,7 @@ async fn interrupted_primary_stream_switches_to_the_next_candidate() {
 async fn wrong_hash_and_size_never_publish_or_leave_partial_files() {
     for integrity in [
         DownloadIntegrity {
+            sha1: Some(&sha1(b"payload")),
             sha256: Some("incorrect"),
             size: Some(7),
             ..Default::default()

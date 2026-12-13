@@ -62,7 +62,7 @@ pub(super) fn http_client_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .read_timeout(READ_IDLE_TIMEOUT)
-        .user_agent("LanGame Server Manager/0.1.0")
+        .user_agent(concat!("LanGameServerManager/", env!("CARGO_PKG_VERSION")))
 }
 
 fn download_error(url: &str, error: impl std::fmt::Display) -> SteamCmdError {
@@ -288,13 +288,13 @@ async fn next_chunk(
     response: &mut reqwest::Response,
     url: &str,
     deadline: InstallDeadline,
-) -> Result<Option<Vec<u8>>, SteamCmdError> {
+) -> Result<Option<impl std::ops::Deref<Target = [u8]>>, SteamCmdError> {
     let result = deadline
         .run(tokio::time::timeout(READ_IDLE_TIMEOUT, response.chunk()))
         .await
         .map_err(|_| operation_timeout(deadline))?;
     match result {
-        Ok(Ok(chunk)) => Ok(chunk.map(|bytes| bytes.to_vec())),
+        Ok(Ok(chunk)) => Ok(chunk),
         Ok(Err(error)) => Err(SteamCmdError::HttpDownloadInterrupted {
             detail: format!(
                 "Response stream from {} failed: {}",
@@ -553,9 +553,9 @@ where
     let mut size = 0_u64;
     on_progress(size, advertised_size);
     let mut last_progress = tokio::time::Instant::now();
-    let mut sha1 = Sha1::new();
-    let mut sha256 = Sha256::new();
-    let mut sha512 = integrity.sha512.map(|_| Sha512::new());
+    let mut sha1 = integrity.sha1.map(|expected| (expected, Sha1::new()));
+    let mut sha256 = integrity.sha256.map(|expected| (expected, Sha256::new()));
+    let mut sha512 = integrity.sha512.map(|expected| (expected, Sha512::new()));
     while let Some(chunk) = next_chunk(&mut response, url, deadline).await? {
         size = size.saturating_add(chunk.len() as u64);
         if size > limit {
@@ -564,10 +564,14 @@ where
                 "download exceeds the expected size or 2 GiB limit",
             ));
         }
-        sha1.update(&chunk);
-        sha256.update(&chunk);
-        if let Some(hasher) = &mut sha512 {
-            hasher.update(&chunk);
+        if let Some((_, hasher)) = &mut sha1 {
+            hasher.update(&*chunk);
+        }
+        if let Some((_, hasher)) = &mut sha256 {
+            hasher.update(&*chunk);
+        }
+        if let Some((_, hasher)) = &mut sha512 {
+            hasher.update(&*chunk);
         }
         deadline.check_cancelled()?;
         file.write_all(&chunk)
@@ -596,38 +600,32 @@ where
             ),
         ));
     }
-    let actual_sha1: String = sha1
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-    let actual_sha256: String = sha256
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-    let actual_sha512 = sha512
-        .map(|hasher| {
-            hasher
-                .finalize()
-                .iter()
-                .map(|byte| format!("{byte:02x}"))
-                .collect::<String>()
-        })
-        .unwrap_or_default();
-    for (algorithm, expected, actual) in [
-        ("SHA-1", integrity.sha1, &actual_sha1),
-        ("SHA-256", integrity.sha256, &actual_sha256),
-        ("SHA-512", integrity.sha512, &actual_sha512),
-    ] {
-        if let Some(expected) = expected.filter(|expected| !expected.eq_ignore_ascii_case(actual)) {
-            return Err(download_error(
-                url,
-                format!("{algorithm} checksum mismatch: expected {expected}, got {actual}"),
-            ));
-        }
-    }
+    verify_digest(url, "SHA-1", sha1)?;
+    verify_digest(url, "SHA-256", sha256)?;
+    verify_digest(url, "SHA-512", sha512)?;
     on_progress(size, advertised_size);
+    Ok(())
+}
+
+fn verify_digest<D: Digest>(
+    url: &str,
+    algorithm: &str,
+    digest: Option<(&str, D)>,
+) -> Result<(), SteamCmdError> {
+    let Some((expected, hasher)) = digest else {
+        return Ok(());
+    };
+    let actual: String = hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    if !expected.eq_ignore_ascii_case(&actual) {
+        return Err(download_error(
+            url,
+            format!("{algorithm} checksum mismatch: expected {expected}, got {actual}"),
+        ));
+    }
     Ok(())
 }
 
