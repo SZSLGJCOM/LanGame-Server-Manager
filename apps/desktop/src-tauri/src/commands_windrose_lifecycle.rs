@@ -14,11 +14,6 @@ pub(super) struct PreparedBootstrap {
     _permit: tokio::sync::OwnedSemaphorePermit,
 }
 
-pub(super) struct RetainedBootstrap {
-    _session: Option<WindroseBootstrap>,
-    _permit: tokio::sync::OwnedSemaphorePermit,
-}
-
 pub(super) async fn prepare_if_required(
     paths: &app_storage::StoragePaths,
     instance: &InstanceDetails,
@@ -297,10 +292,8 @@ async fn run_bootstrap(
                 plan,
                 spawned,
                 guard: BootstrapGuard::Windrose {
-                    _guard: RetainedBootstrap {
-                        _session: prepared,
-                        _permit: permit,
-                    },
+                    _session: prepared.map(Box::new),
+                    _permit: permit,
                 },
                 message: format!(
                     "{cause}; Windrose initialization process-tree shutdown is unconfirmed: {}. The process remains registered for stop; generated data and recovery state are retained.",

@@ -23,7 +23,8 @@ pub(super) struct PendingBootstrapCleanup {
 
 pub(super) enum BootstrapGuard {
     Windrose {
-        _guard: windrose_lifecycle::RetainedBootstrap,
+        _session: Option<Box<app_storage::WindroseBootstrap>>,
+        _permit: tokio::sync::OwnedSemaphorePermit,
     },
     Dragonwilds {
         _guard: Option<app_storage::DragonwildsBootstrap>,
