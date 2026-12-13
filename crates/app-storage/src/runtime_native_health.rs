@@ -29,9 +29,16 @@ impl NativeRun {
         ) {
             return Ok(None);
         }
+        // Validate ownership on the resolved directory. The startup cursor uses
+        // the registered spelling, which may include a Windows short name.
+        crate::instance_reconciliation::checked_instance_root(paths, &record.config_dir)?;
+        let root = record
+            .config_dir
+            .parent()
+            .expect("checked instance configuration has a parent");
         Ok(Some(Self {
             instance_id: record.summary.id.clone(),
-            root: crate::instance_reconciliation::checked_instance_root(paths, &record.config_dir)?,
+            root: root.to_owned(),
             install_root: record.program_install_root.clone(),
         }))
     }

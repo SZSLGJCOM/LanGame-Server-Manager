@@ -12,7 +12,8 @@ struct Fixture {
 impl Fixture {
     async fn new() -> Self {
         let root = std::env::temp_dir().join(format!("lg-native-health-{}", uuid::Uuid::new_v4()));
-        let mut paths = StoragePaths::from_data_roots(root.join("app"), root.join("runtime"));
+        // Exercise an alias even on volumes with Windows short names disabled.
+        let mut paths = StoragePaths::from_data_roots(root.join("app"), root.join("./runtime"));
         paths.modules_root =
             fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../modules")).unwrap();
         fs::create_dir_all(paths.database_path.parent().unwrap()).unwrap();
