@@ -185,7 +185,7 @@ mod windows {
             },
         )
         .await;
-        assert_eq!(attempts, 2);
+        assert_eq!(attempts, 2, "unexpected handoff result: {result:?}");
         assert!(
             matches!(result, Err(SteamCmdError::SteamCmdPreparationStalled { output_excerpt, .. }) if output_excerpt.contains("Update complete, launching"))
         );

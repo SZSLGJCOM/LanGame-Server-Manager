@@ -168,12 +168,6 @@ async fn capture_preparation_process<F: FnMut(SteamCmdPrepareProgress)>(
                 timeout_seconds: deadline.timeout().as_secs(), output_excerpt: output.excerpt(),
             }),
             _ = tokio::time::sleep_until(last_output + idle_timeout) => {
-                // A completed bootstrap may leave its restarted client waiting on
-                // the network or inherited pipes. One fresh owned +quit process
-                // must verify it; the completion marker is never readiness.
-                if output.self_updated && allow_handoff {
-                    break Ok(PreparationAttempt::SelfUpdateHandoff);
-                }
                 break Err(SteamCmdError::SteamCmdPreparationStalled {
                     timeout_seconds: idle_timeout.as_secs(), output_excerpt: output.excerpt(),
                 });
@@ -247,7 +241,16 @@ async fn capture_preparation_process<F: FnMut(SteamCmdPrepareProgress)>(
     } else {
         join_line_forwarders(&mut stdout, &mut stderr).await?;
     }
-    result
+    // Either the idle timer or a bootstrap log read can reach the same deadline.
+    // After cleanup, a completed self-update permits one fresh +quit verification.
+    match result {
+        Err(SteamCmdError::SteamCmdPreparationStalled { .. })
+            if output.self_updated && allow_handoff =>
+        {
+            Ok(PreparationAttempt::SelfUpdateHandoff)
+        }
+        other => other,
+    }
 }
 
 async fn read_bootstrap_progress<F: FnMut(SteamCmdPrepareProgress)>(
