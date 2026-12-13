@@ -86,9 +86,12 @@ async fn refresh(
     let client = github_client(Duration::from_secs(8))?;
     let proof_url = format!("{FEED}.minisig");
     let (bytes, proof) = tokio::try_join!(
-        download(&client, FEED, MAX_MANIFEST),
-        download(&client, &proof_url, MAX_SIGNATURE)
+        download_if_published(&client, FEED, MAX_MANIFEST),
+        download_if_published(&client, &proof_url, MAX_SIGNATURE)
     )?;
+    let Some((bytes, proof)) = published_manifest(bytes, proof, minimum_revision)? else {
+        return Ok(RefreshResult::Unsupported);
+    };
     let (bytes, proof, manifest) = {
         let directory = directory.clone();
         blocking(lease, move || {
@@ -130,6 +133,23 @@ async fn refresh(
         })
     })
     .await
+}
+
+// A revision is recorded only after signature verification. Once observed,
+// disappearance of the feed must remain visible to the operator.
+fn published_manifest<T>(
+    bytes: Option<T>,
+    proof: Option<T>,
+    minimum_revision: u64,
+) -> Result<Option<(T, T)>, String> {
+    match (bytes, proof) {
+        (Some(bytes), Some(proof)) => Ok(Some((bytes, proof))),
+        (None, None) if minimum_revision == 0 => Ok(None),
+        (None, None) => {
+            Err("The previously verified extension feed is no longer available.".into())
+        }
+        _ => Err("The extension release is missing its manifest or signature.".into()),
+    }
 }
 
 pub(super) fn github_client(request_timeout: Duration) -> Result<reqwest::Client, String> {
@@ -214,6 +234,20 @@ pub(super) async fn download_if_published(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_an_unpublished_first_release_is_optional() {
+        assert_eq!(published_manifest::<u8>(None, None, 0), Ok(None));
+        assert!(published_manifest::<u8>(None, None, 1).is_err());
+        for revision in [0, 1] {
+            assert!(published_manifest(Some(1), None, revision).is_err());
+            assert!(published_manifest(None, Some(2), revision).is_err());
+            assert_eq!(
+                published_manifest(Some(1), Some(2), revision),
+                Ok(Some((1, 2)))
+            );
+        }
+    }
 
     #[tokio::test]
     async fn concurrent_start_skips_an_active_check_without_queueing_another() {
