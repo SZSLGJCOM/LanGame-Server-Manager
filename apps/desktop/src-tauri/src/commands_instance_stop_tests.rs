@@ -94,6 +94,65 @@ async fn stop_does_not_wait_for_another_instances_due_restart() {
 }
 
 #[tokio::test]
+async fn cluster_stop_invalidates_unclaimed_members_only_for_the_stopped_batch() {
+    use crate::commands::commands_ark_clusters::{
+        ArkClusterAction, register_cluster_action, reserve_cluster_member,
+    };
+
+    let (root, storage, id) = fixture("arksurvivalascended").await;
+    let app = tauri::test::mock_builder()
+        .manage(DesktopState::from_storage(&storage))
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        .unwrap();
+    let state = app.state::<DesktopState>();
+    let cluster = app_storage::ArkClusterIdentity {
+        module_id: "arksurvivalascended".into(),
+        cluster_id: "islands".into(),
+        directory_key: "shared".into(),
+        member_ids: vec!["first".into(), id.clone()],
+    };
+    let begin = |identity: &app_storage::ArkClusterIdentity, action| {
+        let lease = state
+            .begin_storage_context_operation("ARK cluster operation")
+            .unwrap();
+        register_cluster_action(&state, identity, action, &lease).unwrap();
+        lease
+    };
+    let earlier = begin(&cluster, ArkClusterAction::Start);
+    let other = app_storage::ArkClusterIdentity {
+        member_ids: vec!["unrelated".into()],
+        ..cluster.clone()
+    };
+    let independent = begin(&other, ArkClusterAction::Start);
+    let stop = begin(&cluster, ArkClusterAction::Stop);
+    // The stop client visits an idle map before the older loop reaches it.
+    assert!(
+        stop_if_running(state.clone(), &id, None, None)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    drop(stop);
+    assert!(
+        reserve_cluster_member(&state, &storage, &id, &earlier)
+            .unwrap_err()
+            .contains("cancelled")
+    );
+    assert!(
+        state
+            .pending_runtime_start_instance_ids()
+            .unwrap()
+            .is_empty()
+    );
+    let unrelated = reserve_cluster_member(&state, &storage, "unrelated", &independent).unwrap();
+    let later = begin(&cluster, ArkClusterAction::Start);
+    let next = reserve_cluster_member(&state, &storage, &id, &later).unwrap();
+    drop((unrelated, next, earlier, independent, later));
+    drop(app);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
 async fn stop_cancels_pending_start_before_waiting_for_its_mutation_lock() {
     use crate::commands::commands_ark_clusters::{ReadArkClusterInput, read_ark_cluster};
 

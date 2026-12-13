@@ -818,23 +818,7 @@ async fn prepare_app_shutdown(
         return Err("Application shutdown is already in progress".into());
     }
 
-    // Reserve stable paths before drain can take exclusivity. The unified stop
-    // owns a normal lease and each instance lock, so unrelated admitted writes
-    // can settle concurrently without delaying every game's save command.
-    let shutdown_work = state
-        .reserve_storage_shutdown_operation(APP_STORAGE_DRAIN_TIMEOUT)
-        .await;
-    let (instance_result, storage_result) = match shutdown_work {
-        Ok(lease) => tokio::join!(
-            async {
-                let result = shutdown_all_running_instances_for_app_exit(app_handle, &lease).await;
-                drop(lease);
-                result
-            },
-            state.drain_storage_operations_for_shutdown(APP_STORAGE_DRAIN_TIMEOUT),
-        ),
-        Err(error) => (Ok(()), Err(error)),
-    };
+    let (instance_result, storage_result) = shutdown_instances_and_drain_storage(app_handle).await;
     let storage_shutdown = match storage_result {
         Ok(storage_shutdown) => storage_shutdown,
         Err(error) => {
@@ -1053,8 +1037,53 @@ pub fn app_exit_shutdown_completed(app_handle: &tauri::AppHandle) -> bool {
         .load(Ordering::SeqCst)
 }
 
-pub(super) async fn shutdown_all_running_instances_for_app_exit<L: StorageContextTaskLease>(
-    app_handle: &tauri::AppHandle,
+pub(super) async fn shutdown_instances_and_drain_storage(
+    app_handle: &tauri::AppHandle<impl tauri::Runtime>,
+) -> (
+    Result<(), String>,
+    Result<crate::state::StorageContextShutdownGuard, String>,
+) {
+    let state = app_handle.state::<DesktopState>();
+    // Reserve stable paths before drain can take exclusivity. The unified stop
+    // owns a normal lease and each instance lock, so unrelated admitted writes
+    // can settle concurrently without delaying every game's save command.
+    let lease = match state
+        .reserve_storage_shutdown_operation(APP_STORAGE_DRAIN_TIMEOUT)
+        .await
+    {
+        Ok(lease) => lease,
+        Err(error) => return (Ok(()), Err(error)),
+    };
+
+    // Collected exits retain both their instance locks and a storage lease.
+    // Normal reconciliation can no longer run after admission closes.
+    let exits =
+        super::commands_runtime_supervision::settle_runtime_exits_for_shutdown(&state, &lease)
+            .await
+            .map_err(|error| format!("could not reconcile pending runtime exits: {error}"));
+    let drain_timeout = if exits.is_ok() {
+        APP_STORAGE_DRAIN_TIMEOUT
+    } else {
+        // Still signal cancellation, but the retained batch cannot drain until retry.
+        Duration::ZERO
+    };
+    let (stop, drain) = tokio::join!(
+        async {
+            let result = if exits.is_ok() || state.is_final_exit_requested() {
+                shutdown_all_running_instances_for_app_exit(app_handle, &lease).await
+            } else {
+                Ok(())
+            };
+            drop(lease);
+            result
+        },
+        state.drain_storage_operations_for_shutdown(drain_timeout),
+    );
+    (stop, exits.and(drain))
+}
+
+async fn shutdown_all_running_instances_for_app_exit<L: StorageContextTaskLease>(
+    app_handle: &tauri::AppHandle<impl tauri::Runtime>,
     storage_lease: &L,
 ) -> Result<(), String> {
     let state = app_handle.state::<DesktopState>();
@@ -1218,6 +1247,14 @@ pub(super) async fn shutdown_one_running_instance_for_app_exit<L: StorageContext
     instance_id: &str,
     shutdown_by_module: &HashMap<String, ModuleShutdownSpec>,
 ) -> Result<Option<InstanceDetails>, String> {
+    // A final tray exit must keep stop slots available for unaffected servers
+    // even when an earlier exit cannot be persisted before the deadline.
+    if state
+        .runtime_reconciliation
+        .holds_instance_lock(instance_id)?
+    {
+        return Err("An earlier process exit is still awaiting reconciliation".into());
+    }
     let _instance_lock = state.acquire_instance_mutation(instance_id).await;
     let mut next_active_run = read_active_instance_run(&storage.paths, instance_id)
         .await

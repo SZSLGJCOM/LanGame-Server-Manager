@@ -66,7 +66,7 @@ pub async fn operate_ark_cluster(
     state: tauri::State<'_, DesktopState>,
     input: OperateArkClusterInput,
 ) -> Result<ArkClusterOperationResult, String> {
-    let _operation = state.begin_storage_context_operation("ARK cluster operation")?;
+    let operation = state.begin_storage_context_operation("ARK cluster operation")?;
     let storage = state.bootstrap_storage()?;
     initialize_database(&storage.paths)
         .await
@@ -76,6 +76,7 @@ pub async fn operate_ark_cluster(
         .await
         .map_err(|error| error.to_string())?;
     validate_membership(&report, &input.expected_identity, input.action)?;
+    register_cluster_action(&state, &input.expected_identity, input.action, &operation)?;
     let mut outcomes = Vec::with_capacity(report.members.len());
     for member in report.members {
         let mut auto_backup_error = None;
@@ -115,7 +116,9 @@ pub async fn operate_ark_cluster(
                     Ok(("skipped", "Already running".to_owned()))
                 }
                 ArkClusterAction::Start => {
-                    commands_runtime_lifecycle::start_instance_process_with_preconditions(
+                    let reservation =
+                        reserve_cluster_member(&state, &storage, &member.summary.id, &operation)?;
+                    commands_runtime_lifecycle::start_instance_process_with_reserved_evidence(
                         Some(&app_handle),
                         &state,
                         &storage,
@@ -125,8 +128,10 @@ pub async fn operate_ark_cluster(
                             instance: expected_instance,
                             ..Default::default()
                         },
+                        reservation,
                     )
-                    .await?;
+                    .await
+                    .map_err(|failure| failure.message)?;
                     Ok((
                         "succeeded",
                         "Started through the managed instance lifecycle".to_owned(),
@@ -168,6 +173,54 @@ pub async fn operate_ark_cluster(
         action: input.action,
         members: outcomes,
     })
+}
+
+// A second client can stop the cluster while its first client is still
+// starting an earlier member. Only validated operations for this exact set
+// of maps can cancel one another. The storage lease owns the token.
+pub(super) fn register_cluster_action(
+    state: &DesktopState,
+    identity: &ArkClusterIdentity,
+    action: ArkClusterAction,
+    operation: &StorageContextOperationGuard,
+) -> Result<(), String> {
+    let mut starts = state
+        .ark_cluster_starts
+        .lock()
+        .map_err(|_| "ARK cluster start lock poisoned")?;
+    starts.retain(|(cluster, weak)| {
+        let Some(token) = weak.upgrade() else {
+            return false;
+        };
+        if cluster == identity && matches!(action, ArkClusterAction::Stop) {
+            token.store(true, Ordering::SeqCst);
+            return false;
+        }
+        true
+    });
+    if matches!(action, ArkClusterAction::Start) {
+        starts.push((
+            identity.clone(),
+            Arc::downgrade(&operation.cancellation_token()),
+        ));
+    }
+    Ok(())
+}
+
+pub(super) fn reserve_cluster_member(
+    state: &tauri::State<'_, DesktopState>,
+    storage: &StorageBootstrap,
+    id: &str,
+    operation: &StorageContextOperationGuard,
+) -> Result<RuntimeStartReservationLease, String> {
+    // Check after reservation so Stop observes either the queued batch or
+    // the cancellable member. No unprotected handoff between the two.
+    let reservation =
+        commands_runtime_lifecycle::reserve_runtime_instance_start(state, storage, id, "manual")?;
+    if operation.cancellation_token().load(Ordering::SeqCst) {
+        return Err("ARK cluster startup was cancelled before starting this member.".into());
+    }
+    Ok(reservation)
 }
 
 fn validate_membership(

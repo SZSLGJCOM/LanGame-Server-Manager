@@ -6,7 +6,7 @@ const MAX_CONCURRENT_SHUTDOWNS: usize = 4;
 const MAX_CONCURRENT_BACKUPS: usize = 2;
 
 pub(super) async fn run<L: StorageContextTaskLease>(
-    app: &tauri::AppHandle,
+    app: &tauri::AppHandle<impl tauri::Runtime>,
     storage: &StorageBootstrap,
     lease: &L,
     instance_ids: Vec<String>,

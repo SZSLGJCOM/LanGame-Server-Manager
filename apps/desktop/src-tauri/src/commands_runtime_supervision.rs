@@ -104,12 +104,12 @@ pub(super) fn reconcile_runtime_state<'a>(
     // Reconciliation is shared by nested previews and mutations. Keep its
     // recovery state on the heap instead of enlarging every caller's stack.
     Box::pin(async move {
-        let _storage_context_operation =
-            state.begin_storage_context_operation("runtime state reconciliation")?;
-        let storage = state.bootstrap_storage()?;
-
-        let reconciliation = Arc::clone(&state.runtime_reconciliation);
+        let reconciliation = &state.runtime_reconciliation;
         let admission = reconciliation.acquire().await;
+        // A waiter queued before shutdown must check storage admission after
+        // taking its turn, so it cannot publish a new batch behind shutdown.
+        let lease = state.begin_storage_context_operation("runtime state reconciliation")?;
+        let storage = state.bootstrap_storage()?;
         let supervisor = Arc::clone(&state.runtime_supervisor);
         let tracked = supervisor
             .lock()
@@ -130,7 +130,7 @@ pub(super) fn reconcile_runtime_state<'a>(
         let performance_refreshes = reconciliation
             .collect(
                 Arc::clone(&admission),
-                _storage_context_operation.clone(),
+                lease.clone(),
                 mutations,
                 move || {
                     let mut runtime = supervisor
@@ -148,86 +148,7 @@ pub(super) fn reconcile_runtime_state<'a>(
 
         log_runtime_performance_refreshes(&storage, &performance_refreshes);
 
-        while let Some(pending) = reconciliation.next()? {
-            let exited = pending.exited;
-            let mutation = pending.mutation;
-            let expected_exit = state
-                .runtime_restart_scheduler
-                .lock()
-                .map_err(|_| String::from("runtime restart scheduler lock poisoned"))?
-                .exit_is_expected(&exited.summary.id, exited.run_id);
-            if !pending.persisted {
-                let worker_storage = storage.clone();
-                let worker_exit = exited.clone();
-                let persisted = reconciliation
-                    .persist(
-                        Arc::clone(&admission),
-                        _storage_context_operation.clone(),
-                        Arc::clone(&mutation),
-                        exited.clone(),
-                        async move {
-                            let (_, settings_json) = app_storage::read_instance_stored_settings(
-                                &worker_storage.paths,
-                                &worker_exit.summary.id,
-                            )
-                            .await
-                            .map_err(|error| error.to_string())?;
-                            let policy = runtime_restart_policy_from_settings(&settings_json);
-                            let crash_flag = runtime_restart::exit_marks_failed_session(
-                                expected_exit,
-                                worker_exit.exit_code,
-                                &policy,
-                            );
-                            runtime_reconciliation::persist_current_exit(
-                                &worker_storage,
-                                &worker_exit,
-                                crash_flag,
-                            )
-                            .await
-                        },
-                    )
-                    .await?;
-                if !persisted {
-                    continue;
-                }
-            }
-            // A cancelled consumer may resume after a manual start. Never schedule
-            // an earlier session's recovery against its replacement.
-            let active = read_active_instance_run(&storage.paths, &exited.summary.id)
-                .await
-                .map_err(|error| error.to_string())?;
-            if active.as_ref().is_some_and(|run| {
-                run.session_id != exited.session_id
-                    || (run.session_id.is_none()
-                        && !run
-                            .processes
-                            .iter()
-                            .any(|process| process.run_id == exited.run_id))
-            }) {
-                reconciliation.acknowledge(&exited)?;
-                continue;
-            }
-            state
-                .live_player_registry
-                .invalidate_instance(&exited.summary.id);
-            super::commands_runtime_lifecycle::finish_runtime_log_stream_for_process(
-                state,
-                &exited.summary.id,
-                &exited.log_path,
-            );
-
-            let candidate = runtime_restart::build_runtime_restart_candidate(
-                &storage,
-                &exited.summary.id,
-                &exited.summary.name,
-                expected_exit,
-                exited.exit_code,
-            )
-            .await?;
-            // No cancellation point separates scheduling and acknowledgement.
-            schedule_runtime_restart_candidates(state, &storage, candidate.into_iter().collect())?;
-            reconciliation.acknowledge(&exited)?;
-        }
+        settle_pending_runtime_exits(state, &storage, &lease, &admission).await?;
 
         let untracked = untracked_runs(state, &storage).await?;
         reconcile_untracked_runs(state, &storage, untracked).await?;
@@ -241,6 +162,109 @@ pub(super) fn reconcile_runtime_state<'a>(
             .map_err(|error| error.to_string())?;
         update_state_instances(state, instances)
     })
+}
+
+pub(super) async fn settle_runtime_exits_for_shutdown(
+    state: &tauri::State<'_, DesktopState>,
+    lease: &StorageContextOperationGuard,
+) -> Result<(), String> {
+    let reconciliation = &state.runtime_reconciliation;
+    let admission = reconciliation.acquire().await;
+    if reconciliation.next()?.is_none() {
+        return Ok(());
+    }
+    let storage = state.bootstrap_storage()?;
+    settle_pending_runtime_exits(state, &storage, lease, &admission).await
+}
+
+async fn settle_pending_runtime_exits(
+    state: &tauri::State<'_, DesktopState>,
+    storage: &StorageBootstrap,
+    lease: &StorageContextOperationGuard,
+    admission: &crate::state::ReconciliationAdmission,
+) -> Result<(), String> {
+    let reconciliation = &state.runtime_reconciliation;
+    while let Some(pending) = reconciliation.next()? {
+        let exited = pending.exited;
+        let mutation = pending.mutation;
+        let expected_exit = state
+            .runtime_restart_scheduler
+            .lock()
+            .map_err(|_| String::from("runtime restart scheduler lock poisoned"))?
+            .exit_is_expected(&exited.summary.id, exited.run_id);
+        if !pending.persisted {
+            let worker_storage = storage.clone();
+            let worker_exit = exited.clone();
+            let persisted = reconciliation
+                .persist(
+                    Arc::clone(admission),
+                    lease.clone(),
+                    Arc::clone(&mutation),
+                    exited.clone(),
+                    async move {
+                        let (_, settings_json) = app_storage::read_instance_stored_settings(
+                            &worker_storage.paths,
+                            &worker_exit.summary.id,
+                        )
+                        .await
+                        .map_err(|error| error.to_string())?;
+                        let policy = runtime_restart_policy_from_settings(&settings_json);
+                        let crash_flag = runtime_restart::exit_marks_failed_session(
+                            expected_exit,
+                            worker_exit.exit_code,
+                            &policy,
+                        );
+                        runtime_reconciliation::persist_current_exit(
+                            &worker_storage,
+                            &worker_exit,
+                            crash_flag,
+                        )
+                        .await
+                    },
+                )
+                .await?;
+            if !persisted {
+                continue;
+            }
+        }
+        // A cancelled consumer may resume after a manual start. Never schedule
+        // an earlier session's recovery against its replacement.
+        let active = read_active_instance_run(&storage.paths, &exited.summary.id)
+            .await
+            .map_err(|error| error.to_string())?;
+        if active.as_ref().is_some_and(|run| {
+            run.session_id != exited.session_id
+                || (run.session_id.is_none()
+                    && !run
+                        .processes
+                        .iter()
+                        .any(|process| process.run_id == exited.run_id))
+        }) {
+            reconciliation.acknowledge(&exited)?;
+            continue;
+        }
+        state
+            .live_player_registry
+            .invalidate_instance(&exited.summary.id);
+        super::commands_runtime_lifecycle::finish_runtime_log_stream_for_process(
+            state,
+            &exited.summary.id,
+            &exited.log_path,
+        );
+
+        let candidate = runtime_restart::build_runtime_restart_candidate(
+            storage,
+            &exited.summary.id,
+            &exited.summary.name,
+            expected_exit,
+            exited.exit_code,
+        )
+        .await?;
+        // No cancellation point separates scheduling and acknowledgement.
+        schedule_runtime_restart_candidates(state, storage, candidate.into_iter().collect())?;
+        reconciliation.acknowledge(&exited)?;
+    }
+    Ok(())
 }
 
 async fn untracked_runs(

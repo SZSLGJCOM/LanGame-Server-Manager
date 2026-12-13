@@ -212,7 +212,7 @@ pub(super) async fn start_instance_process_with_evidence(
     .await
 }
 
-async fn start_instance_process_with_reserved_evidence(
+pub(super) async fn start_instance_process_with_reserved_evidence(
     app_handle: Option<&tauri::AppHandle>,
     state: &tauri::State<'_, DesktopState>,
     storage: &StorageBootstrap,

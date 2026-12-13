@@ -88,6 +88,16 @@ impl RuntimeExitReconciliation {
             .and_then(|batch| batch.entries.front().cloned()))
     }
 
+    pub(crate) fn holds_instance_lock(&self, instance_id: &str) -> Result<bool, String> {
+        let pending = self.pending.lock().map_err(|_| pending_poisoned())?;
+        Ok(pending.as_ref().is_some_and(|batch| {
+            batch
+                .entries
+                .iter()
+                .any(|entry| entry.exited.summary.id == instance_id)
+        }))
+    }
+
     /// The single admitted persistence task keeps both lifecycle locks when its
     /// caller is cancelled, and records completion before releasing those locks.
     pub(crate) fn persist<F>(

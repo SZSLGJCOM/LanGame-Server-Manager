@@ -29,7 +29,7 @@ mod daily_maintenance;
 pub(crate) use autostart::{AutostartBatch, AutostartQueue};
 pub(crate) use daily_maintenance::{DailyMaintenanceCoordinator, DailyMaintenanceWorker};
 mod runtime_reconciliation;
-pub(crate) use runtime_reconciliation::RuntimeExitReconciliation;
+pub(crate) use runtime_reconciliation::{ReconciliationAdmission, RuntimeExitReconciliation};
 mod runtime_log_streams;
 mod runtime_start_control;
 mod runtime_start_session;
@@ -75,6 +75,7 @@ pub struct DesktopState {
     pub runtime_resource_admission: app_runtime::RuntimeResourceAdmission,
     pub(crate) runtime_reconciliation: Arc<RuntimeExitReconciliation>,
     pub runtime_start_reservations: Arc<Mutex<RuntimeStartReservations>>,
+    pub(crate) ark_cluster_starts: Mutex<Vec<(app_storage::ArkClusterIdentity, Weak<AtomicBool>)>>,
     pub autostart: AutostartQueue,
     pub(crate) daily_maintenance: DailyMaintenanceCoordinator,
     pub managed_save_policy_revision: AtomicU64,
@@ -198,6 +199,7 @@ impl Default for DesktopState {
             runtime_resource_admission: app_runtime::RuntimeResourceAdmission::default(),
             runtime_reconciliation: Arc::new(RuntimeExitReconciliation::default()),
             runtime_start_reservations: Arc::new(Mutex::new(RuntimeStartReservations::default())),
+            ark_cluster_starts: Mutex::default(),
             autostart: AutostartQueue::default(),
             daily_maintenance: DailyMaintenanceCoordinator::default(),
             managed_save_policy_revision: AtomicU64::new(0),

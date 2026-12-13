@@ -1,6 +1,8 @@
 #![cfg(test)]
 
 use super::*;
+use crate::commands::commands_runtime_lifecycle::shutdown_instances_and_drain_storage;
+use crate::state::DesktopState;
 use app_core::{CreateInstanceInput, InstanceStatus, InstanceSummary};
 use app_modules::discover_modules;
 use app_storage::{
@@ -10,6 +12,8 @@ use app_storage::{
 };
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::{collections::HashMap, sync::Arc, time::Duration};
+use tauri::Manager;
 
 struct Fixture {
     root: PathBuf,
@@ -20,7 +24,6 @@ struct Fixture {
 impl Fixture {
     async fn new() -> Self {
         let root = std::env::temp_dir().join(format!("lg-exit-reconcile-{}", uuid::Uuid::new_v4()));
-        fs::create_dir_all(root.join("db")).unwrap();
         let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let paths = StoragePaths {
             app_data_root: root.clone(),
@@ -34,7 +37,8 @@ impl Fixture {
             instances_root: root.join("instances"),
             archives_root: root.join("instances").join(".trash"),
         };
-        initialize_database(&paths).await.unwrap();
+        let mut storage = app_storage::bootstrap_storage_with_paths(paths.clone()).unwrap();
+        storage.storage_status = initialize_database(&paths).await.unwrap();
         let descriptors = discover_modules(&paths.modules_root).unwrap();
         let descriptor = descriptors
             .iter()
@@ -59,11 +63,7 @@ impl Fixture {
         Self {
             root,
             summary: created.summary,
-            storage: StorageBootstrap {
-                settings: paths.settings(),
-                storage_status: paths.probe_status(),
-                paths,
-            },
+            storage,
         }
     }
 
@@ -100,6 +100,105 @@ impl Fixture {
 impl Drop for Fixture {
     fn drop(&mut self) {
         fs::remove_dir_all(&self.root).expect("remove isolated exit reconciliation fixture");
+    }
+}
+
+async fn app_with_collected_exit() -> (Fixture, tauri::App<tauri::test::MockRuntime>) {
+    let fixture = Fixture::new().await;
+    let exited = fixture.process(Some("current"), "master").await;
+    let app = tauri::test::mock_builder()
+        .manage(DesktopState::from_storage(&fixture.storage))
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        .unwrap();
+    let state = app.state::<DesktopState>();
+    let queue = &state.runtime_reconciliation;
+    let id = &fixture.summary.id;
+    let mutation = state.acquire_instance_mutation(id).await;
+    // A cancelled status request left the reaped process awaiting persistence.
+    queue
+        .collect(
+            queue.acquire().await,
+            state
+                .begin_storage_context_operation("reconciliation")
+                .unwrap(),
+            HashMap::from([(id.clone(), Arc::new(mutation))]),
+            move || Ok((vec![exited], Vec::new())),
+        )
+        .await
+        .unwrap();
+    assert!(state.try_acquire_instance_mutation(id).await.is_none());
+    (fixture, app)
+}
+
+#[tokio::test]
+async fn runtime_reconciliation_shutdown_settles_collected_exits_before_waiting_for_instance_locks()
+{
+    let (fixture, app) = app_with_collected_exit().await;
+    let state = app.state::<DesktopState>();
+    let queue = &state.runtime_reconciliation;
+    let id = &fixture.summary.id;
+    assert!(state.begin_app_shutdown(false).unwrap());
+    let (stop, storage) = tokio::time::timeout(
+        Duration::from_secs(5),
+        shutdown_instances_and_drain_storage(app.handle()),
+    )
+    .await
+    .expect("shutdown waited on the pending exit's own instance lock or storage lease");
+    stop.unwrap();
+    let _exclusive = storage.unwrap();
+    assert!(queue.next().unwrap().is_none());
+    let overview = read_instance_runtime_overview(&fixture.storage.paths, id)
+        .await
+        .unwrap();
+    assert_eq!(overview.recent_runs[0].processes[0].exit_code, Some(7));
+}
+
+#[tokio::test]
+async fn runtime_reconciliation_shutdown_rejects_failed_writes_without_waiting_on_the_batch() {
+    let (fixture, app) = app_with_collected_exit().await;
+    let state = app.state::<DesktopState>();
+    let pool = sqlx::SqlitePool::connect_with(
+        sqlx::sqlite::SqliteConnectOptions::new().filename(&fixture.storage.paths.database_path),
+    )
+    .await
+    .unwrap();
+    sqlx::query(
+        "CREATE TRIGGER reject_exit BEFORE UPDATE OF exit_code ON instance_runs
+         BEGIN SELECT RAISE(ABORT, 'exit write failed'); END",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    pool.close().await;
+
+    for final_exit in [false, true] {
+        assert!(state.begin_app_shutdown(final_exit).unwrap());
+        let (stop, storage) = tokio::time::timeout(
+            Duration::from_secs(5),
+            shutdown_instances_and_drain_storage(app.handle()),
+        )
+        .await
+        .expect("a failed exit write must not block shutdown on its own lease");
+        let error = storage
+            .err()
+            .expect("an uncommitted exit must block installation");
+        assert!(error.contains("exit write failed"), "{error}");
+        assert!(
+            !state
+                .runtime_reconciliation
+                .next()
+                .unwrap()
+                .unwrap()
+                .persisted
+        );
+        if final_exit {
+            let error = stop.unwrap_err();
+            assert!(error.contains(&fixture.summary.id), "{error}");
+        } else {
+            stop.unwrap();
+            assert!(state.release_app_shutdown_for_retry().unwrap());
+            assert!(state.begin_storage_context_operation("retry").is_ok());
+        }
     }
 }
 
@@ -187,7 +286,7 @@ async fn runtime_reconciliation_old_exit_does_not_overwrite_a_new_session() {
 
 #[tokio::test]
 async fn runtime_reconciliation_allows_other_shards_in_the_same_session() {
-    use super::super::{DesktopState, reconcile_untracked_runs, untracked_runs};
+    use super::super::{reconcile_untracked_runs, untracked_runs};
 
     let fixture = Fixture::new().await;
     let state = DesktopState::from_storage(&fixture.storage);
