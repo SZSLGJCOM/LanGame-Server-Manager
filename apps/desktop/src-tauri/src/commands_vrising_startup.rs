@@ -11,6 +11,7 @@ use std::time::Duration;
 // An LGSM resource bound, matching the existing ASA cold-start budget. Upstream
 // documents a multi-minute first run, but promises no maximum generation time.
 const INITIALIZATION_LIMIT: Duration = Duration::from_secs(15 * 60);
+const INITIALIZATION_TIMEOUT: &str = "V Rising BepInEx IL2CPP initialization exceeded LGSM's 15-minute limit. Check the Unity base library download and Cpp2IL output in this run's console, network access and available disk space. Existing plugins were preserved.";
 const READ_BYTES: usize = 1024 * 1024;
 const MAX_LINE_BYTES: usize = 8 * 1024;
 
@@ -184,7 +185,7 @@ impl PhaseClock {
     }
     fn timeout_message(&self) -> String {
         if self.generating && !self.initialized {
-            "V Rising BepInEx IL2CPP initialization exceeded LGSM's 15-minute limit. Inspect this run's console for Unity library download/Cpp2IL errors, check disk space and network access, then retry; existing plugins were preserved.".into()
+            INITIALIZATION_TIMEOUT.into()
         } else if self.generating {
             format!(
                 "V Rising IL2CPP initialization completed, but its owned game listener was not verified within {} ms; inspect this run's console and selected bind address.",
@@ -344,6 +345,10 @@ impl ReadinessClock {
         let mut phase = PhaseClock::new(timeout);
         phase.binding_deadline = deadline.saturating_duration_since(started);
         Self { started, phase }
+    }
+
+    pub(in crate::commands) fn generation_timeout(&self) -> Option<&'static str> {
+        (self.phase.generating && !self.phase.initialized).then_some(INITIALIZATION_TIMEOUT)
     }
 
     // Consume the same current-run lines as world readiness, with no second

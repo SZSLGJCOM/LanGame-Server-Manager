@@ -328,7 +328,14 @@ async fn wait_for_targets(
             .map(|target| target.key.as_str())
             .collect::<Vec<_>>()
             .join(", ");
+        let generation_timeout = targets
+            .first()
+            .and_then(|target| target.vrising.as_ref())
+            .and_then(vrising_startup::ReadinessClock::generation_timeout);
         let expired = |limit: tokio::time::Instant| {
+            if let Some(message) = generation_timeout {
+                return message.to_owned();
+            }
             format!(
                 "Server startup timed out after {} seconds waiting for readiness from: {pending}",
                 limit.saturating_duration_since(started).as_secs()
@@ -376,8 +383,9 @@ async fn wait_for_targets(
         if progress.ready {
             return Ok(());
         }
-        if let Some(next) = progress.vrising_deadline {
+        if let Some(next) = progress.vrising_deadline.filter(|next| *next != deadline) {
             deadline = next;
+            continue;
         }
         if progress.more {
             tokio::task::yield_now().await;

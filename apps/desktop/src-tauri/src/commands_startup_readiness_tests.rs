@@ -450,6 +450,27 @@ async fn waiting_uses_the_shared_stop_cancellation_reservation() {
 }
 
 #[tokio::test]
+async fn wildcard_timeout_identifies_stalled_vrising_library_generation() {
+    let fixture = Fixture::new();
+    let state = DesktopState::default();
+    let reservation = reserve(&state);
+    let mut target = fixture.target("main", "vrising");
+    let start = tokio::time::Instant::now();
+    let timeout = Duration::from_secs(600);
+    let mut clock = vrising_startup::ReadinessClock::new(start, timeout, start + timeout);
+    let line = String::from("[Message:InteropManager] Extracting downloaded unity base libraries");
+    assert!(clock.observe(&[&line], start).unwrap().is_some());
+    target.vrising = Some(clock);
+    let error = wait_for_targets(vec![target], start, Duration::ZERO, &reservation, None)
+        .await
+        .unwrap_err();
+    assert!(
+        error.contains("IL2CPP") && error.contains("Unity base library"),
+        "{error}"
+    );
+}
+
+#[tokio::test]
 async fn deadline_cannot_be_converted_into_running_by_a_late_marker() {
     let fixture = Fixture::new();
     let state = DesktopState::default();
