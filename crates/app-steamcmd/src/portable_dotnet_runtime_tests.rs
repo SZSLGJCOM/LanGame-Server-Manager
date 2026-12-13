@@ -221,11 +221,14 @@ fn official_metadata_selects_latest_compatible_patch_and_rejects_tampering() {
         prefer_lowest: false,
     };
     let mut metadata = serde_json::json!({"channel-version":"8.0", "releases":[release("8.0.2"),release("8.0.28"),release("9.0.1")]});
+    let package = select_package(&metadata.to_string(), required).unwrap();
+    assert_eq!(package.version, [8, 0, 28]);
     assert_eq!(
-        select_package(&metadata.to_string(), required)
-            .unwrap()
-            .version,
-        [8, 0, 28]
+        package.sources(),
+        [
+            "https://builds.dotnet.microsoft.com/dotnet/Runtime/8.0.28/dotnet-runtime-8.0.28-win-x64.zip",
+            "https://dotnetcli.blob.core.windows.net/dotnet/Runtime/8.0.28/dotnet-runtime-8.0.28-win-x64.zip",
+        ]
     );
     let exact = Requirement {
         exact: true,
@@ -237,6 +240,11 @@ fn official_metadata_selects_latest_compatible_patch_and_rejects_tampering() {
             .version,
         [8, 0, 2]
     );
+    metadata["releases"][1]["runtime"]["files"][0]["url"] =
+        "https://download.visualstudio.microsoft.com/releases/dotnet-runtime-8.0.28-win-x64.zip"
+            .into();
+    let legacy = select_package(&metadata.to_string(), required).unwrap();
+    assert_eq!(legacy.sources(), [legacy.url]);
     metadata["releases"][1]["runtime"]["files"][0]["url"] =
         "https://example.com/dotnet-runtime-8.0.28-win-x64.zip".into();
     assert!(select_package(&metadata.to_string(), required).is_err());

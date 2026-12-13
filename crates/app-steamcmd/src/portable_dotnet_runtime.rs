@@ -1,5 +1,7 @@
 use super::*;
-use crate::http_download::{download_file_with_progress, fetch_text_from_candidates};
+use crate::http_download::{
+    download_file_from_candidates_with_progress, fetch_text_from_candidates,
+};
 use std::io::{Seek, SeekFrom};
 
 #[path = "portable_dotnet_probe.rs"]
@@ -52,6 +54,19 @@ struct Package {
     version: [u32; 3],
     url: String,
     hash: String,
+}
+
+impl Package {
+    fn sources(&self) -> Vec<String> {
+        let mut sources = vec![self.url.clone()];
+        // Only Microsoft's versioned runtime path has a matching blob origin.
+        let version = display_version(self.version);
+        let path = format!("/dotnet/Runtime/{version}/dotnet-runtime-{version}-win-x64.zip");
+        if self.url == format!("https://builds.dotnet.microsoft.com{path}") {
+            sources.push(format!("https://dotnetcli.blob.core.windows.net{path}"));
+        }
+        sources
+    }
 }
 
 pub(super) async fn prepare(
@@ -137,16 +152,16 @@ pub(super) async fn prepare(
             "Downloading Microsoft .NET {} runtime...",
             display_version(package.version)
         );
-        let archive = download_file_with_progress(
+        let archive = download_file_from_candidates_with_progress(
             &client,
-            &package.url,
+            &package.sources(),
             &archive_path,
             DownloadIntegrity {
                 sha512: Some(&package.hash),
                 ..Default::default()
             },
             deadline,
-            |bytes, total| progress(InstallProgressUpdate::download(&detail, bytes, total)),
+            &mut |bytes, total| progress(InstallProgressUpdate::download(&detail, bytes, total)),
         )
         .await?;
         progress(InstallProgressUpdate::stage(
