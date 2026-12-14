@@ -252,13 +252,21 @@ fn roster_summary(response: &str) -> Result<String, &'static str> {
 
 #[test]
 fn native_squad_diagnostic_accepts_only_complete_rosters_and_omits_response_text() {
-    assert_eq!(
-        roster_summary(
-            "----- Active Players -----\n----- Recently Disconnected Players [Max of 15] -----\n"
-        ),
-        Ok("complete_roster players=0".into())
-    );
-    for invalid in ["", "----- Active Players -----", "private-player-identity"] {
+    for empty in [
+        "----- Active Players -----",
+        "----- Active Players -----\n----- Recently Disconnected Players [Max of 15] -----\n",
+    ] {
+        assert_eq!(
+            roster_summary(empty),
+            Ok("complete_roster players=0".into())
+        );
+    }
+    for invalid in [
+        "",
+        "----- Active Players -----\r\n",
+        "----- Active Players -----\nID: 0 | Online IDs:",
+        "private-player-identity",
+    ] {
         assert_eq!(roster_summary(invalid), Err("roster_codec_rejected"));
     }
 }

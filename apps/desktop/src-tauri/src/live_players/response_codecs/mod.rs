@@ -35,17 +35,17 @@ pub(crate) struct ParsedPlayerList {
 
 pub(crate) fn parse(
     codec: ModulePlayerListCodec,
-    text: &str,
+    response: &str,
     request_id: &str,
     now: u64,
     action_ids: &[String],
 ) -> Result<ParsedPlayerList, String> {
-    if text.len() > MAX_RESPONSE_BYTES || text.contains('\0') {
+    if response.len() > MAX_RESPONSE_BYTES || response.contains('\0') {
         return Err(String::from(
             "Player response exceeds the capture limit or contains NUL bytes.",
         ));
     }
-    let text = text.trim_matches(['\r', '\n']);
+    let text = response.trim_matches(['\r', '\n']);
     if text.trim().is_empty() {
         return Err(String::from(
             "The server did not return a player-list response.",
@@ -57,7 +57,7 @@ pub(crate) fn parse(
         ModulePlayerListCodec::ArkListPlayers => ark::parse(text, &mut output)?,
         ModulePlayerListCodec::ConanListPlayers => conan::parse(text, &mut output)?,
         ModulePlayerListCodec::HumanitzPlayers => humanitz::parse(text, &mut output)?,
-        ModulePlayerListCodec::SquadListPlayers => squad::parse(text, &mut output)?,
+        ModulePlayerListCodec::SquadListPlayers => squad::parse(response, &mut output)?,
         ModulePlayerListCodec::ZomboidPlayers => text_lists::zomboid(text, &mut output)?,
         ModulePlayerListCodec::SevenDaysPlayers => seven_days::parse(text, &mut output)?,
         _ => {

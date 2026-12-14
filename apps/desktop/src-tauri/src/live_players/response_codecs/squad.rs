@@ -4,8 +4,14 @@ use super::{
 };
 
 pub(super) fn parse(text: &str, output: &mut ListBuilder<'_>) -> Result<(), String> {
+    const ACTIVE_HEADER: &str = "----- Active Players -----";
+    // Build 27284414 returns exactly the header for an empty server. A line
+    // break starts the multi-line format, which requires both sections.
+    if text == ACTIVE_HEADER {
+        return Ok(());
+    }
     let mut lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
-    if lines.next() != Some("----- Active Players -----") {
+    if lines.next() != Some(ACTIVE_HEADER) {
         return Err(String::from(
             "Squad ListPlayers is missing its active-player header.",
         ));
