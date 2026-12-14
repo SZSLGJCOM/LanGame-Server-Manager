@@ -154,9 +154,15 @@ pub(crate) fn preferred_hash() -> &'static str {
     PACKAGES[0].dll_sha256
 }
 
+pub(crate) struct Connector {
+    pub dll: Vec<u8>,
+    // A cached revision says nothing about what the publisher offers today.
+    pub preferred_withdrawn: bool,
+}
+
 /// Called from the stopped-instance blocking worker, after checking instance
 /// ownership. The only network source is the reviewed upstream release.
-pub(crate) fn load(data_root: &Path, preferred_only: bool) -> Result<Vec<u8>, String> {
+pub(crate) fn load(data_root: &Path, preferred_only: bool) -> Result<Connector, String> {
     let _lock = PACKAGE_LOCK
         .lock()
         .map_err(|_| "Cannot lock the Takaro package store.")?;
@@ -174,7 +180,10 @@ pub(crate) fn load(data_root: &Path, preferred_only: bool) -> Result<Vec<u8>, St
             .try_exists()
             .map_err(|_| "Cannot inspect the Takaro package store.")?
         {
-            return package.payload(&io::read_regular(&path, package.archive_size)?);
+            return Ok(Connector {
+                dll: package.payload(&io::read_regular(&path, package.archive_size)?)?,
+                preferred_withdrawn: false,
+            });
         }
     }
     let downloads = [&PACKAGES[0], &RELEASE_CANDIDATE];
@@ -186,7 +195,7 @@ pub(crate) fn load(data_root: &Path, preferred_only: bool) -> Result<Vec<u8>, St
     download_reviewed(&directory, candidates)
 }
 
-fn download_reviewed(directory: &Path, candidates: &[&Package]) -> Result<Vec<u8>, String> {
+fn download_reviewed(directory: &Path, candidates: &[&Package]) -> Result<Connector, String> {
     let client = super::update::github_client(Duration::from_secs(120))?;
     let runtime = tokio::runtime::Handle::try_current()
         .map_err(|_| "Cannot start the Takaro package download.")?;
@@ -196,7 +205,7 @@ fn download_reviewed(directory: &Path, candidates: &[&Package]) -> Result<Vec<u8
             directory.display()
         )
     };
-    for package in candidates {
+    for (index, package) in candidates.iter().enumerate() {
         let name = package.filename();
         let url = format!("{RELEASES}/{}/{name}", package.tag);
         let Some(bytes) = runtime
@@ -209,9 +218,12 @@ fn download_reviewed(directory: &Path, candidates: &[&Package]) -> Result<Vec<u8
         else {
             continue;
         };
-        let payload = package.payload(&bytes)?;
+        let dll = package.payload(&bytes)?;
         io::publish(&directory.join(name), &bytes)?;
-        return Ok(payload);
+        return Ok(Connector {
+            dll,
+            preferred_withdrawn: index > 0,
+        });
     }
     Err(offline(
         "The publisher removed the requested reviewed Takaro package.".into(),
@@ -225,7 +237,9 @@ async fn clean_install_falls_back_to_the_reviewed_independent_release_after_remo
     tokio::task::spawn_blocking(|| {
         let directory = super::tests::Scratch::new();
         let removed = PACKAGES.iter().find(|p| p.revision == "099b6b89").unwrap();
-        let payload = download_reviewed(&directory.0, &[removed, &RELEASE_CANDIDATE]).unwrap();
+        let connector = download_reviewed(&directory.0, &[removed, &RELEASE_CANDIDATE]).unwrap();
+        assert!(connector.preferred_withdrawn);
+        let payload = connector.dll;
         assert_eq!(reviewed_version(&payload), Some(RELEASE_CANDIDATE.version));
         assert!(!directory.0.join(removed.filename()).exists());
         let cached = io::read_regular(

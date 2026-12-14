@@ -211,6 +211,20 @@ fn stopped_maintenance_upgrades_the_owned_connector_and_preserves_an_external_co
     assert!(takaro_package::approved_dll(&previous));
     assert_ne!(io::digest(&previous), takaro_package::preferred_hash());
     fs::copy(&preferred, store.join(preferred.file_name().unwrap())).unwrap();
+    // A cache entry added by another instance should be picked up on the
+    // next maintenance pass, not rechecked after a confirmed withdrawal.
+    assert_eq!(
+        refresh_owned_takaro(
+            &storage,
+            &details.summary.id,
+            root,
+            takaro_package::GAME_SHA256,
+            true,
+        )
+        .unwrap(),
+        ManagedExtensionSync::UsingVerifiedFiles
+    );
+    assert_eq!(fs::read(&dll).unwrap(), previous);
     assert_eq!(run(START), ManagedExtensionSync::Prepared);
     assert_eq!(fs::read(&dll).unwrap(), previous);
     assert_eq!(

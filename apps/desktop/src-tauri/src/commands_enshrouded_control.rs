@@ -347,23 +347,25 @@ fn prepare_takaro(
     } else {
         None
     };
+    let mut preferred_withdrawn = false;
     if !current.as_deref().is_some_and(package::approved_dll) {
         require_owned_destination(root, current.as_deref())?;
-        let payload = match package::load(&storage.paths.app_data_root, false) {
-            Ok(payload) => payload,
+        let connector = match package::load(&storage.paths.app_data_root, false) {
+            Ok(connector) => connector,
             Err(error) => return unavailable(RuntimePlayerExtensionStatus::NotInstalled, &error),
         };
         if io::executable_digest(&root.join("enshrouded_server.exe"))? != exe {
             return Err("The Enshrouded executable changed while preparing the connector.".into());
         }
-        install_managed_payload(root, &payload, ControlSource::Takaro)?;
+        install_managed_payload(root, &connector.dll, ControlSource::Takaro)?;
+        preferred_withdrawn = connector.preferred_withdrawn;
     }
     takaro::prepare(root, exe)?;
     let status = match preparation {
         Preparation::Start {
             program_changed: false,
         } => ManagedExtensionSync::Prepared,
-        _ => refresh_owned_takaro(storage, instance_id, root, exe)?,
+        _ => refresh_owned_takaro(storage, instance_id, root, exe, preferred_withdrawn)?,
     };
     io::publish_manager_state(root, exe, RuntimePlayerExtensionStatus::Loading)?;
     if let Some(path) = log_path {
@@ -381,6 +383,7 @@ fn refresh_owned_takaro(
     instance_id: &str,
     root: &Path,
     executable: &str,
+    preferred_withdrawn: bool,
 ) -> Result<ManagedExtensionSync, String> {
     use crate::enshrouded_extension::takaro_package as package;
     let installed = io::read_regular(&root.join(DLL), MAX_DLL)?;
@@ -392,23 +395,25 @@ fn refresh_owned_takaro(
         return Err("The installed connector changed during maintenance.".into());
     }
     let owner = require_owned_destination(root, None)?;
-    let issue = if owner.plugin_sha256.as_deref() == Some(hash.as_str())
-        || owner.pending_plugin_sha256.as_deref() == Some(hash.as_str())
+    let issue = if owner.plugin_sha256.as_deref() != Some(hash.as_str())
+        && owner.pending_plugin_sha256.as_deref() != Some(hash.as_str())
     {
+        "The compatible connector was installed outside LanGame.".into()
+    } else if preferred_withdrawn {
+        "The publisher removed the preferred Takaro package.".into()
+    } else {
         match package::load(&storage.paths.app_data_root, true) {
-            Ok(payload) => {
+            Ok(connector) => {
                 if io::executable_digest(&root.join("enshrouded_server.exe"))? != executable {
                     return Err(
                         "The server executable changed during connector maintenance.".into(),
                     );
                 }
-                install_managed_payload(root, &payload, ControlSource::Takaro)?;
+                install_managed_payload(root, &connector.dll, ControlSource::Takaro)?;
                 return Ok(ManagedExtensionSync::Prepared);
             }
             Err(error) => error,
         }
-    } else {
-        "The compatible connector was installed outside LanGame.".into()
     };
     super::commands_runtime_supervision::append_desktop_app_log(
         storage,
