@@ -249,7 +249,7 @@ async fn desktop_reliability_step(
     // The operation is owned independently of the renderer's IPC observer. A
     // crash or reload cannot cancel a dispatched command or release its lease.
     tauri::async_runtime::spawn(async move {
-        let result = execute(&app, &fixture, action).await;
+        let result = execute(&app, &fixture, action, snapshot).await;
         {
             let mut progress = lock(&fixture.progress);
             progress.busy = false;
@@ -277,18 +277,14 @@ async fn execute(
     app: &tauri::AppHandle,
     fixture: &Arc<Fixture>,
     action: Action,
+    before: RecoverySnapshot,
 ) -> Result<(), String> {
-    if matches!(action, Action::CrashBrowser)
-        || (matches!(action, Action::SendCommand)
-            && lock(&fixture.progress).stage == Stage::AfterBrowserCommand)
-    {
+    if matches!(action, Action::CrashBrowser) {
         let fixture = Arc::clone(fixture);
         let app = app.clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            verify_window_visibility(&app, &fixture, action)
-        })
-        .await
-        .map_err(|error| error.to_string())??;
+        tauri::async_runtime::spawn_blocking(move || hide_for_browser_crash(&app, &fixture))
+            .await
+            .map_err(|error| error.to_string())??;
     }
     if !matches!(action, Action::Finish) {
         let pid =
@@ -316,38 +312,73 @@ async fn execute(
     tauri::async_runtime::spawn_blocking(move || match action {
         Action::SendCommand => fixture.command(),
         Action::Finish => fixture.finish(&app),
-        Action::CrashRenderer | Action::CrashBrowser => Ok(()),
+        Action::CrashRenderer => Ok(()),
+        Action::CrashBrowser => reopen_after_browser_recovery(&app, &fixture, &before),
     })
     .await
     .map_err(|error| error.to_string())?
 }
 
-fn verify_window_visibility(
-    app: &tauri::AppHandle,
-    fixture: &Fixture,
-    action: Action,
-) -> Result<(), String> {
+fn hide_for_browser_crash(app: &tauri::AppHandle, fixture: &Fixture) -> Result<(), String> {
     let window = app
         .get_webview_window("main")
-        .ok_or("Fixture main window is missing during visibility verification")?;
-    let visible = window.is_visible().map_err(|error| error.to_string())?;
-    if matches!(action, Action::CrashBrowser) {
-        if !visible {
-            return Err("Fixture window was already hidden before the close request".into());
-        }
-        // Exercise the same CloseRequested handler used by the title-bar button.
-        window.close().map_err(|error| error.to_string())?;
-        wait_for_window_visibility(&window, false)?;
-        lock(&fixture.window_visibility).close_hid_window = true;
-    } else {
-        if visible {
-            return Err("Browser recovery unexpectedly showed the hidden fixture window".into());
-        }
-        lock(&fixture.window_visibility).browser_recovery_preserved_hidden = true;
-        crate::show_main_window(app);
-        wait_for_window_visibility(&window, true)?;
-        lock(&fixture.window_visibility).reopened_after_browser_recovery = true;
+        .ok_or("Fixture main window is missing before the close request")?;
+    if !window.is_visible().map_err(|error| error.to_string())? {
+        return Err("Fixture window was already hidden before the close request".into());
     }
+    // Exercise the same CloseRequested handler used by the title-bar button.
+    window.close().map_err(|error| error.to_string())?;
+    wait_for_window_visibility(&window, false)?;
+    lock(&fixture.window_visibility).close_hid_window = true;
+    Ok(())
+}
+
+fn browser_recovered(
+    progress: &mut Progress,
+    before: &RecoverySnapshot,
+    current: &RecoverySnapshot,
+) -> Result<bool, String> {
+    if current.paused {
+        return Err("Native browser recovery paused before the window could reopen".into());
+    }
+    if current.generation <= before.generation
+        || current.page_loads <= before.page_loads
+        || !current.observer_ready
+    {
+        return Ok(false);
+    }
+    progress.update_recovery(current)?;
+    Ok(progress.stage == Stage::AfterBrowserCommand)
+}
+
+fn reopen_after_browser_recovery(
+    app: &tauri::AppHandle,
+    fixture: &Fixture,
+    before: &RecoverySnapshot,
+) -> Result<(), String> {
+    // The host owns the tray action. A hidden page may not run the form that
+    // submits the next command until its window is visible again.
+    let deadline = Instant::now() + Duration::from_secs(15);
+    loop {
+        let current = webview_recovery::snapshot(app).ok_or("Fixture recovery is unavailable")?;
+        if browser_recovered(&mut lock(&fixture.progress), before, &current)? {
+            break;
+        }
+        if Instant::now() >= deadline {
+            return Err("Native browser recovery did not become ready within 15 seconds".into());
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let window = app
+        .get_webview_window("main")
+        .ok_or("Fixture main window is missing after browser recovery")?;
+    if window.is_visible().map_err(|error| error.to_string())? {
+        return Err("Browser recovery unexpectedly showed the hidden fixture window".into());
+    }
+    lock(&fixture.window_visibility).browser_recovery_preserved_hidden = true;
+    crate::show_main_window(app);
+    wait_for_window_visibility(&window, true)?;
+    lock(&fixture.window_visibility).reopened_after_browser_recovery = true;
     Ok(())
 }
 

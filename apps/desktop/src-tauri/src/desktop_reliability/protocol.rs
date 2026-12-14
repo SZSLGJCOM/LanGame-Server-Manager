@@ -172,6 +172,7 @@ impl Progress {
 
 #[cfg(test)]
 mod tests {
+    use super::super::browser_recovered;
     use super::*;
     fn snapshot() -> RecoverySnapshot {
         RecoverySnapshot {
@@ -224,6 +225,56 @@ mod tests {
         recovery.last_failure_kind = Some("renderer_exited".into());
         progress.update_recovery(&recovery).unwrap();
         assert_eq!(progress.stage, Stage::AfterRendererCommand);
+
+        progress
+            .begin(Action::SendCommand, None, &recovery)
+            .unwrap();
+        progress.command_completed();
+        progress.busy = false;
+        let observed = Observations {
+            event_command_counts: vec![1, 2],
+            dom_command_counts: vec![1, 2],
+            max_tail_lines: 400,
+            native_bridge: true,
+            ..Default::default()
+        };
+        progress
+            .begin(Action::CrashBrowser, Some(observed), &recovery)
+            .unwrap();
+        let before = recovery.clone();
+        recovery.failures += 1;
+        recovery.recoveries += 1;
+        recovery.last_failure_kind = Some("browser_exited".into());
+        recovery.page_loads += 1;
+        assert!(!browser_recovered(&mut progress, &before, &recovery).unwrap());
+        recovery.generation += 1;
+        recovery.page_loads = before.page_loads;
+        assert!(!browser_recovered(&mut progress, &before, &recovery).unwrap());
+        recovery.page_loads += 1;
+        recovery.observer_ready = false;
+        assert!(!browser_recovered(&mut progress, &before, &recovery).unwrap());
+        recovery.observer_ready = true;
+        assert!(browser_recovered(&mut progress, &before, &recovery).unwrap());
+        assert_eq!(progress.stage, Stage::AfterBrowserCommand);
+        assert_eq!(progress.command_count, 2);
+        assert!(
+            progress
+                .begin(Action::SendCommand, None, &recovery)
+                .is_err()
+        );
+        progress.busy = false;
+        progress
+            .begin(Action::SendCommand, None, &recovery)
+            .unwrap();
+        assert!(
+            progress
+                .begin(Action::SendCommand, None, &recovery)
+                .is_err()
+        );
+        assert_eq!(
+            progress.native_failures,
+            ["renderer_exited", "browser_exited"]
+        );
     }
 
     #[test]
