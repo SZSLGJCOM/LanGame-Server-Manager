@@ -2,7 +2,7 @@
 
 //! Opt-in native acceptance prelude, never a product startup default.
 //! Claim/create/load use the same owned HTTPS commands as the world workbench.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{
     Arc, Mutex,
@@ -33,35 +33,39 @@ fn native_api_still_loading(error: &str) -> bool {
     )
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Debug)]
 enum Phase {
     Fresh,
-    InitialAttempted,
-    InitialReady,
-    RestartAttempted,
-    RestartReady,
+    Preparing,
+    Ready(&'static str, BTreeSet<String>),
 }
 
 impl Phase {
-    fn admit(&mut self, cycle: &str) -> Result<(), String> {
-        *self = match (cycle, *self) {
-            ("initial", Self::Fresh) => Self::InitialAttempted,
-            ("restart", Self::InitialReady) => Self::RestartAttempted,
-            _ => return Err("Satisfactory fixture preparation was already attempted or has an invalid cycle; no mutation was retried.".into()),
-        };
-        Ok(())
-    }
-    fn ready(&mut self, cycle: &str) -> Result<(), String> {
-        *self = match (cycle, *self) {
-            ("initial", Self::InitialAttempted) => Self::InitialReady,
-            ("restart", Self::RestartAttempted) => Self::RestartReady,
+    // Restore and program maintenance are optional. Only a successful world
+    // load releases the next cycle, even if a failed API call mutated the world.
+    fn admit(&mut self, cycle: &str) -> Result<(&'static str, BTreeSet<String>), String> {
+        let next = match (&*self, cycle) {
+            (Self::Fresh, "initial") => "initial",
+            (Self::Ready("initial", _), "restart") => "restart",
+            (Self::Ready("restart", _), "after_restore") => "after_restore",
+            (Self::Ready("restart" | "after_restore", _), "after_program_maintenance") => {
+                "after_program_maintenance"
+            }
+            (
+                Self::Ready("restart" | "after_restore" | "after_program_maintenance", _),
+                "after_archive_restore",
+            ) => "after_archive_restore",
             _ => {
-                return Err(
-                    "Satisfactory fixture preparation changed lifecycle unexpectedly.".into(),
-                );
+                return Err(format!(
+                    "Satisfactory cannot prepare the {cycle} cycle twice or out of order."
+                ));
             }
         };
-        Ok(())
+        let saves = match std::mem::replace(self, Self::Preparing) {
+            Self::Ready(_, saves) => saves,
+            _ => BTreeSet::new(),
+        };
+        Ok((next, saves))
     }
 }
 
@@ -257,7 +261,8 @@ impl NativeWorld {
         details: &InstanceDetails,
         cycle: &str,
     ) -> Result<(), String> {
-        self.phase
+        let (cycle, mut saves) = self
+            .phase
             .lock()
             .map_err(|_| "The native Satisfactory fixture lifecycle lock failed.")?
             .admit(cycle)?;
@@ -302,9 +307,9 @@ impl NativeWorld {
             )
             .await?;
             self.accepted(&result)?;
-        } else if let Some(save_name) =
-            restart_save(&snapshot, &self.instance_id, &self.session_name)?
-        {
+        } else {
+            let save_name =
+                restart_save(&snapshot, &self.instance_id, &self.session_name, &mut saves)?;
             self.current(state, details).await?;
             let result = super::load_satisfactory_save(
                 state.clone(),
@@ -329,10 +334,11 @@ impl NativeWorld {
             self.verify_https_authorization(state, details, cycle)
                 .await?;
         }
-        self.phase
+        *self
+            .phase
             .lock()
-            .map_err(|_| "The native Satisfactory fixture lifecycle lock failed.")?
-            .ready(cycle)?;
+            .map_err(|_| "The native Satisfactory fixture lifecycle lock failed.")? =
+            Phase::Ready(cycle, saves);
         println!(
             "NATIVE_SATISFACTORY_WORLD cycle={cycle} fixture_only=true native_world_loaded=true credentials=owned_system_store content_readback=not_claimed"
         );
@@ -452,7 +458,8 @@ fn restart_save(
     snapshot: &SatisfactoryWorldSnapshot,
     instance: &str,
     world: &str,
-) -> Result<Option<String>, String> {
+    previous: &mut BTreeSet<String>,
+) -> Result<String, String> {
     if snapshot.instance_id != instance
         || snapshot.connection_status != SatisfactoryConnectionStatus::Ready
         || snapshot.connected_players != 0
@@ -463,22 +470,31 @@ fn restart_save(
     {
         return Err("The restarted Satisfactory fixture is not the unique previously created world; it was not recreated.".into());
     }
-    let mut saves = snapshot.sessions[0]
+    // Each completed run creates a new UUID-named checkpoint. Neither API
+    // ordering nor an auto-loaded session identifies the previous run's save.
+    let mut current = BTreeSet::new();
+    for save in snapshot.sessions[0]
         .saves
         .iter()
-        .filter(|save| save.save_name.starts_with("LGSM_manual_save_"));
-    let save = saves
-        .next()
-        .ok_or("The previous formal Satisfactory manual save is absent; no world was recreated.")?;
-    if saves.next().is_some() {
-        return Err(
-            "The previous Satisfactory manual-save checkpoint is ambiguous; no load was attempted."
-                .into(),
-        );
+        .filter(|save| save.save_name.starts_with("LGSM_manual_save_"))
+    {
+        if !current.insert(save.save_name.clone()) {
+            return Err("Satisfactory returned a duplicate manual checkpoint.".into());
+        }
     }
-    // Auto-loading the same session does not identify its save revision. Load
-    // the unique formal checkpoint even when an autosave already started it.
-    Ok(Some(save.save_name.clone()))
+    if !previous.is_subset(&current) {
+        return Err("The Satisfactory fixture lost a previous checkpoint.".into());
+    }
+    let mut added = current.difference(previous);
+    let name = added
+        .next()
+        .ok_or("The previous Satisfactory run has no new manual save.")?
+        .clone();
+    if added.next().is_some() {
+        return Err("The previous Satisfactory manual-save checkpoint is ambiguous.".into());
+    }
+    *previous = current;
+    Ok(name)
 }
 
 #[cfg(test)]
@@ -518,13 +534,21 @@ mod tests {
         assert!(!selected(true, "minecraft"));
         let mut phase = Phase::Fresh;
         assert!(phase.admit("restart").is_err());
-        phase.admit("initial").unwrap();
-        assert!(phase.admit("initial").is_err());
-        phase.ready("initial").unwrap();
-        phase.admit("restart").unwrap();
-        assert!(phase.admit("restart").is_err());
-        phase.ready("restart").unwrap();
-        assert!(phase.admit("restart").is_err());
+        for step in [
+            "initial",
+            "restart",
+            "after_restore",
+            "after_program_maintenance",
+            "after_archive_restore",
+        ] {
+            let (cycle, saves) = phase.admit(step).unwrap();
+            assert!(phase.admit(step).is_err());
+            phase = Phase::Ready(cycle, saves);
+            assert!(phase.admit(step).is_err());
+        }
+        assert!(phase.admit("after_restore").is_err());
+        let mut pinned = Phase::Ready("after_restore", BTreeSet::new());
+        assert!(pinned.admit("after_archive_restore").is_ok());
     }
     #[test]
     fn initial_claim_requires_a_truly_empty_unclaimed_server() {
@@ -541,26 +565,49 @@ mod tests {
     #[test]
     fn restart_uses_only_the_existing_unique_owned_world_and_formal_checkpoint() {
         let mut current = snapshot();
+        let load = |snapshot: &SatisfactoryWorldSnapshot, instance: &str, world: &str| {
+            restart_save(snapshot, instance, world, &mut BTreeSet::new())
+        };
         assert_eq!(
-            restart_save(&current, "fixture", "OwnedWorld").unwrap(),
-            Some("LGSM_manual_save_once".into())
+            load(&current, "fixture", "OwnedWorld").unwrap(),
+            "LGSM_manual_save_once"
         );
         current.is_game_running = false;
         assert_eq!(
-            restart_save(&current, "fixture", "OwnedWorld").unwrap(),
-            Some("LGSM_manual_save_once".into())
+            load(&current, "fixture", "OwnedWorld").unwrap(),
+            "LGSM_manual_save_once"
         );
-        assert!(restart_save(&current, "other", "OwnedWorld").is_err());
-        assert!(restart_save(&current, "fixture", "OtherWorld").is_err());
+        assert!(load(&current, "other", "OwnedWorld").is_err());
+        assert!(load(&current, "fixture", "OtherWorld").is_err());
         current.sessions[0].saves.clear();
-        assert!(restart_save(&current, "fixture", "OwnedWorld").is_err());
+        assert!(load(&current, "fixture", "OwnedWorld").is_err());
         let mut duplicate = snapshot();
         let duplicate_save = duplicate.sessions[0].saves[0].clone();
         duplicate.sessions[0].saves.push(duplicate_save);
-        assert!(restart_save(&duplicate, "fixture", "OwnedWorld").is_err());
+        assert!(load(&duplicate, "fixture", "OwnedWorld").is_err());
         let mut foreign = snapshot();
         let foreign_session = foreign.sessions[0].clone();
         foreign.sessions.push(foreign_session);
-        assert!(restart_save(&foreign, "fixture", "OwnedWorld").is_err());
+        assert!(load(&foreign, "fixture", "OwnedWorld").is_err());
+    }
+
+    #[test]
+    fn restore_loads_only_the_new_checkpoint_and_requires_earlier_saves_to_survive() {
+        let mut current = snapshot();
+        let mut seen = BTreeSet::new();
+        let mut load =
+            |s: &SatisfactoryWorldSnapshot| restart_save(s, "fixture", "OwnedWorld", &mut seen);
+        assert_eq!(load(&current).unwrap(), "LGSM_manual_save_once");
+        assert!(load(&current).is_err());
+        let mut next = current.sessions[0].saves[0].clone();
+        next.save_name = "LGSM_manual_save_two".into();
+        current.sessions[0].saves.insert(0, next.clone());
+        next.save_name = "LGSM_manual_save_three".into();
+        current.sessions[0].saves.push(next);
+        assert!(load(&current).is_err());
+        let third = current.sessions[0].saves.pop().unwrap();
+        assert_eq!(load(&current).unwrap(), "LGSM_manual_save_two");
+        current.sessions[0].saves[1] = third;
+        assert!(load(&current).is_err());
     }
 }
