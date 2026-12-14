@@ -35,8 +35,8 @@ During a stopped update, repair or startup, LanGame verifies the server build an
 publisher's archive and connector hashes. It prepares the files in the private instance
 and records ownership. Disabling the option retires the connector installed by LanGame.
 A separately installed, matching connector can also be used. The preferred
-0.12.1 preview is [`1b867910`](https://github.com/gettakaro/connectors/releases/tag/enshrouded-dev).
-LanGame also recognizes the earlier `c5a75632`, `099b6b89` and `2e8500a1`
+0.12.1 preview is [`c4775811`](https://github.com/gettakaro/connectors/releases/tag/enshrouded-dev).
+LanGame also recognizes the earlier `1b867910`, `c5a75632`, `099b6b89` and `2e8500a1`
 packages. It verifies and retains each original ZIP under
 `extensions/enshrouded` in its data directory for installation or repair
 across instances. Operators can seed that directory using the upstream filename.

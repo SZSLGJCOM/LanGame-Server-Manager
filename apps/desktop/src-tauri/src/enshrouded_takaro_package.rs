@@ -40,13 +40,22 @@ const PACKAGES: &[Package] = &[
     Package {
         tag: ROLLING_TAG,
         version: "0.12.1",
+        revision: "c4775811",
+        archive_size: 1_048_974,
+        archive_sha256: "94a52f33ed3c40319575e36adbf6a32e5a2ab4f29f01f58c77a44c59bf4c95e0",
+        dll_size: 2_590_208,
+        dll_sha256: "7efd5beffc7626329a02b2577083f2b1365e4585d9c4c0dd03763bfe5ea1f104",
+    },
+    RELEASE_CANDIDATE,
+    Package {
+        tag: ROLLING_TAG,
+        version: "0.12.1",
         revision: "1b867910",
         archive_size: 1_048_973,
         archive_sha256: "8f76f0176bd3b9555f21514e425f044d7d1823e6404a78721c6ba79fe34b53cf",
         dll_size: 2_590_208,
         dll_sha256: "b2367b23edb4c9acdeb35d5e50f4b09100d7a22a3dc4e84a631a74f462c50926",
     },
-    RELEASE_CANDIDATE,
     Package {
         tag: ROLLING_TAG,
         version: "0.12.1",
