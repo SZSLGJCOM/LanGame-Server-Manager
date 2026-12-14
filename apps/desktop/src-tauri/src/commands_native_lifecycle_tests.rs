@@ -648,45 +648,6 @@ async fn run_native_package(
     }
     // Declared first so error unwinding stops the server before removing rules.
     let mut firewall_cleanup = None;
-    // Declared before cleanup: error unwinding stops the owned game before the
-    // guard considers deleting this fixture's newly allocated credential entries.
-    let mut satisfactory_world = NativeWorld::new(
-        &initial,
-        &package.root,
-        Arc::clone(&package.cleanup_allowed),
-    )?;
-    let mut satisfactory_peer_world = if scope == NativeScope::SatisfactoryIsolation {
-        let (peer, ..) = first_instance
-            .as_ref()
-            .ok_or("Satisfactory isolation has no independent peer")?;
-        NativeWorld::new(peer, &package.root, Arc::clone(&package.cleanup_allowed))?
-    } else {
-        None
-    };
-    let instance_ids: Vec<_> = std::iter::once(id.clone())
-        .chain(
-            first_instance
-                .as_ref()
-                .filter(|_| {
-                    matches!(
-                        scope,
-                        NativeScope::TwoInstanceLifecycle | NativeScope::SatisfactoryIsolation
-                    )
-                })
-                .map(|(peer, ..)| peer.summary.id.clone()),
-        )
-        .collect();
-    let never_started_instance_ids = if scope == NativeScope::SatisfactoryIsolation {
-        instance_ids.iter().cloned().collect()
-    } else {
-        Default::default()
-    };
-    let mut cleanup = NativeCleanup {
-        state: &state,
-        instance_ids,
-        never_started_instance_ids,
-        cleanup_allowed: Arc::clone(&package.cleanup_allowed),
-    };
     let mut settings: serde_json::Map<String, Value> =
         serde_json::from_str(&initial.settings_json)?;
     settings.extend(smoke.fixture.settings.clone());
@@ -780,6 +741,45 @@ async fn run_native_package(
         },
     )
     .await?;
+    // Credentials are keyed by the final HTTPS port. Declare the guards before
+    // process cleanup so a failed run stops before its credentials are removed.
+    let mut satisfactory_world = NativeWorld::new(
+        &details,
+        &package.root,
+        Arc::clone(&package.cleanup_allowed),
+    )?;
+    let mut satisfactory_peer_world = if scope == NativeScope::SatisfactoryIsolation {
+        let (peer, ..) = first_instance
+            .as_ref()
+            .ok_or("Satisfactory isolation has no independent peer")?;
+        NativeWorld::new(peer, &package.root, Arc::clone(&package.cleanup_allowed))?
+    } else {
+        None
+    };
+    let instance_ids: Vec<_> = std::iter::once(id.clone())
+        .chain(
+            first_instance
+                .as_ref()
+                .filter(|_| {
+                    matches!(
+                        scope,
+                        NativeScope::TwoInstanceLifecycle | NativeScope::SatisfactoryIsolation
+                    )
+                })
+                .map(|(peer, ..)| peer.summary.id.clone()),
+        )
+        .collect();
+    let never_started_instance_ids = if scope == NativeScope::SatisfactoryIsolation {
+        instance_ids.iter().cloned().collect()
+    } else {
+        Default::default()
+    };
+    let mut cleanup = NativeCleanup {
+        state: &state,
+        instance_ids,
+        never_started_instance_ids,
+        cleanup_allowed: Arc::clone(&package.cleanup_allowed),
+    };
     if let Some(frm) = &satisfactory_frm {
         frm.stage(&details, &effective_install_root, &package.root)?;
     }

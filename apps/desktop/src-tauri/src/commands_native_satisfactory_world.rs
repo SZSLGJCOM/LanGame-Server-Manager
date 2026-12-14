@@ -173,7 +173,7 @@ impl NativeWorld {
             .active_run
             .as_ref()
             .ok_or("The native Satisfactory run has ended.")?;
-        if current.summary.module_id != "satisfactory"
+        if super::context::credential_identity(&current)? != self.credential_identity
             || !matches!(current.summary.status, InstanceStatus::Running)
             || run.run_id != expected_run.run_id
             || run.session_id != expected_run.session_id
