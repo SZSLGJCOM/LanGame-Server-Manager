@@ -283,6 +283,7 @@ fn rust_launch_flags_expand_with_explicit_security_opt_out() {
             args_template: vec![
                 String::from("-batchmode"),
                 String::from("{{rust.world_configfile_args}}"),
+                String::from("{{rust.map_upload_args}}"),
                 String::from("{{rust.insecure_flag}}"),
                 String::from("{{rust.custom_launch_flags}}"),
                 String::from("+server.identity"),
@@ -352,6 +353,49 @@ fn rust_launch_flags_expand_with_explicit_security_opt_out() {
             String::from("rust-main"),
         ]
     );
+    let map_args = |values: serde_json::Value| {
+        let mut configured = instance.clone();
+        configured.settings_json = values.to_string();
+        build_launch_plan_with_override(&settings, &module, &configured, None)
+            .expect("Rust map upload launch plan")
+            .args
+    };
+    assert_eq!(
+        map_args(serde_json::json!({"auto_upload_map": true})),
+        [
+            "-batchmode",
+            "+server.autouploadmap",
+            "true",
+            "+server.identity",
+            "rust-main"
+        ]
+    );
+    assert_eq!(
+        map_args(serde_json::json!({
+            "auto_upload_map": false, "custom_launch_flags": "+SERVER.AUTOUPLOADMAP=1"
+        })),
+        [
+            "-batchmode",
+            "+SERVER.AUTOUPLOADMAP=1",
+            "+server.identity",
+            "rust-main"
+        ]
+    );
+    for mut values in [
+        serde_json::json!({"level_url": "https://maps.example.com/private.map"}),
+        serde_json::json!({"level": "HapisIsland"}),
+        serde_json::json!({"world_config_json": "{\"MainRoads\":false}"}),
+        serde_json::json!({"deep_sea_terrain_everywhere": true}),
+        serde_json::json!({"server_cfg_extra": "autouploadmap true"}),
+        serde_json::json!({"custom_launch_flags": "+server.levelurl https://maps.example.com/raw.map"}),
+    ] {
+        values["auto_upload_map"] = false.into();
+        assert!(
+            !map_args(values)
+                .iter()
+                .any(|arg| arg == "+server.autouploadmap")
+        );
+    }
     for (value, expected_count) in [
         (serde_json::json!(true), 0),
         (serde_json::json!(false), 1),

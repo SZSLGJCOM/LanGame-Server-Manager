@@ -931,6 +931,11 @@ pub(super) fn lookup_rust_launch_token(
             },
         ),
         "world_configfile_args" => Some(render_rust_world_configfile_args(context.settings)),
+        "map_upload_args" => Some(
+            rust_map_upload_override(context.settings)
+                .map(|upload| format!("+server.autouploadmap\n{upload}"))
+                .unwrap_or_default(),
+        ),
         "custom_launch_flags" => Some(render_split_launch_flags(
             context.settings,
             "custom_launch_flags",
@@ -1392,6 +1397,55 @@ pub(super) fn render_rust_world_configfile_args(settings: &Value) -> String {
     } else {
         String::from("+world.configfile\nworld-config.json")
     }
+}
+
+/// Only stock procedural maps can be reproduced by clients from the seed and size.
+/// Custom delivery settings and explicit operator arguments retain priority.
+fn rust_map_upload_override(settings: &Value) -> Option<bool> {
+    let upload = settings.get("auto_upload_map")?.as_bool()?;
+    let text = |key: &str| {
+        settings
+            .get(key)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .trim()
+    };
+    let world = text("world_config_json");
+    if !matches!(text("level"), "" | "Procedural Map")
+        || !text("level_url").is_empty()
+        || (!world.is_empty()
+            && !serde_json::from_str::<serde_json::Map<String, Value>>(world)
+                .is_ok_and(|rules| rules.is_empty()))
+        || settings.get("deep_sea_terrain_everywhere") == Some(&Value::Bool(true))
+    {
+        return None;
+    }
+    let overrides_map = |arg: &str| {
+        let key = arg.split_once('=').map_or(arg, |(name, _)| name);
+        matches!(
+            key.to_ascii_lowercase().as_str(),
+            "autouploadmap"
+                | "server.autouploadmap"
+                | "level"
+                | "server.level"
+                | "levelurl"
+                | "server.levelurl"
+                | "world.configstring"
+                | "world.configfile"
+        )
+    };
+    if parse_custom_launch_flags(text("custom_launch_flags"))
+        .iter()
+        .filter_map(|arg| arg.strip_prefix(['+', '-']))
+        .any(overrides_map)
+        || text("server_cfg_extra")
+            .lines()
+            .filter_map(|line| line.split_whitespace().next())
+            .any(overrides_map)
+    {
+        return None;
+    }
+    Some(upload)
 }
 
 pub(super) fn parse_custom_launch_flags(raw: &str) -> Vec<String> {

@@ -362,6 +362,10 @@ async fn create_instance_in_pool(
         String::from("bind_ip"),
         Value::String(String::from(INSTANCE_CREATION_DEFAULT_BIND_IP)),
     );
+    if descriptor.summary.id == "rust" {
+        // A schema default would also disable uploads on existing public servers.
+        settings.insert("auto_upload_map".into(), Value::Bool(false));
+    }
     if descriptor.summary.id == "humanitz" {
         crate::player_access_normalization::validate_humanitz_roster_update(
             &Map::new(),

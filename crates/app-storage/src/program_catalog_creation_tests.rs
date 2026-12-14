@@ -229,6 +229,10 @@ async fn verify_first_and_second_instance(module_id: &str, independent: bool) ->
         .unwrap();
     assert_eq!(first_binding.install.scope, ProgramInstallScope::Library);
     let first_details = read_instance_details(&fixture.paths, first_id).await?;
+    if module_id == "rust" {
+        let settings: serde_json::Value = serde_json::from_str(&first_details.settings_json)?;
+        assert_eq!(settings["auto_upload_map"], false);
+    }
     let first_config = fs::read(&first.provisioning.config_file_path)?;
     let first_save = Path::new(&first_details.saves_path).join("catalog-user-world.sentinel");
     write_file(&first_save, b"first user's world")?;

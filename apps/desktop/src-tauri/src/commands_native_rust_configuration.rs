@@ -4,7 +4,8 @@
 use super::{InstanceDetails, NativeRuntime, Path, Value};
 use crate::commands::commands_assistant_ops::send_assistant_runtime_command;
 
-const CONTROLS: [(&str, &str); 4] = [
+const CONTROLS: [(&str, &str); 5] = [
+    ("auto_upload_map", "server.autouploadmap"),
     ("network_position_lod", "net.position_lod"),
     ("network_position_lod_players", "net.position_lod_players"),
     ("batch_packets", "server.batchpackets"),
@@ -36,6 +37,26 @@ pub(super) async fn verify<R: tauri::Runtime>(
         };
         if saved.get(setting) != Some(expected) {
             return Err(format!("Native Rust fixture lost its explicit {setting} setting").into());
+        }
+        if setting == "auto_upload_map" {
+            // A custom map or explicit native option takes precedence over the creation default.
+            let root = runtime.effective_install_root.to_str();
+            let settings = &runtime.storage.settings;
+            let module = crate::commands::map_module_details_with_install_state(
+                settings,
+                runtime.descriptor,
+                root,
+            );
+            let plan =
+                app_runtime::build_launch_plan_with_override(settings, &module, running, root)?;
+            let value = expected.to_string();
+            if !plan
+                .args
+                .windows(2)
+                .any(|pair| pair[0] == "+server.autouploadmap" && pair[1] == value)
+            {
+                continue;
+            }
         }
         let result = send_assistant_runtime_command(
             runtime.state.clone(),

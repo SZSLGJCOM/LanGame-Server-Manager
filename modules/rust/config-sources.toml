@@ -1,5 +1,5 @@
 status = "best_effort_verified"
-last_verified = "2026-12-11"
+last_verified = "2026-12-14"
 notes = "The December review of build 27241826 confirmed removal of the old navigation system. The November review identifies isolated app 258550 build 26498655 and verifies the current navigation flag plus four optional performance controls. After correcting WebRCON connection admission, the production lifecycle passed four start/save/quit cycles with same-run native value readback, backup restore and interrupted archive recovery; detailed scope and exit-code evidence are recorded below. The formal manual-save receipt remains Requested. The lifecycle does not test a fresh download, client join or performance. Earlier July public build 24090743/cached build 23476634 and September local build 25129933 observations remain historical evidence. LanGame-owned server/<instance-id>/cfg materialization remains the config boundary."
 
 [[sources]]
@@ -220,6 +220,13 @@ kind = "config_file"
 path = "https://wiki.facepunch.com/rust/Hosting_a_custom_map"
 authority = "Facepunch Rust Wiki: Hosting Custom Maps"
 description = "Documents server.levelurl and the requirement to omit procedural seed/size when using custom maps."
+
+[[sources]]
+id = "facepunch_map_upload"
+kind = "launch_arg"
+path = "https://rust.facepunch.com/news/meta-madness#MapUploading"
+authority = "Facepunch Studios and Windows dedicated build 27241826"
+description = "Facepunch hosts procedural maps for clients to download on first join. With +server.autouploadmap false, the isolated Windows server completed four starts and stops on a network where uploading repeatedly timed out."
 
 [[sources]]
 id = "facepunch_procedural_generation"
@@ -446,6 +453,12 @@ source = "facepunch_creating_server"
 key = "server.worldsize"
 schema_key = "world_size"
 surface = "config_file"
+
+[[items]]
+source = "facepunch_map_upload"
+key = "server.autouploadmap"
+schema_key = "auto_upload_map"
+surface = "launch_arg"
 
 [[items]]
 source = "facepunch_creating_server"

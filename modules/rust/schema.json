@@ -175,6 +175,17 @@
       "x-lsgm-source-key": "deepsea.terrain_everywhere",
       "x-lsgm-source-surface": "config_file"
     },
+    "auto_upload_map": {
+      "type": "boolean",
+      "title": "Upload procedural maps to Facepunch",
+      "description": "Off for new servers so startup does not wait for uploads. Players generate the map on first join. Custom maps, custom generation rules and manual map options take precedence.",
+      "x-lsgm-default-source": "existing_native_configuration",
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 138,
+      "x-lsgm-source": "facepunch_map_upload",
+      "x-lsgm-source-key": "server.autouploadmap",
+      "x-lsgm-source-surface": "launch_arg"
+    },
     "save_interval_seconds": {
       "type": "integer",
       "title": "Save Interval (Seconds)",

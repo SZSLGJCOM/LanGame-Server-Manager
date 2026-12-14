@@ -1,0 +1,58 @@
+{
+  "fixture_version": 1,
+  "module_id": "rust",
+  "evidence": {
+    "status": "best_effort_verified",
+    "verified_at": "2026-12-14",
+    "build": "Windows build 27241826 completed four startup and shutdown cycles with map uploads disabled. Client joining was not exercised.",
+    "source_ids": ["facepunch_map_upload"]
+  },
+  "coverage": {
+    "editable": 1,
+    "specialized": 0,
+    "derived": 0,
+    "generated": 0,
+    "excluded": 0
+  },
+  "classifications": {
+    "editable": ["facepunch_map_upload.server.autouploadmap"],
+    "specialized": [],
+    "derived": [],
+    "generated": [],
+    "excluded": []
+  },
+  "settings": {
+    "rcon_password": "acceptance-rust-rcon",
+    "auto_upload_map": false
+  },
+  "expected": {
+    "files": [],
+    "launch": {
+      "executable_suffix": "RustDedicated.exe",
+      "arguments": [
+        "-batchmode",
+        "-nographics",
+        "-logfile",
+        "-",
+        "+server.ip",
+        "0.0.0.0",
+        "+server.identity",
+        "acceptance-rust",
+        "+world.configfile",
+        "world-config.json",
+        "+server.autouploadmap",
+        "false",
+        "+server.port",
+        "28015",
+        "+server.queryport",
+        "28017",
+        "+rcon.port",
+        "28016",
+        "+rcon.password",
+        "acceptance-rust-rcon",
+        "+rcon.web",
+        "true"
+      ]
+    }
+  }
+}

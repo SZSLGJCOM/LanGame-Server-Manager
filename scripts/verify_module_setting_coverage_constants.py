@@ -313,6 +313,7 @@ DERIVED_TOKEN_SETTING_COVERAGE: dict[tuple[str, str], set[str]] = {
     ("rimworld", "server_image_url_json"): {"server_image_url"},
     ("rust", "skip_queue_lines"): {"skip_queue_entries"},
     ("rust", "insecure_flag"): {"secure"},
+    ("rust", "map_upload_args"): {"auto_upload_map", "level", "level_url", "world_config_json", "deep_sea_terrain_everywhere", "custom_launch_flags", "server_cfg_extra"},
     ("rust", "users_cfg_extra_lines"): {"users_cfg_extra"},
     ("rust", "wipe_cron_override_line"): {"wipe_cron_override"},
     ("rust", "wipe_timezone_line"): {"wipe_timezone"},

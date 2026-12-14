@@ -403,3 +403,53 @@
   }
 }
 ```
+
+## `2026-12-14-facepunch_map_upload.json`
+
+- Evidence: `best_effort_verified` at `2026-12-14` (build `Windows build 27241826 completed four startup and shutdown cycles with map uploads disabled. Client joining was not exercised.`)
+- Sources: `facepunch_map_upload`
+- Coverage: editable `1`, specialized `0`, derived `0`, generated `0`, excluded `0`
+
+### Settings
+
+```json
+{
+  "auto_upload_map": false,
+  "rcon_password": "acceptance-rust-rcon"
+}
+```
+
+### Expected outputs
+
+```json
+{
+  "files": [],
+  "launch": {
+    "arguments": [
+      "-batchmode",
+      "-nographics",
+      "-logfile",
+      "-",
+      "+server.ip",
+      "0.0.0.0",
+      "+server.identity",
+      "acceptance-rust",
+      "+world.configfile",
+      "world-config.json",
+      "+server.autouploadmap",
+      "false",
+      "+server.port",
+      "28015",
+      "+server.queryport",
+      "28017",
+      "+rcon.port",
+      "28016",
+      "+rcon.password",
+      "acceptance-rust-rcon",
+      "+rcon.web",
+      "true"
+    ],
+    "executable_suffix": "RustDedicated.exe"
+  }
+}
+```

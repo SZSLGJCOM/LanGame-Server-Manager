@@ -38,6 +38,8 @@ Valheim startup automatically prepares an independent server program, the review
 
 After starting a supported native build, each online character is bound to the full, case-sensitive Platform User ID from the same native peer. Selected-player administrator and allowlist changes retain other settings, save the roster, reload native authority and verify the resulting list and online administrator state. A failed live check reports the saved change separately from its unconfirmed effect. Without the extension, character-name collection remains read-only account evidence; names cannot fill administrator or allowlist IDs. Ban-list writes do not claim confirmed live moderation: the native game may periodically reread them, and restarting guarantees their application. Enabling BepInEx changes the instance's runtime and marks Valheim as modded; removing the management plugin does not automatically remove the loader.
 
+If Rust startup stalls while uploading a map, turn off **World & Save → Upload procedural maps to Facepunch** and restart. New instances already use this setting for standard procedural worlds. Players generate the map locally on first join, which can take longer. Turn it on to let players [download the generated map](https://rust.facepunch.com/news/meta-madness#MapUploading). Existing instances keep the game setting until you choose an override. Custom maps, world-generation JSON, full-map deep-sea terrain and manual map options take precedence.
+
 Enshrouded’s **Flame Level for Shroud Removal** under Progression ranges from 1 to 11 and defaults to 11. Starting with server 1.0.2.0, **Enemy Amount** under Combat defaults to **Automatic** for new configurations. Existing selections such as **Normal** are preserved. The same update removed **Fishing Difficulty**. When upgrading a pre-1.0 world, stop the server, copy its entire save directory outside the runtime and test restoration on a separate copy. Version 1.0 converts the save format, so keep that copy independently of the game’s rotating backups.
 
 Use **Administration & Permissions** to set passwords, permissions and reserved slots for the four preset roles or your own groups. To change health, survival, world, progression or combat rules, select the **Custom** preset in Configuration.
@@ -392,6 +394,8 @@ Valheim 的**世界规则**分类编辑启动预设、难度覆盖与额外规�
 Valheim 启动时自动准备独立服务端程序、已审核的 BepInEx 加载器及管理扩展，用于原生保存与平台身份采集。**玩家 → 提前准备账号管理**可在停服时提前完成同一流程。启动沿用实例锁和程序锁，核验已知原生程序集版本组合，安装或更新自有管理 DLL；已有 DLL 的哈希须匹配归属记录中旧版或已知待提交更新。已知中断更新可以恢复，升级 LanGame 后无需手动重新启用账号管理。准备过程不写入世界规则或存档，外部修改和未知文件会保留并报告。
 
 启动受支持的原生版本后，在线角色会绑定同一原生会话提供的完整 Platform User ID，保留大小写。选中玩家后的管理员、白名单修改保留其他设置，保存名单后重载原生权限，并核对原生名单及在线管理员状态。即时核验失败会区分已保存的配置和未确认的效果。未启用扩展时，角色名不能替代管理员或白名单的账号 ID。封禁名单保存不代表即时封禁已核验：游戏可能定期自动重读，重启是保证使用新名单的时点。BepInEx 会改变该实例的运行环境并将 Valheim 标记为 modded；移除管理插件不会自动移除加载器。
+
+如果 Rust 启动时一直在上传地图，关闭**世界与存档 → 自动上传地图到 Facepunch** 后重启。新建实例的标准程序生成地图默认关闭上传，玩家首次加入时在本机生成地图，可能需要等更久。开启后，玩家可直接[下载已生成的地图](https://rust.facepunch.com/news/meta-madness#MapUploading)。旧实例保持游戏原设置。自定义地图、非空的世界生成规则、全图深海地形和手动地图参数优先。
 
 雾锁王国的**驱散瘴气所需灵火等级**位于「进度」，范围为 1–11，默认 11。从专服 1.0.2.0 起，新配置在「战斗」中的**敌人数量**默认为**自动**，已有世界保留「普通」等已选值。这个版本也移除了**钓鱼难度**。从 1.0 之前的版本升级会转换存档格式。请先停服，把完整存档复制到运行目录之外，用另一份副本试恢复，并独立于游戏的轮转备份保留升级前副本。
 

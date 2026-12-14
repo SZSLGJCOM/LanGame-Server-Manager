@@ -117,6 +117,12 @@ test("Rust optional overrides, population controls, retired navigation setting a
 
   assert.ok(!schema.fields.some((field) => field.key === "use_new_navmesh"));
 
+  const upload = schema.fields.find((entry) => entry.key === "auto_upload_map");
+  assert.equal(readGuidedFieldValue(upload, {}), undefined);
+  const publishing = writeGuidedFieldValue({ auto_upload_map: false }, upload, true);
+  assert.equal(readGuidedFieldValue(upload, publishing), true);
+  assert.deepEqual(writeGuidedFieldValue(publishing, upload, undefined), {});
+
   const performanceKeys = ["network_position_lod", "network_position_lod_players", "batch_packets", "player_update_jobs"];
   for (const key of performanceKeys) {
     const field = schema.fields.find((entry) => entry.key === key);

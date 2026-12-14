@@ -60,9 +60,9 @@ const RUST_GROUP_SPECS: Record<string, RustFieldGroupSpec[]> = {
     {
       id: "world-generation",
       title: "World generation",
-      description: "Procedural generation seed and map size.",
+      description: "Choose how to generate and share the map.",
       layoutClass: "rust-terrain",
-      keys: ["seed", "world_size", "deep_sea_terrain_everywhere"]
+      keys: ["seed", "world_size", "deep_sea_terrain_everywhere", "auto_upload_map"]
     },
     {
       id: "world-runtime",
