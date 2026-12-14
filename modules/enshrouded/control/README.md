@@ -42,7 +42,8 @@ across instances. Operators can seed that directory using the upstream filename.
 
 On first installation with an empty cache, if the publisher has removed the
 preferred asset (HTTP 404 or 410), LanGame tries the separately published
-`0.13.0-dev.58f3e1a` archive for the same game build. It checks the exact
+`0.13.0-dev.a8c2a76` archive for the same game build. Cached copies of
+`0.13.0-dev.58f3e1a` remain usable. LanGame checks the exact
 archive and DLL hashes and requires the local API to report the version of
 the installed DLL. Takaro labels this candidate for testing, replaces it on
 pull-request updates and removes it when the pull request closes. If both

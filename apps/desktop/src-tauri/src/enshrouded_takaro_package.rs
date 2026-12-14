@@ -26,10 +26,10 @@ struct Package {
 const RELEASE_CANDIDATE: Package = Package {
     tag: "pr-1072-enshrouded",
     version: "0.13.0",
-    revision: "58f3e1a",
-    archive_size: 1_048_659,
-    archive_sha256: "504a124bdb448ccea93347255606218317ca85604bcf4310a456e557f060829f",
-    dll_sha256: "b8829f0423afa5e3fa008fb197fabf38c993cbb3ba5c51c7624fc2901b5db606",
+    revision: "a8c2a76",
+    archive_size: 1_048_663,
+    archive_sha256: "695a4074662d17748c6840349f5691134e5ae60030d5edb74317fcea858afd98",
+    dll_sha256: "0749552428127a16c7ef54619392724b35efb9956f0632541e48d73d8eb52e73",
 };
 
 // The preview tag moves. Each reviewed archive remains reusable from the
@@ -60,6 +60,14 @@ const PACKAGES: &[Package] = &[
         dll_sha256: "8249f12877fdbfd9dc6e8efa9affd4aa3c0a665d583a57267295404e2e7112a4",
     },
     RELEASE_CANDIDATE,
+    Package {
+        tag: "pr-1072-enshrouded",
+        version: "0.13.0",
+        revision: "58f3e1a",
+        archive_size: 1_048_659,
+        archive_sha256: "504a124bdb448ccea93347255606218317ca85604bcf4310a456e557f060829f",
+        dll_sha256: "b8829f0423afa5e3fa008fb197fabf38c993cbb3ba5c51c7624fc2901b5db606",
+    },
 ];
 
 impl Package {
