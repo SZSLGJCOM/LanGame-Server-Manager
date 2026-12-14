@@ -342,10 +342,6 @@ where
             format!("SteamCMD ready: {}", steamcmd.executable_path),
         ));
 
-        if !has_retained_install_data(&install_root) && !retained_paths.is_empty() {
-            on_progress(InstallProgressUpdate::stage(InstallPhase::Preparing,
-                "Preserving existing server configuration, saves and mods..."));
-        }
         let preserved = PreservedSteamData::prepare(
             preservation::journal_directory(&module.summary.id, &install_root)?,
             &install_root,
@@ -660,8 +656,6 @@ where
         if !matches!(&install_result, Err(SteamCmdError::InstallProcessCleanupFailed { .. }))
             && let Some(preserved) = preserved
         {
-            on_progress(InstallProgressUpdate::stage(InstallPhase::Verifying,
-                "Restoring preserved server configuration, saves and mods..."));
             match preserved.finish(install_result.is_ok(), game_guard, &mut on_progress).await {
                 Ok(Some(history)) => on_progress(InstallProgressUpdate::stage(
                     InstallPhase::Verifying,

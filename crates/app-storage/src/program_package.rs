@@ -543,26 +543,16 @@ pub fn program_update_retained_paths(
 ) -> Result<Vec<PathBuf>, StorageError> {
     let exclusions = package_exclusions(descriptor)?;
     let dst = descriptor.summary.id == "dontstarve";
-    let mut retained = Vec::new();
     if !root.try_exists().map_err(|source| StorageError::ReadPath {
         path: root.to_owned(),
         source,
     })? {
-        return Ok(retained);
+        return Ok(Vec::new());
     }
-    for entry in crate::program_library_cleanup::inspect_tree(
-        root,
-        crate::program_library_cleanup::MAX_TREE_ENTRIES,
-    )? {
+    crate::program_library_cleanup::retained_tree_paths(root, |entry| {
         let key = entry.key.to_string_lossy().replace('\\', "/");
-        if !metadata_path(&key)
-            && excluded(&key, &exclusions, dst)
-            && !retained.iter().any(|parent| entry.path.starts_with(parent))
-        {
-            retained.push(entry.path);
-        }
-    }
-    Ok(retained)
+        Ok(!metadata_path(&key) && excluded(&key, &exclusions, dst))
+    })
 }
 
 pub(super) fn package_exclusions(

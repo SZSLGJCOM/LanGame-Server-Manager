@@ -1,5 +1,6 @@
 //! Protect only declared operator data while Steam updates the original program
 //! tree incrementally. Recovery precedes the install revision's ready transition.
+use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -100,9 +101,14 @@ impl PreservedSteamData {
             retained_paths.extend(Self::recover_previous(&directory, &owner, progress)?);
             // Reinstallation publishes an isolated Steam payload through
             // RetainedSteamInstall. It must be able to rename the retained root.
-            if crate::has_retained_install_data(&owner.root) {
+            if retained_paths.is_empty() || crate::has_retained_install_data(&owner.root) {
                 return Ok(None);
             }
+            progress.begin(
+                PreservingData,
+                "Preserving server configuration, saves and mods...",
+                None,
+            );
             let mut selected = Vec::new();
             for path in retained_paths {
                 match fs::symlink_metadata(&path) {
@@ -119,18 +125,16 @@ impl PreservedSteamData {
                 let key = relative(&key.to_string_lossy())?;
                 selected.push(key);
             }
-            selected.sort_by_key(|key| key.split('/').count());
-            let mut roots: Vec<String> = Vec::new();
-            for key in selected {
+            selected.sort_by_key(|key| key.matches('/').count());
+            let mut seen = HashSet::<String>::new();
+            selected.retain(|key| {
                 let folded = key.to_ascii_lowercase();
-                if !roots.iter().any(|parent| {
-                    let parent = parent.to_ascii_lowercase();
-                    folded == parent || folded.starts_with(&(parent + "/"))
-                }) {
-                    roots.push(key);
-                }
-            }
-            if roots.is_empty() {
+                !folded
+                    .match_indices('/')
+                    .any(|(end, _)| seen.contains(&folded[..end]))
+                    && seen.insert(folded)
+            });
+            if selected.is_empty() {
                 return Ok(None);
             }
             if directory.starts_with(&owner.root) || owner.root.starts_with(&directory) {
@@ -163,7 +167,7 @@ impl PreservedSteamData {
                 &directory.join("owner.json"),
                 &serde_json::to_vec(&owner).map_err(invalid)?,
             )?;
-            let entries = prepare_archive(&directory, &owner.root, &roots, &mut check, progress)
+            let entries = prepare_archive(&directory, &owner.root, &selected, &mut check, progress)
                 .map_err(|error| match discard_unstarted_preparation(&directory, &owner) {
                     Ok(_) => error,
                     Err(cleanup) => io::Error::other(format!(
@@ -323,14 +327,16 @@ impl PreservedSteamData {
             return Ok(Vec::new());
         }
         let entries: Vec<Entry> = if started {
+            progress.begin(
+                CheckingRecoveryData,
+                "Checking the previous Steam update recovery inventory...",
+                None,
+            );
             files::read_json(&directory.join("inventory.json"))?
         } else {
             Vec::new()
         };
-        let recovered_paths = entries
-            .iter()
-            .map(|entry| relative(&entry.path).map(|key| owner.root.join(key)))
-            .collect::<io::Result<Vec<_>>>()?;
+        let recovered_paths = recovery_roots(&owner.root, &entries)?;
         if started && !restored {
             let (pin, root_identity) = files::pin_root(&owner.root)?;
             if root_identity != owner.root_identity {
@@ -355,6 +361,27 @@ impl PreservedSteamData {
     }
 }
 
+// Validate the whole journal, but only reopen its roots during selection.
+// The new archive scan checks each descendant against the live tree.
+fn recovery_roots(root: &Path, entries: &[Entry]) -> io::Result<Vec<PathBuf>> {
+    let directories: HashSet<_> = entries
+        .iter()
+        .filter(|entry| entry.directory)
+        .map(|entry| entry.path.as_str())
+        .collect();
+    let mut roots = Vec::new();
+    for entry in entries {
+        let key = relative(&entry.path)?;
+        if key
+            .rsplit_once('/')
+            .is_none_or(|(parent, _)| !directories.contains(parent))
+        {
+            roots.push(root.join(key));
+        }
+    }
+    Ok(roots)
+}
+
 fn prepare_archive(
     directory: &Path,
     root: &Path,
@@ -364,11 +391,6 @@ fn prepare_archive(
 ) -> io::Result<Vec<Entry>> {
     let originals = directory.join(ARCHIVE);
     let mut archive = ArchiveWriter::new(&originals)?;
-    progress.begin(
-        PreservingData,
-        "Preserving server configuration, saves and mods...",
-        None,
-    );
     let entries = files::scan(root, roots, Some(&mut archive), check, progress)?;
     archive.finish()?;
     progress.begin(
@@ -453,4 +475,33 @@ impl Drop for CancelCopyOnDrop {
     fn drop(&mut self) {
         self.0.store(true, std::sync::atomic::Ordering::Release);
     }
+}
+
+#[test]
+fn recovery_selects_workshop_roots_and_validates_nested_paths_even_if_covered() {
+    let root = Path::new("game");
+    let entry = |path: &str, directory| Entry {
+        path: path.into(),
+        directory,
+        bytes: 0,
+        sha256: String::new(),
+        modified_ns: None,
+    };
+    let mut entries = vec![
+        entry("Servers/Alpha/Workshop", true),
+        entry("Servers/Alpha", true),
+        entry("Servers/Alpha2/world.sav", false),
+    ];
+    for id in 0..1024 {
+        entries.push(entry(&format!("Servers/Alpha/Workshop/{id}.dat"), false));
+    }
+    assert_eq!(
+        recovery_roots(root, &entries).unwrap(),
+        [
+            root.join("Servers/Alpha"),
+            root.join("Servers/Alpha2/world.sav")
+        ]
+    );
+    entries.push(entry("Servers/Alpha/Workshop/..", false));
+    assert!(recovery_roots(root, &entries).is_err());
 }

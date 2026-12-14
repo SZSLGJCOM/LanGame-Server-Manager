@@ -173,16 +173,8 @@ pub fn library_cleanup_retained_paths(
     else {
         return Ok(None);
     };
-    // Inspect all subtrees first, including unknown and excluded data. A link
-    // hidden in a retained directory must not bypass the removal preflight.
-    let entries = inspect_tree(&root, MAX_TREE_ENTRIES)?;
-    let mut retained_keys = BTreeSet::new();
-    let mut retained = Vec::new();
-    for entry in entries {
+    retained_tree_paths(&root, |entry| {
         let key = entry.key.to_string_lossy().replace('\\', "/");
-        if has_retained_ancestor(&entry.key, &retained_keys) {
-            continue;
-        }
         let original = if entry.directory {
             package.directories.contains(&key)
         } else if let Some(expected) = package.files.get(&key) {
@@ -191,12 +183,27 @@ pub fn library_cleanup_retained_paths(
         } else {
             removable_metadata(&root, &entry.key, descriptor)?
         };
-        if !original {
+        Ok(!original)
+    })
+    .map(Some)
+}
+
+pub(crate) fn retained_tree_paths(
+    root: &Path,
+    mut retain: impl FnMut(&TreeEntry) -> Result<bool, StorageError>,
+) -> Result<Vec<PathBuf>, StorageError> {
+    // Inspect all subtrees first. A link hidden in a retained directory must
+    // not bypass preflight even when its parent protects the entire subtree.
+    let entries = inspect_tree(root, MAX_TREE_ENTRIES)?;
+    let mut retained_keys = BTreeSet::new();
+    let mut retained = Vec::new();
+    for entry in entries {
+        if !has_retained_ancestor(&entry.key, &retained_keys) && retain(&entry)? {
             retained_keys.insert(entry.key);
             retained.push(entry.path);
         }
     }
-    Ok(Some(retained))
+    Ok(retained)
 }
 
 pub(crate) struct TreeEntry {
@@ -205,6 +212,8 @@ pub(crate) struct TreeEntry {
     pub(crate) directory: bool,
 }
 
+/// Each directory enters the result before its children are visited. Callers
+/// can classify a retained subtree by its root without a separate depth sort.
 pub(crate) fn inspect_tree(
     root: &Path,
     max_entries: usize,
@@ -269,9 +278,6 @@ pub(crate) fn inspect_tree(
             });
         }
     }
-    // Parents must be classified before children so a protected subtree is
-    // represented by one path, without hashing its personal files.
-    entries.sort_by_key(|entry| entry.key.components().count());
     Ok(entries)
 }
 

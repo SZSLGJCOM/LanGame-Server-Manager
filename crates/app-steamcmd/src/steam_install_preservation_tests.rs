@@ -92,7 +92,19 @@ async fn installed_steam_failed_update_restores_data_and_retry_preserves_later_e
     )
     .unwrap();
     fs::remove_file(fail).unwrap();
-    fixture.install(|_| {}).await.unwrap();
+    let mut first_stage = None;
+    fixture
+        .install(|update| {
+            if let Some(progress) = update.install_progress.and_then(|p| p.verification) {
+                first_stage.get_or_insert(progress.stage);
+            }
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        first_stage,
+        Some(app_core::InstallVerificationStage::CheckingRecoveryData)
+    );
     assert_eq!(
         fs::read(fixture.install_root().join("ServerConfig/Server.cfg")).unwrap(),
         b"later operator edit"
