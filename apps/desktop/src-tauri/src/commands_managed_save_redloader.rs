@@ -7,6 +7,7 @@ use tokio::time::{Instant, timeout_at};
 const OWNER: &str = ".langame-sons-save-loader.json";
 const RANGE_BYTES: usize = 512 * 1024;
 const MAX_IN_FLIGHT: usize = 4;
+const MAX_RANGE_RESUMES: usize = 2;
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Release {
@@ -201,23 +202,82 @@ async fn download_archive(
 
 async fn download_range(
     client: &Client,
-    url: Url,
+    mut url: Url,
     start: usize,
     size: usize,
     deadline: Instant,
 ) -> Result<(Url, Vec<u8>), DownloadFailure> {
     use DownloadFailure::{Local, Remote};
     let end = (start + RANGE_BYTES).min(size) - 1;
-    let request = client
-        .get(url)
-        .header(header::RANGE, format!("bytes={start}-{end}"))
-        .header(header::ACCEPT_ENCODING, "identity")
-        .build()
-        .map_err(|_| Local("Cannot initialize the official RedLoader request.".into()))?;
-    let remaining = deadline.saturating_duration_since(Instant::now());
-    let mut response = app_network::send_with_retry(client, request, remaining)
-        .await
-        .map_err(|error| Remote(format!("Official RedLoader download failed: {error}")))?;
+    let mut data = Vec::new();
+    let mut resumes = 0;
+    loop {
+        let received = data.len();
+        let offset = start + received;
+        let request = client
+            .get(url)
+            .header(header::RANGE, format!("bytes={offset}-{end}"))
+            .header(header::ACCEPT_ENCODING, "identity")
+            .build()
+            .map_err(|_| Local("Cannot initialize the official RedLoader request.".into()))?;
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        let mut response = app_network::send_with_retry(client, request, remaining)
+            .await
+            .map_err(|error| Remote(format!("Official RedLoader download failed: {error}")))?;
+        let length = range_length(&response, offset, end, size)?;
+        data.reserve_exact(length);
+        let expected = received + length;
+        url = response.url().clone();
+        loop {
+            match response.chunk().await {
+                Ok(Some(chunk)) if chunk.len() <= expected - data.len() => {
+                    data.extend_from_slice(&chunk);
+                }
+                Ok(None) if data.len() == expected => return Ok((url, data)),
+                Ok(_) => return Err(wrong_range_length()),
+                // Resume only an interrupted 206 that advanced this worker's offset.
+                Err(_)
+                    if response.status() == StatusCode::PARTIAL_CONTENT
+                        && data.len() > received
+                        && data.len() < expected
+                        && resumes < MAX_RANGE_RESUMES =>
+                {
+                    resumes += 1;
+                    break;
+                }
+                Err(_) => {
+                    return Err(Remote(
+                        "The RedLoader response stream was interrupted.".into(),
+                    ));
+                }
+            }
+        }
+    }
+}
+
+fn wrong_range_length() -> DownloadFailure {
+    DownloadFailure::Remote(
+        "The RedLoader response length does not match the requested bytes.".into(),
+    )
+}
+
+fn range_length(
+    response: &reqwest::Response,
+    start: usize,
+    end: usize,
+    size: usize,
+) -> Result<usize, DownloadFailure> {
+    use DownloadFailure::Remote;
+    if response
+        .headers()
+        .get_all(header::CONTENT_ENCODING)
+        .iter()
+        .any(|value| !value.as_bytes().eq_ignore_ascii_case(b"identity"))
+    {
+        return Err(Remote(
+            "The RedLoader server returned an unexpected content encoding.".into(),
+        ));
+    }
     let mut ranges = response.headers().get_all(header::CONTENT_RANGE).iter();
     let requested = format!("bytes {start}-{end}/{size}");
     let expected = match (response.status(), ranges.next(), ranges.next()) {
@@ -231,29 +291,13 @@ async fn download_range(
             ));
         }
     };
-    let wrong_size =
-        || Remote("The RedLoader response length does not match the requested bytes.".into());
     if response
         .content_length()
         .is_some_and(|n| n != expected as u64)
     {
-        return Err(wrong_size());
+        return Err(wrong_range_length());
     }
-    let mut data = Vec::with_capacity(expected);
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| Remote("The RedLoader response stream was interrupted.".into()))?
-    {
-        if chunk.len() > expected - data.len() {
-            return Err(wrong_size());
-        }
-        data.extend_from_slice(&chunk);
-    }
-    if data.len() != expected {
-        return Err(wrong_size());
-    }
-    Ok((response.url().clone(), data))
+    Ok(expected)
 }
 
 pub(super) fn verify(root: &Path) -> Result<(), String> {
