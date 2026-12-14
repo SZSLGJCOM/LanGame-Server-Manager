@@ -42,11 +42,11 @@ mod rename_contention {
     use std::os::windows::fs::OpenOptionsExt;
     use windows_sys::Win32::Storage::FileSystem::{FILE_SHARE_READ, FILE_SHARE_WRITE};
 
-    fn hold_world(fixture: &Fixture) -> fs::File {
+    fn hold_world(root: &Path) -> fs::File {
         fs::OpenOptions::new()
             .read(true)
             .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
-            .open(fixture.instance_root.join("saves/world.dat"))
+            .open(root.join("saves/world.dat"))
             .unwrap()
     }
 
@@ -57,7 +57,7 @@ mod rename_contention {
         store::Archive,
         Result<app_core::InstanceArchiveResult, StorageError>,
     ) {
-        let held = hold_world(fixture);
+        let held = hold_world(&fixture.instance_root);
         let mut pause = test_gate::register(&fixture.instance_root, Point::ArchiveRenameBlocked);
         let paths = fixture.paths.clone();
         let worker =
@@ -111,7 +111,7 @@ mod rename_contention {
         );
         fs::remove_file(target.join("other")).unwrap();
         fs::remove_dir(&target).unwrap();
-        let held = hold_world(&fixture);
+        let held = hold_world(&fixture.instance_root);
         recover_instance_archives(&fixture.paths).await.unwrap();
         assert_eq!(pending_archive(&fixture).await.id, journal.id);
         drop(held);
@@ -146,6 +146,72 @@ mod rename_contention {
             b"world state"
         );
         assert!(fixture.instance_root.join("config/instance.json").is_file());
+    }
+
+    async fn restore_while_busy(
+        fixture: &Fixture,
+        before_retry: impl FnOnce(&Path),
+    ) -> (PathBuf, Result<InstanceArchiveRestoreResult, StorageError>) {
+        let archive = fixture.archive().await.unwrap();
+        let root = PathBuf::from(archive.archived_instance_root.unwrap());
+        assert!(!root.join("runtime/server.exe").exists());
+        let held = hold_world(&root);
+        let mut pause = test_gate::register(&root, Point::ArchiveRenameBlocked);
+        let pool = connect_pool(&fixture.paths).await.unwrap();
+        let paths = fixture.paths.clone();
+        let id = archive.archive_id.clone();
+        let worker = tokio::spawn(async move { restore_instance_archive(&paths, &id).await });
+        pause.reached().await;
+        let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+        let pending: (String, i64) = sqlx::query_as(
+            "SELECT state, (SELECT COUNT(*) FROM instances WHERE id='archive-instance') FROM instance_archives WHERE archive_id=?1",
+        )
+        .bind(archive.archive_id)
+        .fetch_one(&mut *tx)
+        .await
+        .unwrap();
+        assert_eq!(pending, ("restoring".to_owned(), 0));
+        tx.rollback().await.unwrap();
+        pool.close().await;
+        assert_eq!(
+            fs::read(root.join("runtime/server.exe")).unwrap(),
+            b"official program"
+        );
+        assert!(!fixture.instance_root.exists());
+        drop(held);
+        before_retry(&root);
+        pause.resume();
+        (root, worker.await.unwrap())
+    }
+
+    #[tokio::test]
+    async fn compact_restore_releases_the_writer_while_a_child_blocks_publication() {
+        let (fixture, _) = operations::with_program().await;
+        let before = tree_snapshot(&fixture.instance_root).unwrap();
+        let (root, result) = restore_while_busy(&fixture, |_| {}).await;
+        result.unwrap();
+        assert!(!root.exists());
+        assert_eq!(tree_snapshot(&fixture.instance_root).unwrap(), before);
+    }
+
+    #[tokio::test]
+    async fn compact_restore_preserves_configuration_edited_during_contention() {
+        let (fixture, _) = operations::with_program().await;
+        let edited = br#"{"autostart":true}"#;
+        let (root, result) = restore_while_busy(&fixture, |root| {
+            fs::write(root.join("config/instance.json"), edited).unwrap();
+        })
+        .await;
+        assert!(matches!(
+            result,
+            Err(StorageError::InvalidInstancePath { .. })
+        ));
+        assert!(!fixture.instance_root.exists());
+        assert_eq!(fs::read(root.join("config/instance.json")).unwrap(), edited);
+        assert_eq!(
+            fs::read(root.join("saves/world.dat")).unwrap(),
+            b"world state"
+        );
     }
 }
 

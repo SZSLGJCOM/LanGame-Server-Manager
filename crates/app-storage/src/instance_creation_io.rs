@@ -198,11 +198,6 @@ pub(crate) fn rename_directory_with_wait<T>(
     rename: impl Fn(T) -> io::Result<()>,
     failure: impl Fn(io::Error, u32) -> StorageError,
 ) -> Result<(), StorageError> {
-    let max_delay = if budget <= MOVE_BUDGET {
-        Duration::from_millis(200)
-    } else {
-        Duration::from_secs(3)
-    };
     let mut attempts = 0;
     let mut prepared = prepare(attempts)?;
     loop {
@@ -210,12 +205,10 @@ pub(crate) fn rename_directory_with_wait<T>(
         let Err(error) = rename(prepared) else {
             return Ok(());
         };
-        let remaining = budget.saturating_sub(elapsed());
-        if !is_windows_publication_contention(&error) || remaining.is_zero() {
+        let Some(pause) = rename_retry_delay(&error, budget, elapsed(), &mut delay) else {
             return Err(failure(error, attempts));
-        }
-        let jitter = Duration::from_millis(u64::from(uuid::Uuid::new_v4().as_bytes()[0] % 26));
-        wait((delay + jitter).min(remaining), attempts)?;
+        };
+        wait(pause, attempts)?;
         if elapsed() >= budget {
             return Err(failure(error, attempts));
         }
@@ -223,8 +216,28 @@ pub(crate) fn rename_directory_with_wait<T>(
         if elapsed() >= budget {
             return Err(failure(error, attempts));
         }
-        delay = (delay * 2).min(max_delay);
     }
+}
+
+pub(crate) fn rename_retry_delay(
+    error: &io::Error,
+    budget: Duration,
+    elapsed: Duration,
+    delay: &mut Duration,
+) -> Option<Duration> {
+    let remaining = budget.saturating_sub(elapsed);
+    if !is_windows_publication_contention(error) || remaining.is_zero() {
+        return None;
+    }
+    let max_delay = if budget <= MOVE_BUDGET {
+        Duration::from_millis(200)
+    } else {
+        Duration::from_secs(3)
+    };
+    let jitter = Duration::from_millis(u64::from(uuid::Uuid::new_v4().as_bytes()[0] % 26));
+    let pause = (*delay + jitter).min(remaining);
+    *delay = (*delay * 2).min(max_delay);
+    Some(pause)
 }
 
 #[cfg(windows)]

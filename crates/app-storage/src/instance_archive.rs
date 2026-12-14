@@ -225,7 +225,14 @@ pub async fn restore_instance_archive(
                 )
             })?;
             let _instance_lock = acquire_instance_settings_mutation_lock(&paths, instance_id)?;
-            transactions::restore(&pool, &paths, &archive, &worker_lock).await
+            transactions::restore(
+                &pool,
+                &paths,
+                &archive,
+                &worker_lock,
+                crate::instance_creation_io::DIRECTORY_RENAME_BUDGET,
+            )
+            .await
         }
         .await;
         pool.close().await;
@@ -280,9 +287,15 @@ pub async fn recover_instance_archives(paths: &StoragePaths) -> Result<(), Stora
                     if archive.state == "archiving" {
                         transactions::finish_archiving(&pool, &paths, &archive, &worker_lock).await
                     } else {
-                        transactions::restore(&pool, &paths, &archive, &worker_lock)
-                            .await
-                            .map(|_| ())
+                        transactions::restore(
+                            &pool,
+                            &paths,
+                            &archive,
+                            &worker_lock,
+                            std::time::Duration::ZERO,
+                        )
+                        .await
+                        .map(|_| ())
                     }
                 }
                 .await;

@@ -1,5 +1,5 @@
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use sqlx::{SqliteConnection, SqlitePool};
 
@@ -480,6 +480,7 @@ pub(super) async fn restore(
     paths: &StoragePaths,
     archive: &Archive,
     _inventory_lock: &InstanceSettingsLock,
+    rename_budget: Duration,
 ) -> Result<InstanceArchiveRestoreResult, StorageError> {
     // Catalog admission precedes this per-archive lease. Blocking workers keep
     // the source lease even if their async waiter is dropped.
@@ -542,7 +543,8 @@ pub(super) async fn restore(
     };
     external::prepare_restore(pool, archive, &mut snapshot, lock).await?;
     let result = async {
-        let from = archived.clone(); let to = original.clone(); let expected = archive.identity.clone().ok_or_else(|| invalid(&archived, "Archive identity is missing."))?;
+        let identity = archive.identity.as_deref().ok_or_else(|| invalid(&archived, "Archive identity is missing."))?;
+        let from = archived.clone(); let to = original.clone(); let expected = identity.to_owned();
         let plan = snapshot.program.clone(); let original_hash = snapshot.config_sha256.clone(); let restored_hash = snapshot.restored_config_sha256.clone();
         let external_plan = snapshot.external_program.clone();
         let checked_paths = paths.clone(); let checked = archive.clone();
@@ -558,20 +560,61 @@ pub(super) async fn restore(
             if let Some(plan) = &external_plan { external::finish_restore(root, plan)?; }
             Ok(())
         }).await.map_err(|error| worker_error("reconstructing archive files", error))??;
-        // Recheck path/port/record conflicts after reconstruction. The durable
-        // restoring journal makes an interrupted copy resumable; only row
-        // publication and the same-volume rename need the SQLite write lock.
-        let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-        restore_rows(&mut tx, paths, archive, &snapshot).await?;
-        let from = archived.clone(); let to = original.clone();
-        let expected = archive.identity.clone().ok_or_else(|| invalid(&archived, "Archive identity is missing."))?;
-        let checked_paths = paths.clone(); let checked = archive.clone();
-        lock.spawn_blocking(move || {
-            let _parents = files::guard_parents(&checked_paths, checked.instances_identity.as_deref(), checked.parent_identity.as_deref())?;
-            if files::plain_directory(&from)? { files::move_directory(&from, &to, &expected)?; }
-            else if !files::verify_identity(&to, Some(&expected))? { return Err(invalid(&to, "Both archive and restoration files are missing.")); }
-            Ok(())
-        }).await.map_err(|error| worker_error("publishing restored archive directory", error))??;
+        let budget = if snapshot.program.is_some() { rename_budget } else { Duration::ZERO };
+        let mut delay = Duration::from_millis(500);
+        let mut blocked_since = None;
+        let mut tx = loop {
+            // Recheck paths, ports and records under the writer lock on every attempt.
+            let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+            restore_rows(&mut tx, paths, archive, &snapshot).await?;
+            let from = archived.clone();
+            let to = original.clone();
+            let expected = identity.to_owned();
+            let checked_paths = paths.clone();
+            let instances = archive.instances_identity.clone();
+            let parent = archive.parent_identity.clone();
+            let retry = blocked_since.is_some();
+            let (moved, _parents) = lock.spawn_blocking(move || {
+                let parents = files::guard_parents(&checked_paths, instances.as_deref(), parent.as_deref())?;
+                let moved = if retry || files::plain_directory(&from)? {
+                    files::move_directory(&from, &to, &expected)
+                } else if files::verify_identity(&to, Some(&expected))? {
+                    Ok(())
+                } else {
+                    return Err(invalid(&to, "Both archive and restoration files are missing."));
+                };
+                Ok((moved, parents))
+            }).await.map_err(|error| worker_error("publishing restored archive directory", error))??;
+            let Err(error) = moved else { break tx };
+            let StorageError::MovePath { source, .. } = &error else { return Err(error) };
+            let started = *blocked_since.get_or_insert_with(Instant::now);
+            let Some(wait) = crate::instance_creation_io::rename_retry_delay(source, budget, started.elapsed(), &mut delay) else {
+                return Err(error);
+            };
+
+            // A scanner may still hold a newly reconstructed child. Keep the
+            // restoring journal and parent guards, but release SQLite before
+            // waiting. Never replay reconstruction or overwrite intervening edits.
+            tx.rollback().await?;
+            let from = archived.clone();
+            let expected = identity.to_owned();
+            let hash = snapshot.restored_config_sha256.as_ref().unwrap_or(&snapshot.config_sha256).clone();
+            lock.spawn_blocking(move || {
+                #[cfg(all(test, windows))]
+                crate::instance_archive::test_gate::pause(&from, crate::instance_archive::test_gate::Point::ArchiveRenameBlocked);
+                std::thread::sleep(wait);
+                if started.elapsed() < budget {
+                    files::preflight_tree(&from, &expected)?;
+                    if files::config_hash(&from)? != hash {
+                        return Err(invalid(&from, "Restored configuration changed before publication."));
+                    }
+                }
+                Ok(())
+            }).await.map_err(|error| worker_error("rechecking restored archive directory", error))??;
+            if started.elapsed() >= budget {
+                return Err(error);
+            }
+        };
         sqlx::query("UPDATE instance_archives SET state='restored', problem=NULL, updated_at=CURRENT_TIMESTAMP WHERE archive_id=?1").bind(&archive.id).execute(&mut *tx).await?;
         tx.commit().await?;
         Ok::<_, StorageError>(())
