@@ -35,6 +35,11 @@ require = dependencies.require
 SyncError = dependencies.SyncError
 
 
+def mirror_fields(package):
+    tag = "ark-tools-symbols-asa-" + package["sha256"][:16]
+    return {"mirrorTag": tag, "mirrorUrl": dependencies.attachment_url(tag, package["fileName"])}
+
+
 def load_manifest(path=MANIFEST):
     raw = path.read_bytes()
     require(len(raw) <= 256 * 1024, "Symbol manifest exceeds limit")
@@ -47,9 +52,9 @@ def load_manifest(path=MANIFEST):
     packages = manifest["packages"]
     require(isinstance(packages, list) and 0 < len(packages) <= 128, "Invalid symbol package count")
     seen = set()
+    fields = {"steamBuildId", "executableSha256", "fileName", "upstreamUrl", "size", "sha256"}
     for package in packages:
-        require(isinstance(package, dict) and set(package) == {
-            "steamBuildId", "executableSha256", "fileName", "upstreamUrl", "mirrorTag", "mirrorUrl", "size", "sha256"},
+        require(isinstance(package, dict) and set(package) in (fields, fields | {"mirrorTag", "mirrorUrl"}),
             "Invalid symbol package fields")
         for key in ("executableSha256", "sha256"):
             require(isinstance(package[key], str) and re.fullmatch(r"[a-f0-9]{64}", package[key]), "Invalid symbol SHA-256")
@@ -61,9 +66,9 @@ def load_manifest(path=MANIFEST):
                 and package["upstreamUrl"] == "https://cdn.pelayori.com/cache/" + package["fileName"],
                 "Symbol source does not match its executable")
         require(type(package["size"]) is int and 0 < package["size"] <= MAX_ARCHIVE, "Invalid symbol archive size")
-        require(package["mirrorTag"] == "ark-tools-symbols-asa-" + package["sha256"][:16]
-                and package["mirrorUrl"] == dependencies.attachment_url(package["mirrorTag"], package["fileName"]),
-                "Invalid immutable symbol mirror address")
+        if "mirrorUrl" in package:
+            require(all(package[key] == value for key, value in mirror_fields(package).items()),
+                    "Invalid immutable symbol mirror address")
     return manifest
 
 
@@ -167,6 +172,7 @@ def inspect_archive(path):
 
 
 def prepare(package, directory, cache_reader=download_cache, license_reader=dependencies.fetch_license):
+    package = package | mirror_fields(package)
     directory.mkdir(parents=True, exist_ok=True)
     name = package["fileName"]
     cache_reader(package, directory / name)

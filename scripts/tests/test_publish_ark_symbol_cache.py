@@ -50,6 +50,7 @@ class SymbolPublicationTests(unittest.TestCase):
             lambda x: x["packages"][0].update(sha256="invalid"),
             lambda x: x["packages"][0].update(size=True),
             lambda x: x["packages"][0].update(mirrorTag="latest"),
+            lambda x: x["packages"][0].pop("mirrorUrl"),
             lambda x: x["packages"][0].update(upstreamUrl="https://example.com/cache.zip"),
             lambda x: x["packages"].append(copy.deepcopy(x["packages"][0])),
         ):
@@ -59,6 +60,14 @@ class SymbolPublicationTests(unittest.TestCase):
             path.write_bytes(symbols.dependencies.json_bytes(candidate))
             with self.assertRaises(symbols.SyncError):
                 symbols.load_manifest(path)
+
+    def test_preparation_derives_a_mirror_without_enabling_it_in_the_desktop(self):
+        tag = self.package.pop("mirrorTag")
+        url = self.package.pop("mirrorUrl")
+        self.assertEqual(self.prepare()["tag"], tag)
+        self.assertNotIn("mirrorUrl", self.package)
+        published = symbols.load_manifest(self.directory / "symbols.json")["packages"][0]
+        self.assertEqual(published["mirrorUrl"], url)
 
     def test_maps_reject_truncation_duplicate_and_wrong_value_width(self):
         for raw, width in ((b"", 8), (entry()[:-1], 8), (entry() * 2, 8), (entry(), 32)):

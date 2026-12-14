@@ -99,8 +99,11 @@ Each desktop release embeds its mirror list. Desktop 0.2.4 includes the mirror
 for build 26564816. For 98.9 it reuses a matching local cache or downloads from
 the maintainers when the operator installs or updates the extension on a stopped instance.
 
-Chinese requests prefer the reviewed GitCode cache. International requests
-prefer the three existing maintainer CDNs, then GitCode. Known images enforce
+Build 27350881 uses the maintainer CDNs with a pinned digest. Add the
+`mirrorTag` and `mirrorUrl` from the prepared manifest only after verifying
+anonymous downloads from the published mirror. When those fields are present,
+Chinese requests prefer GitCode and international requests prefer the three
+maintainer CDNs. Known images enforce
 the same reviewed archive size/hash on every route; unreviewed images retain
 the upstream-only lookup. All routes retain executable binding, ZIP/map bounds,
 atomic generation selection and existing-cache preservation. Ordinary startup
@@ -132,3 +135,5 @@ and the shared publication path. The ignored Rust test
 fixture and downloads the reviewed ZIP through GitCode, publishes a local cache
 generation and reopens it for verification. It does not publish a remote release,
 start a server or edit an existing cache; a fallback does not pass mirror verification.
+For a build without a mirror, `asa_reviewed_upstream_prepares_owned_copy`
+uses the same fixture and checks the primary maintainer CDN.

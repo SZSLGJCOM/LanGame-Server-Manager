@@ -31,8 +31,8 @@ struct ReviewedCache {
     executable_sha256: String,
     file_name: String,
     upstream_url: String,
-    mirror_tag: String,
-    mirror_url: String,
+    mirror_tag: Option<String>,
+    mirror_url: Option<String>,
     size: u64,
     sha256: String,
 }
@@ -61,9 +61,12 @@ fn reviewed_caches() -> Result<&'static [ReviewedCache], String> {
                 || package.size == 0 || package.size > cache::MAX_ARCHIVE {
                 return Err("Invalid bundled ASA symbol archive identity".into());
             }
-            if package.mirror_tag != format!("ark-tools-symbols-asa-{}", &package.sha256[..16])
-                || package.mirror_url != format!("https://api.gitcode.com/api/v5/repos/{}/releases/{}/attach_files/{}/download", manifest.mirror_repository, package.mirror_tag, package.file_name) {
-                return Err("Invalid bundled ASA symbol mirror identity".into());
+            match (&package.mirror_tag, &package.mirror_url) {
+                (None, None) => {}
+                (Some(tag), Some(url))
+                    if tag == &format!("ark-tools-symbols-asa-{}", &package.sha256[..16])
+                        && url == &format!("https://api.gitcode.com/api/v5/repos/{}/releases/{tag}/attach_files/{}/download", manifest.mirror_repository, package.file_name) => {}
+                _ => return Err("Invalid bundled ASA symbol mirror identity".into()),
             }
         }
         Ok(manifest)
@@ -81,16 +84,16 @@ fn sources(
         .iter()
         .map(|source| format!("{source}{executable}.zip"))
         .collect();
-    if let Some(package) = reviewed {
+    if let Some(url) = reviewed.and_then(|package| package.mirror_url.clone()) {
         match preference {
-            SourcePreference::ChinaFirst => urls.insert(0, package.mirror_url.clone()),
-            SourcePreference::InternationalFirst => urls.push(package.mirror_url.clone()),
+            SourcePreference::ChinaFirst => urls.insert(0, url),
+            SourcePreference::InternationalFirst => urls.push(url),
         }
     }
     Ok((urls, reviewed))
 }
 
-fn allowed(url: &reqwest::Url, reviewed: bool) -> bool {
+fn allowed(url: &reqwest::Url, allow_mirror: bool) -> bool {
     url.scheme() == "https"
         && url.username().is_empty()
         && url.password().is_none()
@@ -99,19 +102,19 @@ fn allowed(url: &reqwest::Url, reviewed: bool) -> bool {
             matches!(
                 host,
                 "cdn.pelayori.com" | "cdn.shadowhunter.co.za" | "cdn.shadowhunter-systems.co.za"
-            ) || reviewed
+            ) || allow_mirror
                 && (matches!(host, "gitcode.com" | "api.gitcode.com")
                     || host.ends_with(".gitcode.com")
                     || host.ends_with(".myhuaweicloud.com"))
         })
 }
 
-fn client(reviewed: bool) -> Result<reqwest::Client, String> {
-    let redirect_limit = if reviewed { 5 } else { 3 };
+fn client(allow_mirror: bool) -> Result<reqwest::Client, String> {
+    let redirect_limit = if allow_mirror { 5 } else { 3 };
     archive_client_builder()
         .user_agent("LanGame-Server-Manager/ARK-Symbols")
         .redirect(reqwest::redirect::Policy::custom(move |attempt| {
-            if attempt.previous().len() >= redirect_limit || !allowed(attempt.url(), reviewed) {
+            if attempt.previous().len() >= redirect_limit || !allowed(attempt.url(), allow_mirror) {
                 attempt.error("ASA symbols redirected outside the approved providers")
             } else {
                 attempt.follow()
@@ -209,7 +212,7 @@ pub(super) async fn prepare(
         return Ok(prepared);
     }
     let (sources, reviewed) = sources(&prepared.executable_hash, preference)?;
-    let client = client(reviewed.is_some())?;
+    let client = client(reviewed.is_some_and(|package| package.mirror_url.is_some()))?;
     prepare_from_sources(
         prepared,
         &client,
@@ -328,8 +331,18 @@ mod tests {
                 } else {
                     &urls[3]
                 },
-                &package.mirror_url
+                package.mirror_url.as_ref().unwrap()
             );
+            for upstream in reviewed_caches()
+                .unwrap()
+                .iter()
+                .filter(|p| p.mirror_url.is_none())
+            {
+                let exe = &upstream.executable_sha256;
+                let (urls, pin) = sources(exe, preference).unwrap();
+                assert_eq!(pin.unwrap().sha256, upstream.sha256);
+                assert_eq!(urls, SOURCES.map(|base| format!("{base}{exe}.zip")));
+            }
             let unknown = "a".repeat(64);
             let (urls, pin) = sources(&unknown, preference).unwrap();
             assert!(pin.is_none());
@@ -340,6 +353,16 @@ mod tests {
     #[tokio::test]
     #[ignore = "opt-in: copies the supplied native executable to a disposable fixture and downloads the reviewed GitCode cache; never starts a game or edits the source"]
     async fn asa_reviewed_symbol_mirror_prepares_owned_copy() {
+        verify_owned_copy("api.gitcode.com").await;
+    }
+
+    #[tokio::test]
+    #[ignore = "requires a native ASA executable with a reviewed upstream-only symbol archive"]
+    async fn asa_reviewed_upstream_prepares_owned_copy() {
+        verify_owned_copy("cdn.pelayori.com").await;
+    }
+
+    async fn verify_owned_copy(expected_host: &str) {
         let source_path = PathBuf::from(
             std::env::var_os("LANGAME_ARK_SYMBOLS_NATIVE_EXE").expect("native ASA executable path"),
         );
@@ -379,8 +402,8 @@ mod tests {
         assert_eq!(prepared.executable_hash, expected_hash);
         assert_eq!(
             *events.lock().unwrap(),
-            vec![Some("api.gitcode.com".to_owned())],
-            "a fallback is not a mirror verification"
+            vec![Some(expected_host.to_owned())],
+            "a fallback cannot verify the selected source"
         );
         prepared.publish().unwrap();
         assert!(cache::Prepared::inspect(&fixture.0).unwrap().ready());
@@ -389,7 +412,7 @@ mod tests {
         assert_eq!(before.modified().unwrap(), after.modified().unwrap());
         drop(source);
         println!(
-            "ASA_SYMBOL_MIRROR_VERIFIED executable_sha256={expected_hash} source=api.gitcode.com ready=true source_access=read_only copied_fixture=true game_started=false"
+            "ASA_SYMBOL_SOURCE_VERIFIED executable_sha256={expected_hash} source={expected_host} ready=true source_access=read_only copied_fixture=true game_started=false"
         );
         fixture.finish();
     }
