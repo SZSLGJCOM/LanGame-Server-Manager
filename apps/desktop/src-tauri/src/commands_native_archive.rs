@@ -25,6 +25,16 @@ pub(super) fn verify_preserved(
     Ok(())
 }
 
+fn archive_file_key(root: &Path, entry: &Path) -> String {
+    // A single-file inventory has an empty entry. Joining it as a path would
+    // add a trailing separator to the file name stored in the manifest.
+    root.iter()
+        .chain(entry)
+        .collect::<PathBuf>()
+        .to_string_lossy()
+        .replace('\\', "/")
+}
+
 /// Verify stored bytes for native data that an exclusive instance wrote into
 /// its installation. The program dependency itself is never substituted here.
 pub(super) async fn verify_archived_native_data(
@@ -73,10 +83,10 @@ pub(super) async fn verify_archived_native_data(
     // Archive payload numbers follow the manifest's BTreeMap key order.
     entries.sort_unstable_by_key(|(name, _)| *name);
     for (file, bytes) in expected {
-        let key = relative.join(file).to_string_lossy().replace('\\', "/");
+        let key = archive_file_key(relative, file);
         let index = entries
             .binary_search_by(|(name, _)| name.as_str().cmp(&key))
-            .map_err(|_| "native data is missing from the external archive manifest")?;
+            .map_err(|_| format!("external archive manifest is missing {label}"))?;
         let entry = entries[index].1;
         if entry["stored"] != true {
             return Err("native data was treated as rebuildable program".into());
@@ -716,6 +726,17 @@ fn native_archive_checks_moved_native_config_and_preserved_external_saves() {
     fs::write(external_saves.join("world.sav"), b"saved world").unwrap();
     let config = save_inventory(&native_config).unwrap();
     let saves = save_inventory(&external_saves).unwrap();
+    assert_eq!(
+        archive_file_key(
+            native_config.strip_prefix(&instance).unwrap(),
+            config.keys().next().unwrap()
+        ),
+        "runtime/Configs/server.ini"
+    );
+    assert_eq!(
+        archive_file_key(Path::new("external-saves"), saves.keys().next().unwrap()),
+        "external-saves/world.sav"
+    );
     fs::rename(&instance, &archive).unwrap();
     verify_preserved(&native_config, &instance, &archive, &config, "config").unwrap();
     verify_preserved(&external_saves, &instance, &archive, &saves, "saves").unwrap();
