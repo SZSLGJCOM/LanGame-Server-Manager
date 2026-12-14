@@ -2561,16 +2561,16 @@ Authors metadata / 作者元数据: The rust-url developers
 Legal text / 法律文本: 8b43ce8accd61e9d370b5ca9e9c4f953279b5c239926c62315b40e24df51b726 — checksum-verified crate file idna_adapter-1.2.2/LICENSE-MIT
 Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file idna_adapter-1.2.2/LICENSE-APACHE
 --------------------------------------------------------------------------------
-Package / 软件包: if-addrs@0.15.0
+Package / 软件包: if-addrs@0.16.0
 Declared license / 声明许可证: MIT OR BSD-3-Clause
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: c0a05c691e1fae256cf7013d99dad472dc52d5543322761f83ec8d47eab40d2b
-Source archive / 源码归档: https://static.crates.io/crates/if-addrs/if-addrs-0.15.0.crate
+Archive SHA-256: 66e27d2dfde140aa27f47efd755d684f7149e8144084b1ccca0c09870b1fca05
+Source archive / 源码归档: https://static.crates.io/crates/if-addrs/if-addrs-0.16.0.crate
 Repository / 仓库: https://github.com/messense/if-addrs
-VCS commit / 版本提交: 3cdbc8b7cfc70a328102bd8b1efdd3408c5d75b2
+VCS commit / 版本提交: 268d48cb912c9bf62ed7f7cb9e7a91af57dc5c73
 Authors metadata / 作者元数据: MaidSafe Developers <dev@maidsafe.net>; Messense Lv <messense@icloud.com>
-Legal text / 法律文本: 3990ddb78a5a2cfd64a5ffe5cebc3306f3298f6880c644afdf15043ef7d702d9 — checksum-verified crate file if-addrs-0.15.0/LICENSE-MIT
-Legal text / 法律文本: 588713c78138d7d6985b87275724f7047949a71a007b16b352d7745499976f7f — checksum-verified crate file if-addrs-0.15.0/LICENSE-BSD
+Legal text / 法律文本: 3990ddb78a5a2cfd64a5ffe5cebc3306f3298f6880c644afdf15043ef7d702d9 — checksum-verified crate file if-addrs-0.16.0/LICENSE-MIT
+Legal text / 法律文本: 588713c78138d7d6985b87275724f7047949a71a007b16b352d7745499976f7f — checksum-verified crate file if-addrs-0.16.0/LICENSE-BSD
 --------------------------------------------------------------------------------
 Package / 软件包: image@0.25.10
 Declared license / 声明许可证: MIT OR Apache-2.0
@@ -3210,15 +3210,15 @@ Legal text / 法律文本: 23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a
 Legal text / 法律文本: 8173d5c29b4f956d532781d2b86e4e30f83e6b7878dce18c919451d6ba707c90 — checksum-verified crate file minimal-lexical-0.2.1/LICENSE-APACHE
 Legal text / 法律文本: dbe1fff0fb1314b6af94f161511406275cf01c5a32441fbf24528a57a051d599 — checksum-verified crate file minimal-lexical-0.2.1/LICENSE.md
 --------------------------------------------------------------------------------
-Package / 软件包: minisign-verify@0.3.0
+Package / 软件包: minisign-verify@0.3.2
 Declared license / 声明许可证: MIT
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: 871285dc19d8d0ebe0eef3d0e99a205f2a71363b122632cbbfa4a6c370a960ce
-Source archive / 源码归档: https://static.crates.io/crates/minisign-verify/minisign-verify-0.3.0.crate
+Archive SHA-256: beec7eed7f5c4e28fcd0d431e33deda1cc005573e05cf652d00039e7a8877075
+Source archive / 源码归档: https://static.crates.io/crates/minisign-verify/minisign-verify-0.3.2.crate
 Repository / 仓库: https://github.com/jedisct1/rust-minisign-verify
-VCS commit / 版本提交: 96b921399b87b29e29cb5dc948b99b465ca58489
+VCS commit / 版本提交: 98b672329991efbed8714b3ca8850670faaeddd8
 Authors metadata / 作者元数据: Frank Denis <github@pureftpd.org>
-Legal text / 法律文本: 42c8695fbc468866d9756be99af0ba4e37d733f8daa3c8827c8d80b8bec1b2f9 — checksum-verified crate file minisign-verify-0.3.0/LICENSE
+Legal text / 法律文本: 132c29abfda6983b0e0754478b00b29b2653d8fc39e5a0092cfc67075f692f44 — checksum-verified crate file minisign-verify-0.3.2/LICENSE
 --------------------------------------------------------------------------------
 Package / 软件包: miniz_oxide@0.8.9
 Declared license / 声明许可证: MIT OR Zlib OR Apache-2.0
@@ -7005,15 +7005,15 @@ VCS commit / 版本提交: c56bbb5a7b47409759113903764c456f13b418e5
 Authors metadata / 作者元数据: The ICU4X Project Developers
 Legal text / 法律文本: f367c1b8e1aa262435251e442901da4607b4650e0e63a026f5044473ecfb90f2 — checksum-verified crate file zerovec-0.11.8/LICENSE
 --------------------------------------------------------------------------------
-Package / 软件包: zip@9.8.2
+Package / 软件包: zip@9.9.0
 Declared license / 声明许可证: MIT
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: 2d8dbe089cf6b0448b78f5fc50139ab5aaa40d08ac07cdc1baf2c13add35fcce
-Source archive / 源码归档: https://static.crates.io/crates/zip/zip-9.8.2.crate
+Archive SHA-256: 07db37dec4a7c468df4723fba4cadb4822d1d0f10dbea367100b6a6881b2a9c9
+Source archive / 源码归档: https://static.crates.io/crates/zip/zip-9.9.0.crate
 Repository / 仓库: https://github.com/zip-rs/zip2
-VCS commit / 版本提交: 37a9a8156893c7bce8ac3bf5c3c7cf264f7242ba
+VCS commit / 版本提交: 14ded2960736eac53da02675114679892cf686b3
 Authors metadata / 作者元数据: Mathijs van de Nes <git@mathijs.vd-nes.nl>; Marli Frost <marli@frost.red>; Ryan Levick <ryan.levick@gmail.com>; Chris Hennick <hennickc@amazon.com>
-Legal text / 法律文本: 58545fed1565e42d687aecec6897d35c6d37ccb71479a137c0deb2203e125c79 — checksum-verified crate file zip-9.8.2/LICENSE
+Legal text / 法律文本: 58545fed1565e42d687aecec6897d35c6d37ccb71479a137c0deb2203e125c79 — checksum-verified crate file zip-9.9.0/LICENSE
 --------------------------------------------------------------------------------
 Package / 软件包: zlib-rs@0.6.8
 Declared license / 声明许可证: Zlib
@@ -9173,6 +9173,73 @@ Text SHA-256 / 文本 SHA-256: 123a331b5dbf04c30097fa43b8f858bc85df671fe776de498
 Source / 来源: checksum-verified crate file libc-0.2.190/LICENSE-MIT
 --------------------------------------------------------------------------------
 Copyright (c) The Rust Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+Text SHA-256 / 文本 SHA-256: 132c29abfda6983b0e0754478b00b29b2653d8fc39e5a0092cfc67075f692f44
+Source / 来源: checksum-verified crate file minisign-verify-0.3.2/LICENSE
+--------------------------------------------------------------------------------
+Copyright (c) 2019-2026 Frank Denis
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+--
+
+The sha512.rs, sha256.rs and slh_dsa.rs files in the src/crypto folder
+are covered by the license above.
+
+The other files in the src/crypto folder (blake2b.rs, cryptoutil.rs,
+curve25519.rs and ed25519.rs) are derived from the rust-crypto project:
+https://github.com/DaGenix/rust-crypto
+
+Original ISC license follows:
+
+Copyright (c) 2006-2009 Graydon Hoare
+Copyright (c) 2009-2013 Mozilla Foundation
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -13193,7 +13260,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 3990ddb78a5a2cfd64a5ffe5cebc3306f3298f6880c644afdf15043ef7d702d9
-Source / 来源: checksum-verified crate file if-addrs-0.15.0/LICENSE-MIT
+Source / 来源: checksum-verified crate file if-addrs-0.16.0/LICENSE-MIT
 --------------------------------------------------------------------------------
 Copyright 2018 MaidSafe.net limited.
 Copyright 2020 messense
@@ -13539,69 +13606,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-Text SHA-256 / 文本 SHA-256: 42c8695fbc468866d9756be99af0ba4e37d733f8daa3c8827c8d80b8bec1b2f9
-Source / 来源: checksum-verified crate file minisign-verify-0.3.0/LICENSE
---------------------------------------------------------------------------------
-Copyright (c) 2019-2025 Frank Denis
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
---
-
-Code in the src/crypto folder is derived from the rust-crypto project:
-https://github.com/DaGenix/rust-crypto
-
-Original ISC license follows:
-
-Copyright (c) 2006-2009 Graydon Hoare
-Copyright (c) 2009-2013 Mozilla Foundation
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 42d3bf7e7d4d49d72c0555d14ed99c3ee7ce9ce3cbffbc38bbafe8c103f50969
 Source / 来源: checksum-verified crate file bs58-0.5.1/LICENSE-MIT
@@ -15806,7 +15810,7 @@ SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 58545fed1565e42d687aecec6897d35c6d37ccb71479a137c0deb2203e125c79
 Source / 来源: checksum-verified crate file tracing-core-0.1.36/src/spin/LICENSE
-Source / 来源: checksum-verified crate file zip-9.8.2/LICENSE
+Source / 来源: checksum-verified crate file zip-9.9.0/LICENSE
 --------------------------------------------------------------------------------
 The MIT License (MIT)
 
@@ -15831,7 +15835,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 588713c78138d7d6985b87275724f7047949a71a007b16b352d7745499976f7f
-Source / 来源: checksum-verified crate file if-addrs-0.15.0/LICENSE-BSD
+Source / 来源: checksum-verified crate file if-addrs-0.16.0/LICENSE-BSD
 --------------------------------------------------------------------------------
 Copyright 2018 MaidSafe.net limited.
 Copyright 2020 messense
