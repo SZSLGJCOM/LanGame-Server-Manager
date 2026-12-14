@@ -186,7 +186,7 @@ pub use program_seed::{
     retain_existing_program_baseline_with_progress, retain_published_library_program_baseline,
     retain_published_library_program_baseline_with_progress,
     retain_verified_library_program_baseline,
-    retain_verified_library_program_baseline_with_progress,
+    retain_verified_library_program_baseline_with_progress, verify_installed_archive,
 };
 mod program_install_records;
 #[cfg(test)]

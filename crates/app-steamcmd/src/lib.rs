@@ -137,7 +137,7 @@ pub use portable_runtime::{
 pub use program_update_check::{
     CurrentProgramRelease, ProgramUpdateProvider, StartupProgramQuery, SteamStartupVersion,
     current_program_release_with_query, current_program_version, local_program_install_is_complete,
-    program_update_provider,
+    probe_archive_for_update, program_update_provider,
 };
 pub use retained_install_data::{
     RETAINED_INSTALL_DATA_MARKER, has_retained_install_data, mark_retained_install_data,

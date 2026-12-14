@@ -25,13 +25,11 @@ pub fn archive_program_has_baseline(
     Ok(manifest.module_id == descriptor.summary.id)
 }
 
-/// Verify the current pinned official archive's program allowlist. User data
-/// excluded by the module never becomes evidence for an original package.
-pub fn archive_program_is_current(
+fn current_archive_inventory(
     root: &Path,
     descriptor: &ModuleDescriptor,
     cancellation: Option<&AtomicBool>,
-) -> Result<bool, StorageError> {
+) -> Result<Option<CleanPackage>, StorageError> {
     check_creation_cancelled(cancellation)?;
     let Some(expected) = descriptor
         .install
@@ -39,17 +37,48 @@ pub fn archive_program_is_current(
         .filter(|install| install.download_url_windows.is_some())
         .and_then(|install| install.download_integrity_windows.as_ref())
     else {
+        return Ok(None);
+    };
+    Ok(read_manifest(root)?.filter(|manifest| {
+        manifest.module_id == descriptor.summary.id
+            && manifest.archive_sha256.as_deref() == Some(expected.sha256.as_str())
+    }))
+}
+
+/// Startup can reuse cached file stamps for a matching pinned archive.
+pub fn archive_program_is_current(
+    root: &Path,
+    descriptor: &ModuleDescriptor,
+    cancellation: Option<&AtomicBool>,
+) -> Result<bool, StorageError> {
+    let Some(manifest) = current_archive_inventory(root, descriptor, cancellation)? else {
         return Ok(false);
     };
-    let Some(manifest) = read_manifest(root)? else {
+    startup::verify_startup_inventory(root, descriptor, manifest, &[], cancellation)
+}
+
+/// A manual update may reuse a pinned release only after hashing every file in
+/// the original program allowlist. Never certify extra files or mutable defaults.
+pub fn verify_installed_archive(
+    root: &Path,
+    descriptor: &ModuleDescriptor,
+    cancellation: Option<&AtomicBool>,
+    on_progress: &mut dyn FnMut(InstallVerificationProgress),
+) -> Result<bool, StorageError> {
+    let Some(manifest) = current_archive_inventory(root, descriptor, cancellation)? else {
         return Ok(false);
     };
-    if manifest.module_id != descriptor.summary.id
-        || manifest.archive_sha256.as_deref() != Some(expected.sha256.as_str())
+    if required_launch_files(root, descriptor, &manifest)
+        .iter()
+        .any(|key| !manifest.files.contains_key(key))
+        || crate::library_program_acquisition_is_trusted(root, descriptor)?
     {
         return Ok(false);
     }
-    startup::verify_startup_inventory(root, descriptor, manifest, &[], cancellation)
+    crate::program_runtime::program_update_metadata_paths(root, &descriptor.summary.id)?;
+    Ok(PackageVerifier::new(root, false, cancellation)
+        .verify_with_progress(Some(&descriptor.summary.id), Some(manifest), on_progress)?
+        .is_some())
 }
 
 /// Merge into an installer-owned staging tree, after its official inventory

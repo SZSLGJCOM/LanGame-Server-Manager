@@ -133,23 +133,43 @@ async fn existing_archive_update_preserves_native_data_and_ownership() -> TestRe
         &fixture.original,
     )
     .await?;
-    let (result, _guard) = install_program_with_baseline(
-        ProgramUpdateRequest {
-            storage: &fixture.storage,
-            descriptor: &fixture.descriptor,
-            module: &module,
-            root: &fixture.original,
-            operation: &operation,
-            guard,
-            validate: false,
-            cancellation: job.cancellation(),
-            account_name: None,
-        },
-        |_| {},
-    )
-    .await?;
+    let request = |guard, validate| ProgramUpdateRequest {
+        storage: &fixture.storage,
+        descriptor: &fixture.descriptor,
+        module: &module,
+        root: &fixture.original,
+        operation: &operation,
+        guard,
+        validate,
+        cancellation: job.cancellation(),
+        account_name: None,
+    };
+    let (result, guard) = install_program_with_baseline(request(guard, false), |_| {}).await?;
     (&mut server.task).await??;
     assert_eq!(result.install_state, InstallState::Installed);
+
+    // The one-shot server is closed. A second update must verify the installed
+    // files locally without publishing a new generation.
+    let revision = || {
+        app_steamcmd::program_startup_receipt_location(
+            Path::new(&fixture.storage.settings.servers_root),
+            "rimworld",
+            &fixture.original,
+        )
+    };
+    let (generation, receipt) = revision()?;
+    let mut verified_files = 0;
+    let (checked, guard) = install_program_with_baseline(request(guard, false), |update| {
+        if let Some(progress) = update.install_progress.and_then(|event| event.verification) {
+            verified_files = progress.completed_files;
+        }
+    })
+    .await?;
+    assert_eq!(checked.operation, "update");
+    assert!(checked.executable_exists);
+    assert_eq!(checked.install_root, result.install_root);
+    assert_eq!(verified_files, 2);
+    assert_eq!(revision()?.0, generation);
     assert_eq!(
         fs::read(fixture.original.join("RTServer.exe"))?,
         b"updated official executable"
@@ -179,6 +199,34 @@ async fn existing_archive_update_preserves_native_data_and_ownership() -> TestRe
         &fixture.descriptor,
         None
     )?);
+    let pending = receipt.with_file_name(format!("rev-{:020}.pending", generation + 1));
+    fs::write(&pending, b"")?;
+    assert!(
+        app_steamcmd::probe_archive_for_update(
+            &fixture.storage.settings,
+            &module,
+            &fixture.original,
+            &guard.install,
+        )?
+        .is_none()
+    );
+    fs::remove_file(pending)?;
+
+    // Explicit validation must still attempt official recovery. Cancel before
+    // opening the connection to the closed test origin.
+    let validation = install_program_with_baseline(request(guard, true), |update| {
+        if update
+            .install_progress
+            .is_some_and(|event| event.phase == app_core::InstallPhase::Downloading)
+        {
+            job.cancellation().cancel();
+        }
+    })
+    .await;
+    assert!(matches!(
+        validation,
+        Err(app_steamcmd::SteamCmdError::InstallCancelled { .. })
+    ));
     Ok(())
 }
 

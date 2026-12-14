@@ -133,9 +133,43 @@ pub fn local_program_install_is_complete(
     root: &Path,
     guard: &GameInstallLifecycleGuard,
 ) -> Result<bool, SteamCmdError> {
+    Ok(complete_local_install(settings, module, root, guard)?.is_some())
+}
+
+/// A manual archive update still checks the publication markers under the
+/// lifecycle lease. The caller must verify the pinned inventory before reuse.
+pub fn probe_archive_for_update(
+    settings: &AppSettings,
+    module: &ModuleDetails,
+    root: &Path,
+    guard: &GameInstallLifecycleGuard,
+) -> Result<Option<ModuleInstallProbe>, SteamCmdError> {
+    if program_update_provider(module) != Some(ProgramUpdateProvider::VerifiedArchive) {
+        return Ok(None);
+    }
+    let Some(probe) = complete_local_install(settings, module, root, guard)? else {
+        return Ok(None);
+    };
+    if has_retained_install_data(root) {
+        return Ok(None);
+    }
+    install_publication_metadata::InstallPublicationMetadata::read(
+        root,
+        &module.summary.id,
+        false,
+    )?;
+    Ok(Some(probe))
+}
+
+fn complete_local_install(
+    settings: &AppSettings,
+    module: &ModuleDetails,
+    root: &Path,
+    guard: &GameInstallLifecycleGuard,
+) -> Result<Option<ModuleInstallProbe>, SteamCmdError> {
     guard.ensure_scope(&module.summary.id, root)?;
     if !committed(settings, module, root)? {
-        return Ok(false);
+        return Ok(None);
     }
     let path = root.to_string_lossy();
     let probe = probe_module_install_state_with_override(
@@ -146,7 +180,7 @@ pub fn local_program_install_is_complete(
         module.process.as_ref(),
         Some(&path),
     );
-    Ok(probe.install_state == app_core::InstallState::Installed
+    let complete = probe.install_state == app_core::InstallState::Installed
         && Path::new(&probe.executable_path).is_file()
         && program_update_provider(module)
             .and_then(ProgramUpdateProvider::steam_app)
@@ -155,7 +189,8 @@ pub fn local_program_install_is_complete(
                     || !downloading_path_has_pending_payload(
                         &root.join("steamapps/downloading").join(id.to_string()),
                     )
-            }))
+            });
+    Ok(complete.then_some(probe))
 }
 
 /// Compare the remote release with its installed provider record. Startup must also

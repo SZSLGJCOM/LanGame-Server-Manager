@@ -36,8 +36,12 @@ pub(in crate::commands) struct ProgramUpdateRequest<'a, G> {
     pub account_name: Option<&'a str>,
 }
 
-/// Library, instance maintenance and startup updates share the same trust
-/// transition. The returned guard must remain owned through result persistence.
+enum UpdateOrigin {
+    Maintenance,
+    Startup,
+}
+
+/// Library and instance maintenance retain the guard through result persistence.
 pub(in crate::commands) async fn install_program_with_baseline<G, P>(
     request: ProgramUpdateRequest<'_, G>,
     on_progress: P,
@@ -46,7 +50,8 @@ where
     G: ProgramUpdateGuard,
     P: FnMut(InstallProgressUpdate) + Send,
 {
-    let (result, guard, _) = install_program_with_change_report(request, on_progress).await?;
+    let (result, guard, _) =
+        install_program(request, UpdateOrigin::Maintenance, on_progress).await?;
     Ok((result, guard))
 }
 
@@ -61,8 +66,27 @@ where
     G: ProgramUpdateGuard,
     P: FnMut(InstallProgressUpdate) + Send,
 {
+    install_program(request, UpdateOrigin::Startup, on_progress).await
+}
+
+async fn install_program<G, P>(
+    request: ProgramUpdateRequest<'_, G>,
+    origin: UpdateOrigin,
+    on_progress: P,
+) -> Result<(ModuleInstallResult, G, bool), app_steamcmd::SteamCmdError>
+where
+    G: ProgramUpdateGuard,
+    P: FnMut(InstallProgressUpdate) + Send,
+{
     let started_at = std::time::Instant::now();
     let on_progress = std::sync::Mutex::new(on_progress);
+    let report_verification = |progress| {
+        report_program_install_progress(
+            &on_progress,
+            started_at,
+            verification_install_progress(progress),
+        );
+    };
     let ProgramUpdateRequest {
         storage,
         descriptor,
@@ -114,22 +138,43 @@ where
                 "Existing archive installation has no managed program owner.".into(),
             ));
         }
+        // Startup has its own release check. Explicit validation always
+        // reacquires the official payload, even for an intact installation.
+        let candidate = if matches!(origin, UpdateOrigin::Maintenance) && !validate {
+            app_steamcmd::probe_archive_for_update(
+                &storage.settings,
+                module,
+                root,
+                guard.install_guard(),
+            )?
+        } else {
+            None
+        };
         let checked_root = root.to_owned();
         let checked_descriptor = descriptor.clone();
-        let has_baseline = run_baseline_worker(
+        let current = run_baseline_worker(
             operation,
             cancellation,
             &descriptor.summary.id,
-            |_| {},
-            move |_, _| {
-                app_storage::archive_program_has_baseline(&checked_root, &checked_descriptor)
-                    .map_err(|error| error.to_string())
+            report_verification,
+            move |cancel, progress| {
+                if let Some(probe) = candidate
+                    && app_storage::verify_installed_archive(
+                        &checked_root, &checked_descriptor, Some(cancel), progress,
+                    )
+                    .map_err(|error| error.to_string())?
+                {
+                    return Ok(Some(probe));
+                }
+                if !app_storage::archive_program_has_baseline(&checked_root, &checked_descriptor)
+                    .map_err(|error| error.to_string())?
+                {
+                    return Err("Archive update requires its original verified package inventory. Preserve this directory and install into a separate empty directory before migrating saves and configuration.".into());
+                }
+                Ok(None)
             },
         )
         .await?;
-        if !has_baseline {
-            return Err(metadata_error("Archive update requires its original verified package inventory. Preserve this directory and install into a separate empty directory before migrating saves and configuration.".into()));
-        }
         let protected = super::super::commands_mods::collect_protected_install_data_paths(
             &storage.paths,
             descriptor,
@@ -147,6 +192,20 @@ where
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
+        if let Some(probe) = current {
+            let result = ModuleInstallResult {
+                module_id: probe.module_id,
+                steam_app_id: module.summary.steam_app_id.unwrap_or_default(),
+                operation: "update".into(),
+                install_root: probe.install_root,
+                executable_path: probe.executable_path,
+                executable_exists: probe.executable_exists,
+                install_state: probe.install_state,
+                current_version: probe.current_version,
+                output_excerpt: "Installed program files match the pinned archive.".into(),
+            };
+            return Ok((result, guard, false));
+        }
         Some((root.to_owned(), paths))
     } else {
         None
@@ -295,21 +354,20 @@ where
             prepare_fresh_payload: |root| {
                 let replacement = replacement.clone();
                 let baseline = &baseline;
-                let on_progress = &on_progress;
                 async move {
-                    let progress = |progress| {
-                        report_program_install_progress(
-                            on_progress,
-                            started_at,
-                            verification_install_progress(progress),
-                        );
-                    };
                     if let Some((source, protected)) = replacement {
                         baseline
-                            .prepare_archive_replacement(root, source, protected, progress)
+                            .prepare_archive_replacement(
+                                root,
+                                source,
+                                protected,
+                                report_verification,
+                            )
                             .await
                     } else {
-                        baseline.prepare_fresh_payload(root, progress).await
+                        baseline
+                            .prepare_fresh_payload(root, report_verification)
+                            .await
                     }
                 }
             },
@@ -336,13 +394,7 @@ where
                 storage.paths.steamcmd_root.clone(),
                 app_id,
                 version,
-                |progress| {
-                    report_program_install_progress(
-                        &on_progress,
-                        started_at,
-                        verification_install_progress(progress),
-                    );
-                },
+                report_verification,
             )
             .await?
     } else {
@@ -352,13 +404,7 @@ where
                 root.to_owned(),
                 source_was_empty,
                 same_version,
-                |progress| {
-                    report_program_install_progress(
-                        &on_progress,
-                        started_at,
-                        verification_install_progress(progress),
-                    );
-                },
+                report_verification,
             )
             .await?
     };

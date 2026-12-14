@@ -63,6 +63,7 @@ pub(crate) struct CleanPackage {
 mod archive_update;
 pub use archive_update::{
     archive_program_has_baseline, archive_program_is_current, merge_archive_program_update,
+    verify_installed_archive,
 };
 
 #[path = "program_baseline.rs"]

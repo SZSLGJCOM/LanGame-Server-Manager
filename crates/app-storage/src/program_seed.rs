@@ -37,7 +37,7 @@ pub use package::{
     retain_existing_program_baseline_with_progress, retain_published_library_program_baseline,
     retain_published_library_program_baseline_with_progress,
     retain_verified_library_program_baseline,
-    retain_verified_library_program_baseline_with_progress,
+    retain_verified_library_program_baseline_with_progress, verify_installed_archive,
 };
 use package::{checked_relative, excluded, package_exclusions, read_manifest, write_manifest};
 pub(crate) use package::{read_clean_package_tree, require_clean_package_tree};

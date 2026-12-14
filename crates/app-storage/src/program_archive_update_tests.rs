@@ -56,6 +56,7 @@ fn rimworld_update_rejects_unredeemed_old_listings_even_with_the_same_executable
     put(&source, "Assets/Market.json", old_ledger);
     let before = crate::test_file_snapshot::tree_snapshot(&source).unwrap();
     assert!(!archive_program_is_current(&source, &fixture.descriptor, None).unwrap());
+    assert!(!verify_installed_archive(&source, &fixture.descriptor, None, &mut |_| {}).unwrap());
     assert!(archive_program_is_current(&stage, &fixture.descriptor, None).unwrap());
     let error =
         merge_archive_program_update(&source, &stage, &fixture.descriptor, &[], None).unwrap_err();
@@ -147,10 +148,50 @@ fn matching_archive_digest_requires_the_declared_launch_file_in_the_inventory() 
     fixture.record(&stage);
     put(&stage, "server.bin", b"operator executable");
     assert!(!archive_program_is_current(&stage, &fixture.descriptor, None).unwrap());
+    assert!(!verify_installed_archive(&stage, &fixture.descriptor, None, &mut |_| {}).unwrap());
     assert_eq!(
         fs::read(stage.join("server.bin")).unwrap(),
         b"operator executable"
     );
+}
+
+#[test]
+fn manual_update_hashes_program_contents_even_when_size_and_timestamp_match() {
+    let (fixture, _, stage) = archive_fixture();
+    put(&stage, "Configs/native.json", b"operator configuration");
+    put(&stage, "mods/local.dll", b"operator extension");
+    let verify = || verify_installed_archive(&stage, &fixture.descriptor, None, &mut |_| {});
+    assert!(verify().unwrap());
+
+    let path = stage.join("assets/required.bin");
+    let modified = fs::metadata(&path).unwrap().modified().unwrap();
+    let mut changed = fs::read(&path).unwrap();
+    changed[0] ^= 1;
+    fs::write(&path, &changed).unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(modified)
+        .unwrap();
+    assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), modified);
+    assert!(!verify().unwrap());
+    assert_eq!(fs::read(&path).unwrap(), changed);
+}
+
+#[test]
+fn manual_update_checks_acquisition_and_ownership_before_reusing_a_matching_release() {
+    let (fixture, _, stage) = archive_fixture();
+    let verify = || verify_installed_archive(&stage, &fixture.descriptor, None, &mut |_| {});
+    write_acquisition(&stage, &stage, &fixture.descriptor.summary.id).unwrap();
+    assert!(!verify().unwrap());
+    clear_completed_acquisition(&stage, &fixture.descriptor).unwrap();
+    put(
+        &stage,
+        ".langame-program-identity.json",
+        br#"{"version":1,"module_id":"another-game","id":"owner"}"#,
+    );
+    assert!(verify().is_err());
 }
 
 #[test]
