@@ -31,12 +31,13 @@ fn exchange<S: Read + Write>(
     exchange_with_delivery(stream, password, command, marker, &mut false)
 }
 
-pub(super) fn send_authenticated_command<S: Read + Write>(
+pub(super) fn exchange_with_delivery<S: Read + Write>(
     stream: &mut S,
     password: &str,
     command: &str,
+    marker: &str,
     command_may_have_been_sent: &mut bool,
-) -> Result<(), String> {
+) -> Result<String, String> {
     source_rcon_write_packet(stream, 14001, 3, password)?;
     let auth = source_rcon_read_packet(stream)?;
     if auth.id < 0 {
@@ -51,17 +52,8 @@ pub(super) fn send_authenticated_command<S: Read + Write>(
     }
 
     *command_may_have_been_sent = true;
-    source_rcon_write_packet(stream, 14002, 2, command)
-}
+    source_rcon_write_packet(stream, 14002, 2, command)?;
 
-pub(super) fn exchange_with_delivery<S: Read + Write>(
-    stream: &mut S,
-    password: &str,
-    command: &str,
-    marker: &str,
-    command_may_have_been_sent: &mut bool,
-) -> Result<String, String> {
-    send_authenticated_command(stream, password, command, command_may_have_been_sent)?;
     let boundary = format!("Commands matching search string: {marker}").into_bytes();
     let mut response = Vec::new();
     for index in 0..64 {
@@ -70,6 +62,11 @@ pub(super) fn exchange_with_delivery<S: Read + Write>(
             return Err(String::from(
                 "Conan RCON command returned an invalid response",
             ));
+        }
+        // Closing immediately after the write can discard a queued shutdown.
+        // Wait for its first reply, without sending a help query during teardown.
+        if command.eq_ignore_ascii_case("shutdown") {
+            return decode_response(packet.body);
         }
         response.extend_from_slice(&packet.body);
         if let Some(offset) = response
@@ -80,8 +77,7 @@ pub(super) fn exchange_with_delivery<S: Read + Write>(
                 return Err(String::from("Conan RCON completion response was invalid"));
             }
             response.truncate(offset);
-            return String::from_utf8(response)
-                .map_err(|_| String::from("Conan RCON command response contains invalid UTF-8"));
+            return decode_response(response);
         }
         if index == 0 {
             // A unique, read-only help filter provides an ordered boundary.
@@ -92,6 +88,11 @@ pub(super) fn exchange_with_delivery<S: Read + Write>(
     Err(String::from(
         "Conan RCON command response terminator was not received",
     ))
+}
+
+fn decode_response(response: Vec<u8>) -> Result<String, String> {
+    String::from_utf8(response)
+        .map_err(|_| String::from("Conan RCON command response contains invalid UTF-8"))
 }
 
 #[cfg(test)]

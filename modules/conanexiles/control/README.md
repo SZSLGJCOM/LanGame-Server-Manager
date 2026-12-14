@@ -52,6 +52,13 @@ Every pending poll republishes the exact original nonce, operation, timestamp an
 
 ## Native acceptance
 
+On Windows build **27317456**, a server could log receipt of `shutdown`
+and drop the connection before the game thread requested an exit. LanGame
+keeps the authenticated RCON connection open for the first reply within
+the existing transport deadline. It sends no follow-up query or second
+shutdown command. Only the final process status determines whether the
+server stopped cleanly.
+
 If a requested shutdown ends with **777003** and automatic stop backups are
 enabled, LanGame waits for all processes to exit and makes a separate
 **Crash recovery** copy. It checks the staged `game_0.db` for the

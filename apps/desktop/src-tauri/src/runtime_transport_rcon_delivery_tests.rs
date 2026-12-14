@@ -237,7 +237,7 @@ fn shutdown_loopback_peer(command: &str) -> (String, std::thread::JoinHandle<boo
 }
 
 #[test]
-fn conan_shutdown_sends_one_authenticated_frame_and_releases_the_connection() {
+fn conan_shutdown_waits_for_first_reply_and_closes_without_a_help_query() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let endpoint = listener.local_addr().unwrap().to_string();
     let peer = std::thread::spawn(move || {
@@ -258,9 +258,11 @@ fn conan_shutdown_sends_one_authenticated_frame_and_releases_the_connection() {
             (request.packet_type, request.body.as_slice()),
             (2, b"shutdown".as_slice())
         );
+        source_rcon_write_packet(&mut socket, auth.id, 2, "Shutdown requested").unwrap();
         assert_eq!(socket.read(&mut [0]).unwrap(), 0);
     });
-    source_rcon_shutdown_exec("conanexiles", &endpoint, "fixture", "shutdown").unwrap();
+    let reply = source_rcon_shutdown_exec("conanexiles", &endpoint, "fixture", "shutdown").unwrap();
+    assert_eq!(reply, "Shutdown requested");
     peer.join().unwrap();
 }
 
