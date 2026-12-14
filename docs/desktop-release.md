@@ -134,7 +134,7 @@ Publish the incremented version's installer, signature and matching manifest tog
 
 ## Installer and update acceptance
 
-For a separate installer check, dispatch CI on `master` with `check_installation` selected. A fresh hosted Windows runner builds an unsigned NSIS package from the checkout and the frontend artifact, upgrades the pinned 0.2.9 release and tests a clean install. Both paths check Windows registration, installed modules, runtime startup, shutdown and data retention after uninstall. The job uses no signing key and uploads no installer. Verify the actual distribution packages separately.
+To test both installer variants, dispatch CI on `master` with `check_installation` selected. Separate Windows runners build the online and offline NSIS packages and verify the embedded Microsoft WebView2 installer. Each runner tests a clean install and an upgrade from 0.2.9, including Windows registration, installed modules, runtime startup, shutdown and data retention after uninstall. The jobs use no signing key and upload no installer. Verify the actual distribution packages separately.
 
 The installer and uninstaller guard against a running desktop or runtime. Exit LGSM through its coordinated shutdown action before manually upgrading or uninstalling; closing the window to the tray does not stop the application. The guard must not force-kill an active game server. Application updates download before coordinating runtime shutdown and installation.
 
@@ -229,7 +229,7 @@ pwsh -NoProfile -File scripts/tests/test_desktop_installer_guard.ps1 `
 
 `-NsisRoot` 必须包含 `makensis.exe` 以及测试所需的 Tauri NSIS 插件。`-CompileOnly` 只验证编译；省略它即执行安装/卸载场景，包括保留已修改文件以及删除失败后重试。完整测试应在受支持、且应用控制策略允许测试可执行文件运行的 Windows 测试机上执行。仅编译通过不能证明运行时行为。
 
-手动在 `master` 运行 CI 时可选 `check_installation`。临时 Windows 执行器使用本次源码和前端产物构建无签名的 NSIS 包，分别验证从 0.2.9 升级和全新安装，检查注册信息、游戏模块、后台启停及卸载后的数据保留。任务不使用签名密钥，也不上传安装包。实际分发包仍须单独验收。
+手动在 `master` 运行 CI 时可选 `check_installation`。在线版和离线版分别在独立的 Windows 环境构建，并校验包内的微软 WebView2 安装程序。每个环境都验证从 0.2.9 升级和全新安装，检查注册信息、游戏模块、后台启停及卸载后的数据保留。任务不使用签名密钥，也不上传安装包。实际分发包仍须单独验收。
 
 Windows 原生 CI 任务通过 `scripts/prepare_desktop_installer_tools.ps1` 准备 Tauri 固定版本的 NSIS 工具，校验下载的资产，并运行同一测试入口。
 

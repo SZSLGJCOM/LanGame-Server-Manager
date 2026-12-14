@@ -15,7 +15,7 @@ on:
         options: [full, quick]
         default: full
       check_installation:
-        description: Exercise the Windows installer and upgrade on a clean runner
+        description: Exercise both Windows installers and upgrades on clean runners
         type: boolean
         default: false
 
@@ -229,11 +229,15 @@ jobs:
           retention-days: 7
 
   installation:
-    name: Windows installation and upgrade
+    name: Windows installation and upgrade (${{ matrix.installer }})
     needs: frontend-build
     if: github.event_name == 'workflow_dispatch' && inputs.check_installation && github.ref == 'refs/heads/master'
     runs-on: windows-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        installer: [online, offline]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -249,7 +253,7 @@ jobs:
       - name: Build and exercise the local NSIS package
         env:
           LGSM_RUNNER_ENVIRONMENT: ${{ runner.environment }}
-        run: ./scripts/tests/test_desktop_installation.ps1 -Run
+        run: ./scripts/tests/test_desktop_installation.ps1 -Run -Installer ${{ matrix.installer }}
 
   dependency-review:
     name: Dependency and license review

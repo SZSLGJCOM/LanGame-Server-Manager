@@ -17,6 +17,12 @@ updates:
   - package-ecosystem: cargo
     directory: /
     target-branch: master
+    groups:
+      webview2:
+        # WebView2's COM methods and our callers must share the same interface types.
+        patterns:
+          - "webview2-com"
+          - "windows-core"
     schedule:
       interval: weekly
       day: monday

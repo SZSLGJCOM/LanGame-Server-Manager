@@ -1,7 +1,10 @@
 #requires -Version 7.4
 # Run only in the dedicated disposable Windows job. No signing or publication.
 [CmdletBinding()]
-param([switch]$Run)
+param(
+    [switch]$Run,
+    [ValidateSet('online', 'offline')][string]$Installer = 'online'
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -164,18 +167,31 @@ $previousHash = '05c65dca52db9d3d1d45e412663ca2d4e3f41bc17057221068ca3b31f331a2c
 Invoke-WebRequest -Uri 'https://github.com/SZSLGJCOM/LanGame-Server-Manager/releases/download/v0.2.9/LanGame.Server.Manager_0.2.9_x64-setup.exe' -OutFile $previous -TimeoutSec 180
 if ((Read-InstallerDigest $previous) -ine $previousHash) { throw 'Unexpected previous installer digest.' }
 
-# Keep Tauri's embedBootstrapper mode and reuse the pinned Microsoft payload.
+# Use the same WebView2 configuration as the release, without a signing key or an update feed.
+$offline = $Installer -eq 'offline'
+$plan = Join-Path $root 'plan'
+& "$repo\scripts\build_desktop_update_artifacts.ps1" -OutputRoot $plan -DryRun -OfflineInstaller:$offline
+$releaseConfig = Get-Content -LiteralPath "$plan\tauri.release.conf.json" -Raw | ConvertFrom-Json
+$webview = $releaseConfig.bundle.windows.webviewInstallMode
+$expectedMode = if ($offline) { 'offlineInstaller' } else { 'embedBootstrapper' }
+if ($webview.type -cne $expectedMode -or $webview.silent -ne $true) { throw 'Unexpected WebView2 install mode.' }
 $target = Join-Path $root 'target'
 $tools = (New-Item -Path (Join-Path $target '.tauri') -ItemType Directory).FullName
 $bootstrap = 'MicrosoftEdgeWebview2Setup.exe'
-$null = & 7z.exe e -r "-o$tools" $previous $bootstrap
-if ($LASTEXITCODE -ne 0 -or (Read-InstallerDigest "$tools\$bootstrap") -ine 'aa0d34bc63ae42c4f6164c2ee6ecfdf573004a2d073234ef23394a8d8ada2577' -or
-    (Get-AuthenticodeSignature -LiteralPath "$tools\$bootstrap").Status -ne 'Valid') {
-    throw 'WebView2 bootstrapper did not match the accepted release.'
+$runtime = 'MicrosoftEdgeWebView2RuntimeInstaller.exe'
+if (!$offline) {
+    $null = & 7z.exe e -r "-o$tools" $previous $bootstrap
+    if ($LASTEXITCODE -ne 0 -or (Read-InstallerDigest "$tools\$bootstrap") -ine 'aa0d34bc63ae42c4f6164c2ee6ecfdf573004a2d073234ef23394a8d8ada2577' -or
+        (Get-AuthenticodeSignature -LiteralPath "$tools\$bootstrap").Status -ne 'Valid') {
+        throw 'WebView2 bootstrapper did not match the accepted release.'
+    }
 }
 
 $override = Join-Path $root 'ci.json'
-'{"build":{"beforeBuildCommand":null},"bundle":{"useLocalToolsDir":true}}' | Set-Content -LiteralPath $override -Encoding utf8NoBOM
+@{
+    build = @{ beforeBuildCommand = $null }
+    bundle = @{ useLocalToolsDir = $true; windows = @{ webviewInstallMode = $webview } }
+} | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $override -Encoding utf8NoBOM
 $previousTarget = $env:CARGO_TARGET_DIR
 Push-Location "$repo\apps\desktop"
 try {
@@ -189,6 +205,20 @@ try {
 $release = Join-Path $target 'release'
 $current = Join-Path $release "bundle\nsis\$($product)_$($version)_x64-setup.exe"
 $setupHash = Read-InstallerDigest $current
+$payload = Join-Path $root 'payload'
+$null = & 7z.exe e -r -aos "-o$payload" $current $bootstrap $runtime
+$expected = if ($offline) { $runtime } else { $bootstrap }
+if ($LASTEXITCODE -ne 0 -or @(Get-ChildItem -LiteralPath $payload -File).Count -ne 1) {
+    throw 'Expected one embedded WebView2 installer.'
+}
+$embedded = Join-Path $payload $expected
+$signature = Get-AuthenticodeSignature -LiteralPath $embedded
+if ($signature.Status -ne 'Valid' -or
+    $signature.SignerCertificate.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false) -cne 'Microsoft Corporation' -or
+    (!$offline -and (Read-InstallerDigest $embedded) -ine (Read-InstallerDigest "$tools\$bootstrap"))) {
+    throw 'WebView2 payload did not match the requested Microsoft installer.'
+}
+Write-Host "Verified $Installer setup SHA-256 $setupHash and Microsoft $expected SHA-256 $(Read-InstallerDigest $embedded)"
 $catalogHash = Read-InstallerDigest "$release\install_catalog.exe"
 # Tauri 2.13.0 tags the executable before packaging, then restores the build output.
 $desktopHash = @'
