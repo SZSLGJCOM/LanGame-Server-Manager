@@ -22,7 +22,7 @@ for (const [width, height, locale, theme, captureScenario, captureOnly = false, 
       const screenshotPath = screenshot ? path.join(path.dirname(screenshot),
         `${path.basename(screenshot, path.extname(screenshot))}-${width}-${locale}-${theme}-${captureScenario}.png`) : undefined;
       const report = await runBrowserFixture({ fixturePath: "system-resources-browser.html", keyboard: true,
-        viewport: { width, height }, screenshotPath,
+        viewport: { width, height }, screenshotPath, bundleWithMiddleware: true,
         fixtureMiddleware(request, response, next) {
           if (request.url !== "/__system_resources_config") return next();
           response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ locale, theme, captureScenario, captureOnly, maximized }));

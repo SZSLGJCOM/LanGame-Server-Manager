@@ -662,7 +662,8 @@ async function runBrowserFixture({ fixturePath = "runtime-browser.html", keyboar
   // removal; the hard watchdog still bounds every phase to the same total time.
   const browserCleanupDeadlineMs = commandDeadlineMs - 6000;
   const watchdog = setTimeout(() => {
-    console.error(`Browser reliability exceeded its ${commandTimeoutMs / 1000}-second command deadline`);
+    console.error(`Browser reliability exceeded its ${commandTimeoutMs / 1000}-second command deadline`,
+      JSON.stringify({ fixturePath, startup, error: failure?.message }));
     if (child?.pid && child.exitCode === null && child.signalCode === null) {
       try {
         if (process.platform === "win32") {

@@ -94,8 +94,11 @@ function snapshotFor(base: SystemSnapshot, scenario: Scenario): SystemSnapshot {
   return snapshot;
 }
 
+function fail(description: string): never {
+  throw new Error(`[${activeScenario}; ${phase}; checks=${checks}] ${description}`);
+}
 function check(condition: unknown, description: string): asserts condition {
-  if (!condition) throw new Error(`[${activeScenario}; ${phase}; checks=${checks}] ${description}`);
+  if (!condition) fail(description);
 }
 function element<T extends HTMLElement = HTMLElement>(selector: string): T {
   const selected = document.querySelector<T>(selector);
@@ -131,7 +134,11 @@ async function settleCoreDrawing(activeTone: string | null = null) {
   let previous: number[] | null = null;
   let stableFrames = 0;
   while (stableFrames < 4) {
-    check(performance.now() < deadline, "Core opacity and geometry must settle before inspection or capture");
+    if (performance.now() >= deadline) {
+      const metrics = [...document.querySelectorAll<HTMLElement>(".system-core-metric")];
+      const opacity = metrics.map((metric) => getComputedStyle(metric).opacity);
+      fail(`Core drawing did not settle: ${JSON.stringify({ activeTone, stableFrames, opacity, previous })}`);
+    }
     await act(async () => { await new Promise<void>((resolve) => requestAnimationFrame(() => resolve())); });
     const targets = [...document.querySelectorAll<HTMLElement>(
       ".system-core-parallax, .system-core-dial, .system-core-center, .system-core-center strong, .system-core-metric"
