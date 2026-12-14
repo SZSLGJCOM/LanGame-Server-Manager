@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use reqwest::{StatusCode, header};
 use sha1::{Digest, Sha1};
 use sha2::{Sha256, Sha512};
 use tokio::io::{AsyncSeekExt, AsyncWriteExt};
@@ -11,6 +12,7 @@ const METADATA_LIMIT: usize = 4 * 1024 * 1024;
 const ARCHIVE_LIMIT: u64 = 2 * 1024 * 1024 * 1024;
 const READ_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 const REQUEST_BUDGET: Duration = Duration::from_secs(45);
+const MAX_BODY_RETRIES: usize = 16;
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct DownloadIntegrity<'a> {
@@ -23,6 +25,11 @@ pub(super) struct DownloadIntegrity<'a> {
 impl DownloadIntegrity<'_> {
     fn has_digest(self) -> bool {
         self.sha1.is_some() || self.sha256.is_some() || self.sha512.is_some()
+    }
+
+    fn resumable_size(self) -> Option<u64> {
+        self.size
+            .filter(|size| self.sha256.is_some() && (1..=ARCHIVE_LIMIT).contains(size))
     }
 }
 
@@ -146,7 +153,7 @@ async fn response(
     url: &str,
     deadline: InstallDeadline,
 ) -> Result<reqwest::Response, SteamCmdError> {
-    response_with_budget(client, url, deadline, REQUEST_BUDGET).await
+    response_with_budget(client, url, deadline, REQUEST_BUDGET, None).await
 }
 
 async fn response_with_budget(
@@ -154,9 +161,16 @@ async fn response_with_budget(
     url: &str,
     deadline: InstallDeadline,
     header_budget: Duration,
+    remaining: Option<std::ops::Range<u64>>,
 ) -> Result<reqwest::Response, SteamCmdError> {
-    let request = client
-        .get(url)
+    let mut request = client.get(url);
+    if let Some(bytes) = &remaining {
+        request = request.header(header::ACCEPT_ENCODING, "identity");
+        if bytes.start > 0 {
+            request = request.header(header::RANGE, format!("bytes={}-", bytes.start));
+        }
+    }
+    let request = request
         .build()
         .map_err(|error| download_error(url, error.without_url()))?;
     let budget = deadline
@@ -199,7 +213,35 @@ async fn response_with_budget(
             }
             failure
         })?;
-    if response.status() != reqwest::StatusCode::OK {
+    if let Some(bytes) = remaining {
+        let headers = response.headers();
+        if headers
+            .get_all(header::CONTENT_ENCODING)
+            .iter()
+            .any(|value| !value.as_bytes().eq_ignore_ascii_case(b"identity"))
+        {
+            return Err(download_error(url, "unexpected archive content encoding"));
+        }
+        let mut ranges = headers.get_all(header::CONTENT_RANGE).iter();
+        if bytes.start > 0 && response.status() == StatusCode::PARTIAL_CONTENT {
+            let expected = format!("bytes {}-{}/{}", bytes.start, bytes.end - 1, bytes.end);
+            if ranges
+                .next()
+                .is_some_and(|value| value == expected.as_str())
+                && ranges.next().is_none()
+                && response
+                    .content_length()
+                    .is_none_or(|n| n == bytes.end - bytes.start)
+            {
+                return Ok(response);
+            }
+            return Err(download_error(url, "invalid archive resume range"));
+        }
+        if ranges.next().is_some() {
+            return Err(download_error(url, "unexpected archive content range"));
+        }
+    }
+    if response.status() != StatusCode::OK {
         return Err(download_error(
             url,
             format!("HTTP {}", response.status().as_u16()),
@@ -230,16 +272,23 @@ fn candidate_deadline(deadline: InstallDeadline, remaining_sources: usize) -> In
 struct FileBudget {
     initial: InstallDeadline,
     after_half: Option<(u64, InstallDeadline)>,
+    single_source: bool,
 }
 
 impl FileBudget {
-    fn new(owner: InstallDeadline, sources: usize, integrity: DownloadIntegrity<'_>) -> Self {
-        let initial = candidate_deadline(owner, sources);
+    fn new(
+        owner: InstallDeadline,
+        sources: usize,
+        index: usize,
+        integrity: DownloadIntegrity<'_>,
+    ) -> Self {
+        let remaining = sources - index;
+        let initial = candidate_deadline(owner, remaining);
         // Switching sources discards all received bytes. A verified-size download
         // past halfway can borrow one more share, keeping half the reserve for fallback.
         let after_half = integrity
             .size
-            .filter(|_| sources > 1 && integrity.has_digest())
+            .filter(|_| remaining > 1 && integrity.has_digest())
             .map(|size| {
                 let share = initial.timeout();
                 let reserve = owner
@@ -250,6 +299,7 @@ impl FileBudget {
         Self {
             initial,
             after_half,
+            single_source: sources == 1,
         }
     }
 }
@@ -495,53 +545,38 @@ where
     let result = async {
         let mut last_error = None;
         for (index, candidate) in candidates.iter().enumerate() {
-            let budget = FileBudget::new(deadline, candidates.len() - index, integrity);
-            for retry in 0..if candidates.len() == 1 { 2 } else { 1 } {
-                deadline.check_cancelled()?;
-                file.set_len(0)
-                    .await
-                    .map_err(|error| download_error(candidate, error))?;
-                deadline.check_cancelled()?;
-                file.seek(std::io::SeekFrom::Start(0))
-                    .await
-                    .map_err(|error| download_error(candidate, error))?;
-                deadline.check_cancelled()?;
-                let result = stream_file(
-                    request,
-                    candidate,
-                    &mut file,
-                    &downloaded.path,
-                    integrity,
-                    budget,
-                    on_progress,
-                )
-                .await;
-                match finish_candidate(result, candidate, deadline) {
-                    Ok(()) => {
-                        file.flush()
-                            .await
-                            .map_err(|error| download_error(candidate, error))?;
-                        file.sync_all()
-                            .await
-                            .map_err(|error| download_error(candidate, error))?;
-                        deadline.check_cancelled()?;
-                        downloaded.source = candidate.clone();
-                        if integrity.has_digest() {
-                            downloaded.record_success();
-                        }
-                        return Ok(());
+            deadline.check_cancelled()?;
+            let result = stream_file(
+                request,
+                candidate,
+                &mut file,
+                &downloaded.path,
+                integrity,
+                FileBudget::new(deadline, candidates.len(), index, integrity),
+                on_progress,
+            )
+            .await;
+            match finish_candidate(result, candidate, deadline) {
+                Ok(()) => {
+                    file.flush()
+                        .await
+                        .map_err(|error| download_error(candidate, error))?;
+                    file.sync_all()
+                        .await
+                        .map_err(|error| download_error(candidate, error))?;
+                    deadline.check_cancelled()?;
+                    downloaded.source = candidate.clone();
+                    if integrity.has_digest() {
+                        downloaded.record_success();
                     }
-                    Err(error) => {
-                        if !permits_source_fallback(&error) {
-                            return Err(prefer_source_failure(last_error.take(), error));
-                        }
-                        app_network::record_failure(candidate);
-                        let restart = retry == 0 && is_interrupted(&error);
-                        last_error = Some(prefer_source_failure(last_error.take(), error));
-                        if !restart {
-                            break;
-                        }
+                    return Ok(());
+                }
+                Err(error) => {
+                    if !permits_source_fallback(&error) {
+                        return Err(prefer_source_failure(last_error.take(), error));
                     }
+                    app_network::record_failure(candidate);
+                    last_error = Some(prefer_source_failure(last_error.take(), error));
                 }
             }
         }
@@ -572,56 +607,92 @@ where
     F: FnMut(u64, Option<u64>),
 {
     let mut deadline = budget.initial;
-    let mut response =
-        response_with_budget(request.client, url, deadline, request.header_budget).await?;
-    let advertised_size = response.content_length();
+    let resumable = integrity.resumable_size();
     let limit = integrity.size.unwrap_or(ARCHIVE_LIMIT).min(ARCHIVE_LIMIT);
-    if advertised_size.is_some_and(|size| size > limit) {
-        return Err(download_error(
-            url,
-            "download exceeds the expected size or 2 GiB limit",
-        ));
-    }
+    let too_large = || download_error(url, "download exceeds the expected size or 2 GiB limit");
+    let write_error = |source| SteamCmdError::WriteMinecraftServerFile {
+        path: file_path.to_owned(),
+        source,
+    };
+    let mut advertised_size = None;
     let mut size = 0_u64;
-    on_progress(size, advertised_size);
-    let mut last_progress = tokio::time::Instant::now();
-    let mut sha1 = integrity.sha1.map(|expected| (expected, Sha1::new()));
-    let mut sha256 = integrity.sha256.map(|expected| (expected, Sha256::new()));
-    let mut sha512 = integrity.sha512.map(|expected| (expected, Sha512::new()));
-    while let Some(chunk) = next_chunk(&mut response, url, deadline).await? {
-        size = size.saturating_add(chunk.len() as u64);
-        if size > limit {
-            return Err(download_error(
-                url,
-                "download exceeds the expected size or 2 GiB limit",
-            ));
-        }
-        if let Some((_, hasher)) = &mut sha1 {
-            hasher.update(&*chunk);
-        }
-        if let Some((_, hasher)) = &mut sha256 {
-            hasher.update(&*chunk);
-        }
-        if let Some((_, hasher)) = &mut sha512 {
-            hasher.update(&*chunk);
-        }
+    let mut sha1 = None;
+    let mut sha256 = None;
+    let mut sha512 = None;
+    let mut retries = 0;
+    'download: loop {
+        // Drain Tokio's pending write before reusing the offset or truncating the file.
+        file.flush().await.map_err(write_error)?;
         deadline.check_cancelled()?;
-        file.write_all(&chunk)
-            .await
-            .map_err(|source| SteamCmdError::WriteMinecraftServerFile {
-                path: file_path.to_owned(),
-                source,
-            })?;
-        deadline.check_cancelled()?;
-        if let Some((half, extended)) = budget.after_half
-            && size > half
-        {
-            deadline = extended;
+        let start = size;
+        let mut response = response_with_budget(
+            request.client,
+            url,
+            deadline,
+            request.header_budget,
+            resumable.map(|total| start..total),
+        )
+        .await?;
+        // The server may ignore Range and send a fresh representation.
+        if response.status() == StatusCode::OK {
+            advertised_size = response.content_length().or(resumable);
+            if advertised_size.is_some_and(|size| size > limit) {
+                return Err(too_large());
+            }
+            deadline.check_cancelled()?;
+            file.set_len(0).await.map_err(write_error)?;
+            file.rewind().await.map_err(write_error)?;
+            size = 0;
+            sha1 = integrity.sha1.map(|expected| (expected, Sha1::new()));
+            sha256 = integrity.sha256.map(|expected| (expected, Sha256::new()));
+            sha512 = integrity.sha512.map(|expected| (expected, Sha512::new()));
         }
-        if last_progress.elapsed() >= Duration::from_millis(200) {
-            on_progress(size, advertised_size);
-            last_progress = tokio::time::Instant::now();
+        on_progress(size, advertised_size);
+        let mut last_progress = tokio::time::Instant::now();
+        let error = loop {
+            let chunk = match next_chunk(&mut response, url, deadline).await {
+                Ok(Some(chunk)) => chunk,
+                Ok(None) => break 'download,
+                Err(error) => break error,
+            };
+            size = size.saturating_add(chunk.len() as u64);
+            if size > limit {
+                return Err(too_large());
+            }
+            if let Some((_, hasher)) = &mut sha1 {
+                hasher.update(&*chunk);
+            }
+            if let Some((_, hasher)) = &mut sha256 {
+                hasher.update(&*chunk);
+            }
+            if let Some((_, hasher)) = &mut sha512 {
+                hasher.update(&*chunk);
+            }
+            deadline.check_cancelled()?;
+            file.write_all(&chunk).await.map_err(write_error)?;
+            deadline.check_cancelled()?;
+            if let Some((half, extended)) = budget.after_half
+                && size > half
+            {
+                deadline = extended;
+            }
+            if last_progress.elapsed() >= Duration::from_millis(200) {
+                on_progress(size, advertised_size);
+                last_progress = tokio::time::Instant::now();
+            }
+        };
+        if !is_interrupted(&error) || retries == MAX_BODY_RETRIES {
+            return Err(error);
         }
+        // Keep the original one-shot restart for a lone source, but never
+        // restart an exhausted range transfer or retry a stalled offset.
+        if budget.single_source && retries == 0 && (resumable.is_none() || size == 0) {
+            app_network::record_failure(url);
+            size = 0;
+        } else if size <= start || resumable.is_none_or(|total| size >= total) {
+            return Err(error);
+        }
+        retries += 1;
     }
     if size == 0
         || integrity

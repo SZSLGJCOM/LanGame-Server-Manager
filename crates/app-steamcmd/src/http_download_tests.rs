@@ -25,25 +25,52 @@ impl Drop for Fixture {
 }
 
 async fn fixture(responses: Vec<Vec<u8>>) -> Fixture {
+    fixture_with_requests(responses).await.0
+}
+
+async fn request_headers(stream: &mut tokio::net::TcpStream) -> String {
+    let mut request = [0; 4096];
+    let mut received = 0;
+    while !request[..received]
+        .windows(4)
+        .any(|bytes| bytes == b"\r\n\r\n")
+    {
+        assert!(
+            received < request.len(),
+            "fixture request headers are bounded"
+        );
+        let length = stream.read(&mut request[received..]).await.unwrap();
+        assert!(length > 0, "request must finish before responding");
+        received += length;
+    }
+    String::from_utf8_lossy(&request[..received]).to_ascii_lowercase()
+}
+
+async fn fixture_with_requests(
+    responses: Vec<Vec<u8>>,
+) -> (Fixture, tokio::sync::mpsc::UnboundedReceiver<String>) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/artifact", listener.local_addr().unwrap());
     let requests = Arc::new(AtomicU64::new(0));
     let observed = Arc::clone(&requests);
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
     let task = tokio::spawn(async move {
         for response in responses {
             let (mut stream, _) = listener.accept().await.unwrap();
             observed.fetch_add(1, Ordering::Relaxed);
-            let mut request = [0; 4096];
-            let _ = stream.read(&mut request).await.unwrap();
+            let _ = tx.send(request_headers(&mut stream).await);
             stream.write_all(&response).await.unwrap();
             stream.shutdown().await.unwrap();
         }
     });
-    Fixture {
-        url,
-        task,
-        requests,
-    }
+    (
+        Fixture {
+            url,
+            task,
+            requests,
+        },
+        rx,
+    )
 }
 
 fn reply(status: u16, body: &[u8]) -> Vec<u8> {
@@ -213,6 +240,142 @@ async fn interrupted_stream_restarts_once_without_appending_partial_content() {
     assert_eq!(std::fs::read(downloaded.path()).unwrap(), b"whole-body");
     assert_eq!(source.requests.load(Ordering::Relaxed), 2);
     drop(downloaded);
+    assert_eq!(
+        std::fs::read_dir(path.parent().unwrap()).unwrap().count(),
+        0
+    );
+    std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+}
+
+fn pinned_payload() -> DownloadIntegrity<'static> {
+    DownloadIntegrity {
+        // SHA-256("payload")
+        sha256: Some("239f59ed55e737c77147cf55ad0c1b030b6d7ee748a7426952f9b852d5a935e5"),
+        size: Some(7),
+        ..Default::default()
+    }
+}
+
+fn archive_reply(range: Option<&str>, length: usize, body: &str) -> Vec<u8> {
+    let status = match range {
+        Some(value) => format!("206 Partial Content\r\nContent-Range: {value}"),
+        None => "200 OK".to_owned(),
+    };
+    format!("HTTP/1.1 {status}\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{body}")
+        .into_bytes()
+}
+
+#[tokio::test]
+async fn pinned_archive_resumes_at_each_committed_offset_or_accepts_a_full_replacement() {
+    for last in [
+        archive_reply(Some("bytes 5-6/7"), 2, "ad"),
+        reply(200, b"payload"),
+    ] {
+        let (source, mut requests) = fixture_with_requests(vec![
+            archive_reply(None, 7, "pay"),
+            archive_reply(Some("bytes 3-6/7"), 4, "lo"),
+            last,
+        ])
+        .await;
+        let alternate = fixture(vec![reply(200, b"unused")]).await;
+        let path = destination();
+        let mut progress = Vec::new();
+        let file = download_file_from_candidates_with_progress(
+            &fixture_client(),
+            &[source.url.clone(), alternate.url.clone()],
+            &path,
+            pinned_payload(),
+            deadline(),
+            &mut |n, total| progress.push((n, total)),
+        )
+        .await
+        .unwrap();
+        assert_eq!(std::fs::read(file.path()).unwrap(), b"payload");
+        assert_eq!(alternate.requests.load(Ordering::Relaxed), 0);
+        assert!(!requests.try_recv().unwrap().contains("\r\nrange:"));
+        for offset in [3, 5] {
+            let headers = requests.try_recv().unwrap();
+            assert!(headers.contains(&format!("\r\nrange: bytes={offset}-\r\n")));
+            assert!(headers.contains("\r\naccept-encoding: identity\r\n"));
+        }
+        assert!(progress.iter().all(|(_, total)| *total == Some(7)));
+        assert!(progress.contains(&(3, Some(7))));
+        assert_eq!(progress.last(), Some(&(7, Some(7))));
+        drop(file);
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn invalid_resume_or_digest_does_not_publish_even_when_the_body_fits() {
+    for last in [
+        archive_reply(Some("bytes 2-5/7"), 4, "load"),
+        archive_reply(Some("bytes 3-6/8"), 4, "load"),
+        archive_reply(Some("bytes 3-6/7\r\nContent-Range: bytes 3-6/7"), 4, "load"),
+        archive_reply(Some("bytes 3-6/7"), 4, "fake"),
+    ] {
+        let source = fixture(vec![archive_reply(None, 7, "pay"), last]).await;
+        let path = destination();
+        std::fs::write(&path, b"retained").unwrap();
+        let result = download_file(
+            &fixture_client(),
+            &source.url,
+            &path,
+            pinned_payload(),
+            deadline(),
+        )
+        .await;
+        assert!(matches!(
+            result,
+            Err(SteamCmdError::HttpDownload {
+                source_unavailable: false,
+                ..
+            })
+        ));
+        assert_eq!(source.requests.load(Ordering::Relaxed), 2);
+        assert_eq!(std::fs::read(&path).unwrap(), b"retained");
+        assert_eq!(
+            std::fs::read_dir(path.parent().unwrap()).unwrap().count(),
+            1
+        );
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn empty_first_body_can_restart_but_a_stalled_resume_cannot() {
+    let source = fixture(vec![archive_reply(None, 7, ""), reply(200, b"payload")]).await;
+    let path = destination();
+    let file = download_file(
+        &fixture_client(),
+        &source.url,
+        &path,
+        pinned_payload(),
+        deadline(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(std::fs::read(file.path()).unwrap(), b"payload");
+    drop(file);
+    let stalled = fixture(vec![
+        archive_reply(None, 7, "pay"),
+        archive_reply(Some("bytes 3-6/7"), 4, ""),
+        reply(200, b"payload"),
+    ])
+    .await;
+    let result = download_file(
+        &fixture_client(),
+        &stalled.url,
+        &path,
+        pinned_payload(),
+        deadline(),
+    )
+    .await;
+    assert!(matches!(
+        result,
+        Err(SteamCmdError::HttpDownloadInterrupted { .. })
+    ));
+    assert_eq!(stalled.requests.load(Ordering::Relaxed), 2);
     assert_eq!(
         std::fs::read_dir(path.parent().unwrap()).unwrap().count(),
         0
@@ -527,20 +690,7 @@ async fn cancelling_after_body_writes_closes_and_removes_only_the_staging_file()
     let url = format!("http://{}/stream", listener.local_addr().unwrap());
     let task = tokio::spawn(async move {
         let (mut stream, _) = listener.accept().await.unwrap();
-        let mut request = [0; 4096];
-        let mut received = 0;
-        while !request[..received]
-            .windows(4)
-            .any(|bytes| bytes == b"\r\n\r\n")
-        {
-            assert!(
-                received < request.len(),
-                "fixture request headers are bounded"
-            );
-            let length = stream.read(&mut request[received..]).await.unwrap();
-            assert!(length > 0, "request must finish before responding");
-            received += length;
-        }
+        request_headers(&mut stream).await;
         stream
             .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1048576\r\n\r\n")
             .await
