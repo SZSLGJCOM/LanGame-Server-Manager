@@ -112,12 +112,24 @@ fn resolve_paths(
             path: lock_path.clone(),
             source,
         })?;
-    let deadline = Instant::now() + Duration::from_secs(5);
+    // The first process owns this lock through schema creation and publication.
+    // Allow the same wait as SQLite does for a busy database.
+    let deadline = Instant::now() + Duration::from_secs(30);
     loop {
         match lock.try_lock() {
             Ok(()) => break,
             Err(TryLockError::WouldBlock) if Instant::now() < deadline => {
                 std::thread::sleep(Duration::from_millis(25));
+            }
+            Err(TryLockError::WouldBlock) => {
+                // The location can be published just before the owner drops its lock.
+                return existing_paths(user_root)?.ok_or_else(|| StorageError::WriteConfig {
+                    path: lock_path,
+                    source: io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        "Timed out waiting for another process to initialize the data location",
+                    ),
+                });
             }
             Err(error) => {
                 return Err(StorageError::WriteConfig {
@@ -273,15 +285,6 @@ fn prepare_candidate(
     root: &Path,
 ) -> Result<(StoragePaths, candidate::CandidateGuard), StorageError> {
     let guard = candidate::prepare(root)?;
-    probe_writable_directory(root)?;
-    for directory in [
-        root.join("cmd/steamcmd"),
-        root.join("server-files"),
-        root.join("instances"),
-        root.join("instances/.trash"),
-    ] {
-        probe_writable_directory(&directory)?;
-    }
     let private_parent = root.join("app-data/ServerManager");
     // Each account has its own pointer and private metadata. Do not adopt an
     // existing account's database simply because it shares the selected disk.

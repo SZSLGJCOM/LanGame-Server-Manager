@@ -56,6 +56,7 @@ pub(super) fn prepare(root: &Path) -> Result<CandidateGuard, StorageError> {
         for name in DIRECTORIES {
             nodes.push(pin_directory(&root.join(name))?);
         }
+        probe_runtime_directories(root)?;
         return Ok(CandidateGuard {
             _nodes: nodes,
             _claim: None,
@@ -91,16 +92,8 @@ pub(super) fn prepare(root: &Path) -> Result<CandidateGuard, StorageError> {
         require_entries(&root.join(name), &[])?;
     }
     require_entries(&root.join("instances"), &[".trash"])?;
-    for name in [
-        "",
-        "cmd/steamcmd",
-        "server-files",
-        "instances",
-        "instances/.trash",
-        "app-data/ServerManager",
-    ] {
-        super::probe_writable_directory(&root.join(name))?;
-    }
+    probe_runtime_directories(root)?;
+    super::probe_writable_directory(&root.join("app-data/ServerManager"))?;
     let marker = RootMarker {
         product: PRODUCT.to_owned(),
         schema_version: 1,
@@ -121,6 +114,19 @@ pub(super) fn prepare(root: &Path) -> Result<CandidateGuard, StorageError> {
         _nodes: nodes,
         _claim: Some(claim),
     })
+}
+
+fn probe_runtime_directories(root: &Path) -> Result<(), StorageError> {
+    super::probe_writable_directory(root)?;
+    for name in [
+        "cmd/steamcmd",
+        "server-files",
+        "instances",
+        "instances/.trash",
+    ] {
+        super::probe_writable_directory(&root.join(name))?;
+    }
+    Ok(())
 }
 
 fn read_marker(root: &Path, directory: &OwnedNode) -> Result<OwnedNode, StorageError> {
