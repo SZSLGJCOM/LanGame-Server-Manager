@@ -1246,14 +1246,16 @@ pub(super) async fn shutdown_one_running_instance_for_app_exit<L: StorageContext
     storage_lease: &L,
     instance_id: &str,
     shutdown_by_module: &HashMap<String, ModuleShutdownSpec>,
-) -> Result<Option<InstanceDetails>, String> {
+) -> Result<Option<InstanceDetails>, StopRunError> {
     // A final tray exit must keep stop slots available for unaffected servers
     // even when an earlier exit cannot be persisted before the deadline.
     if state
         .runtime_reconciliation
         .holds_instance_lock(instance_id)?
     {
-        return Err("An earlier process exit is still awaiting reconciliation".into());
+        return Err(StopRunError::Failed(
+            "An earlier process exit is still awaiting reconciliation".into(),
+        ));
     }
     let _instance_lock = state.acquire_instance_mutation(instance_id).await;
     let mut next_active_run = read_active_instance_run(&storage.paths, instance_id)
@@ -1277,7 +1279,7 @@ pub(super) async fn shutdown_one_running_instance_for_app_exit<L: StorageContext
             return Err(format!(
                 "active run {} for instance `{instance_id}` made no progress during app-exit shutdown",
                 active_run.run_id
-            ));
+            ).into());
         }
         previous_active_run = Some(active_run_key);
 
@@ -1290,8 +1292,7 @@ pub(super) async fn shutdown_one_running_instance_for_app_exit<L: StorageContext
             shutdown,
             InstanceShutdownSource::AppExit,
         )
-        .await
-        .map_err(|error| error.to_string())?;
+        .await?;
         stopped_process_count = stopped_process_count.saturating_add(stopped_processes.len());
 
         next_active_run = read_active_instance_run(&storage.paths, instance_id)
@@ -1300,7 +1301,7 @@ pub(super) async fn shutdown_one_running_instance_for_app_exit<L: StorageContext
         if attempt + 1 == APP_EXIT_MAX_ACTIVE_RUN_DRAIN_ATTEMPTS && next_active_run.is_some() {
             return Err(format!(
                 "instance `{instance_id}` still has active runs after {APP_EXIT_MAX_ACTIVE_RUN_DRAIN_ATTEMPTS} shutdown attempts"
-            ));
+            ).into());
         }
     }
 
@@ -2023,6 +2024,7 @@ async fn persist_confirmed_stop(
         issues,
         active_process_count,
         refresh_error,
+        recovery: None,
     })
 }
 

@@ -821,6 +821,8 @@ pub struct InstanceBackupResult {
     pub instance_id: String,
     #[serde(default)]
     pub backup_kind: InstanceBackupKind,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub crash_recovery: bool,
     #[serde(default)]
     pub display_name: Option<String>,
     pub created_at_unix_ms: u128,

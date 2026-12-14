@@ -100,6 +100,76 @@ fn prepare_restore_fixture_download(root: &Path) {
 }
 
 #[tokio::test]
+async fn conan_recovery_keeps_the_last_clean_backup_and_checks_the_staged_wal() {
+    use sqlx::{Connection, SqliteConnection};
+
+    let fixture = RestoreIsolationFixture::new().await;
+    let paths = &fixture.paths;
+    let id = &fixture.instances[0].summary.id;
+    let details = crate::read_instance_details(paths, id).await.unwrap();
+    let saves = Path::new(&details.saves_path);
+    let world = saves.join("game_0.db");
+    let pool = connect_pool(paths).await.unwrap();
+    sqlx::query("UPDATE instances SET status='error', backup_retention_count=1, auto_backup_on_stop=1 WHERE id=?1")
+        .bind(id).execute(&pool).await.unwrap();
+    pool.close().await;
+
+    fs::write(saves.join("serveruid.txt"), b"stable identity").unwrap();
+    let clean = create_instance_auto_stop_backup(paths, id).await.unwrap();
+    let options = SqliteConnectOptions::new()
+        .filename(&world)
+        .create_if_missing(true)
+        .journal_mode(SqliteJournalMode::Wal);
+    let mut connection = SqliteConnection::connect_with(&options).await.unwrap();
+    connection
+        .execute("PRAGMA wal_autocheckpoint=0")
+        .await
+        .unwrap();
+    connection
+        .execute("CREATE TABLE actor_position (id INTEGER PRIMARY KEY)")
+        .await
+        .unwrap();
+    // Only the WAL has the committed schema. Keep this idle connection open to
+    // prevent a checkpoint until after the first copy.
+    let main = fs::read(&world).unwrap();
+    let wal = fs::read(saves.join("game_0.db-wal")).unwrap();
+    assert!(!wal.is_empty());
+    let first = create_conan_recovery_backup(paths, id).await.unwrap();
+    let copy = Path::new(&first.backup_path).join("saves");
+    assert!(first.crash_recovery);
+    assert_eq!(fs::read(copy.join("game_0.db")).unwrap(), main);
+    assert_eq!(fs::read(copy.join("game_0.db-wal")).unwrap(), wal);
+    assert!(!copy.join("game_0.db-shm").exists());
+    assert_eq!(fs::read(&world).unwrap(), main);
+    assert_eq!(fs::read(saves.join("game_0.db-wal")).unwrap(), wal);
+    connection.close().await.unwrap();
+
+    let before = fs::read(&world).unwrap();
+    let second = create_conan_recovery_backup(paths, id).await.unwrap();
+    assert!(!copy.exists());
+    fs::write(&world, b"damaged database").unwrap();
+    assert!(create_conan_recovery_backup(paths, id).await.is_err());
+    let backups = list_instance_backups(paths, id).await.unwrap();
+    assert_eq!(backups.len(), 2);
+    assert!(
+        backups
+            .iter()
+            .any(|backup| backup.backup_id == clean.backup_id && !backup.crash_recovery)
+    );
+    assert!(
+        backups
+            .iter()
+            .any(|backup| backup.backup_id == second.backup_id && backup.crash_recovery)
+    );
+    assert_eq!(fs::read(&world).unwrap(), b"damaged database");
+    restore_instance_backup(paths, id, &second.backup_id)
+        .await
+        .unwrap();
+    assert_eq!(fs::read(&world).unwrap(), before);
+    fs::remove_dir_all(fixture.root).unwrap();
+}
+
+#[tokio::test]
 async fn restore_rejects_overlapping_save_ownership_before_changing_files() {
     let fixture = RestoreIsolationFixture::new().await;
     let saves = fixture.point_saves_at_same_directory();

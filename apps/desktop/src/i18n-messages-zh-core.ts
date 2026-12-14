@@ -361,6 +361,7 @@ export const ZH_CN_CORE_MESSAGES: MessageCatalog = {
   "servers.backups.filesMeta": "{count} \u4e2a\u6587\u4ef6 / {size}",
   "servers.backups.kind.manual": "\u624b\u52a8",
   "servers.backups.kind.auto_stop": "\u505c\u670d\u81ea\u52a8",
+  "servers.backups.kind.crashRecovery": "异常停服恢复副本",
   "servers.backups.kind.pre_restore": "\u6062\u590d\u4fdd\u62a4",
   "servers.details.operationsEyebrow": "\u8fd0\u884c\u64cd\u4f5c",
   "servers.details.operationsTitle": "\u5feb\u6377\u64cd\u4f5c",

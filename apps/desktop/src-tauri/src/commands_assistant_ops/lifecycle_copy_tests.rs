@@ -50,6 +50,7 @@ fn copy_backup() -> app_core::InstanceBackupResult {
         backup_id: "saves-1640995200000-abc".into(),
         instance_id: "bound-instance".into(),
         backup_kind: app_core::InstanceBackupKind::Manual,
+        crash_recovery: false,
         display_name: None,
         created_at_unix_ms: 1_640_995_200_000,
         backup_path: "private-backup-path".into(),

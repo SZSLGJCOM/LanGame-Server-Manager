@@ -329,6 +329,14 @@ impl<R: tauri::Runtime> NativeRuntime<'_, '_, R> {
         let stopped = match stop_instance_process(state.clone(), id.to_owned(), None).await {
             Ok(stopped) => stopped,
             Err(error) => {
+                if module_id == "conanexiles" {
+                    let verified = verify_conan_recovery(storage, &running, &error)
+                        .await
+                        .unwrap_or(false);
+                    eprintln!(
+                        "NATIVE_CONAN_RECOVERY verified={verified} original_stop_error=retained"
+                    );
+                }
                 theforest_probe::report_stop_failure(state, &running);
                 if let Err(category) =
                     ark_shutdown_observation::observe(self, &running, stop_started.elapsed()).await
@@ -409,6 +417,34 @@ impl<R: tauri::Runtime> NativeRuntime<'_, '_, R> {
         Ok(run_id)
     }
 }
+
+async fn verify_conan_recovery(
+    storage: &StorageBootstrap,
+    running: &InstanceDetails,
+    error: &str,
+) -> Result<bool, Box<dyn std::error::Error>> {
+    let id = running.summary.id.as_str();
+    let receipt: Value = serde_json::from_str(error)?;
+    if receipt["instance_id"] != id
+        || receipt["code"] != "native_shutdown_crash"
+        || receipt["crashes"][0]["exit_code"] != 777_003
+        || receipt["recovery_backup_created"] != true
+        || read_active_instance_run(&storage.paths, id)
+            .await?
+            .is_some()
+    {
+        return Ok(false);
+    }
+    let backups = app_storage::list_instance_backups(&storage.paths, id).await?;
+    let mut recoveries = backups.iter().filter(|backup| backup.crash_recovery);
+    let recovery = recoveries.next().ok_or("missing Conan recovery backup")?;
+    let mut original = save_inventory(Path::new(&running.saves_path))?;
+    original.remove(Path::new("game_0.db-shm"));
+    Ok(recoveries.next().is_none()
+        && original.contains_key(Path::new("game_0.db"))
+        && save_inventory(&Path::new(&recovery.backup_path).join("saves"))? == original)
+}
+
 pub(super) fn print_native_failure(
     phase: &str,
     error: &str,

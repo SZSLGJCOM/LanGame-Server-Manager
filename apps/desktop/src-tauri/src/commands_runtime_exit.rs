@@ -10,6 +10,13 @@ pub(super) struct ProcessExitIssue {
     pub reason: &'static str,
 }
 
+#[derive(Debug)]
+pub(super) enum RecoveryBackup {
+    Deferred(Box<InstanceDetails>),
+    Created,
+    Failed,
+}
+
 /// Automatic maintenance, application exit and stop-dependent operations must
 /// still reject a crash. An interactive caller also needs the final liveness
 /// evidence to distinguish a crashed game from one that refused to stop.
@@ -20,8 +27,11 @@ pub(super) enum StopRunError {
         issues: Vec<ProcessExitIssue>,
         active_process_count: usize,
         refresh_error: Option<String>,
+        recovery: Option<RecoveryBackup>,
     },
 }
+
+impl std::error::Error for StopRunError {}
 
 impl From<String> for StopRunError {
     fn from(error: String) -> Self {
@@ -80,6 +90,7 @@ impl StopRunError {
             Self::AbnormalExit {
                 issues,
                 active_process_count: 0,
+                recovery,
                 ..
             } => {
                 let (code, field) = stop_error_fields(issues);
@@ -87,8 +98,14 @@ impl StopRunError {
                     "code": code,
                     "message": self.to_string(),
                     "instance_id": details.summary.id,
+                    "module_id": details.summary.module_id,
                     "active_process_count": 0,
                     "auto_backup_skipped": details.auto_backup_on_stop,
+                    "recovery_backup_created": match recovery {
+                        Some(RecoveryBackup::Created) => Some(true),
+                        Some(RecoveryBackup::Failed) => Some(false),
+                        _ => None,
+                    },
                     (field): issues,
                 })
                 .to_string()

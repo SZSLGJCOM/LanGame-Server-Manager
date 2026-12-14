@@ -734,7 +734,7 @@ async fn run_native_package(
         UpdateInstanceInput {
             id: id.clone(),
             bind_ip: bind_ip.into(),
-            auto_backup_on_stop: false,
+            auto_backup_on_stop: module_id == "conanexiles",
             backup_retention_count: 2,
             settings_json: serde_json::to_string(&settings)?,
             ports,

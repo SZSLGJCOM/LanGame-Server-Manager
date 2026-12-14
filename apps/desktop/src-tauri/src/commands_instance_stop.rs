@@ -2,7 +2,7 @@ use super::commands_runtime_lifecycle::{
     InstanceRunConflict, InstanceShutdownSource, dst_lifecycle, load_module_shutdown_specs,
     request_instance_graceful_shutdown, stop_active_instance_processes,
 };
-use super::runtime_exit::StopRunError;
+use super::runtime_exit::{RecoveryBackup, StopRunError};
 use super::*;
 
 #[cfg(test)]
@@ -104,16 +104,68 @@ pub(super) async fn stop_run<L: StorageContextTaskLease>(
     request_instance_graceful_shutdown(state, storage, storage_lease, details, shutdown, source)
         .await?;
     if details.summary.module_id == "dontstarve" {
-        dst_lifecycle::finish_confirmed_stop(state, storage, &details.summary.id, active_run).await
-    } else {
-        stop_active_instance_processes(
+        return dst_lifecycle::finish_confirmed_stop(
             state,
             storage,
-            storage_lease,
             &details.summary.id,
             active_run,
         )
-        .await
+        .await;
+    }
+    let mut result = stop_active_instance_processes(
+        state,
+        storage,
+        storage_lease,
+        &details.summary.id,
+        active_run,
+    )
+    .await;
+    // Conan can crash during native teardown after closing its database.
+    // Keep the failed stop and its original exit code even if a copy verifies.
+    if details.summary.module_id == "conanexiles"
+        && details.auto_backup_on_stop
+        && let Err(StopRunError::AbnormalExit {
+            issues,
+            active_process_count: 0,
+            recovery,
+            ..
+        }) = &mut result
+        && matches!(issues.as_slice(), [issue] if issue.exit_code == Some(777_003))
+    {
+        *recovery = Some(match source {
+            InstanceShutdownSource::Manual => backup_after_crash(storage, details).await,
+            InstanceShutdownSource::AppExit => RecoveryBackup::Deferred(Box::new(details.clone())),
+        });
+    }
+    result
+}
+
+pub(super) async fn backup_after_crash(
+    storage: &StorageBootstrap,
+    details: &InstanceDetails,
+) -> RecoveryBackup {
+    let id = &details.summary.id;
+    match app_storage::create_conan_recovery_backup(&storage.paths, id).await {
+        Ok(backup) => {
+            append_desktop_app_log(
+                storage,
+                "info",
+                "instance.stop.recovery_backup_created",
+                "Conan recovery copy passed SQLite quick_check. Latest player progress is unconfirmed.",
+                json!({"instance_id": id, "backup_id": backup.backup_id}),
+            );
+            RecoveryBackup::Created
+        }
+        Err(error) => {
+            append_desktop_app_log(
+                storage,
+                "error",
+                "instance.stop.recovery_backup_failed",
+                &error.to_string(),
+                json!({"instance_id": id}),
+            );
+            RecoveryBackup::Failed
+        }
     }
 }
 

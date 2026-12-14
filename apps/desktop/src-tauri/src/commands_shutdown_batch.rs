@@ -1,4 +1,5 @@
 use super::*;
+use crate::commands::runtime_exit::RecoveryBackup;
 
 // Keep disk/network shutdown work bounded while allowing another instance to
 // receive its save request when one game is waiting for its grace period.
@@ -44,10 +45,20 @@ pub(super) async fn run<L: StorageContextTaskLease>(
         };
         let failure = match result {
             Ok((_, Ok(stopped))) => {
-                stopped_instances.extend(stopped);
+                stopped_instances.extend(stopped.map(|details| (details, false)));
                 continue;
             }
-            Ok((instance_id, Err(error))) => (instance_id, error),
+            Ok((instance_id, Err(error))) => {
+                let message = error.to_string();
+                if let StopRunError::AbnormalExit {
+                    recovery: Some(RecoveryBackup::Deferred(details)),
+                    ..
+                } = error
+                {
+                    stopped_instances.push((*details, true));
+                }
+                (instance_id, message)
+            }
             Err(error) => (String::from("shutdown worker"), error.to_string()),
         };
         append_desktop_app_log(
@@ -65,11 +76,11 @@ pub(super) async fn run<L: StorageContextTaskLease>(
     // after every admitted instance has completed its stop attempt.
     let mut pending_backups = stopped_instances
         .into_iter()
-        .filter(|details| details.auto_backup_on_stop);
+        .filter(|(details, _)| details.auto_backup_on_stop);
     let mut backups = tokio::task::JoinSet::new();
     loop {
         while backups.len() < MAX_CONCURRENT_BACKUPS {
-            let Some(details) = pending_backups.next() else {
+            let Some((details, recovery)) = pending_backups.next() else {
                 break;
             };
             let app = app.clone();
@@ -79,6 +90,10 @@ pub(super) async fn run<L: StorageContextTaskLease>(
                 let _storage_lease = lease;
                 let state = app.state::<DesktopState>();
                 let _instance_lock = state.acquire_instance_mutation(&details.summary.id).await;
+                if recovery {
+                    super::commands_instance_stop::backup_after_crash(&storage, &details).await;
+                    return;
+                }
                 // Backup failures are logged without changing the confirmed stop outcome.
                 let _ = super::commands_instance_stop::backup_after_stop(
                     &storage,

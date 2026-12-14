@@ -118,6 +118,12 @@ test("backup restore is enabled only for writable stopped instances with a resto
     assert.equal(/\bdisabled(?:=|\s|$)/.test(restore[1]), disabled,
       JSON.stringify({ readOnly, canRestoreBackup, handler }));
   }
+  const markup = renderToStaticMarkup(React.createElement(BackupTable, {
+    backups: [{ ...backup, backup_kind: "auto_stop", crash_recovery: true }],
+    instanceId: "fixture", locale: "en-US", t, canRestoreBackup: true
+  }));
+  assert.match(markup, /servers\.backups\.kind\.crashRecovery/);
+  assert.doesNotMatch(markup, /servers\.backups\.kind\.auto_stop/);
 });
 
 test("backup and restore controls require no active or unresolved runtime", () => {

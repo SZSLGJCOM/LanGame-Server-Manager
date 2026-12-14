@@ -548,6 +548,7 @@ export interface InstanceBackupResult {
   backup_id: string;
   instance_id: string;
   backup_kind: InstanceBackupKind;
+  crash_recovery?: boolean;
   display_name?: string | null;
   created_at_unix_ms: number;
   backup_path: string;

@@ -225,11 +225,11 @@ pub use windrose_bootstrap::{
 pub use a2s::{A2S_MAX_RESPONSE_BYTES, A2sClient, A2sQueryError};
 pub use backups::{
     MAX_SAVE_FILE_LISTING_ENTRIES, PreparedInstanceBackupRestore, SaveFileEntry, SaveFileListing,
-    create_instance_auto_stop_backup, create_instance_backup, create_instance_pre_restore_backup,
-    delete_instance_backup, ensure_instance_backup_ready, list_instance_backups,
-    list_instance_save_files, prepare_instance_backup_restore, recover_instance_backup_restore,
-    rename_instance_backup, restore_instance_backup, restore_prepared_instance_backup,
-    revalidate_prepared_instance_backup_restore,
+    create_conan_recovery_backup, create_instance_auto_stop_backup, create_instance_backup,
+    create_instance_pre_restore_backup, delete_instance_backup, ensure_instance_backup_ready,
+    list_instance_backups, list_instance_save_files, prepare_instance_backup_restore,
+    recover_instance_backup_restore, rename_instance_backup, restore_instance_backup,
+    restore_prepared_instance_backup, revalidate_prepared_instance_backup_restore,
 };
 pub use broadcast::{
     complete_instance_broadcast_event, insert_instance_broadcast_event,

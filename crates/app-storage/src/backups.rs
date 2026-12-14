@@ -76,9 +76,56 @@ pub async fn create_instance_backup(
     paths: &StoragePaths,
     instance_id: &str,
 ) -> Result<InstanceBackupResult, StorageError> {
+    create_stopped_backup(paths, instance_id, "saves", InstanceBackupKind::Manual).await
+}
+
+pub async fn create_instance_auto_stop_backup(
+    paths: &StoragePaths,
+    instance_id: &str,
+) -> Result<InstanceBackupResult, StorageError> {
+    create_stopped_backup(
+        paths,
+        instance_id,
+        "auto-stop",
+        InstanceBackupKind::AutoStop,
+    )
+    .await
+}
+
+const CONAN_RECOVERY: &str = "auto-stop-recovery";
+
+pub async fn create_conan_recovery_backup(
+    paths: &StoragePaths,
+    instance_id: &str,
+) -> Result<InstanceBackupResult, StorageError> {
+    create_stopped_backup(
+        paths,
+        instance_id,
+        CONAN_RECOVERY,
+        InstanceBackupKind::AutoStop,
+    )
+    .await
+}
+
+async fn create_stopped_backup(
+    paths: &StoragePaths,
+    instance_id: &str,
+    prefix: &'static str,
+    kind: InstanceBackupKind,
+) -> Result<InstanceBackupResult, StorageError> {
     let pool = connect_pool(paths).await?;
     let record = fetch_instance_record(&pool, instance_id).await?;
     require_stopped_backup_source(&record)?;
+    if prefix == CONAN_RECOVERY
+        && (record.summary.module_id != "conanexiles"
+            || !record.auto_backup_on_stop
+            || !matches!(record.summary.status, InstanceStatus::Error))
+    {
+        return Err(backup_confirmation_error(
+            &record.saves_dir,
+            "Conan crash recovery requires a failed stop with automatic backups enabled",
+        ));
+    }
     let descriptor = load_module_descriptor(paths, &record.summary.module_id)?;
     let install_root = effective_instance_install_root(&record)?;
     let saves_dir = effective_instance_saves_dir(descriptor.as_ref(), &install_root, &record)?;
@@ -87,14 +134,22 @@ pub async fn create_instance_backup(
     let instance_id = String::from(instance_id);
     let transaction_root = instance_root(&record);
     run_instance_transaction(transaction_root, move || {
-        let backup = create_instance_backup_with_prefix(
-            &record,
-            &saves_dir,
-            &instance_id,
-            "saves",
-            InstanceBackupKind::Manual,
-        )?;
-        prune_instance_backups(&record, &instance_id, &[backup.backup_id.as_str()])?;
+        let backup =
+            create_instance_backup_with_prefix(&record, &saves_dir, &instance_id, prefix, kind)?;
+        if backup.crash_recovery {
+            // A crash copy may replace only an earlier crash copy, never the last clean save.
+            for previous in collect_instance_backups(&record, &instance_id)? {
+                if previous.crash_recovery
+                    && previous.backup_id != backup.backup_id
+                    && previous.backup_id.starts_with("auto-stop-recovery-")
+                {
+                    let path = validated_backup_path(&record, &previous.backup_id)?;
+                    remove_managed_directory(&path, &instance_backup_root(&record))?;
+                }
+            }
+        } else {
+            prune_instance_backups(&record, &instance_id, &[backup.backup_id.as_str()])?;
+        }
         Ok(backup)
     })
     .await
@@ -160,34 +215,6 @@ pub(crate) async fn create_instance_archive_backup(
             "archive",
             InstanceBackupKind::Manual,
         )
-    })
-    .await
-}
-
-pub async fn create_instance_auto_stop_backup(
-    paths: &StoragePaths,
-    instance_id: &str,
-) -> Result<InstanceBackupResult, StorageError> {
-    let pool = connect_pool(paths).await?;
-    let record = fetch_instance_record(&pool, instance_id).await?;
-    require_stopped_backup_source(&record)?;
-    let descriptor = load_module_descriptor(paths, &record.summary.module_id)?;
-    let install_root = effective_instance_install_root(&record)?;
-    let saves_dir = effective_instance_saves_dir(descriptor.as_ref(), &install_root, &record)?;
-    pool.close().await;
-
-    let instance_id = String::from(instance_id);
-    let transaction_root = instance_root(&record);
-    run_instance_transaction(transaction_root, move || {
-        let backup = create_instance_backup_with_prefix(
-            &record,
-            &saves_dir,
-            &instance_id,
-            "auto-stop",
-            InstanceBackupKind::AutoStop,
-        )?;
-        prune_instance_backups(&record, &instance_id, &[backup.backup_id.as_str()])?;
-        Ok(backup)
     })
     .await
 }
@@ -460,13 +487,18 @@ where
     } else {
         None
     };
-    // SQLite's WAL index is transient shared memory with byte-range locks on
-    // Windows. Preserve SCUM.db and its WAL together; SQLite rebuilds the index
-    // when the stopped backup is opened. Never omit other database sidecars.
-    let omitted =
-        (record.summary.module_id == "scum").then_some(Path::new("SaveFiles/SCUM.db-shm"));
+    // SQLite rebuilds its transient shared-memory index. Always keep the WAL.
+    let crash_recovery = prefix == CONAN_RECOVERY;
+    let omitted = match record.summary.module_id.as_str() {
+        "scum" => Some(Path::new("SaveFiles/SCUM.db-shm")),
+        "conanexiles" if crash_recovery => Some(Path::new("game_0.db-shm")),
+        _ => None,
+    };
     let stats =
         copy_directory_contents_excluding(saves_dir, &staging_saves_path, omitted, before_copy)?;
+    if crash_recovery {
+        tokio::runtime::Handle::current().block_on(check_conan_recovery(&staging_saves_path))?;
+    }
     if let Some(bytes) = dst_settings {
         if read_dst_backup_settings(&dst_settings_path)?.as_deref() != Some(bytes.as_slice()) {
             return Err(backup_confirmation_error(
@@ -481,6 +513,7 @@ where
         backup_id,
         instance_id: String::from(instance_id),
         backup_kind,
+        crash_recovery,
         display_name: None,
         created_at_unix_ms,
         backup_path: backup_path.to_string_lossy().into_owned(),
@@ -493,6 +526,61 @@ where
     staging_cleanup.disarm();
 
     Ok(result)
+}
+
+/// Only open the private staging copy. A read-only WAL reader can still create
+/// a shared-memory index, and immutable mode would miss committed WAL pages.
+async fn check_conan_recovery(saves: &Path) -> Result<(), StorageError> {
+    use sqlx::{Connection, SqliteConnection};
+
+    let database = saves.join("game_0.db");
+    let has_wal =
+        saves
+            .join("game_0.db-wal")
+            .try_exists()
+            .map_err(|source| StorageError::ReadPath {
+                path: saves.to_owned(),
+                source,
+            })?;
+    if saves
+        .join("game_0.db-journal")
+        .try_exists()
+        .map_err(|source| StorageError::ReadPath {
+            path: saves.to_owned(),
+            source,
+        })?
+    {
+        return Err(backup_confirmation_error(
+            &database,
+            "The world database still has a rollback journal",
+        ));
+    }
+    let options = SqliteConnectOptions::new()
+        .filename(&database)
+        .read_only(true)
+        .immutable(!has_wal)
+        .pragma("trusted_schema", "OFF");
+    let mut connection = SqliteConnection::connect_with(&options).await?;
+    let result = async {
+        let populated: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='actor_position' COLLATE NOCASE)")
+            .fetch_one(&mut connection).await?;
+        let integrity: String = sqlx::query_scalar("PRAGMA quick_check(1)").fetch_one(&mut connection).await?;
+        if !populated || integrity != "ok" {
+            return Err(backup_confirmation_error(&database, "The world database is missing actor_position or failed SQLite quick_check"));
+        }
+        Ok(())
+    }.await;
+    connection.close().await?;
+    result?;
+    if has_wal {
+        let path = saves.join("game_0.db-shm");
+        if let Err(source) = fs::remove_file(&path)
+            && source.kind() != std::io::ErrorKind::NotFound
+        {
+            return Err(StorageError::ReadPath { path, source });
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -806,7 +894,7 @@ fn prune_instance_backups(
     for generated_map in [false, true] {
         let backups: Vec<_> = backups
             .iter()
-            .filter(|backup| map_scope(backup) == generated_map)
+            .filter(|backup| !backup.crash_recovery && map_scope(backup) == generated_map)
             .collect();
         let preserved_count = backups
             .iter()

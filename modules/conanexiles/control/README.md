@@ -52,6 +52,16 @@ Every pending poll republishes the exact original nonce, operation, timestamp an
 
 ## Native acceptance
 
+If a requested shutdown ends with **777003** and automatic stop backups are
+enabled, LanGame waits for all processes to exit and makes a separate
+**Crash recovery** copy. It checks the staged `game_0.db` for the
+`actor_position` table and runs SQLite [quick_check](https://www.sqlite.org/pragma.html#pragma_quick_check)
+with the [WAL](https://www.sqlite.org/wal.html#readonly) if present. Only a
+verified copy can replace the previous recovery copy. This leaves normal
+backups and their retention limit unchanged. The stop still fails and
+scheduled maintenance cannot restart the server. Check player progress
+before reopening. SQLite cannot confirm which changes the game saved.
+
 The 2026-12-12 test used public Windows build **27317456**. The publisher
 launcher took 183.272 seconds to exit after one authenticated RCON shutdown.
 The launcher and Shipping process both returned **777003**. An independent

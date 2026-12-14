@@ -99,6 +99,25 @@ test("a refresh failure preserves the shutdown crash and never repeats the stop"
   assert.equal(h.state.calls.filter(call => call.name === "stopInstance").length, 1);
 });
 
+test("Conan crash recovery reports the copy separately from the failed stop", async () => {
+  for (const [module, enabled, created, key] of [
+    ["conanexiles", true, true, "activity.conanRecoveryCreated"],
+    ["conanexiles", true, false, "activity.conanRecoveryFailed"],
+    ["conanexiles", false, null, "activity.conanShutdownCrash"],
+    ["dontstarve", true, null, "activity.serverStoppedAbnormallyBackupSkipped"]
+  ]) {
+    const receipt = { ...arkCrash, module_id: module, auto_backup_skipped: enabled,
+      recovery_backup_created: created, crashes: [{ process_key: "main", exit_code: 777003 }] };
+    const h = instanceActionFixture({ api: { stopInstance: async () => { throw JSON.stringify(receipt); } } });
+    await h.actions.handleStopServer("a");
+    const activity = h.state.activity.at(-1);
+    assert.equal(activity.key, key);
+    assert.equal(activity.tone, "error");
+    assert.equal(activity.params.exits, "main 777003");
+    assert.equal(h.state.runtimeRefreshes, 1);
+  }
+});
+
 test("a failed DST shard retains its own exit code even when the primary exited normally", async () => {
   const result = { ...arkCrash, crashes: [{ run_id: 12, process_key: "volcano", exit_code: 9 }] };
   const h = instanceActionFixture({ api: { stopInstance: async () => { throw JSON.stringify(result); } } });

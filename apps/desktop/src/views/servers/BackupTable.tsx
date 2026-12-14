@@ -51,7 +51,7 @@ function BackupRow({ backup, ...props }: BackupTableProps & { backup: InstanceBa
   ].filter(Boolean).join("\n");
   return <StorageRecordRow name={name} details={details}
     badge={<span className={`server-file-backup-kind server-file-backup-kind--${backup.backup_kind}`}>
-      {t(`servers.backups.kind.${backup.backup_kind}`)}</span>}
+      {t(backup.crash_recovery ? "servers.backups.kind.crashRecovery" : `servers.backups.kind.${backup.backup_kind}`)}</span>}
     facts={<>
       <span>{formatStorageSize(backup.total_bytes)}</span>
       <span>{formatRelativeTime(locale, backup.created_at_unix_ms)}</span>
