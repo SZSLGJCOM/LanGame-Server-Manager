@@ -95,7 +95,7 @@ test("real production Steam stories render their text, images and available anim
   }
   const stories = captured ? [...captured.values()].map(({ appId, locale }) => ({ appId, locale }))
     : apps.flatMap((appId) => locales.map((locale) => ({ appId, locale })));
-  const sourceMode = captured ? "captured production regional API" : "running production backend";
+  const sourceMode = captured ? "captured Steam StoreBrowse response" : "running production backend";
   const token = randomUUID();
   const requests = [];
   const fixtureMiddleware = (request, response, next) => {

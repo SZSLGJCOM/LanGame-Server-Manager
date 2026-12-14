@@ -84,15 +84,6 @@
       "evidence": ["https://steamcommunity.com/workshop/browse/?appid=322330"]
     },
     {
-      "id": "steam-store-description",
-      "origins": ["https://api.steampowered.com", "https://api.steamchina.com"],
-      "pathPrefixes": [],
-      "exactPaths": ["/IStoreBrowseService/GetItems/v1/"],
-      "allowedQueryKeys": ["input_json"],
-      "purposes": ["metadata"],
-      "evidence": ["https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22ids%22%3A%5B%7B%22appid%22%3A322330%7D%5D%2C%22context%22%3A%7B%22language%22%3A%22schinese%22%2C%22country_code%22%3A%22CN%22%7D%2C%22data_request%22%3A%7B%22include_full_description%22%3Atrue%7D%7D", "https://api.steamchina.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22ids%22%3A%5B%7B%22appid%22%3A322330%7D%5D%2C%22context%22%3A%7B%22language%22%3A%22schinese%22%2C%22country_code%22%3A%22CN%22%7D%2C%22data_request%22%3A%7B%22include_full_description%22%3Atrue%7D%7D"]
-    },
-    {
       "id": "steam-public-metadata",
       "origins": ["https://api.steampowered.com", "https://api.steamchina.com"],
       "pathPrefixes": [],

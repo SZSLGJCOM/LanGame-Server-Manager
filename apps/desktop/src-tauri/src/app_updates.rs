@@ -95,6 +95,7 @@ async fn with_update_timeout<T>(
 async fn check_update_sources(
     builder: impl Fn() -> tauri_plugin_updater::UpdaterBuilder,
     endpoints: &[tauri::Url],
+    release_feed: &str,
     source_timeout: Duration,
 ) -> Result<Option<Update>, AppUpdateError> {
     let mut last_error = AppUpdateError::CheckTimedOut;
@@ -122,8 +123,9 @@ async fn check_update_sources(
                     Err(error) => last_error = error,
                 }
             }
-            // A healthy mirror may still be awaiting synchronization. Ask the
-            // independent feeds before concluding that this version is current.
+            // A regional mirror can lag behind the release feed. Public proxies
+            // have no fresher information once the origin confirms the version.
+            Ok(None) if endpoint.as_str() == release_feed => return Ok(None),
             Ok(None) => checked_current = true,
             Err(error) => last_error = error,
         }
@@ -155,6 +157,7 @@ pub async fn check_app_update(
         check_update_sources(
             || app.updater_builder(),
             &endpoints,
+            sources::GITHUB_FEED,
             UPDATE_SOURCE_CHECK_TIMEOUT,
         ),
     )

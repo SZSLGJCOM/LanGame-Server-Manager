@@ -79,6 +79,8 @@ enum Reply {
     NoLengthBody,
     NoLengthStalled,
     NoContent,
+    NotFound,
+    NoProgress,
     Interrupted,
     Stalled,
     Slow,
@@ -197,9 +199,14 @@ async fn serve(
         .ok_or(io::ErrorKind::InvalidData)?;
     requests.lock().unwrap().push(path.to_owned());
     let reply = routes.get(path).expect("unexpected fixture request");
-    if matches!(reply, Reply::NoContent) {
+    if matches!(reply, Reply::NoContent | Reply::NotFound) {
+        let status = if matches!(reply, Reply::NoContent) {
+            "204 No Content"
+        } else {
+            "404 Not Found"
+        };
         stream
-            .write_all(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n")
+            .write_all(format!("HTTP/1.1 {status}\r\nConnection: close\r\n\r\n").as_bytes())
             .await?;
         return Ok(());
     }
@@ -218,11 +225,11 @@ async fn serve(
     match reply {
         Reply::Body(_) | Reply::NoLengthBody => stream.write_all(bytes).await?,
         Reply::Interrupted => stream.write_all(&bytes[..1024]).await?,
-        Reply::Stalled | Reply::NoLengthStalled => {
-            let prefix = if matches!(reply, Reply::NoLengthStalled) {
-                2048
-            } else {
-                1024
+        Reply::Stalled | Reply::NoLengthStalled | Reply::NoProgress => {
+            let prefix = match reply {
+                Reply::NoLengthStalled => 2048,
+                Reply::NoProgress => 0,
+                _ => 1024,
             };
             stream.write_all(&bytes[..prefix]).await?;
             let mut byte = [0; 1];
@@ -240,7 +247,7 @@ async fn serve(
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
         }
-        Reply::NoContent => unreachable!("handled before writing the body"),
+        Reply::NoContent | Reply::NotFound => unreachable!("handled before writing the body"),
     }
     Ok(())
 }
@@ -249,6 +256,7 @@ async fn checked_update(app: &tauri::App<MockRuntime>, fixture: &HttpFixture) ->
     check_update_sources(
         || app.updater_builder().no_proxy(),
         &[fixture.url("manifest")],
+        fixture.url("manifest").as_str(),
         Duration::from_secs(3),
     )
     .await
@@ -259,7 +267,6 @@ async fn checked_update(app: &tauri::App<MockRuntime>, fixture: &HttpFixture) ->
 async fn fetch(
     update: &Update,
     urls: &[Url],
-    minimums: &[u64],
 ) -> (Result<Vec<u8>, AppUpdateError>, Vec<AppUpdateInstallEvent>) {
     let events = Mutex::new(Vec::new());
     let result = tokio::time::timeout(
@@ -269,7 +276,6 @@ async fn fetch(
             urls,
             |event| events.lock().unwrap().push(event),
             WINDOW,
-            minimums,
             256 * 1024 * 1024,
         ),
     )
@@ -336,6 +342,7 @@ async fn malformed_or_unusable_primary_manifest_does_not_block_healthy_metadata(
         let update = check_update_sources(
             || app.updater_builder().no_proxy(),
             &[fixture.url("bad"), fixture.url("good")],
+            fixture.url("bad").as_str(),
             Duration::from_secs(3),
         )
         .await
@@ -365,6 +372,7 @@ async fn a_current_first_source_does_not_hide_a_newer_release_on_the_next_source
         let update = check_update_sources(
             || app.updater_builder().no_proxy(),
             &[fixture.url("current"), fixture.url("newer")],
+            fixture.url("newer").as_str(),
             Duration::from_secs(3),
         )
         .await
@@ -373,6 +381,32 @@ async fn a_current_first_source_does_not_hide_a_newer_release_on_the_next_source
         assert_eq!(update.version, VERSION);
         assert_eq!(fixture.paths(), ["/current", "/newer"]);
     }
+}
+
+#[tokio::test]
+async fn a_current_release_feed_avoids_third_party_checks() {
+    let app = app();
+    let fixture = HttpFixture::start(&[
+        ("/regional", Reply::NoContent),
+        ("/origin", Reply::NoContent),
+        ("/proxy", Reply::Body(manifest(OFFICIAL, SIGNATURE))),
+    ])
+    .await;
+    let origin = fixture.url("origin");
+    let update = check_update_sources(
+        || app.updater_builder().no_proxy(),
+        &[
+            fixture.url("regional"),
+            origin.clone(),
+            fixture.url("proxy"),
+        ],
+        origin.as_str(),
+        Duration::from_secs(3),
+    )
+    .await
+    .unwrap();
+    assert!(update.is_none());
+    assert_eq!(fixture.paths(), ["/regional", "/origin"]);
 }
 
 #[tokio::test]
@@ -386,6 +420,7 @@ async fn a_valid_current_response_survives_later_broken_metadata() {
     let update = check_update_sources(
         || app.updater_builder().no_proxy(),
         &[fixture.url("current"), fixture.url("broken")],
+        fixture.url("broken").as_str(),
         Duration::from_secs(3),
     )
     .await
@@ -410,7 +445,7 @@ async fn a_fully_received_tampered_package_is_not_reported_as_finished() {
 }
 
 async fn reject_modified_package(update: &Update, url: Url) -> Vec<AppUpdateInstallEvent> {
-    let (result, events) = fetch(update, &[url], &[1]).await;
+    let (result, events) = fetch(update, &[url]).await;
     assert!(matches!(
         result,
         Err(AppUpdateError::Updater(
@@ -454,7 +489,7 @@ async fn signed_desktop_release_round_trip() {
     );
     assert!(update.download_url.path().ends_with(&name));
     reject_modified_package(&update, fixture.url("modified")).await;
-    let (result, events) = fetch(&update, &[fixture.url("installer")], &[1]).await;
+    let (result, events) = fetch(&update, &[fixture.url("installer")]).await;
     let verified = result.unwrap();
     assert!(
         verified == package,
@@ -482,12 +517,7 @@ async fn interrupted_and_tampered_artifacts_fall_back_with_fresh_progress() {
         ])
         .await;
         let update = checked_update(&app, &fixture).await;
-        let (result, events) = fetch(
-            &update,
-            &[fixture.url("bad"), fixture.url("good")],
-            &[16 * 1024, 1],
-        )
-        .await;
+        let (result, events) = fetch(&update, &[fixture.url("bad"), fixture.url("good")]).await;
         assert_eq!(result.unwrap(), payload());
         let totals = attempts(&events);
         assert_eq!(totals.len(), 2);
@@ -512,7 +542,7 @@ async fn invalid_missing_or_mismatched_signed_version_never_finishes_download() 
         ])
         .await;
         let update = checked_update(&app, &fixture).await;
-        let (result, events) = fetch(&update, &[fixture.url("artifact")], &[1]).await;
+        let (result, events) = fetch(&update, &[fixture.url("artifact")]).await;
         let error = result.expect_err("unverified bytes must not reach the install boundary");
         match signature {
             MISSING_VERSION => assert!(matches!(
@@ -540,12 +570,7 @@ async fn watchdog_abandons_partial_connection_and_resets_the_next_source() {
     ])
     .await;
     let update = checked_update(&app, &fixture).await;
-    let (result, events) = fetch(
-        &update,
-        &[fixture.url("stall"), fixture.url("good")],
-        &[16 * 1024, 1],
-    )
-    .await;
+    let (result, events) = fetch(&update, &[fixture.url("stall"), fixture.url("good")]).await;
     assert_eq!(result.unwrap(), payload());
     assert_eq!(attempts(&events), [1024, payload().len()]);
     assert_finished(&events, 1);
@@ -554,22 +579,61 @@ async fn watchdog_abandons_partial_connection_and_resets_the_next_source() {
 }
 
 #[tokio::test]
-async fn second_pass_accepts_a_slow_source_that_keeps_transferring() {
+async fn second_pass_retries_interrupted_and_slow_sources_but_skips_http_errors() {
     let app = app();
     let fixture = HttpFixture::start(&[
         ("/manifest", Reply::Body(manifest(OFFICIAL, SIGNATURE))),
+        ("/missing", Reply::NotFound),
+        ("/interrupted", Reply::Interrupted),
         ("/slow", Reply::Slow),
     ])
     .await;
     let update = checked_update(&app, &fixture).await;
-    let (result, events) = fetch(&update, &[fixture.url("slow")], &[16 * 1024, 1]).await;
+    let urls = ["missing", "interrupted", "slow"].map(|path| fixture.url(path));
+    let (result, events) = fetch(&update, &urls).await;
     assert_eq!(result.unwrap(), payload());
     let totals = attempts(&events);
-    assert_eq!(totals.len(), 2);
-    assert!(totals[0] > 0 && totals[0] < 16 * 1024);
-    assert_eq!(totals[1], payload().len());
+    assert_eq!(totals.len(), 5);
+    assert_eq!(totals[..2], [0, 1024]);
+    assert!(totals[2] > 0 && totals[2] < 16 * 1024);
+    assert_eq!(totals[3..], [1024, payload().len()]);
     assert_finished(&events, 1);
-    assert_eq!(fixture.paths(), ["/manifest", "/slow", "/slow"]);
+    assert_eq!(
+        fixture.paths(),
+        [
+            "/manifest",
+            "/missing",
+            "/interrupted",
+            "/slow",
+            "/interrupted",
+            "/slow"
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_transport_timeout_gets_a_retry_even_before_the_first_byte() {
+    let app = app();
+    let fixture = HttpFixture::start(&[
+        ("/manifest", Reply::Body(manifest(OFFICIAL, SIGNATURE))),
+        ("/idle", Reply::NoProgress),
+    ])
+    .await;
+    let mut update = checked_update(&app, &fixture).await;
+    let urls = [fixture.url("idle")];
+    let (result, events) = fetch(&update, &urls).await;
+    assert!(matches!(result, Err(AppUpdateError::DownloadStalled)));
+    assert_eq!(attempts(&events), [0]);
+    assert_finished(&events, 0);
+
+    update.timeout = Some(WINDOW / 2);
+    let (result, events) = fetch(&update, &urls).await;
+    assert!(matches!(
+        result,
+        Err(AppUpdateError::Updater(tauri_plugin_updater::Error::Reqwest(error))) if error.is_timeout()
+    ));
+    assert_eq!(attempts(&events), [0, 0]);
+    assert_finished(&events, 0);
 }
 
 #[tokio::test]
@@ -591,7 +655,6 @@ async fn oversized_announced_streamed_and_completed_bodies_never_finish() {
                 &[fixture.url("oversized")],
                 |event| events.lock().unwrap().push(event),
                 WINDOW,
-                &[1],
                 1024,
             ),
         )

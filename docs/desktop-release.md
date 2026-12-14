@@ -58,9 +58,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_desktop_update
 
 That merge configuration points to `https://github.com/SZSLGJCOM/LanGame-Server-Manager/releases/latest/download/latest.json` and sets `VITE_LANGAME_DESKTOP_UPDATES_ENABLED=true` in the frontend build command. The checked-in default remains disabled. Update feeds and artifacts must be anonymously accessible; credentials never belong in the app or URLs.
 
-Use `-EnableRegionalUpdates` to prepare regional release candidates. Publish these candidates only after the [regional metadata service](../deploy/desktop-updates/README.md) has been deployed and verified. It enables updates with `https://langame.cn/updates/server-manager/latest.json` first and the independent GitHub feed second. It works with both small and offline installers. Clients also try the two built-in public proxy feeds (`gh-proxy.org` and `ghfast.top`) when earlier checks fail; each source has a 12-second check budget and the complete check has a 60-second deadline. Local builds with no configured endpoint remain disabled.
+Use `-EnableRegionalUpdates` for either installer after deploying and verifying the [regional metadata service](../deploy/desktop-updates/README.md). Clients check `https://langame.cn/updates/server-manager/latest.json` first. If that feed fails or offers no newer version, they check GitHub because the regional mirror may still be synchronizing. A GitHub response confirming the app is current ends the check. Only an unusable or unavailable GitHub response triggers the public proxy feeds (`gh-proxy.org` and `ghfast.top`). Each source has a 12-second budget within a 60-second overall deadline. Builds without configured endpoints skip all checks.
 
-The regional endpoint returns only a small manifest: China-allocated addresses select the verified GitCode attachment, and other addresses select GitHub. Address allocation is a routing approximation, not proof of physical location. The website does not relay installation files. Downloads retain the selected version and signature while trying the selected attachment, its exact GitHub counterpart and the two public proxies. A source transferring less than 1 MiB in 30 seconds gives way to the next source; a second pass tolerates slow progress but still rejects a 30-second stall. The entire download remains bounded to 30 minutes. Each attempt resets progress; installation and runtime shutdown start only after Tauri verifies the complete installer signature. Public proxies are external services whose policies and availability must be reviewed; they are fallbacks, not an availability guarantee.
+The regional service returns a manifest and never relays installers. It directs China-allocated IP addresses to the verified GitCode attachment and other addresses to GitHub. Address allocation only approximates the client's location.
+
+Installer downloads have a separate fallback order. The client tries the selected attachment, its exact GitHub counterpart and the two public proxies, skipping duplicates. Every attempt retains the same version and signature and resets progress. A source transferring less than 1 MiB in 30 seconds gives way to the next source. A second pass retries eligible transport failures and slow transfers, allowing slower progress but still rejecting a 30-second stall. The total download deadline is 30 minutes.
+
+Treat public proxies as untrusted third parties and review their policies. Before shutdown or installation, Tauri verifies the full installer with the configured public key and checks that the signed version matches the selected version.
 
 The updater requires the trusted signature comment to contain the advertised version. Do not disable `requireSignedVersion` for a mirror: an old, validly signed binary must not be relabeled as a newer update. The pinned Tauri bundler writes the version into its signed comment; exported artifacts retain those signature bytes unchanged.
 
@@ -128,7 +132,7 @@ These checks validate format, key identity, and copy consistency. They are **not
 
 Write the user-facing changes in a UTF-8 text file and pass it with `-NotesFile` when building or exporting. The script copies this text into `latest.json.notes`; Tauri exposes it as the update body and the prompt displays it as plain text with line breaks. Empty notes are omitted from the prompt. Use the same text for the GitHub Release description: the current preparation scripts do not create Releases or synchronize their descriptions. Editing only the GitHub page does not update the in-app notes.
 
-An enabled desktop build checks its configured manifest sources once after initialization and then every four hours while no update is already available, downloading or installing. A higher version shows a download button in the top-right header; update details open only when requested. This is polling, not immediate server push. An already-pending version remains selected until installation or another explicit check/restart, so editing its notes does not interrupt the current prompt. A valid response reporting no update does not prevent checking independent feeds, because a mirror may still be synchronizing.
+An enabled desktop build checks for updates once after initialization and then every four hours while no update is available, downloading or installing. A higher version shows a download button in the top-right header. Update details open only when requested. A pending version remains selected until installation, another explicit check or a restart. Editing its release notes does not interrupt the current prompt.
 
 Publish the incremented version's installer, signature and matching manifest together. The release description and `latest.json.notes` use the same release notes. The feed, artifact URLs and frontend download-page URL must refer to the same repository and version.
 
@@ -197,12 +201,12 @@ References: [Tauri updater and static JSON](https://v2.tauri.app/plugin/updater/
 1. 将 Cargo、npm、Tauri 及对应锁文件版本统一为待发布版本。保留精确候选提交的完整 CI 结果；同一候选已通过完整检查时无需重复运行。
 2. 在仓库外的新目录准备 UTF-8 更新说明。普通 Windows 主机使用 `-BuildPortable`；受管主机通过 `-ManagedBuildAdapter` 或 `LGSM_DESKTOP_BUILD_ADAPTER` 指定仓库外 PowerShell 适配器并使用 `-BuildManaged`；适配器执行构建及回执验证，签名和更新选项保持一致。无法安全复用构建目录时，可加 `-FreshTarget` 申请受管独立目录，仍遵守资源准入与容量限制。私钥通过发行环境传入，保留现有 updater 公钥。
 3. 小包使用 `embedBootstrapper`，缺 WebView2 时从微软联网安装。用独立输出目录加 `-OfflineInstaller` 构建内嵌完整 WebView2 的离线包；两包版本、更新通道与签名密钥一致。
-4. `-EnableGitHubUpdates` 启用 GitHub 更新；`-EnableRegionalUpdates` 同时启用官网地区清单。地区服务、GitCode 附件与匿名读取须先通过[部署验收](../deploy/desktop-updates/README.md)。
+4. `-EnableGitHubUpdates` 启用 GitHub 更新。`-EnableRegionalUpdates` 优先查询官网地区清单，地区清单不可用或未发现新版本时再查 GitHub。GitHub 确认已是最新版即停止检查，只有未能取得有效结果时才通过公共代理查询。未配置更新源时不发起检查。地区服务、GitCode 附件与匿名读取须先通过[部署验收](../deploy/desktop-updates/README.md)。
 5. 检查实际安装包、两份 updater 签名、微软 WebView2 载荷签名和两个应用可执行文件的运行库依赖。在隔离 Windows 环境执行安装、升级、卸载、数据保留、真实开服和旧版在线更新验收。编译测试或配置回执不能替代实际安装。
 6. 创建正式 `v<version>` Release，上传两包、两份 `.exe.sig`、`latest.json`、`SHA256SUMS` 和 `SHA256SUMS.offline`。核对上传后文件名、版本、哈希与匿名下载；本地计划和回执不上传。
 7. 核实镜像发布器的该版本记录为 `succeeded`，再核对官网地区清单和 GitCode 的完整版本指针。使用自托管发布器时，GitHub 镜像工作流保持禁用，确保只有一个发布者。
 
-客户端初始化后检查一次，空闲时每四小时检查；发现新版本时在右上角 Header 显示下载按钮，点击后打开更新详情，不自动弹窗。关闭详情后入口保留，可再次查看版本、下载进度或失败原因。更新下载并验签完成后才协调停止后台及游戏进程。手动安装或卸载前使用应用的安全退出，关闭到托盘不等于退出。
+启用更新后，客户端初始化时检查一次，空闲时每四小时检查。发现新版本时，右上角显示下载按钮，点击可查看更新详情、下载进度或失败原因，关闭详情后入口保留。安装包下载可单独回退到 GitHub 和公共代理。无论来源，客户端都用内置公钥验证完整安装包的签名，核对签名中的版本与所选版本一致后，才协调停止后台及游戏进程并安装。手动安装或卸载前请使用应用的安全退出，关闭窗口只会隐藏到托盘。
 
 安装目录与游戏数据独立；卸载保留服务器配置、数据库、实例、存档、归档、备份和已保存的数据位置。可选界面数据清理仅重置 WebView/localStorage 设置。具体默认路径及旧数据兼容规则见[数据位置与卸载](#数据位置与卸载)。
 

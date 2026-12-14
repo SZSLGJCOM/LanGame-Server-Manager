@@ -41,6 +41,23 @@ fn equivalent_urls_preserve_resource_path_and_query() {
 }
 
 #[test]
+fn store_browse_never_crosses_catalogs_for_public_or_private_queries() {
+    let input = r#"{"ids":[{"appid":322330}],"context":{"language":"schinese","country_code":"CN"},"data_request":{"include_full_description":true}}"#;
+    for host in ["api.steampowered.com", "api.steamchina.com"] {
+        let mut url =
+            Url::parse(&format!("https://{host}/IStoreBrowseService/GetItems/v1/")).unwrap();
+        url.query_pairs_mut().append_pair("input_json", input);
+        for request in [
+            url.to_string(),
+            format!("{url}&input_json=%7B%7D"),
+            format!("{url}&access_token=secret"),
+        ] {
+            assert!(candidates(policy(), &request).is_none(), "{request}");
+        }
+    }
+}
+
+#[test]
 fn unknown_private_signed_and_unrelated_urls_are_not_rewritten() {
     for url in [
         "https://unknown.example/media/a.png",

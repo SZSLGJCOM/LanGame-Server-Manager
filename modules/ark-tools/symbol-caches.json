@@ -37,8 +37,6 @@
       "executableSha256": "24607fc2dec083ef29b6bf9f7c70460c280512ce80757030b78f83ffb7c91249",
       "fileName": "24607fc2dec083ef29b6bf9f7c70460c280512ce80757030b78f83ffb7c91249.zip",
       "upstreamUrl": "https://cdn.pelayori.com/cache/24607fc2dec083ef29b6bf9f7c70460c280512ce80757030b78f83ffb7c91249.zip",
-      "mirrorTag": "ark-tools-symbols-asa-2cc65bc33fb29b5f",
-      "mirrorUrl": "https://api.gitcode.com/api/v5/repos/SZSLGJCOM/LanGame-Server-Manager-Releases/releases/ark-tools-symbols-asa-2cc65bc33fb29b5f/attach_files/24607fc2dec083ef29b6bf9f7c70460c280512ce80757030b78f83ffb7c91249.zip/download",
       "size": 23445563,
       "sha256": "2cc65bc33fb29b5f6b0278a7c8b24f08ca0a47a0a66062af7fbd7eeb83ac2e23"
     },

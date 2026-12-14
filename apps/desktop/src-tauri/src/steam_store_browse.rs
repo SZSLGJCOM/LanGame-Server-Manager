@@ -1,4 +1,4 @@
-//! Full public store descriptions over verified regional Steam API origins.
+//! Steam's global catalog serves both locales. Steam China has a different catalog.
 
 use std::time::Duration;
 
@@ -33,69 +33,24 @@ pub(super) async fn fetch(
     locale: Option<&str>,
     budget: Duration,
 ) -> Result<Option<String>, AboutError> {
-    let request = request_url(app_id, locale);
-    let candidates = app_network::official_url_candidates(
-        request.as_str(),
-        app_network::SourcePreference::from_locale(locale),
-    );
-    fetch_candidates(client, app_id, &candidates, budget).await
+    fetch_url(client, app_id, request_url(app_id, locale), budget).await
 }
 
-async fn fetch_candidates(
+async fn fetch_url(
     client: &reqwest::Client,
     app_id: u64,
-    candidates: &[String],
+    url: reqwest::Url,
     budget: Duration,
 ) -> Result<Option<String>, AboutError> {
-    let deadline = tokio::time::Instant::now() + budget;
-    let mut last_error = None;
-    for (index, url) in candidates.iter().enumerate() {
-        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
-        if remaining.is_zero() {
-            break;
-        }
-        let source_budget = remaining / (candidates.len() - index) as u32;
-        let request = client
-            .get(url)
-            .build()
-            .map_err(|error| AboutError::Invalid(error.to_string()))?;
-        let result = async {
-            let response = app_network::read_public_bytes_from_source(
-                client,
-                request,
-                source_budget,
-                RESPONSE_LIMIT,
-            )
+    let request = client
+        .get(url)
+        .build()
+        .map_err(|error| AboutError::Invalid(error.to_string()))?;
+    let response =
+        app_network::read_public_bytes_from_source(client, request, budget, RESPONSE_LIMIT)
             .await
             .map_err(AboutError::Network)?;
-            parse_description(&response.bytes, app_id)
-        }
-        .await;
-        match result {
-            Ok(Some(html)) => {
-                app_network::record_success(url);
-                return Ok(Some(html));
-            }
-            Ok(None) => {}
-            Err(error) => {
-                if !error.permits_fallback() {
-                    return Err(error);
-                }
-                app_network::record_failure(url);
-                last_error = Some(error);
-            }
-        }
-    }
-    if let Some(error) = last_error {
-        return Err(error);
-    }
-    if tokio::time::Instant::now() >= deadline {
-        return Err(AboutError::Network(app_network::NetworkError::Deadline {
-            attempts: candidates.len(),
-            origin: "Steam public store description".into(),
-        }));
-    }
-    Ok(None)
+    parse_description(&response.bytes, app_id)
 }
 
 fn parse_description(bytes: &[u8], app_id: u64) -> Result<Option<String>, AboutError> {
@@ -116,18 +71,17 @@ fn parse_description(bytes: &[u8], app_id: u64) -> Result<Option<String>, AboutE
         return Err(invalid());
     }
     let item = &items[0];
+    // A hidden item may omit identity fields. Never turn a denial into a retry.
+    if item.get("success").and_then(Value::as_u64) != Some(1)
+        || item.get("visible").and_then(Value::as_bool) != Some(true)
+    {
+        return Err(AboutError::Unavailable(app_id));
+    }
     if item.get("appid").and_then(Value::as_u64) != Some(app_id)
         || item.get("id").and_then(Value::as_u64) != Some(app_id)
         || item.get("item_type").and_then(Value::as_u64) != Some(0)
     {
         return Err(invalid());
-    }
-    if item.get("success").and_then(Value::as_u64) != Some(1)
-        || item.get("visible").and_then(Value::as_bool) != Some(true)
-    {
-        return Err(AboutError::Unavailable(format!(
-            "Steam store description for app {app_id} is unavailable"
-        )));
     }
     let Some(value) = item.get("full_description_bbcode") else {
         return Ok(None);

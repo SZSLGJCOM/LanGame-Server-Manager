@@ -56,11 +56,15 @@ On Windows, closing the main window hides it to the tray. The runtime service, s
 
 ### Other external connections
 
-Preparing or updating the optional ASA server extension downloads matching symbols from its maintainers at cdn.pelayori.com, cdn.shadowhunter.co.za or cdn.shadowhunter-systems.co.za. These requests include the server executable's SHA-256 to select the compatible files, not the executable contents, local path or saved worlds. Ordinary server startup uses the prepared local cache without requesting these downloads.
+Official builds check for updates automatically. With regional updates enabled, the manager checks langame.cn first and consults GitHub if the regional feed fails or offers no newer version. Otherwise it goes directly to GitHub. Only if GitHub fails to provide a usable response may the manager check through the third-party proxies gh-proxy.org and ghfast.top. The default source configuration disables update checks.
+
+In-app updates download the selected installer from GitCode or GitHub and may use the same proxies. The manager verifies the installer signature and signed version before installation, regardless of the source.
+
+ARK map images and the ArkApi and AsaApi packages can come from GitHub or GitCode. Preparing or updating the optional ASA server extension may also download symbols from cdn.pelayori.com, cdn.shadowhunter.co.za, cdn.shadowhunter-systems.co.za or, for mirrored builds, GitCode. The requested symbol filename includes the server executable's SHA-256. The manager does not send the executable, local path or saved worlds. Ordinary startup uses the local symbol cache.
 
 Browsing the game library or opening details can load images, video, descriptions, news or reviews from publishers, Steam and other configured media/API sources. Cached content can be reused; uncached or refreshed content contacts the source. Installing, validating or updating game programs and Workshop content contacts the relevant download/platform services. Knowledge synchronization contacts its listed sources. Opening an external link passes control to that site or application.
 
-These services can receive the source IP address, requested resource, feature parameters such as game/item IDs, language or search terms, and ordinary connection metadata. Games, SteamCMD, mods, embedded media and independently configured services may have their own accounts, logs, telemetry and retention. Their behavior is not covered by a promise that LanGame stores server files locally. Official releases automatically check for application updates using the configured update sources (langame.cn and GitHub); the default source-code configuration has no update feed.
+These services can receive the source IP address, requested resource, feature parameters such as game/item IDs, language or search terms, and ordinary connection metadata. Games, SteamCMD, mods, embedded media and independently configured services may have their own accounts, logs, telemetry and retention. Their behavior is not covered by a promise that LanGame stores server files locally.
 
 ### Reports, requests and changes
 
@@ -126,11 +130,15 @@ Windows 下关闭主窗口会隐藏到托盘，运行时服务、服务器和定
 
 ### 其他外部连接
 
-准备或更新可选的 ASA 服务端扩展时，会从维护者的 cdn.pelayori.com、cdn.shadowhunter.co.za 或 cdn.shadowhunter-systems.co.za 下载匹配符号。请求包含服务器程序的 SHA-256，用于选择兼容文件，不发送程序内容、本地路径或游戏存档。普通开服使用已准备的本地缓存，不发起这些下载。
+官方发行版会自动检查更新。启用地区清单时，应用先访问 langame.cn，若请求失败或未发现新版本，再查询 GitHub。仅配置 GitHub 时，应用直接查询 GitHub。只有 GitHub 未能返回有效结果时，应用才可能通过第三方代理 gh-proxy.org 和 ghfast.top 查询。源码默认配置关闭更新检查。
+
+应用内更新会从 GitCode 或 GitHub 下载所选版本的安装包，也可能使用上述代理。无论使用哪个来源，应用都会在安装前校验安装包签名和签名中记录的版本。
+
+ARK 地图图片、ArkApi 和 AsaApi 安装包可能来自 GitHub 或 GitCode。准备或更新可选的 ASA 服务端扩展时，应用可能从 cdn.pelayori.com、cdn.shadowhunter.co.za 或 cdn.shadowhunter-systems.co.za 下载符号文件。部分版本也可从 GitCode 镜像下载。请求的符号文件名包含服务器程序的 SHA-256。应用不发送程序内容、本地路径或游戏存档。普通开服使用本地符号缓存。
 
 浏览游戏库或打开详情时，可能从发行方、Steam 及配置的其他媒体或接口来源加载图片、视频、介绍、新闻和评测。缓存可复用，缺少缓存或刷新内容时会访问来源。安装、校验、更新游戏程序及创意工坊内容会访问相应下载或平台服务；知识库同步会访问其资料来源。打开外部链接后，由对应网站或应用处理后续访问。
 
-这些服务可能收到来源 IP、所请求的资源、游戏或物品 ID、语言、搜索词等功能参数及一般连接信息。游戏、SteamCMD、Mod、嵌入媒体及单独配置的服务可能有自己的账号、日志、遥测和保留规则，不能用“LanGame 将服务器文件保存在本机”来概括它们的行为。官方发行版会自动检查应用更新，访问所配置的更新源（国内更新站点 langame.cn 和 GitHub）；源代码默认配置未设置更新源。
+这些服务可能收到来源 IP、所请求的资源、游戏或物品 ID、语言、搜索词等功能参数及一般连接信息。游戏、SteamCMD、Mod、嵌入媒体及单独配置的服务可能有自己的账号、日志、遥测和保留规则，不能用“LanGame 将服务器文件保存在本机”来概括它们的行为。
 
 ### 反馈、请求与变更
 

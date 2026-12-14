@@ -5,8 +5,6 @@ use std::time::{Duration, Instant};
 use reqwest::Url;
 use serde::Deserialize;
 
-mod store_description;
-
 const SUCCESS_TTL: Duration = Duration::from_secs(15 * 60);
 const FAILURE_TTL: Duration = Duration::from_secs(60);
 const HEALTH_LIMIT: usize = 64;
@@ -297,9 +295,6 @@ fn candidates(policy: &Policy, input: &str) -> Option<(String, Vec<String>)> {
     }) {
         return None;
     }
-    if group.id == "steam-store-description" && !store_description::allowed(&url, input) {
-        return None;
-    }
     let mut values = vec![url.to_string()];
     for target in &group.origins {
         if target == &origin {
@@ -406,9 +401,6 @@ pub fn record_failure(url: &str) {
 
 #[cfg(test)]
 mod tests;
-
-#[cfg(test)]
-mod store_description_tests;
 
 #[cfg(test)]
 #[path = "policy/media_tests.rs"]

@@ -41,15 +41,22 @@ pub(super) async fn download(
     emit: impl Fn(AppUpdateInstallEvent),
 ) -> Result<Vec<u8>, AppUpdateError> {
     let urls = sources::download_sources(&update.download_url, &update.version)?;
-    download_from_sources(
-        update,
-        &urls,
-        emit,
-        PROGRESS_WINDOW,
-        &[MIN_WINDOW_BYTES, 1],
-        MAX_INSTALLER_BYTES,
-    )
-    .await
+    download_from_sources(update, &urls, emit, PROGRESS_WINDOW, MAX_INSTALLER_BYTES).await
+}
+
+fn can_retry(error: &AppUpdateError, received: u64) -> bool {
+    match error {
+        AppUpdateError::DownloadStalled => received > 0,
+        // The plugin reports HTTP statuses separately from transport failures.
+        AppUpdateError::Updater(tauri_plugin_updater::Error::Reqwest(error)) => {
+            error.is_timeout()
+                || error.is_connect()
+                || error.is_request()
+                || error.is_body()
+                || error.is_decode()
+        }
+        _ => false,
+    }
 }
 
 pub(super) async fn download_from_sources(
@@ -57,14 +64,14 @@ pub(super) async fn download_from_sources(
     urls: &[tauri::Url],
     emit: impl Fn(AppUpdateInstallEvent),
     window: Duration,
-    minimums: &[u64],
     maximum_bytes: u64,
 ) -> Result<Vec<u8>, AppUpdateError> {
     let mut last_error = AppUpdateError::DownloadStalled;
-    // Prefer a usable source promptly. If all links are slow, allow progress on
-    // the second pass; the caller still bounds the entire operation to 30 min.
-    for &minimum in minimums {
-        for url in urls {
+    let mut candidates: Vec<_> = urls.iter().collect();
+    // Try every alternative before giving slow or interrupted transfers one
+    // more chance. The caller bounds both passes to 30 minutes in total.
+    for minimum in [MIN_WINDOW_BYTES, 1] {
+        for url in std::mem::take(&mut candidates) {
             let mut source = update.clone();
             source.download_url = url.clone();
             let received = AtomicU64::new(0);
@@ -104,17 +111,27 @@ pub(super) async fn download_from_sources(
                 () = oversized.notified() => Err(AppUpdateError::DownloadTooLarge),
                 result = request => result,
             };
+            if exceeded_limit.load(Ordering::Relaxed)
+                || result
+                    .as_ref()
+                    .is_ok_and(|bytes| bytes.len() as u64 > maximum_bytes)
+            {
+                last_error = AppUpdateError::DownloadTooLarge;
+                continue;
+            }
             match result {
                 Ok(bytes) => {
-                    if exceeded_limit.load(Ordering::Relaxed) || bytes.len() as u64 > maximum_bytes
-                    {
-                        last_error = AppUpdateError::DownloadTooLarge;
-                        continue;
-                    }
                     emit(AppUpdateInstallEvent::Finished);
                     return Ok(bytes);
                 }
-                Err(error) => last_error = error,
+                Err(error) => {
+                    if minimum == MIN_WINDOW_BYTES
+                        && can_retry(&error, received.load(Ordering::Relaxed))
+                    {
+                        candidates.push(url);
+                    }
+                    last_error = error;
+                }
             }
         }
     }

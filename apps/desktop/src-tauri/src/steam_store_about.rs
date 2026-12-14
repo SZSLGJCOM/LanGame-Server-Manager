@@ -29,9 +29,7 @@ pub(super) async fn fetch(app_id: u64, locale: Option<&str>) -> Result<Option<St
             if primary {
                 browse::fetch(client, app_id, locale, budget).await
             } else {
-                fetch_appdetails(client, app_id, locale, budget)
-                    .await
-                    .map_err(AboutError::Invalid)
+                fetch_appdetails(client, app_id, locale, budget).await
             }
         }
     })
@@ -43,7 +41,7 @@ async fn fetch_appdetails(
     app_id: u64,
     locale: Option<&str>,
     budget: Duration,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, AboutError> {
     fetch_languages(locale, budget, |country, language, budget| {
         let client = &client;
         async move {
@@ -56,12 +54,11 @@ async fn fetch_appdetails(
                 ])
                 .build()
                 .map_err(|error| AboutError::Invalid(error.to_string()))?;
-            let response = app_network::read_public_bytes(
+            let response = app_network::read_public_bytes_from_source(
                 client,
                 request,
                 budget,
                 8 * 1024 * 1024,
-                app_network::SourcePreference::from_locale(locale),
             )
             .await
             .map_err(AboutError::Network)?;
@@ -70,10 +67,7 @@ async fn fetch_appdetails(
                     "Invalid Steam store response for app {app_id}: {error}"
                 ))
             })?;
-            let about = parse_about(&payload, app_id, language == "schinese")
-                .map_err(AboutError::Invalid)?;
-            app_network::record_success(response.url.as_str());
-            Ok(about)
+            parse_about(&payload, app_id, language == "schinese")
         }
     })
     .await
@@ -83,7 +77,7 @@ async fn fetch_appdetails(
 enum AboutError {
     Network(app_network::NetworkError),
     Invalid(String),
-    Unavailable(String),
+    Unavailable(u64),
 }
 
 impl AboutError {
@@ -98,12 +92,15 @@ impl AboutError {
     fn message(self) -> String {
         match self {
             Self::Network(error) => error.to_string(),
-            Self::Invalid(message) | Self::Unavailable(message) => message,
+            Self::Invalid(message) => message,
+            Self::Unavailable(app_id) => {
+                format!("Steam store description for app {app_id} is unavailable")
+            }
         }
     }
 }
 
-/// The region-aware full-description API owns the first half of the total
+/// The global StoreBrowse API owns the first half of the total
 /// budget. The older store endpoint remains a bounded recovery path, never a
 /// way around authorization, throttling, or an explicitly unavailable item.
 async fn fetch_providers<F, Fut>(budget: Duration, mut read: F) -> Result<Option<String>, String>
@@ -151,34 +148,36 @@ where
     last_error.map_or(Ok(None), Err)
 }
 
-/// Both content-language attempts share one deadline. An unavailable/invalid
-/// localized response must not suppress a valid alternative, while a server's
-/// authorization or retry restriction still applies to the whole operation.
+/// Localized copy can be missing. Keep the country fixed when trying another
+/// language and stop if the store declares the item unavailable.
 async fn fetch_languages<F, Fut>(
     locale: Option<&str>,
     budget: Duration,
     mut read: F,
-) -> Result<Option<String>, String>
+) -> Result<Option<String>, AboutError>
 where
     F: FnMut(&'static str, &'static str, Duration) -> Fut,
     Fut: Future<Output = Result<Option<String>, AboutError>>,
 {
     let chinese = app_network::SourcePreference::from_locale(locale)
         == app_network::SourcePreference::ChinaFirst;
-    let locales = if chinese {
-        [("cn", "schinese"), ("us", "english")]
+    let (country, languages) = if chinese {
+        ("cn", ["schinese", "english"])
     } else {
-        [("us", "english"), ("cn", "schinese")]
+        ("us", ["english", "schinese"])
     };
     let deadline = tokio::time::Instant::now() + budget;
     let mut last_error = None;
-    for (index, (country, language)) in locales.into_iter().enumerate() {
+    for (index, language) in languages.into_iter().enumerate() {
         let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
         let attempt_budget = (remaining / (2 - index) as u32).min(Duration::from_secs(8));
         if attempt_budget.is_zero() {
-            return Err(
-                last_error.unwrap_or_else(|| "Steam store description request timed out".into())
-            );
+            return Err(last_error.unwrap_or_else(|| {
+                AboutError::Network(app_network::NetworkError::Deadline {
+                    attempts: index,
+                    origin: "https://store.steampowered.com".into(),
+                })
+            }));
         }
         let result = tokio::time::timeout(attempt_budget, read(country, language, attempt_budget))
             .await
@@ -191,23 +190,24 @@ where
         match result {
             Ok(Some(html)) => return Ok(Some(html)),
             Ok(None) => {}
-            Err(error) => {
-                let fallback = error.permits_fallback();
-                let message = error.message();
-                if !fallback {
-                    return Err(message);
-                }
-                last_error = Some(message);
-            }
+            Err(error) if error.permits_fallback() => last_error = Some(error),
+            Err(error) => return Err(error),
         }
     }
     last_error.map_or(Ok(None), Err)
 }
 
-fn parse_about(payload: &Value, app_id: u64, chinese: bool) -> Result<Option<String>, String> {
-    let entries = payload
-        .as_object()
-        .ok_or_else(|| invalid_identity(app_id))?;
+fn parse_about(payload: &Value, app_id: u64, chinese: bool) -> Result<Option<String>, AboutError> {
+    let invalid = || AboutError::Invalid(invalid_identity(app_id));
+    let entries = payload.as_object().ok_or_else(invalid)?;
+    if entries
+        .get(&app_id.to_string())
+        .and_then(|entry| entry.get("success"))
+        .and_then(Value::as_bool)
+        == Some(false)
+    {
+        return Err(AboutError::Unavailable(app_id));
+    }
     // Some live AppDetails responses use another ID as the envelope key while
     // retaining the requested game's steam_appid in data. Never trust the first
     // entry or accept another game's description just because its key matches.
@@ -219,20 +219,9 @@ fn parse_about(payload: &Value, app_id: u64, chinese: bool) -> Result<Option<Str
                 .and_then(Value::as_u64)
                 == Some(app_id)
     });
-    let Some(entry) = matching.next() else {
-        return if entries
-            .get(&app_id.to_string())
-            .and_then(|entry| entry.get("success"))
-            .and_then(Value::as_bool)
-            == Some(false)
-        {
-            Ok(None)
-        } else {
-            Err(invalid_identity(app_id))
-        };
-    };
+    let entry = matching.next().ok_or_else(invalid)?;
     if matching.next().is_some() {
-        return Err(invalid_identity(app_id));
+        return Err(invalid());
     }
     let data = &entry["data"];
     let text = |key| {

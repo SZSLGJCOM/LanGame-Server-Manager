@@ -8,49 +8,15 @@ fn description(id: u64, about: &str) -> Value {
 }
 
 #[tokio::test]
-async fn regional_full_copy_does_not_depend_on_the_old_store_host() {
-    let mut calls = Vec::new();
+async fn a_complete_store_browse_response_skips_appdetails() {
     let html = fetch_providers(Duration::from_secs(16), |primary, budget| {
-        calls.push(primary);
+        assert!(primary);
         assert!(budget <= Duration::from_secs(8));
-        std::future::ready(if primary {
-            Ok(Some("Full regional description".to_owned()))
-        } else {
-            panic!("legacy store host must not be required")
-        })
+        std::future::ready(Ok(Some("Full description".to_owned())))
     })
     .await
     .unwrap();
-    assert_eq!(html.as_deref(), Some("Full regional description"));
-    assert_eq!(calls, [true]);
-}
-
-#[tokio::test]
-async fn legacy_store_is_only_bounded_recovery_and_never_bypasses_restrictions() {
-    for primary_error in [
-        AboutError::Invalid("Invalid content".into()),
-        AboutError::Unavailable("Unavailable".into()),
-        AboutError::Network(app_network::NetworkError::Status {
-            status: reqwest::StatusCode::TOO_MANY_REQUESTS,
-            origin: "https://api.steamchina.com".into(),
-        }),
-    ] {
-        let expected_recovery = primary_error.permits_fallback();
-        let mut error = Some(primary_error);
-        let mut calls = Vec::new();
-        let result = fetch_providers(Duration::from_secs(16), |primary, budget| {
-            calls.push(primary);
-            assert!(budget <= Duration::from_secs(16));
-            std::future::ready(if primary {
-                Err(error.take().unwrap())
-            } else {
-                Ok(Some("Recovered".to_owned()))
-            })
-        })
-        .await;
-        assert_eq!(result.is_ok(), expected_recovery);
-        assert_eq!(calls.len(), if expected_recovery { 2 } else { 1 });
-    }
+    assert_eq!(html.as_deref(), Some("Full description"));
 }
 
 #[test]
@@ -113,12 +79,20 @@ fn selects_matching_game_without_using_first_entry() {
     );
 }
 
-#[test]
-fn distinguishes_explicit_unavailable_and_empty_copy_from_invalid_identity() {
-    assert_eq!(
-        parse_about(&json!({"322330": {"success": false}}), 322330, false).unwrap(),
-        None
-    );
+#[tokio::test]
+async fn unavailable_appdetails_stop_language_recovery_but_empty_copy_is_valid() {
+    let mut calls = 0;
+    let result = fetch_languages(Some("zh-CN"), Duration::from_secs(8), |_, _, _| {
+        calls += 1;
+        std::future::ready(parse_about(
+            &json!({"322330": {"success": false}}),
+            322330,
+            true,
+        ))
+    })
+    .await;
+    assert!(matches!(result, Err(AboutError::Unavailable(322330))));
+    assert_eq!(calls, 1);
     assert_eq!(
         parse_about(
             &json!({"322330": description(322330, " \n ")}),
@@ -154,7 +128,7 @@ async fn localized_failure_recovers_with_valid_alternative_under_one_budget() {
             .iter()
             .map(|(cc, language, _)| (*cc, *language))
             .collect::<Vec<_>>(),
-        [("cn", "schinese"), ("us", "english")]
+        [("cn", "schinese"), ("cn", "english")]
     );
     assert!(
         calls
@@ -166,19 +140,24 @@ async fn localized_failure_recovers_with_valid_alternative_under_one_budget() {
 #[tokio::test]
 async fn transport_failure_can_recover_without_caching_an_error_as_unavailable() {
     let mut calls = 0;
-    let html = fetch_languages(Some("en-US"), Duration::from_secs(16), |_, language, _| {
-        calls += 1;
-        std::future::ready(if calls == 1 {
-            assert_eq!(language, "english");
-            Err(AboutError::Network(app_network::NetworkError::Deadline {
-                attempts: 2,
-                origin: "https://store.steampowered.com".into(),
-            }))
-        } else {
-            assert_eq!(language, "schinese");
-            Ok(Some("<p>恢复后的简介</p>".into()))
-        })
-    })
+    let html = fetch_languages(
+        Some("en-US"),
+        Duration::from_secs(16),
+        |country, language, _| {
+            assert_eq!(country, "us");
+            calls += 1;
+            std::future::ready(if calls == 1 {
+                assert_eq!(language, "english");
+                Err(AboutError::Network(app_network::NetworkError::Deadline {
+                    attempts: 2,
+                    origin: "https://store.steampowered.com".into(),
+                }))
+            } else {
+                assert_eq!(language, "schinese");
+                Ok(Some("<p>恢复后的简介</p>".into()))
+            })
+        },
+    )
     .await
     .unwrap();
     assert_eq!(calls, 2);
@@ -193,7 +172,7 @@ async fn transport_failure_can_recover_without_caching_an_error_as_unavailable()
         })
     })
     .await;
-    assert_eq!(result.unwrap_err(), "invalid identity");
+    assert_eq!(result.unwrap_err().message(), "invalid identity");
 }
 
 #[tokio::test]
