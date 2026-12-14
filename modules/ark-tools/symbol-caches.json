@@ -49,6 +49,14 @@
       "upstreamUrl": "https://cdn.pelayori.com/cache/b0870885c8d1d1af2a6b3e875304a32fbd0b12d542876a5489540c8c73311c6d.zip",
       "size": 23439223,
       "sha256": "3feac5c39c49ba2386e86bcdcaa3c551233365cde663be493fbac9dbf50763ef"
+    },
+    {
+      "steamBuildId": "27369476",
+      "executableSha256": "be36f1dc6dbacd23b7c6a97d172384c724d55715ea276fdf34b786974ac8bd04",
+      "fileName": "be36f1dc6dbacd23b7c6a97d172384c724d55715ea276fdf34b786974ac8bd04.zip",
+      "upstreamUrl": "https://cdn.pelayori.com/cache/be36f1dc6dbacd23b7c6a97d172384c724d55715ea276fdf34b786974ac8bd04.zip",
+      "size": 23441871,
+      "sha256": "28a63ab27a9b421d30d9bf83c198d5a7857ff6ebe84e053caf7d019cb3c42f1a"
     }
   ]
 }
