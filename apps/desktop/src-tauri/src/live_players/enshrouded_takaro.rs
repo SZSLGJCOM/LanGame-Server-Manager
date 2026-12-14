@@ -38,7 +38,7 @@ fn verify_installed(root: &Path, exe: &str) -> Result<&'static str, String> {
     if exe != takaro_package::GAME_SHA256 {
         return Err(UNSUPPORTED_BUILD.into());
     }
-    let dll = io::read_regular(&root.join("dbghelp.dll"), takaro_package::DLL_SIZE)
+    let dll = io::read_regular(&root.join("dbghelp.dll"), takaro_package::MAX_DLL_SIZE)
         .map_err(|_| "The local Takaro connector could not be read from this instance.")?;
     takaro_package::reviewed_version(&dll).ok_or_else(|| {
         "The installed Takaro DLL does not match a verified 1321983 preview. The existing file was preserved.".into()

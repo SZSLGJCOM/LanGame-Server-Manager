@@ -193,11 +193,77 @@ pub(super) async fn download_if_published(
     url: &str,
     limit: usize,
 ) -> Result<Option<Vec<u8>>, String> {
-    let response = client
-        .get(url)
+    match client.get(url).send().await {
+        Ok(response) if !response.status().is_server_error() => {
+            read_download(response, limit).await
+        }
+        _ => download_release_asset(client, url, limit).await,
+    }
+}
+
+// A connection to github.com can fail while GitHub's release API is available.
+// Never follow URLs from release metadata or retry a failed integrity check.
+async fn download_release_asset(
+    client: &reqwest::Client,
+    url: &str,
+    limit: usize,
+) -> Result<Option<Vec<u8>>, String> {
+    const UNAVAILABLE: &str = "Extension update source is unavailable.";
+    let (repository, asset) = url
+        .strip_prefix("https://github.com/")
+        .and_then(|path| path.split_once("/releases/download/"))
+        .filter(|(repo, _)| {
+            matches!(
+                *repo,
+                "gettakaro/connectors" | "SZSLGJCOM/LanGame-Server-Manager"
+            )
+        })
+        .ok_or(UNAVAILABLE)?;
+    let (tag, name) = asset.split_once('/').ok_or(UNAVAILABLE)?;
+    let releases = format!("https://api.github.com/repos/{repository}/releases");
+    let metadata = client
+        .get(format!("{releases}/tags/{tag}"))
         .send()
         .await
-        .map_err(|_| "Extension update source is unavailable.")?;
+        .map_err(|_| UNAVAILABLE)?;
+    let Some(bytes) = read_download(metadata, 256 * 1024).await? else {
+        return Ok(None);
+    };
+    let Some(id) = release_asset_id(&bytes, name)? else {
+        return Ok(None);
+    };
+    let response = client
+        .get(format!("{releases}/assets/{id}"))
+        .header(reqwest::header::ACCEPT, "application/octet-stream")
+        .send()
+        .await
+        .map_err(|_| UNAVAILABLE)?;
+    read_download(response, limit).await
+}
+
+fn release_asset_id(bytes: &[u8], name: &str) -> Result<Option<u64>, String> {
+    #[derive(serde::Deserialize)]
+    struct Release {
+        assets: Vec<Asset>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Asset {
+        name: String,
+        id: u64,
+    }
+    let release: Release =
+        serde_json::from_slice(bytes).map_err(|_| "GitHub returned invalid release metadata.")?;
+    Ok(release
+        .assets
+        .into_iter()
+        .find(|a| a.name == name)
+        .map(|a| a.id))
+}
+
+async fn read_download(
+    response: reqwest::Response,
+    limit: usize,
+) -> Result<Option<Vec<u8>>, String> {
     let status = response.status();
     if matches!(status.as_u16(), 404 | 410) {
         return Ok(None);
@@ -234,6 +300,14 @@ pub(super) async fn download_if_published(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_replaced_release_must_contain_the_exact_reviewed_filename() {
+        let release = br#"{"assets":[{"id":7,"name":"new.zip"},{"id":9,"name":"old.zip.sig"}]}"#;
+        assert_eq!(release_asset_id(release, "new.zip").unwrap(), Some(7));
+        assert_eq!(release_asset_id(release, "old.zip").unwrap(), None);
+        assert!(release_asset_id(br#"{"message":"rate limited"}"#, "new.zip").is_err());
+    }
 
     #[test]
     fn only_an_unpublished_first_release_is_optional() {

@@ -35,16 +35,21 @@ During a stopped update, repair or startup, LanGame verifies the server build an
 publisher's archive and connector hashes. It prepares the files in the private instance
 and records ownership. Disabling the option retires the connector installed by LanGame.
 A separately installed, matching connector can also be used. The preferred
-0.12.1 preview is `c5a75632`. LanGame also recognizes the earlier `099b6b89`
-and `2e8500a1` packages. It verifies and retains each original ZIP under
+0.12.1 preview is [`1b867910`](https://github.com/gettakaro/connectors/releases/tag/enshrouded-dev).
+LanGame also recognizes the earlier `c5a75632`, `099b6b89` and `2e8500a1`
+packages. It verifies and retains each original ZIP under
 `extensions/enshrouded` in its data directory for installation or repair
 across instances. Operators can seed that directory using the upstream filename.
 
+If the release page cannot be reached or returns a server error, LanGame
+looks up the same filename under the same tag through GitHub's release API.
+Both routes require the reviewed ZIP and DLL hashes.
+
 On first installation with an empty cache, if the publisher has removed the
 preferred asset (HTTP 404 or 410), LanGame tries the separately published
-`0.13.0-dev.a8c2a76` archive for the same game build. Cached copies of
-`0.13.0-dev.58f3e1a` remain usable. LanGame checks the exact
-archive and DLL hashes and requires the local API to report the version of
+`0.13.0-dev.15b217d` archive for the same game build. Cached copies of
+`0.13.0-dev.a8c2a76` and `0.13.0-dev.58f3e1a` remain usable. LanGame checks
+each revision's archive and DLL sizes and hashes and requires the local API to report the version of
 the installed DLL. Takaro labels this candidate for testing, replaces it on
 pull-request updates and removes it when the pull request closes. If both
 assets are removed, new installations need a retained original ZIP.

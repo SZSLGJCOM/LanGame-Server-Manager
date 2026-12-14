@@ -11,7 +11,7 @@ use crate::live_players::enshrouded_native::io;
 use crate::live_players::enshrouded_native::takaro;
 
 const DLL: &str = "dbghelp.dll";
-const MAX_DLL: usize = crate::enshrouded_extension::takaro_package::DLL_SIZE;
+const MAX_DLL: usize = crate::enshrouded_extension::takaro_package::MAX_DLL_SIZE;
 
 #[derive(Clone, Copy)]
 enum Preparation {

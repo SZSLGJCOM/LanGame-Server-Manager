@@ -8,7 +8,7 @@ use super::io;
 
 pub(crate) const GAME_SHA256: &str =
     "41bef0566eefafc2c40e44d40d3c95249c718958f11a4677980a063e9fa35ea3";
-pub(crate) const DLL_SIZE: usize = 2_588_160;
+pub(crate) const MAX_DLL_SIZE: usize = 2_590_208;
 const RELEASES: &str = "https://github.com/gettakaro/connectors/releases/download";
 const ROLLING_TAG: &str = "enshrouded-dev";
 const ENTRY: &str = "TakaroEnshrouded/dbghelp.dll";
@@ -20,16 +20,18 @@ struct Package {
     revision: &'static str,
     archive_size: usize,
     archive_sha256: &'static str,
+    dll_size: usize,
     dll_sha256: &'static str,
 }
 
 const RELEASE_CANDIDATE: Package = Package {
     tag: "pr-1072-enshrouded",
     version: "0.13.0",
-    revision: "a8c2a76",
-    archive_size: 1_048_663,
-    archive_sha256: "695a4074662d17748c6840349f5691134e5ae60030d5edb74317fcea858afd98",
-    dll_sha256: "0749552428127a16c7ef54619392724b35efb9956f0632541e48d73d8eb52e73",
+    revision: "15b217d",
+    archive_size: 1_048_976,
+    archive_sha256: "c1cbd2112a4734fefa5ec9bcb0ad831ab87bcf8f4dd2361705bfb7e5ecf8d8e3",
+    dll_size: 2_590_208,
+    dll_sha256: "de4184f8be7fe3b161747a2c4e7a0f988d234743d55033dc475f440ef82031b4",
 };
 
 // The preview tag moves. Each reviewed archive remains reusable from the
@@ -38,9 +40,20 @@ const PACKAGES: &[Package] = &[
     Package {
         tag: ROLLING_TAG,
         version: "0.12.1",
+        revision: "1b867910",
+        archive_size: 1_048_973,
+        archive_sha256: "8f76f0176bd3b9555f21514e425f044d7d1823e6404a78721c6ba79fe34b53cf",
+        dll_size: 2_590_208,
+        dll_sha256: "b2367b23edb4c9acdeb35d5e50f4b09100d7a22a3dc4e84a631a74f462c50926",
+    },
+    RELEASE_CANDIDATE,
+    Package {
+        tag: ROLLING_TAG,
+        version: "0.12.1",
         revision: "c5a75632",
         archive_size: 1_048_661,
         archive_sha256: "5e5cc1d04c87694e5f8d11e12215fcf30c4942897d1ab4dd19badca279f01f3f",
+        dll_size: 2_588_160,
         dll_sha256: "1cc60a00040878a497a4dec1851b58d2fde04337d2691359e0aa8ec2abdcf463",
     },
     Package {
@@ -49,6 +62,7 @@ const PACKAGES: &[Package] = &[
         revision: "099b6b89",
         archive_size: 1_048_662,
         archive_sha256: "17f24efd4544e89baa757948738463445ff3261a3a5e968381fd133193f4ffbc",
+        dll_size: 2_588_160,
         dll_sha256: "8cf581c2e7ed4e73d1781e50f41b97e66223a4edca1b50f1c3674eef1be925ab",
     },
     Package {
@@ -57,15 +71,25 @@ const PACKAGES: &[Package] = &[
         revision: "2e8500a1",
         archive_size: 1_048_660,
         archive_sha256: "ef56e17265dfb9613a1a96f7e55796ad8636b8887c5ee4b3512a592f9e59b349",
+        dll_size: 2_588_160,
         dll_sha256: "8249f12877fdbfd9dc6e8efa9affd4aa3c0a665d583a57267295404e2e7112a4",
     },
-    RELEASE_CANDIDATE,
+    Package {
+        tag: "pr-1072-enshrouded",
+        version: "0.13.0",
+        revision: "a8c2a76",
+        archive_size: 1_048_663,
+        archive_sha256: "695a4074662d17748c6840349f5691134e5ae60030d5edb74317fcea858afd98",
+        dll_size: 2_588_160,
+        dll_sha256: "0749552428127a16c7ef54619392724b35efb9956f0632541e48d73d8eb52e73",
+    },
     Package {
         tag: "pr-1072-enshrouded",
         version: "0.13.0",
         revision: "58f3e1a",
         archive_size: 1_048_659,
         archive_sha256: "504a124bdb448ccea93347255606218317ca85604bcf4310a456e557f060829f",
+        dll_size: 2_588_160,
         dll_sha256: "b8829f0423afa5e3fa008fb197fabf38c993cbb3ba5c51c7624fc2901b5db606",
     },
 ];
@@ -87,15 +111,15 @@ impl Package {
         let entry = zip
             .by_name(ENTRY)
             .map_err(|_| "The Takaro release is missing its connector.")?;
-        if !entry.is_file() || entry.size() != DLL_SIZE as u64 {
+        if !entry.is_file() || entry.size() != self.dll_size as u64 {
             return Err("The Takaro release contains an unexpected connector.".into());
         }
-        let mut payload = Vec::with_capacity(DLL_SIZE);
+        let mut payload = Vec::with_capacity(self.dll_size);
         entry
-            .take(DLL_SIZE as u64 + 1)
+            .take(self.dll_size as u64 + 1)
             .read_to_end(&mut payload)
             .map_err(|_| "The Takaro release connector could not be read.")?;
-        if payload.len() != DLL_SIZE || io::digest(&payload) != self.dll_sha256 {
+        if payload.len() != self.dll_size || io::digest(&payload) != self.dll_sha256 {
             return Err("The Takaro release connector failed its SHA-256 check.".into());
         }
         Ok(payload)
@@ -107,13 +131,13 @@ pub(crate) fn approved_dll(bytes: &[u8]) -> bool {
 }
 
 pub(crate) fn reviewed_version(bytes: &[u8]) -> Option<&'static str> {
-    if bytes.len() != DLL_SIZE {
+    if bytes.len() > MAX_DLL_SIZE {
         return None;
     }
     let hash = io::digest(bytes);
     PACKAGES
         .iter()
-        .find(|package| package.dll_sha256 == hash)
+        .find(|package| package.dll_size == bytes.len() && package.dll_sha256 == hash)
         .map(|package| package.version)
 }
 
