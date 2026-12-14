@@ -497,13 +497,18 @@ async function mount() {
     await render("normal");
     phase = "mouse selection";
     const cpu = element<HTMLButtonElement>(".system-core-metric--cpu");
+    const marker = element(".system-core-band--cpu .system-core-channel-node");
+    const radius = () => parseFloat(getComputedStyle(marker).r);
+    const restingRadius = radius();
     await act(async () => { cpu.click(); });
     check(cpu.getAttribute("aria-pressed") === "true", "Mouse selection must pin CPU");
     check(text(".system-core-center-state") === (config.locale === "zh-CN" ? "锁定" : "LOCKED"),
       "Pinned selections must retain their state indicator");
     check(text(".system-core-center-value") === "30%", "Pinned CPU must show its measured value");
+    await settleUntil(() => radius() > restingRadius + 1, "Pinning CPU must enlarge its marker");
     await act(async () => { cpu.click(); });
     check(cpu.getAttribute("aria-pressed") === "false", "Selecting CPU twice must release it");
+    await settleUntil(() => Math.abs(radius() - restingRadius) < 0.05, "Releasing CPU must restore its marker");
     check(document.querySelectorAll(".system-top-metric").length === 4, "All four resource cards must remain available");
     const diskCard = element<HTMLButtonElement>(".system-top-metric--disk");
     await act(async () => { diskCard.click(); });

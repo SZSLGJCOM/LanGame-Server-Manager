@@ -306,8 +306,8 @@ function SystemCoreDialContent({
                 <motion.path
                   className="system-core-phase-halo"
                   d={arcPath(468, activeBand.start + 7, activeBand.end - 7)}
-                  initial={reduceMotion ? false : { pathLength: 0, pathOffset: 0.5 }}
-                  animate={{ pathLength: 1, pathOffset: 0 }}
+                  initial={reduceMotion ? false : { pathLength: 0, pathOffset: 0.5, pathSpacing: 1 }}
+                  animate={{ pathLength: 1, pathOffset: 0, pathSpacing: 1 }}
                   transition={reduceMotion ? { duration: 0 } : { duration: 0.46, ease: [0.22, 1, 0.36, 1] }}
                 />
                 <motion.path
