@@ -425,9 +425,17 @@ async fn verify_conan_recovery(
 ) -> Result<bool, Box<dyn std::error::Error>> {
     let id = running.summary.id.as_str();
     let receipt: Value = serde_json::from_str(error)?;
+    let Some([crash]) = receipt["crashes"].as_array().map(Vec::as_slice) else {
+        return Ok(false);
+    };
+    let exit_code = crash["exit_code"]
+        .as_i64()
+        .and_then(|code| i32::try_from(code).ok());
     if receipt["instance_id"] != id
         || receipt["code"] != "native_shutdown_crash"
-        || receipt["crashes"][0]["exit_code"] != 777_003
+        || receipt["module_id"] != "conanexiles"
+        || receipt["active_process_count"] != 0
+        || !crate::commands::runtime_exit::conan_recovery_exit(exit_code)
         || receipt["recovery_backup_created"] != true
         || read_active_instance_run(&storage.paths, id)
             .await?

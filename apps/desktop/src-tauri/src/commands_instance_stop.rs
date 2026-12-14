@@ -2,7 +2,7 @@ use super::commands_runtime_lifecycle::{
     InstanceRunConflict, InstanceShutdownSource, dst_lifecycle, load_module_shutdown_specs,
     request_instance_graceful_shutdown, stop_active_instance_processes,
 };
-use super::runtime_exit::{RecoveryBackup, StopRunError};
+use super::runtime_exit::{RecoveryBackup, StopRunError, conan_recovery_exit};
 use super::*;
 
 #[cfg(test)]
@@ -130,7 +130,8 @@ pub(super) async fn stop_run<L: StorageContextTaskLease>(
             recovery,
             ..
         }) = &mut result
-        && matches!(issues.as_slice(), [issue] if issue.exit_code == Some(777_003))
+        && let [issue] = issues.as_slice()
+        && conan_recovery_exit(issue.exit_code)
     {
         *recovery = Some(match source {
             InstanceShutdownSource::Manual => backup_after_crash(storage, details).await,

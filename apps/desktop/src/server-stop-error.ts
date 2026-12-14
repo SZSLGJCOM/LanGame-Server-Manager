@@ -40,12 +40,15 @@ export function finalizedStopErrorMessage(instanceId: string, error: string): Ui
       ? "activity.serverExitUnknownBackupSkipped"
       : "activity.serverExitUnknown", { exits: exits.join(", ") }, { tone: "error" });
   }
-  if ("module_id" in result && result.module_id === "conanexiles"
-    && issues.length === 1 && issues[0].exit_code === 777003) {
-    const recovered = "recovery_backup_created" in result && result.recovery_backup_created === true;
-    return message(recovered ? "activity.conanRecoveryCreated"
-      : result.auto_backup_skipped ? "activity.conanRecoveryFailed" : "activity.conanShutdownCrash",
-    { exits: exits.join(", ") }, { tone: "error" });
+  if ("module_id" in result && result.module_id === "conanexiles" && issues.length === 1) {
+    const recovery = "recovery_backup_created" in result ? result.recovery_backup_created : null;
+    if (result.auto_backup_skipped && typeof recovery === "boolean") {
+      return message(recovery ? "activity.conanRecoveryCreated" : "activity.conanRecoveryFailed",
+        { exits: exits.join(", ") }, { tone: "error" });
+    }
+    if (!result.auto_backup_skipped) {
+      return message("activity.conanShutdownCrash", { exits: exits.join(", ") }, { tone: "error" });
+    }
   }
   return message(result.auto_backup_skipped
     ? "activity.serverStoppedAbnormallyBackupSkipped"

@@ -126,6 +126,18 @@ pub(super) fn stop_exit_issue(module_id: &str, exit_code: Option<i32>) -> Option
     })
 }
 
+const UE_CRASH_REPORTER_CRASHED: u32 = 777_003;
+const STATUS_ACCESS_VIOLATION: u32 = 0xC000_0005;
+
+// The stock server can expose the teardown fault directly or fail inside
+// Unreal's crash reporter. Neither outcome confirms a completed world save.
+pub(super) fn conan_recovery_exit(exit_code: Option<i32>) -> bool {
+    matches!(
+        exit_code.map(|code| code as u32),
+        Some(UE_CRASH_REPORTER_CRASHED | STATUS_ACCESS_VIOLATION)
+    )
+}
+
 /// Windows preserves exception codes as unsigned bits. Application-defined
 /// exit codes use the reporting game's own namespace.
 pub(super) fn native_crash_exit_reason(
@@ -134,12 +146,14 @@ pub(super) fn native_crash_exit_reason(
 ) -> Option<&'static str> {
     match exit_code? as u32 {
         // ECrashExitCodes in UE 5.8. The original exception requires a crash trace.
-        777_003 if module_id == "conanexiles" => Some("Unreal Engine CrashReporterCrashed"),
+        UE_CRASH_REPORTER_CRASHED if module_id == "conanexiles" => {
+            Some("Unreal Engine CrashReporterCrashed")
+        }
         0x8000_0001 => Some("STATUS_GUARD_PAGE_VIOLATION"),
         0x8000_0002 => Some("STATUS_DATATYPE_MISALIGNMENT"),
         0x8000_0003 => Some("STATUS_BREAKPOINT"),
         0x8000_0004 => Some("STATUS_SINGLE_STEP"),
-        0xC000_0005 => Some("STATUS_ACCESS_VIOLATION"),
+        STATUS_ACCESS_VIOLATION => Some("STATUS_ACCESS_VIOLATION"),
         0xC000_0006 => Some("STATUS_IN_PAGE_ERROR"),
         0xC000_001D => Some("STATUS_ILLEGAL_INSTRUCTION"),
         0xC000_0025 => Some("STATUS_NONCONTINUABLE_EXCEPTION"),
@@ -168,7 +182,7 @@ pub(super) fn native_crash_exit_reason(
 
 #[cfg(test)]
 mod tests {
-    use super::native_crash_exit_reason;
+    use super::{conan_recovery_exit, native_crash_exit_reason};
 
     #[test]
     fn conan_crash_reporter_exit_is_classified_only_for_its_own_server() {
@@ -178,6 +192,13 @@ mod tests {
         );
         assert_eq!(native_crash_exit_reason("rust", Some(777_003)), None);
         assert_eq!(native_crash_exit_reason("conanexiles", Some(0)), None);
+        for code in [777_003, -1_073_741_819] {
+            assert!(conan_recovery_exit(Some(code)));
+            assert!(native_crash_exit_reason("conanexiles", Some(code)).is_some());
+        }
+        for code in [None, Some(0), Some(1), Some(0xC000_00FD_u32 as i32)] {
+            assert!(!conan_recovery_exit(code));
+        }
     }
 
     #[test]

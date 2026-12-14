@@ -59,15 +59,24 @@ the existing transport deadline. It sends no follow-up query or second
 shutdown command. Only the final process status determines whether the
 server stopped cleanly.
 
-If a requested shutdown ends with **777003** and automatic stop backups are
-enabled, LanGame waits for all processes to exit and makes a separate
-**Crash recovery** copy. It checks the staged `game_0.db` for the
+If the server returns **777003** (Unreal crash reporter failure) or
+**0xC0000005** (Windows access violation) during a requested shutdown,
+LanGame preserves the original exit code. With automatic stop backups
+enabled, it waits for all processes to exit and makes a separate **Crash
+recovery** copy. It checks the staged `game_0.db` for the
 `actor_position` table and runs SQLite [quick_check](https://www.sqlite.org/pragma.html#pragma_quick_check)
 with the [WAL](https://www.sqlite.org/wal.html#readonly) if present. Only a
 verified copy can replace the previous recovery copy. This leaves normal
 backups and their retention limit unchanged. The stop still fails and
 scheduled maintenance cannot restart the server. Check player progress
 before reopening. SQLite cannot confirm which changes the game saved.
+
+On 2026-12-14, the unmodified **27317456** server reproduced the fault
+without a manager or mods. After the game closed its log, the Windows
+debugger recorded a write access violation on the game thread while the
+C runtime was executing exit callbacks. A separate run through the
+publisher launcher returned [777003](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Core/ECrashExitCodes?application_version=5.8).
+Both stopped databases passed `quick_check` with 108 actor positions.
 
 The 2026-12-12 test used public Windows build **27317456**. The publisher
 launcher took 183.272 seconds to exit after one authenticated RCON shutdown.
