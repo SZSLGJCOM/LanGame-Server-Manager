@@ -1,10 +1,12 @@
-//! Fixed official RedLoader release. Downloads data only; no installer is run.
+//! RedLoader installation and verified downloads for the native save loaders.
 use super::{io, payload};
 use reqwest::{Client, StatusCode, Url, header};
 use std::{collections::BTreeMap, io::Read, path::Path};
 use tokio::time::{Instant, timeout_at};
 
 const OWNER: &str = ".langame-sons-save-loader.json";
+const REDLOADER_URL: &str =
+    "https://github.com/ToniMacaroni/RedLoader/releases/download/0.8.6/Redloader.zip";
 const RANGE_BYTES: usize = 512 * 1024;
 const MAX_IN_FLIGHT: usize = 4;
 const MAX_RANGE_RESUMES: usize = 2;
@@ -91,7 +93,12 @@ pub(super) enum DownloadFailure {
 
 pub(super) async fn download() -> Result<Vec<u8>, DownloadFailure> {
     let release = release().map_err(DownloadFailure::Local)?;
-    download_release(&release).await
+    download_verified(
+        REDLOADER_URL,
+        release.archive_bytes,
+        &release.archive_sha256,
+    )
+    .await
 }
 
 pub(super) fn finish_download(
@@ -140,41 +147,53 @@ fn finish_release_download(
     Ok(None)
 }
 
-async fn download_release(release: &Release) -> Result<Vec<u8>, DownloadFailure> {
+#[derive(Clone, Copy)]
+struct Archive {
+    name: &'static str,
+    size: usize,
+}
+
+/// Callers supply a fixed release URL and the reviewed size and digest.
+pub(super) async fn download_verified(
+    url: &'static str,
+    size: usize,
+    sha256: &str,
+) -> Result<Vec<u8>, DownloadFailure> {
     use crate::commands::commands_mods::mod_download;
-    use DownloadFailure::{Local, Remote};
-    let client = mod_download::fixed_archive_client().map_err(Local)?;
-    let url = Url::parse(
-        "https://github.com/ToniMacaroni/RedLoader/releases/download/0.8.6/Redloader.zip",
-    )
-    .map_err(|_| Local("Cannot initialize the official RedLoader download.".into()))?;
-    let budget = mod_download::transfer_allowance(release.archive_bytes as u64);
-    let bytes =
-        download_archive(&client, url, release.archive_bytes, Instant::now() + budget).await?;
-    if bytes.len() != release.archive_bytes || io::digest(&bytes) != release.archive_sha256 {
-        return Err(Remote(
-            "The official RedLoader archive does not match the reviewed release.".into(),
-        ));
-    }
-    Ok(bytes)
+    let name = if url == REDLOADER_URL {
+        "RedLoader"
+    } else {
+        "Unity library"
+    };
+    let init_error =
+        || DownloadFailure::Local(format!("Cannot initialize the official {name} download."));
+    let url = Url::parse(url)
+        .ok()
+        .filter(|url| url.scheme() == "https")
+        .ok_or_else(init_error)?;
+    let client = mod_download::fixed_archive_client().map_err(|_| init_error())?;
+    let deadline = Instant::now() + mod_download::transfer_allowance(size as u64);
+    download_archive(&client, url, Archive { name, size }, sha256, deadline).await
 }
 
 async fn download_archive(
     client: &Client,
     url: Url,
-    size: usize,
+    archive: Archive,
+    sha256: &str,
     deadline: Instant,
 ) -> Result<Vec<u8>, DownloadFailure> {
     use DownloadFailure::{Local, Remote};
+    let Archive { name, size } = archive;
     if size == 0 {
-        return Err(Local(
-            "The reviewed RedLoader archive size is invalid.".into(),
-        ));
+        return Err(Local(format!(
+            "The reviewed {name} archive size is invalid."
+        )));
     }
-    timeout_at(deadline, async {
+    let bytes = timeout_at(deadline, async {
         // A server ignoring Range has already sent the entire archive. Otherwise
         // reuse GitHub's signed redirect target only for this transfer.
-        let (asset, mut bytes) = download_range(client, url, 0, size, deadline).await?;
+        let (asset, mut bytes) = download_range(client, url, 0, archive, deadline).await?;
         let mut next = bytes.len();
         bytes.resize(size, 0);
         // Dropping the set on failure, cancellation or timeout aborts all pending reads.
@@ -183,32 +202,40 @@ async fn download_archive(
             while next < size && pending.len() < MAX_IN_FLIGHT {
                 let (client, url, start) = (client.clone(), asset.clone(), next);
                 pending.spawn(async move {
-                    let (_, data) = download_range(&client, url, start, size, deadline).await?;
+                    let (_, data) = download_range(&client, url, start, archive, deadline).await?;
                     Ok::<_, DownloadFailure>((start, data))
                 });
                 next += RANGE_BYTES;
             }
             let Some(result) = pending.join_next().await else {
-                return Ok(bytes);
+                return Ok::<_, DownloadFailure>(bytes);
             };
             let (start, data) =
-                result.map_err(|_| Local("RedLoader download worker failed.".into()))??;
+                result.map_err(|_| Local(format!("{name} download worker failed.")))??;
             bytes[start..start + data.len()].copy_from_slice(&data);
         }
     })
     .await
-    .map_err(|_| Remote("Official RedLoader download timed out.".into()))?
+    .map_err(|_| Remote(format!("Official {name} download timed out.")))??;
+    if bytes.len() != size || io::digest(&bytes) != sha256 {
+        return Err(Remote(format!(
+            "The official {name} archive does not match the reviewed release."
+        )));
+    }
+    Ok(bytes)
 }
 
 async fn download_range(
     client: &Client,
     mut url: Url,
     start: usize,
-    size: usize,
+    archive: Archive,
     deadline: Instant,
 ) -> Result<(Url, Vec<u8>), DownloadFailure> {
     use DownloadFailure::{Local, Remote};
-    let end = (start + RANGE_BYTES).min(size) - 1;
+    use app_network::NetworkError;
+    let name = archive.name;
+    let end = (start + RANGE_BYTES).min(archive.size) - 1;
     let mut data = Vec::new();
     let mut resumes = 0;
     loop {
@@ -219,12 +246,21 @@ async fn download_range(
             .header(header::RANGE, format!("bytes={offset}-{end}"))
             .header(header::ACCEPT_ENCODING, "identity")
             .build()
-            .map_err(|_| Local("Cannot initialize the official RedLoader request.".into()))?;
+            .map_err(|_| Local(format!("Cannot initialize the official {name} request.")))?;
         let remaining = deadline.saturating_duration_since(Instant::now());
         let mut response = app_network::send_with_retry(client, request, remaining)
             .await
-            .map_err(|error| Remote(format!("Official RedLoader download failed: {error}")))?;
-        let length = range_length(&response, offset, end, size)?;
+            .map_err(|error| match error {
+                NetworkError::Status { status, .. }
+                | NetworkError::RetryDeferred { status, .. } => {
+                    Remote(format!("Official {name} download failed (HTTP {status})."))
+                }
+                NetworkError::Deadline { .. } => {
+                    Remote(format!("Official {name} download timed out."))
+                }
+                _ => Remote(format!("Official {name} download failed.")),
+            })?;
+        let length = range_length(&response, offset, end, archive)?;
         data.reserve_exact(length);
         let expected = received + length;
         url = response.url().clone();
@@ -234,7 +270,7 @@ async fn download_range(
                     data.extend_from_slice(&chunk);
                 }
                 Ok(None) if data.len() == expected => return Ok((url, data)),
-                Ok(_) => return Err(wrong_range_length()),
+                Ok(_) => return Err(wrong_range_length(name)),
                 // Resume only an interrupted 206 that advanced this worker's offset.
                 Err(_)
                     if response.status() == StatusCode::PARTIAL_CONTENT
@@ -246,37 +282,38 @@ async fn download_range(
                     break;
                 }
                 Err(_) => {
-                    return Err(Remote(
-                        "The RedLoader response stream was interrupted.".into(),
-                    ));
+                    return Err(Remote(format!(
+                        "The {name} response stream was interrupted."
+                    )));
                 }
             }
         }
     }
 }
 
-fn wrong_range_length() -> DownloadFailure {
-    DownloadFailure::Remote(
-        "The RedLoader response length does not match the requested bytes.".into(),
-    )
+fn wrong_range_length(name: &str) -> DownloadFailure {
+    DownloadFailure::Remote(format!(
+        "The {name} response length does not match the requested bytes."
+    ))
 }
 
 fn range_length(
     response: &reqwest::Response,
     start: usize,
     end: usize,
-    size: usize,
+    archive: Archive,
 ) -> Result<usize, DownloadFailure> {
     use DownloadFailure::Remote;
+    let Archive { name, size } = archive;
     if response
         .headers()
         .get_all(header::CONTENT_ENCODING)
         .iter()
         .any(|value| !value.as_bytes().eq_ignore_ascii_case(b"identity"))
     {
-        return Err(Remote(
-            "The RedLoader server returned an unexpected content encoding.".into(),
-        ));
+        return Err(Remote(format!(
+            "The {name} server returned an unexpected content encoding."
+        )));
     }
     let mut ranges = response.headers().get_all(header::CONTENT_RANGE).iter();
     let requested = format!("bytes {start}-{end}/{size}");
@@ -286,16 +323,16 @@ fn range_length(
             end + 1 - start
         }
         _ => {
-            return Err(Remote(
-                "The RedLoader server returned an unexpected byte range.".into(),
-            ));
+            return Err(Remote(format!(
+                "The {name} server returned an unexpected byte range."
+            )));
         }
     };
     if response
         .content_length()
         .is_some_and(|n| n != expected as u64)
     {
-        return Err(wrong_range_length());
+        return Err(wrong_range_length(name));
     }
     Ok(expected)
 }

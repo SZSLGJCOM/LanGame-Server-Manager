@@ -294,6 +294,8 @@ Enabling BepInEx changes the selected game's runtime; Valheim's loader also mark
 
 V Rising may spend several minutes generating IL2CPP assemblies on first start. When the verified BepInEx loader reports generation in the current console session, LanGame allows up to 15 minutes from launch for initialization. With a specific bind address it then checks the owned listener for up to 180 seconds. The default bind waits up to 10 minutes for the native world-ready signal after generation. Old logs cannot extend either deadline. Cancellation keeps process ownership until preparation finishes.
 
+On a first launch that installs a new managed loader, LanGame checks the Unity player against the verified builds below. For a match, it downloads the original Unity library ZIP over HTTPS and checks its length and SHA-256 before placing it in the instance. The loader extracts the archive. Existing loaders, settings and caches stay in place. If the archive cannot be prepared, the loader keeps its configured download source.
+
 If a first launch stalls while downloading Unity libraries, stop the instance and check the requested version in the loader log. For the exact versions below, download the original ZIP. Run `Get-FileHash .\2022.2.16.zip -Algorithm SHA256` with the downloaded filename. Compare it with the digest measured during testing. Only if it matches, place the unopened ZIP in the indicated directory under that instance’s program folder. Keep existing files. After a successful start and shutdown you can remove the ZIP you added.
 
 | Game and local ZIP support | Original archive | Instance directory | Tested SHA-256 |
@@ -610,6 +612,8 @@ Thunderstore 包的下载、解压、复制和文件指纹校验均采用流式 
 启用 BepInEx 会改变当前游戏的运行环境，Valheim 的加载器还会将服务器标记为 `isModded`；具体 Mod 可能改变玩法与客户端要求。移除最后一个插件不会自动移除、停用加载器或恢复原生服。新建原生实例不会从已有安装继承 BepInEx、随包的 `dotnet`、Doorstop 文件或 LanGame 的加载器归属记录。文件部署不代表真实游戏启动已通过验收，仍需启动服务器并检查日志，确认游戏实际加载了 Mod。
 
 V Rising 首次生成 IL2CPP 程序集可能需要数分钟。受管 BepInEx 加载器通过校验，且本次进程的控制台出现生成记录时，管理器从进程启动起最多等待 15 分钟完成初始化。指定网卡时，随后最多用 180 秒核验监听端口归属。默认绑定时，生成完成后最多等待 10 分钟，直至游戏报告世界就绪。旧日志不会延长等待。取消启动时，管理器会继续管理进程直至准备工作结束。
+
+首次启动并全新安装受管加载器时，LanGame 会核对 Unity 运行库。匹配下表已验证的版本后，管理器通过 HTTPS 下载基础库原包，核对长度和 SHA-256，再放进实例目录，由加载器解压。已有加载器、配置和缓存保持原样。若无法准备原包，加载器沿用配置中的下载源。
 
 首次启动时，若加载器一直停在下载 Unity 基础库，请先停服，在加载器日志中核对请求的版本。仅在版本与下表完全一致时，下载对应原包，用实际文件名执行 `Get-FileHash .\2022.2.16.zip -Algorithm SHA256`，与实测摘要比对。匹配后将原包放入该实例程序目录下的对应子目录，无需解压，不要覆盖已有文件。成功启动并正常停服后，可移走自己放入的 ZIP。
 

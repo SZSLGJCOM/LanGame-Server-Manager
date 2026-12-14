@@ -17,6 +17,8 @@ mod redloader;
 mod retired;
 #[path = "commands_managed_save_transport.rs"]
 mod transport;
+#[path = "commands_managed_save_unity.rs"]
+mod unity;
 pub(super) use retired::cleanup_for_start;
 
 pub(crate) fn retire_owned_file(path: &Path, expected: &str) -> Result<(), String> {
@@ -152,8 +154,20 @@ pub(super) async fn ensure_for_start<L: crate::state::StorageContextTaskLease>(
     if !requires_automatic_setup(&details.summary.module_id) {
         return Ok(None);
     }
+    let libraries = unity::Libraries::for_start(details)?;
     if !ensure_installed(storage, details, operation).await? {
         return Ok(None);
+    }
+    if let Some(libraries) = libraries
+        && let Err(issue) = libraries.prepare(details, operation).await
+    {
+        super::commands_runtime_supervision::append_desktop_app_log(
+            storage,
+            "warn",
+            "instance.unity_libraries.unavailable",
+            "Unity library cache unavailable. The loader will use its configured source.",
+            serde_json::json!({"instance_id": details.summary.id, "module_id": details.summary.module_id, "extension_issue": issue}),
+        );
     }
     let details = details.clone();
     spawn_blocking_storage_context_task(operation, move || startup_environment(&details))
