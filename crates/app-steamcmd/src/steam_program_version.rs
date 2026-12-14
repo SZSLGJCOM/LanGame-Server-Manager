@@ -349,11 +349,18 @@ async fn fetch_public_apps(
     context: &InstallLockContext,
     ids: &[u32],
 ) -> Result<BTreeMap<u32, Arc<Object>>, SteamCmdError> {
+    // Steam's connection directory alone can take over a minute before an
+    // anonymous login succeeds. Keep the shorter wait for a busy local client.
     let deadline = InstallDeadline::new(
         "checking the current Steam server build",
-        Duration::from_secs(60),
+        Duration::from_secs(180),
     );
-    let steam_guard = acquire_steamcmd_operation(context, settings, deadline).await?;
+    let steam_guard = acquire_steamcmd_operation(
+        context,
+        settings,
+        deadline.limited_to(Duration::from_secs(60)),
+    )
+    .await?;
     let steam = steam_guard
         .require_ready_with_progress(settings, deadline, |_| {})
         .await?;
