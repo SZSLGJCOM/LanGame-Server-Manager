@@ -1591,16 +1591,22 @@ async fn update_instance_transaction(
             &saves_path,
         )
         .await?;
-        let ports = port_allocation::persist_instance_ports(
-            &mut tx,
-            &input.id,
-            &record.summary.module_id,
-            &requested_ports,
-            &port_groups,
-            Some(&current_ports),
-            &|_, _| true,
-        )
-        .await?;
+        // A live process still owns the revalidated bindings, even if a newer
+        // module now reserves additional endpoints when starting the next run.
+        let ports = if instance_running {
+            current_ports
+        } else {
+            port_allocation::persist_instance_ports(
+                &mut tx,
+                &input.id,
+                &record.summary.module_id,
+                &requested_ports,
+                &port_groups,
+                Some(&current_ports),
+                &|_, _| true,
+            )
+            .await?
+        };
         let backup_retention_count = input.backup_retention_count.max(1);
 
         sqlx::query(

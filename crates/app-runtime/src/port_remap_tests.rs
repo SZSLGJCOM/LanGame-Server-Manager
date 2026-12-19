@@ -61,6 +61,37 @@ fn occupied_derived_port_moves_the_complete_native_transport_block() {
 }
 
 #[test]
+fn conan_checks_the_implicit_peer_without_registering_an_extra_port() {
+    let mut ports = [
+        binding("game", "udp", 41912),
+        binding("query", "udp", 41914),
+        binding("rcon", "tcp", 25575),
+    ];
+    let remap = |ports: &[PortBinding], busy: u16| {
+        remap_with_probe("conanexiles", ports, &[], |port| port.port != busy)
+    };
+    assert!(remap(&ports, 14001).unwrap().is_none());
+    let shifted = remap(&ports, 41913).unwrap().unwrap();
+    assert_ports(
+        &shifted,
+        &[
+            binding("game", "udp", 41914),
+            binding("query", "udp", 41916),
+            ports[2].clone(),
+        ],
+    );
+    let shifted = remap(&ports, 41914).unwrap().unwrap();
+    assert_eq!(shifted[1].port, 41915);
+    ports[1].port = 41913;
+    let conflict = remap(&ports, 0).unwrap_err();
+    assert!(conflict.contains("41913") && conflict.contains("query port"));
+    ports[0].port = 0;
+    assert!(remap(&ports, 1).unwrap().is_none());
+    ports[0].port = u16::MAX;
+    assert!(remap(&ports, 0).is_err());
+}
+
+#[test]
 fn moving_game_also_moves_its_derived_port_and_preserves_binding_order() {
     let ports = [binding("peer", "udp", 7778), binding("game", "udp", 7777)];
     let result = remap_with_probe("arksurvivalevolved", &ports, &[group("peer", 1)], |port| {

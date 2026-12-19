@@ -25,6 +25,7 @@ pub mod ark_maps;
 pub mod ark_mod_scopes;
 pub mod ark_mods;
 pub mod astroneer_saves;
+pub mod conan_ports;
 mod dragonwilds_bans;
 mod native_bans;
 pub mod workshop_ids;

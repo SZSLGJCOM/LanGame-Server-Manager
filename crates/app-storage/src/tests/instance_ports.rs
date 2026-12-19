@@ -567,6 +567,104 @@ async fn assert_game_offset_group(module_id: &str, default_game_port: u16, secon
 }
 
 #[tokio::test]
+async fn conan_reserves_the_hidden_udp_peer_across_instances_and_rejects_query_overlap() {
+    let root = unique_test_root();
+    let mut paths = test_paths(&root);
+    paths.modules_root = repo_root().join("modules");
+    let descriptor = app_modules::discover_modules(&paths.modules_root)
+        .unwrap()
+        .into_iter()
+        .find(|descriptor| descriptor.summary.id == "conanexiles")
+        .unwrap();
+    fs::create_dir_all(paths.database_path.parent().unwrap()).unwrap();
+    prepare_shared_install(&paths, &descriptor);
+    initialize_database(&paths).await.unwrap();
+    sync_modules(&paths, std::slice::from_ref(&descriptor))
+        .await
+        .unwrap();
+    let create = |name: &str| CreateInstanceInput {
+        name: name.to_owned(),
+        module_id: descriptor.summary.id.clone(),
+    };
+    let first = create_instance(&paths, &descriptor, create("Conan One"))
+        .await
+        .unwrap();
+    replenish_test_library(&paths, &descriptor).await;
+    let second = create_instance(&paths, &descriptor, create("Conan Two"))
+        .await
+        .unwrap();
+    let port =
+        |ports: &[PortBinding], name: &str| ports.iter().find(|p| p.name == name).unwrap().port;
+    assert_eq!(port(&first.ports, "game"), 7777);
+    assert_eq!(port(&second.ports, "game"), 7779);
+    assert_eq!(port(&second.ports, "query"), 27016);
+    let id = &second.summary.id;
+    let mut requested = second.ports.clone();
+    requested
+        .iter_mut()
+        .find(|p| p.name == "game")
+        .unwrap()
+        .port = 61699;
+    requested
+        .iter_mut()
+        .find(|p| p.name == "query")
+        .unwrap()
+        .port = 61700;
+    let error = update_instance_ports(&paths, id, &requested)
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        error,
+        StorageError::InvalidPortGroupRequest { .. }
+    ));
+    let persisted = read_instance_details(&paths, id).await.unwrap();
+    assert_eq!(persisted.ports.len(), 3);
+    assert_eq!(port(&persisted.ports, "game"), 7779);
+    assert_eq!(port(&persisted.ports, "query"), 27016);
+    requested
+        .iter_mut()
+        .find(|p| p.name == "query")
+        .unwrap()
+        .port = 61701;
+    let saved = update_instance_ports(&paths, id, &requested).await.unwrap();
+    assert_eq!(saved.len(), 3);
+    assert_eq!(port(&saved, "game"), 61699);
+    assert_eq!(port(&saved, "query"), 61701);
+
+    // Before the implicit reservation, adjacent game ports were assigned to
+    // separate instances. Editing backup policy must not move a live listener.
+    let mut legacy = second.ports.clone();
+    legacy.iter_mut().find(|p| p.name == "game").unwrap().port = 7778;
+    replace_instance_ports_for_test(&paths, id, &legacy).await;
+    let live = &first.summary.id;
+    let baseline = read_instance_details(&paths, live).await.unwrap();
+    let run = record_started_test_instance(&paths, live, 4323, "conan-test.log")
+        .await
+        .unwrap();
+    let updated = update_instance(
+        &paths,
+        UpdateInstanceInput {
+            id: live.clone(),
+            bind_ip: baseline.summary.bind_ip,
+            ports: baseline.ports,
+            settings_json: baseline.settings_json,
+            auto_backup_on_stop: !baseline.auto_backup_on_stop,
+            backup_retention_count: baseline.backup_retention_count,
+        },
+    )
+    .await
+    .unwrap();
+    assert_ne!(updated.auto_backup_on_stop, baseline.auto_backup_on_stop);
+    assert_eq!(port(&updated.ports, "game"), 7777);
+    let persisted = read_instance_details(&paths, live).await.unwrap();
+    assert_eq!(port(&persisted.ports, "game"), 7777);
+    mark_instance_process_stopped(&paths, live, run.run_id, Some(0), false)
+        .await
+        .unwrap();
+    cleanup_root(&root);
+}
+
+#[tokio::test]
 async fn ark_evolved_creation_skips_an_entire_pair_when_only_native_peer_is_reserved() {
     let root = unique_test_root();
     let mut paths = test_paths(&root);

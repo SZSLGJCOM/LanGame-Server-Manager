@@ -23,7 +23,13 @@ pub(super) async fn persist_instance_ports(
     current_ports: Option<&[PortBinding]>,
     probe: &(dyn Fn(&str, u16) -> bool + Sync),
 ) -> Result<Vec<PortBinding>, StorageError> {
-    let normalized_ports = ports.iter().map(normalize_port_binding).collect::<Vec<_>>();
+    let mut normalized_ports = ports.iter().map(normalize_port_binding).collect::<Vec<_>>();
+    let port_groups =
+        app_core::conan_ports::allocation_groups(module_id, &mut normalized_ports, port_groups)
+            .map_err(|message| StorageError::InvalidPortGroupRequest {
+                group_id: "game_peer".into(),
+                message,
+            })?;
     let mut port_indexes = HashMap::new();
     for (index, port) in normalized_ports.iter().enumerate() {
         if port_indexes.insert(port.name.clone(), index).is_some() {
@@ -179,6 +185,7 @@ pub(super) async fn persist_instance_ports(
     }
 
     let mut saved = normalized_ports;
+    saved.truncate(ports.len());
     for (port, assigned) in saved.iter_mut().zip(assigned_ports) {
         port.port = assigned.ok_or_else(|| StorageError::PortBindingNotAllocated {
             name: port.name.clone(),
@@ -214,8 +221,7 @@ pub(super) async fn persist_instance_ports(
     Ok(saved)
 }
 
-/// A transaction observes one reservation set. Read at most the 65,535 usable
-/// endpoints per requested protocol, regardless of how many candidates collide.
+/// Read registered and implicit reservations once per protocol in the transaction.
 async fn occupied_ports<'a>(
     tx: &mut Transaction<'_, Sqlite>,
     instance_id: &str,
@@ -228,7 +234,11 @@ async fn occupied_ports<'a>(
     let mut reserved = HashSet::new();
     for protocol in protocols {
         let occupied = sqlx::query_scalar::<_, u16>(
-            "SELECT port FROM instance_ports WHERE protocol = ?1 AND instance_id <> ?2 AND port BETWEEN 1 AND 65535",
+            "SELECT port FROM instance_ports WHERE protocol = ?1 AND instance_id <> ?2 AND port BETWEEN 1 AND 65535
+             UNION ALL
+             SELECT p.port + 1 FROM instance_ports p JOIN instances i ON i.id = p.instance_id
+             WHERE ?1 = 'udp' AND p.protocol = 'udp' AND p.instance_id <> ?2
+             AND i.module_id = 'conanexiles' AND p.name = 'game' AND p.port BETWEEN 1 AND 65534",
         )
         .bind(protocol)
         .bind(instance_id)

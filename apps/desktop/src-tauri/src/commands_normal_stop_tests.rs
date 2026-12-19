@@ -646,29 +646,78 @@ async fn normal_stop_preserves_declared_stdin_fallback_when_rcon_is_disabled() {
 
 #[tokio::test]
 async fn normal_stop_transport_failure_does_not_confirm_a_running_tree() {
-    let mut fixture = Fixture::new().await;
+    let mut fixture = Fixture::for_module("conanexiles").await;
     fixture.details.settings_json = r#"{"rcon_enabled":false}"#.into();
     let shutdown: ModuleShutdownSpec = serde_json::from_value(json!({
-        "grace_period_ms": 25, "commands": [{"transport": "source_rcon",
-            "command": "quit", "enabled_setting_key": "rcon_enabled", "wait_after_ms": 25}]
+        "grace_period_ms": 240000, "commands": [{"transport": "source_rcon",
+            "command": "shutdown", "enabled_setting_key": "rcon_enabled", "wait_after_ms": 6000}]
     }))
     .unwrap();
     let storage_lease = fixture
         .state
         .begin_storage_context_operation("shutdown regression")
         .unwrap();
-    let error = request_instance_graceful_shutdown(
+    let stop = request_instance_graceful_shutdown(
         &fixture.state,
         &fixture.storage,
         &storage_lease,
         &fixture.details,
         Some(&shutdown),
         InstanceShutdownSource::Manual,
-    )
-    .await
-    .unwrap_err();
+    );
+    let error = tokio::time::timeout(Duration::from_secs(5), stop)
+        .await
+        .expect("a command rejected before sending cannot initiate shutdown")
+        .unwrap_err();
     assert!(error.contains("not enabled"), "{error}");
     fixture.assert_retained();
+    let audit = fs::read_to_string(fixture.storage.paths.app_log_path()).unwrap();
+    assert!(audit.contains("instance.shutdown.command_failed"));
+    assert!(!audit.contains("instance.shutdown.command_sent"));
+}
+
+#[tokio::test]
+async fn normal_stop_waits_for_prior_command_when_the_next_one_cannot_be_sent() {
+    let mut fixture = Fixture::new().await;
+    fixture.details.settings_json = r#"{"rcon_enabled":false}"#.into();
+    let shutdown: ModuleShutdownSpec = serde_json::from_value(json!({
+        "grace_period_ms": 5000, "commands": [
+            {"transport": "stdin", "command": "quit", "wait_after_ms": 0},
+            {"transport": "source_rcon", "command": "shutdown", "enabled_setting_key": "rcon_enabled"}
+        ]
+    })).unwrap();
+    let stop = dispatch_instance_shutdown_commands(
+        &fixture.state,
+        &fixture.storage,
+        &fixture.details,
+        &shutdown,
+        InstanceShutdownSource::Manual,
+    );
+    let release = async {
+        fixture.wait_for_log_line("received:quit").await;
+        let log = fixture.storage.paths.app_log_path();
+        while !fs::read_to_string(&log)
+            .unwrap_or_default()
+            .contains("instance.shutdown.command_failed")
+        {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        fixture.assert_retained();
+        fixture
+            .state
+            .runtime_supervisor
+            .lock()
+            .unwrap()
+            .dispatch_command(&fixture.details.summary.id, Some("main"), "release")
+            .unwrap();
+    };
+    let (result, ()) = tokio::time::timeout(Duration::from_secs(10), async {
+        tokio::join!(stop, release)
+    })
+    .await
+    .unwrap();
+    result.expect("the earlier quit could still complete during the grace period");
+    fixture.wait_for_log_line("received:release").await;
 }
 
 // The local peer substitutes only the wire protocol. The process, its owned

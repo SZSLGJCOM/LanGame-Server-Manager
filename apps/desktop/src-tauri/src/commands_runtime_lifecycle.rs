@@ -1496,7 +1496,7 @@ pub(super) async fn dispatch_instance_shutdown_commands(
             }),
         );
     })?;
-    for command in &shutdown.commands {
+    for (index, command) in shutdown.commands.iter().enumerate() {
         let normalized = match normalize_runtime_command_input(&command.command) {
             Ok(command) => command,
             Err(error) => {
@@ -1555,6 +1555,7 @@ pub(super) async fn dispatch_instance_shutdown_commands(
             .await
             .map(|_| ())
         };
+        let mut unsent_to_running_target = false;
         let result = match primary_result {
             Ok(()) => Ok(()),
             Err(error) => {
@@ -1565,7 +1566,7 @@ pub(super) async fn dispatch_instance_shutdown_commands(
                     Some(false) => 0,
                     None => command.wait_after_ms,
                 };
-                let exited = shutdown_wait::wait_for_command_exit(
+                let observed = shutdown_wait::wait_for_command_exit(
                     state,
                     details,
                     command.process_key.as_deref(),
@@ -1577,7 +1578,7 @@ pub(super) async fn dispatch_instance_shutdown_commands(
                     ),
                 )
                 .await?;
-                if exited {
+                if observed == shutdown_wait::TreeState::Exited {
                     append_desktop_app_log(
                         storage,
                         "warning",
@@ -1657,6 +1658,11 @@ pub(super) async fn dispatch_instance_shutdown_commands(
                     .await
                     .map(|_| ())
                 } else {
+                    // No command could have initiated shutdown. Unknown ownership
+                    // and earlier commands still require the full exit allowance.
+                    unsent_to_running_target = index == 0
+                        && rcon_delivery_attempted == Some(false)
+                        && observed == shutdown_wait::TreeState::Running;
                     Err(error)
                 }
             }
@@ -1696,18 +1702,20 @@ pub(super) async fn dispatch_instance_shutdown_commands(
                 );
                 // The fallback may race the final pipe closure too. Spend only
                 // the existing final grace budget, without another delivery.
-                if shutdown_wait::wait_for_command_exit(
-                    state,
-                    details,
-                    command.process_key.as_deref(),
-                    shutdown_observation_budget(
-                        &details.summary.module_id,
-                        shutdown.grace_period_ms,
-                        shutdown.grace_period_ms,
-                        started.elapsed(),
-                    ),
-                )
-                .await?
+                if !unsent_to_running_target
+                    && shutdown_wait::wait_for_command_exit(
+                        state,
+                        details,
+                        command.process_key.as_deref(),
+                        shutdown_observation_budget(
+                            &details.summary.module_id,
+                            shutdown.grace_period_ms,
+                            shutdown.grace_period_ms,
+                            started.elapsed(),
+                        ),
+                    )
+                    .await?
+                        == shutdown_wait::TreeState::Exited
                 {
                     append_desktop_app_log(
                         storage,

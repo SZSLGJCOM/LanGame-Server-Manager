@@ -737,8 +737,7 @@ pub fn build_launch_plan_with_override(
     let working_directory = compatible_native_path(working_directory);
 
     let mut validation_issues = collect_launch_validation_issues(
-        &instance.summary.bind_ip,
-        &instance.ports,
+        instance,
         &install_root,
         &config_dir,
         &working_directory,
@@ -1047,8 +1046,7 @@ fn collect_module_launch_setting_issues(
 }
 
 fn collect_launch_validation_issues(
-    bind_ip: &str,
-    ports: &[PortBinding],
+    instance: &InstanceDetails,
     install_root: &Path,
     config_dir: &Path,
     working_directory: &Path,
@@ -1111,7 +1109,7 @@ fn collect_launch_validation_issues(
         });
     }
 
-    issues.extend(collect_port_validation_issues(bind_ip, ports));
+    issues.extend(collect_port_validation_issues(instance));
     issues.extend(collect_required_argument_file_issues(
         working_directory,
         args,
@@ -1185,10 +1183,9 @@ fn collect_required_argument_file_issues(
     issues
 }
 
-fn collect_port_validation_issues(
-    bind_ip: &str,
-    ports: &[PortBinding],
-) -> Vec<LaunchValidationIssue> {
+fn collect_port_validation_issues(instance: &InstanceDetails) -> Vec<LaunchValidationIssue> {
+    let ports = &instance.ports;
+    let bind_ip = instance.summary.bind_ip.as_str();
     if ports.is_empty() {
         return Vec::new();
     }
@@ -1206,10 +1203,22 @@ fn collect_port_validation_issues(
         }
     };
 
-    ports
+    let mut issues: Vec<_> = ports
         .iter()
         .filter_map(|port| validate_port_binding(probe_ip, port))
-        .collect()
+        .collect();
+    match app_core::conan_ports::peer(&instance.summary.module_id, ports) {
+        Ok(Some(peer)) => issues.extend(validate_port_binding(probe_ip, &peer)),
+        Ok(None) => {}
+        Err(message) => issues.push(LaunchValidationIssue {
+            code: "conan_game_port_invalid".into(),
+            context: BTreeMap::new(),
+            severity: "error".into(),
+            message,
+            path: None,
+        }),
+    }
+    issues
 }
 
 fn resolve_port_probe_ip(bind_ip: &str) -> Result<IpAddr, String> {

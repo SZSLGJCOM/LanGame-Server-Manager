@@ -2,11 +2,26 @@ use std::time::Duration;
 
 use super::*;
 
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum TreeState {
+    Exited,
+    Running,
+    Unknown,
+}
+
 pub(super) async fn wait_for_instance_exit(
     state: &DesktopState,
     instance_id: &str,
     timeout: Duration,
 ) -> Result<bool, String> {
+    Ok(observe_instance(state, instance_id, timeout).await? == TreeState::Exited)
+}
+
+async fn observe_instance(
+    state: &DesktopState,
+    instance_id: &str,
+    timeout: Duration,
+) -> Result<TreeState, String> {
     wait_until_exited(timeout, || {
         let runtime = Arc::clone(&state.runtime_supervisor);
         let instance_id = instance_id.to_owned();
@@ -32,9 +47,9 @@ pub(super) async fn wait_for_command_exit(
     details: &InstanceDetails,
     process_key: Option<&str>,
     timeout: Duration,
-) -> Result<bool, String> {
+) -> Result<TreeState, String> {
     if !app_core::ark_maps::is_ark(&details.summary.module_id) {
-        return wait_for_instance_exit(state, &details.summary.id, timeout).await;
+        return observe_instance(state, &details.summary.id, timeout).await;
     }
     let key = process_key.unwrap_or("main");
     let run = details
@@ -74,7 +89,7 @@ pub(super) async fn wait_for_command_exit(
 async fn wait_until_exited<F>(
     timeout: Duration,
     mut inspect: impl FnMut() -> F,
-) -> Result<bool, String>
+) -> Result<TreeState, String>
 where
     F: std::future::Future<Output = Result<Option<bool>, String>>,
 {
@@ -82,12 +97,14 @@ where
     loop {
         // Only complete process-tree evidence permits an early return. Unknown
         // ownership keeps the module's full existing save/stop allowance.
-        if inspect().await? == Some(false) {
-            return Ok(true);
-        }
+        let observed = match inspect().await? {
+            Some(false) => return Ok(TreeState::Exited),
+            Some(true) => TreeState::Running,
+            None => TreeState::Unknown,
+        };
         let now = tokio::time::Instant::now();
         if now >= deadline {
-            return Ok(false);
+            return Ok(observed);
         }
         tokio::time::sleep_until((now + Duration::from_millis(100)).min(deadline)).await;
     }
@@ -107,7 +124,7 @@ mod tests {
         )
         .await
         .expect("an exited server must not incur the fixed shutdown delay");
-        assert_eq!(result, Ok(true));
+        assert_eq!(result, Ok(TreeState::Exited));
     }
 
     #[tokio::test]
@@ -122,16 +139,16 @@ mod tests {
         )
         .await
         .expect("a newly exited server must release its remaining allowance");
-        assert_eq!(result, Ok(true));
+        assert_eq!(result, Ok(TreeState::Exited));
         assert_eq!(probes, 2);
     }
 
     #[tokio::test]
     async fn shutdown_wait_does_not_invent_exit_for_unknown_or_live_processes() {
-        for observed in [None, Some(true)] {
+        for (observed, expected) in [(None, TreeState::Unknown), (Some(true), TreeState::Running)] {
             assert_eq!(
                 wait_until_exited(Duration::ZERO, || std::future::ready(Ok(observed))).await,
-                Ok(false)
+                Ok(expected)
             );
         }
     }

@@ -46,6 +46,8 @@ fn remap_with_probe(
     for port in &mut normalized {
         port.protocol = port.protocol.trim().to_ascii_lowercase();
     }
+    let port_groups =
+        app_core::conan_ports::allocation_groups(module_id, &mut normalized, port_groups)?;
     let mut indexes = HashMap::new();
     let mut endpoints = HashSet::new();
     for (index, port) in normalized.iter().enumerate() {
@@ -65,7 +67,7 @@ fn remap_with_probe(
             ));
         }
     }
-    let units = allocation_units(module_id, &normalized, &indexes, port_groups)?;
+    let units = allocation_units(module_id, &normalized, &indexes, &port_groups)?;
     let mut remapped = normalized.clone();
     let mut reserved = HashSet::new();
     for unit in units {
@@ -119,6 +121,7 @@ fn remap_with_probe(
             }
         }
     }
+    remapped.truncate(ports.len());
     let changed = remapped
         .iter()
         .zip(ports)

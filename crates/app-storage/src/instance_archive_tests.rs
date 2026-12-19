@@ -518,6 +518,23 @@ async fn archive_restore_refuses_reserved_ports_and_retries_without_losing_histo
     assert!(restore_instance_archive(&fixture.paths, &id).await.is_err());
     assert!(!fixture.instance_root.exists());
     let pool = connect_pool(&fixture.paths).await.unwrap();
+    // An older Conan instance only registered its main port, but also owns 27981.
+    sqlx::query("INSERT INTO modules (id,name,version) VALUES ('conanexiles','Conan Exiles','1')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE instances SET module_id='conanexiles' WHERE id='peer'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE instance_ports SET port=27980 WHERE instance_id='peer'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    pool.close().await;
+    assert!(restore_instance_archive(&fixture.paths, &id).await.is_err());
+    assert!(!fixture.instance_root.exists());
+    let pool = connect_pool(&fixture.paths).await.unwrap();
     sqlx::query("DELETE FROM instances WHERE id='peer'")
         .execute(&pool)
         .await
