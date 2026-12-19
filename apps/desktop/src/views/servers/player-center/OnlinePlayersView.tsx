@@ -21,7 +21,7 @@ import { SelectedPlayerRosterActions } from "./SelectedPlayerRosterActions";
 import { SelectedPlayerExtraDetails } from "./SelectedPlayerDetails";
 import { ValheimAccountControlSetup } from "./ValheimAccountControlSetup";
 import { ManualPlayerHostContext } from "./ManualPlayerActions";
-import { isEnshroudedNativeBanRoster, isPlayerRosterCapability, resolveManualRosterTarget, resolveSelectedRosterIdentity } from "./player-access-selected-target";
+import { hasTakaroSessionIdentity, isEnshroudedNativeBanRoster, isPlayerRosterCapability, resolveManualRosterTarget, resolveSelectedRosterIdentity } from "./player-access-selected-target";
 import { ConfigurationHelp } from "../../settings/ConfigurationFieldHelp";
 import { nativeBanEntryForPlayer, nativeBanPlayer, matchNativeBanLivePlayer, matchRosterLivePlayer, rosterEntryPlayer } from "./player-center-selection";
 import type { PlayerAccessState } from "./use-player-access";
@@ -191,7 +191,9 @@ export function OnlinePlayersView(props: OnlinePlayersViewProps) {
       : props.moduleId === "enshrouded" ? fields.find(isEnshroudedNativeBanRoster) : undefined;
   const enshroudedRoster = fields.find(isEnshroudedNativeBanRoster)
     ?? props.rosterCapabilities?.find(isEnshroudedNativeBanRoster);
+  const takaro = props.moduleId === "enshrouded" && props.snapshot?.source === "http_api";
   function hasEnshroudedExtensionIdentity(player: RuntimeLivePlayerEntry | null): boolean {
+    if (takaro) return hasTakaroSessionIdentity(player);
     return props.snapshot?.source === "file_ipc" && Boolean(enshroudedRoster
       && resolveSelectedRosterIdentity(player, enshroudedRoster));
   }
@@ -199,7 +201,7 @@ export function OnlinePlayersView(props: OnlinePlayersViewProps) {
   const inspectedPlayer = matchedLivePlayer ?? selectedPlayer;
   const enshroudedExtensionIdentityAvailable = inspectedPlayer ? hasEnshroudedExtensionIdentity(inspectedPlayer)
     : props.presentation.rows.some(hasEnshroudedExtensionIdentity)
-      || (props.snapshot?.source === "file_ipc" && props.presentation.authoritative && props.presentation.rows.length === 0);
+      || ((takaro || props.snapshot?.source === "file_ipc") && props.presentation.authoritativeEmpty);
   const selectedBanIdentity = nativeBanField
     ? resolveSelectedRosterIdentity(selectedPlayer, nativeBanField)?.identity
       ?? (selectedRoster?.field.key === nativeBanField.key ? selectedRoster.entry.key : null) : null;
@@ -214,7 +216,10 @@ export function OnlinePlayersView(props: OnlinePlayersViewProps) {
     && matchedLivePlayer?.attributes.some((attribute) => attribute.key === "moderation_immune" && attribute.value === "true");
   const protectedPlayerReason = props.t("servers.playerCenter.enshrouded.moderationProtected", undefined,
     "The server protects this player; native permissions do not allow kicking or banning them.");
+  const takaroReason = takaro && matchedLivePlayer && !missingEnshroudedExtensionIdentity
+    ? props.t("servers.playerCenter.enshrouded.takaroActionUnavailable") : null;
   const disabledActionReasons = {
+    ...(takaroReason ? { kick_player: takaroReason, ban_player: takaroReason } : {}),
     ...(selectedPlayerBanned || selectedNativeBanned ? { ban_player: props.t("servers.playerCenter.actions.alreadyBanned", undefined, "This player is already in the ban roster."),
       ban_user: props.t("servers.playerCenter.actions.alreadyBanned", undefined, "This player is already in the ban roster.") } : {}),
     ...(enshroudedModerationProtected ? { kick_player: protectedPlayerReason, ban_player: protectedPlayerReason } : {}),

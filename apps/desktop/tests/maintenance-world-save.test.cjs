@@ -322,16 +322,18 @@ test("archived immediate save keeps the shared card and restore hint without sen
 
 
 test("maintenance save explains vanilla fallback before dispatch", async () => {
-  const state = harness(undefined, async () => ({ run_id: 1, session_id: null, prepared: false, world_ready: true }));
-  state.props.details = instance("runescapedragonwilds");
-  state.props.moduleDetails = moduleDetails("runescapedragonwilds");
-  state.render(); await settle();
-  const view = state.render();
-  assert.equal(view.button.props.disabled, true);
-  assert.match(view.html, /manual saving is unavailable/i);
-  view.button.props.onClick(); await settle();
-  assert.equal(state.calls.length, 0);
-  state.unmount();
+  for (const id of ["runescapedragonwilds", "enshrouded"]) {
+    const state = harness(undefined, async () => ({ run_id: 1, session_id: null, prepared: false, world_ready: true }));
+    state.props.details = instance(id);
+    state.props.moduleDetails = moduleDetails(id);
+    const view = await state.ready();
+    assert.equal(view.button.props.disabled, true);
+    assert.match(view.html, /manual saving is unavailable/i);
+    if (id === "enshrouded") assert.match(view.html, /automatically and during normal shutdown/);
+    view.button.props.onClick(); await settle();
+    assert.equal(state.calls.length, 0);
+    state.unmount();
+  }
 });
 
 

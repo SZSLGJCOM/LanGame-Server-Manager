@@ -2,7 +2,7 @@ import type { MessageCatalog } from "../../i18n-config";
 
 export const ZH_CN_ENSHROUDED_MESSAGES: MessageCatalog = {
   "settings.schema.enshrouded.takaro_local_management.title": "用 Takaro 在本机管理玩家",
-  "settings.schema.enshrouded.takaro_local_management.description": "适用于专服构建 27410843 和 27235125。启动或更新时，LGSM 会校验本地缓存或从 Takaro 下载插件。同一台机器上仅一个实例可占用本机端口 18890。云端连接已关闭。",
+  "settings.schema.enshrouded.takaro_local_management.description": "适用于专服构建 27410843 和 27235125。启动或更新时，LGSM 会校验本地缓存或从 Takaro 下载插件。每台主机仅一个实例可使用本机端口 18890。云端连接已关闭。Takaro 不支持单独保存世界，游戏仍会自动保存并在正常停服时保存。",
   "enshrouded.settings.customPresetRequirement": "在「世界节奏」中将「难度预设」设为「自定义」后，这些玩法参数才会生效。",
   "enshrouded.settings.sections.communication": "通信",
   "enshrouded.settings.sections.communicationDescription": "语音与文字聊天规则。",

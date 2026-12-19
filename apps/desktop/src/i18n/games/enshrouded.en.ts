@@ -2,7 +2,7 @@ import type { MessageCatalog } from "../../i18n-config";
 
 export const EN_US_ENSHROUDED_MESSAGES: MessageCatalog = {
   "settings.schema.enshrouded.takaro_local_management.title": "Manage players locally with Takaro",
-  "settings.schema.enshrouded.takaro_local_management.description": "For server builds 27410843 and 27235125. LGSM verifies the connector on startup and update, using a cached ZIP or downloading it from Takaro. Only one instance per host can use local port 18890 at a time. Cloud connections are disabled.",
+  "settings.schema.enshrouded.takaro_local_management.description": "For server builds 27410843 and 27235125. LGSM verifies a cached ZIP or downloads it from Takaro on startup and update. Only one instance per host can use local port 18890. Cloud connections are disabled. Takaro has no standalone save command. The game still saves automatically and during normal shutdown.",
   "enshrouded.settings.customPresetRequirement": "Custom gameplay values apply only when Difficulty Preset is set to Custom in World Pace.",
   "enshrouded.settings.sections.communication": "Communication",
   "enshrouded.settings.sections.communicationDescription": "Voice and text chat rules.",

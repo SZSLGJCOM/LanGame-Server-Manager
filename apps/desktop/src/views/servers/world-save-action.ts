@@ -11,6 +11,7 @@ export interface WorldSaveAction {
 
 export function worldSaveDescription(moduleId: string, locale: string): string {
   const text = (zh: string, en: string) => selectLocaleText(locale, zh, en);
+  if (moduleId === "enshrouded") return text("立即保存需要与专服版本匹配的保存扩展。使用 Takaro 管理玩家时，世界由游戏自动保存，正常停服时也会保存。", "Manual saving requires a compatible save extension. With Takaro player management, Enshrouded saves the world automatically and during normal shutdown.");
   if (moduleId === "rimworld") return text("请求当前在线玩家客户端保存并上传世界进度，由游戏客户端执行。离线客户端无法保存。", "Ask active clients to save and upload their progress. The game clients perform the save. Offline clients cannot be saved.");
   if (moduleId === "barotrauma") return text("保存回合间大厅中已加载的战役检查点。进行中的回合无法手动保存；不会结束当前回合。", "Save the loaded campaign checkpoint in the lobby between rounds. Ongoing rounds cannot be saved manually; this action does not end a round.");
   if (moduleId === "scum") return text("请求游戏原生保存全局状态、待保存的坐标变化和已注册的持久化实体。游戏处理保存请求，程序不确认写盘完成。备份另行复制已落盘的数据。", "Request the native save for global state, pending transform changes and registered persistent entities. The game processes the request; disk completion is not verified. A separate backup copies data already on disk.");

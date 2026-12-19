@@ -5,7 +5,7 @@
     "takaro_local_management": {
       "type": "boolean",
       "title": "Manage players locally with Takaro",
-      "description": "For server builds 27410843 and 27235125. LGSM verifies the connector on startup and update, using a cached ZIP or downloading it from Takaro. Only one instance per host can use local port 18890 at a time. Cloud connections are disabled.",
+      "description": "For server builds 27410843 and 27235125. LGSM verifies a cached ZIP or downloads it from Takaro on startup and update. Only one instance per host can use local port 18890. Cloud connections are disabled. Takaro has no standalone save command. The game still saves automatically and during normal shutdown.",
       "default": false,
       "x-lsgm-section": "access",
       "x-lsgm-order": 1001,

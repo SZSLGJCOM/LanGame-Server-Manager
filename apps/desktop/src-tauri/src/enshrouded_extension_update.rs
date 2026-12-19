@@ -152,10 +152,15 @@ fn published_manifest<T>(
     }
 }
 
-pub(super) fn github_client(request_timeout: Duration) -> Result<reqwest::Client, String> {
-    reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(4))
-        .timeout(request_timeout)
+pub(super) struct ReleaseClient {
+    http: reqwest::Client,
+    request_timeout: Duration,
+}
+
+pub(super) fn github_client(request_timeout: Duration) -> Result<ReleaseClient, String> {
+    let client = reqwest::Client::builder()
+        .connect_timeout(request_timeout.min(Duration::from_secs(12)))
+        .read_timeout(Duration::from_secs(15))
         .user_agent("LanGame-Enshrouded-Control/1")
         .redirect(reqwest::redirect::Policy::custom(|attempt| {
             let url = attempt.url();
@@ -175,11 +180,42 @@ pub(super) fn github_client(request_timeout: Duration) -> Result<reqwest::Client
             }
         }))
         .build()
-        .map_err(|_| "Cannot create the extension updater client.".to_owned())
+        .map_err(|_| "Cannot create the extension updater client.".to_owned())?;
+    Ok(ReleaseClient {
+        http: client,
+        request_timeout,
+    })
+}
+
+impl ReleaseClient {
+    async fn read(
+        &self,
+        request: reqwest::RequestBuilder,
+        limit: usize,
+    ) -> Result<Option<Vec<u8>>, app_network::NetworkError> {
+        use app_network::NetworkError;
+        let request = request
+            .build()
+            .map_err(|_| NetworkError::InvalidSource("GitHub release".into()))?;
+        match app_network::read_public_bytes_from_source(
+            &self.http,
+            request,
+            self.request_timeout,
+            limit,
+        )
+        .await
+        {
+            Ok(response) => Ok(Some(response.bytes)),
+            Err(NetworkError::Status { status, .. }) if matches!(status.as_u16(), 404 | 410) => {
+                Ok(None)
+            }
+            Err(error) => Err(error),
+        }
+    }
 }
 
 pub(super) async fn download(
-    client: &reqwest::Client,
+    client: &ReleaseClient,
     url: &str,
     limit: usize,
 ) -> Result<Vec<u8>, String> {
@@ -189,22 +225,23 @@ pub(super) async fn download(
 }
 
 pub(super) async fn download_if_published(
-    client: &reqwest::Client,
+    client: &ReleaseClient,
     url: &str,
     limit: usize,
 ) -> Result<Option<Vec<u8>>, String> {
-    match client.get(url).send().await {
-        Ok(response) if !response.status().is_server_error() => {
-            read_download(response, limit).await
+    match client.read(client.http.get(url), limit).await {
+        Ok(bytes) => Ok(bytes),
+        Err(error) if error.permits_source_fallback() => {
+            download_release_asset(client, url, limit).await
         }
-        _ => download_release_asset(client, url, limit).await,
+        Err(error) => Err(error.to_string()),
     }
 }
 
 // A connection to github.com can fail while GitHub's release API is available.
 // Never follow URLs from release metadata or retry a failed integrity check.
 async fn download_release_asset(
-    client: &reqwest::Client,
+    client: &ReleaseClient,
     url: &str,
     limit: usize,
 ) -> Result<Option<Vec<u8>>, String> {
@@ -221,24 +258,25 @@ async fn download_release_asset(
         .ok_or(UNAVAILABLE)?;
     let (tag, name) = asset.split_once('/').ok_or(UNAVAILABLE)?;
     let releases = format!("https://api.github.com/repos/{repository}/releases");
-    let metadata = client
-        .get(format!("{releases}/tags/{tag}"))
-        .send()
+    let metadata = client.http.get(format!("{releases}/tags/{tag}"));
+    let Some(bytes) = client
+        .read(metadata, 256 * 1024)
         .await
-        .map_err(|_| UNAVAILABLE)?;
-    let Some(bytes) = read_download(metadata, 256 * 1024).await? else {
+        .map_err(|error| format!("GitHub release metadata: {error}"))?
+    else {
         return Ok(None);
     };
     let Some(id) = release_asset_id(&bytes, name)? else {
         return Ok(None);
     };
-    let response = client
+    let request = client
+        .http
         .get(format!("{releases}/assets/{id}"))
-        .header(reqwest::header::ACCEPT, "application/octet-stream")
-        .send()
+        .header(reqwest::header::ACCEPT, "application/octet-stream");
+    client
+        .read(request, limit)
         .await
-        .map_err(|_| UNAVAILABLE)?;
-    read_download(response, limit).await
+        .map_err(|error| format!("GitHub release asset: {error}"))
 }
 
 fn release_asset_id(bytes: &[u8], name: &str) -> Result<Option<u64>, String> {
@@ -260,46 +298,52 @@ fn release_asset_id(bytes: &[u8], name: &str) -> Result<Option<u64>, String> {
         .map(|a| a.id))
 }
 
-async fn read_download(
-    response: reqwest::Response,
-    limit: usize,
-) -> Result<Option<Vec<u8>>, String> {
-    let status = response.status();
-    if matches!(status.as_u16(), 404 | 410) {
-        return Ok(None);
-    }
-    if !status.is_success() {
-        return Err(format!(
-            "Extension update source returned HTTP {}.",
-            status.as_u16()
-        ));
-    }
-    let mut response = response;
-    if response
-        .content_length()
-        .is_some_and(|size| size > limit as u64)
-    {
-        return Err("Extension update download exceeds its size limit.".into());
-    }
-    let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|error| {
-        if error.is_timeout() {
-            "Extension update download timed out."
-        } else {
-            "Extension update download was interrupted."
-        }
-    })? {
-        if bytes.len().saturating_add(chunk.len()) > limit {
-            return Err("Extension update download exceeds its size limit.".into());
-        }
-        bytes.extend_from_slice(&chunk);
-    }
-    Ok(Some(bytes))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn release_download_retries_transient_errors_but_respects_missing_and_oversized_assets() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/asset", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            for status in [
+                "503 Unavailable",
+                "200 OK",
+                "404 Not Found",
+                "429 Too Many Requests",
+                "200 OK",
+            ] {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut request = Vec::new();
+                while !request.ends_with(b"\r\n\r\n") {
+                    request.push(stream.read_u8().await.unwrap());
+                }
+                let response = format!(
+                    "HTTP/1.1 {status}\r\nConnection: close\r\nContent-Length: 2\r\n\r\nok"
+                );
+                stream.write_all(response.as_bytes()).await.unwrap();
+            }
+        });
+        let client = ReleaseClient {
+            http: reqwest::Client::builder().no_proxy().build().unwrap(),
+            request_timeout: Duration::from_secs(4),
+        };
+        assert_eq!(download(&client, &url, 2).await.unwrap(), b"ok");
+        assert_eq!(download_if_published(&client, &url, 2).await.unwrap(), None);
+        assert!(
+            download(&client, &url, 2)
+                .await
+                .unwrap_err()
+                .contains("429")
+        );
+        assert!(matches!(
+            client.read(client.http.get(&url), 1).await,
+            Err(app_network::NetworkError::BodyTooLarge { max_bytes: 1, .. })
+        ));
+        server.await.unwrap();
+    }
 
     #[test]
     fn a_replaced_release_must_contain_the_exact_reviewed_filename() {

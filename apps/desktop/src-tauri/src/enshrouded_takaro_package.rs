@@ -187,7 +187,10 @@ impl Build {
 pub(crate) const PREFERRED_HASH: &str = STABLE.dll_sha256;
 
 fn download_stable(directory: &Path) -> Result<Vec<u8>, String> {
-    let client = super::update::github_client(Duration::from_secs(120))?;
+    // Allow a slow release CDN to make progress while bounding the whole
+    // operation, including transport retries and GitHub API fallback.
+    const BUDGET: Duration = Duration::from_secs(180);
+    let client = super::update::github_client(BUDGET)?;
     let runtime = tokio::runtime::Handle::try_current()
         .map_err(|_| "Cannot start the Takaro package download.")?;
     let url = format!(
@@ -195,7 +198,14 @@ fn download_stable(directory: &Path) -> Result<Vec<u8>, String> {
         STABLE.version, STABLE.filename
     );
     let bytes = runtime
-        .block_on(super::update::download(&client, &url, STABLE.archive_size))
+        .block_on(async {
+            tokio::time::timeout(
+                BUDGET,
+                super::update::download(&client, &url, STABLE.archive_size),
+            )
+            .await
+            .unwrap_or_else(|_| Err("The Takaro connector download timed out.".into()))
+        })
         .map_err(|error| {
             format!(
                 "{error} Place {} in {} for offline installation.",

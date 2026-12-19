@@ -54,6 +54,12 @@ export function isEnshroudedNativeBanRoster(field: PlayerAccessRosterCapability)
     && field.property["x-lsgm-source-key"] === "bannedAccounts";
 }
 
+// Takaro binds the Steam session to a live snapshot. Its Steam ID must
+// never be used as an accountId in the persistent ban roster.
+export function hasTakaroSessionIdentity(player: RuntimeLivePlayerEntry | null): boolean {
+  return Boolean(player && canonicalPlayerAccessIdentity("steam64", identityValue(player, ["steam_id"])));
+}
+
 function objectIdentityTarget(player: RuntimeLivePlayerEntry, field: PlayerAccessRosterCapability): Record<string, unknown> | null {
   const properties = field.property.items?.properties;
   if (!properties || !isPlayerRosterCapability(field)) return null;

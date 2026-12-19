@@ -49,6 +49,7 @@ type Scenario = "enshrouded" | "read-only" | "workspace-read-only" | "expired" |
   | "humanitz-native" | "humanitz-names-only" | "humanitz-incomplete-id"
   | "enshrouded-unsupported-build" | "enshrouded-not-installed" | "enshrouded-loading" | "enshrouded-load-failed"
   | "enshrouded-protocol-incomplete"
+  | "enshrouded-takaro" | "enshrouded-takaro-limited"
   | "enshrouded-unban-unsupported" | "enshrouded-unban-loading" | "enshrouded-unban-load-failed" | "enshrouded-unban-ready" | "enshrouded-unban-incomplete" | "enshrouded-unban-stopped"
   | "enshrouded-native" | "enshrouded-native-banned" | "enshrouded-native-unknown" | "enshrouded-steam-only" | "enshrouded-native-stale" | "enshrouded-native-protected";
 const extensionScenarios: Partial<Record<Scenario, RuntimePlayerExtensionStatus>> = {
@@ -68,7 +69,8 @@ function Fixture({ scenario }: { scenario: Scenario }) {
   const extensionStatus = extensionScenarios[scenario];
   const protocolIncomplete = scenario === "enshrouded-protocol-incomplete" || scenario === "enshrouded-unban-incomplete";
   const unknownExtension = scenario === "enshrouded-native-unknown" || Boolean(extensionStatus) || protocolIncomplete;
-  const steamOnly = scenario === "enshrouded-steam-only";
+  const takaro = scenario.startsWith("enshrouded-takaro");
+  const steamOnly = scenario === "enshrouded-steam-only" || takaro;
   const expired = scenario === "expired" || scenario === "enshrouded-native-stale";
   const workspaceReadOnly = scenario === "workspace-read-only";
   const sessionControls = expired || workspaceReadOnly || scenario === "unavailable";
@@ -82,17 +84,18 @@ function Fixture({ scenario }: { scenario: Scenario }) {
       value: scenario === "humanitz-incomplete-id" ? humanitzNetId.slice(0, -1) : humanitzNetId, stable: true }],
     // The collector binds a kick only after validating the complete native identity.
     available_action_ids: scenario === "humanitz-native" ? ["kick_player"] : [] }
-    : nativeScenario ? { ...player, player_key: "native-player",
+    : nativeScenario ? { ...player, player_key: takaro ? `takaro:${nativeSteamId}` : "native-player",
     identifiers: unknownExtension ? [] : steamOnly ? [{ kind: "steam_id", value: nativeSteamId, stable: true }]
       : [{ kind: "steam_id", value: nativeSteamId, stable: true }, { kind: "enshrouded_account_id", value: nativeAccountId, stable: true }],
-    available_action_ids: ["kick_player", "ban_player"], role: scenario === "enshrouded-native" ? "Admin" : null,
+    available_action_ids: scenario === "enshrouded-takaro-limited" ? ["kick_player"] : ["kick_player", "ban_player"],
+    role: takaro ? "Friends" : scenario === "enshrouded-native" ? "Admin" : null,
     attributes: unknownExtension || steamOnly ? [] : [{ key: "moderation_immune", value: scenario === "enshrouded-native-protected" ? "true" : "false" }] }
     : scenario === "metadata" ? { ...player,
     identifiers: [{ kind: "steam_id", value: "76561198000000001", stable: true }], ping_ms: 34,
     session_started_at_unix_ms: now - 3_660_000, role: "Guest", attributes: [{ key: "World", value: "测试世界" }] }
     : expired || workspaceReadOnly ? { ...player, available_action_ids: ["kick"] } : player;
   const snapshot: RuntimeLivePlayerSnapshot = { instance_id: `details-${scenario}`, snapshot_id: `snapshot-${scenario}`,
-    source: dontstarve ? "structured_log" : humanitz ? "runtime_action" : nativeScenario && !unknownExtension ? "file_ipc" : "server_query", status: "ready", observed_at_unix_ms: now, expires_at_unix_ms: expired ? now - 1 : now + 30_000,
+    source: dontstarve ? "structured_log" : humanitz ? "runtime_action" : takaro ? "http_api" : nativeScenario && !unknownExtension ? "file_ipc" : "server_query", status: "ready", observed_at_unix_ms: now, expires_at_unix_ms: expired ? now - 1 : now + 30_000,
     stale: false, complete: true, truncated: false, current_players: 1, max_players: 16, entries: [row],
     issue: protocolIncomplete ? { code: "protocol_incomplete", setting_keys: [], summary: "Native identity and query count are in transition." }
       : extensionStatus ? { code: "extension_unavailable", extension_status: extensionStatus, setting_keys: [],
@@ -316,6 +319,18 @@ async function run() {
     "Native ban dispatch retains snapshot references without substituting Steam or persistent mutations");
   check(nativeAction("封禁玩家").disabled && describedReason(nativeAction("封禁玩家")) === "此玩家已在封禁名单中。",
     "The saved native ban disables repeated live bans after authoritative details refresh");
+  await draw("enshrouded-takaro-limited"); await selectWithKeyboard();
+  check(!nativeAction("踢出玩家").disabled && nativeAction("封禁玩家").disabled && describedReason(nativeAction("封禁玩家")).includes("Takaro"),
+    "Takaro exposes only the live actions authorized for the selected session");
+  await draw("enshrouded-takaro"); await selectWithKeyboard();
+  check(!nativeAction("封禁玩家").disabled && !fixture?.textContent?.includes("扩展未提供有效玩家身份"),
+    "A verified Takaro session can be moderated without a native account ID");
+  await act(async () => { nativeAction("封禁玩家").click(); });
+  await act(async () => { element<HTMLButtonElement>(".inline-confirm-submit").click(); });
+  const request = nativeRequests.at(-1);
+  check(request?.action_id === "ban_player" && request.player_key === `takaro:${nativeSteamId}`
+    && request.snapshot_id === "snapshot-enshrouded-takaro" && mutations === 0,
+    "Takaro uses the snapshot binding without writing Steam IDs into the native ban roster");
   await draw("enshrouded-native-banned"); await selectWithKeyboard();
   const controls = element<HTMLElement>(".player-center-controls");
   check(controls.scrollWidth <= controls.clientWidth + 1, "Player details fit the controls column");
