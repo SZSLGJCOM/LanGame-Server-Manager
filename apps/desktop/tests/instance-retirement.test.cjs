@@ -53,21 +53,22 @@ function harness(kind) {
   const refreshed = deferred();
   const refreshStarted = deferred();
   const state = {
-    selectedId: "a", panel: "a", nativeCalls: 0,
+    selectedId: "a", panel: "a", nativeCalls: 0, refreshes: 0,
     bootstrap: { state: { instances: [{ id: "a" }, { id: "b" }] } },
     details: { a: {}, b: {} }, activities: []
   };
   const invoke = (id) => {
+    assert.equal(id, "a");
     assert.equal(retirement.isPending(id), true, "retirement owns the instance before native IPC starts");
     state.nativeCalls++;
     return native.promise;
   };
   const actions = load("hooks/useDesktopActions.ts", {
     react,
-    "../api": { archiveInstance: invoke, deleteInstance: invoke },
+    "../api": { [kind === "delete" ? "deleteInstance" : "archiveInstance"]: invoke },
     "../app-state": { describeError: (error) => error.message },
-    "../app-ui": { message: (key, params) => ({ key, params }), programCleanupDetails },
-    "../i18n": { useI18n: () => ({ t: (key, params) => `${key}: ${JSON.stringify(params)}` }) },
+    "../app-ui": { message: (key, params, options) => ({ key, params, ...options }), programCleanupDetails },
+    "../i18n": { useI18n: () => ({ t: (key) => key }) },
     "./useSteamCmdActions": {}, "../installation-cancellation": {}, "../install-state-presentation": {},
     "../steam-installation-account": {},
     "../instance-panel-loader": {}, "../server-start-error": {}, "../server-stop-error": {},
@@ -80,7 +81,7 @@ function harness(kind) {
     setBootstrap: (update) => { state.bootstrap = update(state.bootstrap); },
     setInstanceDetailsById: (update) => { state.details = update(state.details); },
     setActivity: (activity) => state.activities.push(activity),
-    reloadBootstrap: () => { refreshStarted.resolve(); return refreshed.promise; }
+    reloadBootstrap: () => { state.refreshes++; refreshStarted.resolve(); return refreshed.promise; }
   });
   const result = { instance_name: "A", previous_instance_root: "fixture/a", archived_instance_root: "fixture/archive/a",
     saves_archived_with_instance_root: true, program_cleanup: emptyProgramCleanup() };
@@ -111,21 +112,31 @@ for (const kind of ["delete", "archive"]) {
     assert.match(h.state.activities.at(-1).key, /instance(?:Deleted|Archived)$/);
   });
 
-  test(`${kind}: completion preserves a later selection and still removes the card when refresh fails`, async () => {
-    const h = harness(kind);
-    const pending = h.execute();
-    h.state.selectedId = "b";
-    h.state.panel = "b";
-    h.native.resolve(h.result);
-    await h.refreshStarted.promise;
-    h.refreshed.reject(new Error("Inventory temporarily unavailable"));
-    await pending;
-    assert.equal(h.state.selectedId, "b");
-    assert.equal(h.state.panel, "b");
-    assert.deepEqual(h.state.bootstrap.state.instances.map(({ id }) => id), ["b"]);
-    assert.equal(h.state.activities.at(-1).key, "activity.instanceRemovalRefreshFailed");
-    assert.equal(h.retirement.isPending(), false);
-  });
+  for (const refreshFails of [false, true]) {
+    test(`${kind}: preserve a later selection on refresh ${refreshFails ? "failure" : "success"}`, async () => {
+      const h = harness(kind);
+      const pending = h.execute();
+      h.state.selectedId = "b";
+      h.state.panel = "b";
+      h.native.resolve(h.result);
+      await h.refreshStarted.promise;
+      if (refreshFails) h.refreshed.reject(new Error("Inventory unavailable"));
+      else h.refreshed.resolve();
+      await pending;
+      assert.equal(h.state.refreshes, 1);
+      assert.equal(h.state.selectedId, "b");
+      assert.equal(h.state.panel, "b");
+      assert.deepEqual(h.state.bootstrap.state.instances.map(({ id }) => id), ["b"]);
+      const key = kind === "delete" ? "activity.instanceDeleted" : "activity.instanceArchived";
+      const activity = h.state.activities.at(-1);
+      assert.equal(activity.key, refreshFails ? "activity.instanceRemovalRefreshFailed" : key);
+      if (refreshFails) {
+        assert.equal(activity.params.message, key);
+        assert.equal(activity.params.refreshMessage, "Inventory unavailable");
+      }
+      assert.equal(h.retirement.isPending(), false);
+    });
+  }
 
   test(`${kind}: actual failure remains actionable and releases pending only after reconciliation`, async () => {
     const h = harness(kind);
@@ -139,7 +150,35 @@ for (const kind of ["delete", "archive"]) {
     assert.equal(Object.hasOwn(h.state.details, "a"), true);
     h.refreshed.resolve();
     await rejected;
+    assert.equal(h.state.refreshes, 1);
     assert.equal(h.retirement.isPending(), false);
+    assert.equal(h.state.activities.at(-1).key, kind === "delete" ? "activity.instanceDeleteFailed" : "activity.instanceArchiveFailed");
     assert.equal(h.state.activities.at(-1).params.message, error.message);
   });
 }
+
+test("archiving reports the retained external snapshot", async () => {
+  const h = harness("archive");
+  const pending = h.execute();
+  h.native.resolve({ ...h.result, saves_archived_with_instance_root: false,
+    preserved_external_saves_path: "external/world", external_saves_backup_id: "snapshot-a" });
+  h.refreshed.resolve();
+  await pending;
+  assert.equal(h.state.refreshes, 1);
+  assert.equal(h.state.activities.at(-1).key, "activity.instanceArchivedWithExternalSnapshot");
+  assert.equal(h.state.activities.at(-1).params.savesPath, "external/world");
+});
+
+test("successful deletion distinguishes retained programs from failed removal", async () => {
+  const h = harness("delete");
+  const pending = h.execute();
+  h.native.resolve({ ...h.result, program_cleanup: { removed_install_roots: ["fixture/obsolete"], preserved_data_paths: [],
+    retained_installs: [{ install_root: "fixture/archive-source", reason: "archive_dependency" }] } });
+  h.refreshed.resolve();
+  await pending;
+  const activity = h.state.activities.at(-1);
+  assert.equal(activity.key, "activity.completedWithProgramCleanup");
+  assert.equal(activity.tone, "warning");
+  assert.equal(activity.params.message, "activity.instanceDeleted");
+  assert.deepEqual(h.state.bootstrap.state.instances.map(({ id }) => id), ["b"]);
+});

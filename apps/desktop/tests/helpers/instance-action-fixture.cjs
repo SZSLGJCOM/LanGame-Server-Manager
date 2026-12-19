@@ -20,7 +20,7 @@ function instanceActionFixture(overrides = {}) {
   const receipt = { instance_id: "a", display_name: "Server A", response_text: "accepted" };
   const state = {
     selectedId: "a", selected: null, cache: {}, activity: [], progress: [], settled: [],
-    calls: [], bootstrapRefreshes: 0, instances: [{ id: "a" }, { id: "b" }], retiring: new Set(),
+    calls: [], bootstrapRefreshes: 0, instances: [details.summary, { id: "b", name: "Server B" }], retiring: new Set(),
     detailsById: {}, opened: [], runtimeRefreshes: 0
   };
   const api = {
@@ -97,7 +97,7 @@ function instanceActionFixture(overrides = {}) {
     retirement: { isPending: () => false },
     instanceDetailsById: state.detailsById,
     setInstanceDetailsById: (update) => { state.detailsById = update(state.detailsById); },
-    setSelectedInstanceBackups: (value) => { state.selectedBackups = value; },
+    instances: state.instances,
     setSelectedInstanceId: (value) => { state.selectedId = value; },
     markRuntimeRefreshed: () => { state.runtimeRefreshes++; },
     openInstanceView: (section, id) => state.opened.push({ section, id }),

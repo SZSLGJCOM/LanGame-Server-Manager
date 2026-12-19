@@ -1418,8 +1418,6 @@ function DesktopApp({ theme, onThemeChange }: DesktopAppProps) {
     refreshSteamCmdStatus: () => runSteamCmdProbe({ silent: true }),
     setActivity,
     setBootstrap,
-    setSelectedModuleId,
-    setSelectedInstanceId,
     setLibraryTaskPolling,
     setSteamCmdBusy: (busy) => {
       steamCmdOperationBusyRef.current = busy;
@@ -1460,25 +1458,21 @@ function DesktopApp({ theme, onThemeChange }: DesktopAppProps) {
   } = useInstanceActions({
     retirement,
     refreshInstallationState,
-    bindAddressCandidates,
     clearSelectedInstancePanel,
     getCurrentInstanceId: () => selectedInstanceCursor.current(),
     instanceDetailsById,
+    instances,
     markRuntimeRefreshed,
-    modules,
     openInstanceView,
     onPanelLoaded: handleSelectedPanelLoaded,
     onPanelProgress: handleSelectedPanelProgress,
     onPanelSettled: handleSelectedPanelSettled,
     reloadBootstrap,
-    selectedInstanceId,
     setActivity,
     setBootstrap,
     setInstanceDetailsById,
     setSelectedInstanceDetails,
-    setSelectedInstanceBackups,
-    setSelectedInstanceId,
-    setSelectedModuleId
+    setSelectedInstanceId
   });
   useLibraryJobPolling({
     enabled: storageReady && (activeView === "library" || activeView === "servers" || libraryTaskPolling

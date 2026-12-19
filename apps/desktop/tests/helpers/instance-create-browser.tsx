@@ -4,6 +4,7 @@ import { mockIPC } from "@tauri-apps/api/mocks";
 import { I18nProvider } from "../../src/i18n";
 import { invokeMock } from "../../src/api-mock";
 import { useInstanceActions } from "../../src/hooks/useDesktopActions";
+import { useInstanceRetirement } from "../../src/hooks/useInstanceRetirement";
 import { useLibraryJobPolling } from "../../src/hooks/useDesktopEffects";
 import { LibraryServerActions } from "../../src/views/library/LibraryServerActions";
 import { ActivityNoticeTarget } from "../../src/components/ActivityNotice";
@@ -97,14 +98,14 @@ async function run() {
     const [activity, setActivity] = useState<UiMessage | null>(null);
     const [name, setName] = useState("合作世界");
     actions = useInstanceActions({
-      bindAddressCandidates: [], clearSelectedInstancePanel: noOperation,
+      retirement: useInstanceRetirement(), clearSelectedInstancePanel: noOperation,
       getCurrentInstanceId: () => null, instanceDetailsById: {},
-      markRuntimeRefreshed: noOperation, modules: [selected],
+      markRuntimeRefreshed: noOperation, instances: [],
       openInstanceView: (section, id) => { check(section === "settings", "Created instance must open settings"); opened.push(id); },
-      onPanelLoaded: noOperation, onPanelProgress: noOperation, onPanelSettled: noOperation, selectedInstanceId: null,
+      onPanelLoaded: noOperation, onPanelProgress: noOperation, onPanelSettled: noOperation,
       setInstanceDetailsById: noOperation,
-      setSelectedInstanceBackups: noOperation, setSelectedInstanceDetails: noOperation, setActivity,
-      setBootstrap: noOperation, setSelectedModuleId: noOperation, setSelectedInstanceId: noOperation,
+      setSelectedInstanceDetails: noOperation, setActivity,
+      setBootstrap: noOperation, setSelectedInstanceId: noOperation,
       reloadBootstrap: () => { refreshCalls++; return refresh.promise; },
       refreshInstallationState: async () => ({ modules: [selected], instanceId: null, preview: { launchPlan: null, launchPlanError: null } })
     });

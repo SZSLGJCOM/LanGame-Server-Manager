@@ -12,11 +12,9 @@ import {
   importDontStarveWorldData,
   installModule,
   installAuthenticatedModule,
-  listInstanceBackups,
   logFrontendEvent,
   renameInstanceBackup,
   openLocalPath,
-  readInstanceDetails,
   restoreInstanceBackup,
   sendInstanceRuntimeCommand,
   startInstance,
@@ -33,7 +31,7 @@ import { isInstallationCancelled } from "../installation-cancellation";
 import { runSteamInstallationWithAccount, type SteamInstallationAccountContext } from "../steam-installation-account";
 import { useI18n } from "../i18n";
 import { formatInstallState } from "../install-state-presentation";
-import { instancePanelReader, type InstancePanelLoadState, type InstancePanelPatch } from "../instance-panel-loader";
+import { formatInstancePanelError, instancePanelReader, type InstancePanelLoadState, type InstancePanelPatch } from "../instance-panel-loader";
 import type { InstallationSnapshot } from "../library-installation-refresh";
 import { isRuntimeStartCancelled, readModuleNotReadyError, serverStartFailureMessage, serverStartSuccessMessage } from "../server-start-error";
 import { finalizedStopErrorMessage } from "../server-stop-error";
@@ -41,7 +39,6 @@ import type { RuntimeActionOperation } from "../runtime-action-store";
 import { useInstanceSettingsSaveCoordinator } from "../views/settings/InstanceSettingsSaveContext";
 import type { useInstanceRetirement } from "./useInstanceRetirement";
 import type {
-  BindAddressCandidate,
   BootstrapResponse,
   CreateInstanceInput,
   ExecuteInstancePlayerActionInput,
@@ -53,7 +50,7 @@ import type {
   InstancePlayerAccessMutationInput,
   InstancePlayerAccessMutationResult,
   InstanceRuntimeCommandResult,
-  ModuleSummary,
+  InstanceSummary,
   RuntimeCommandDispatchOptions,
   SaveInstanceSettingsOptions,
   RuntimeWindowSuppressionResult,
@@ -69,8 +66,6 @@ interface SharedActionOptions {
   refreshInstallationState: () => Promise<InstallationSnapshot>;
   setActivity: Setter<UiMessage>;
   setBootstrap: Setter<BootstrapResponse>;
-  setSelectedModuleId: Setter<string | null>;
-  setSelectedInstanceId: Setter<string | null>;
   reloadBootstrap: (preferred?: SelectionTarget, options?: { refreshOverlays?: boolean; reconcileRetirement?: string }) => Promise<BootstrapResponse>;
 }
 
@@ -172,19 +167,17 @@ export function useLibraryActions(options: LibraryActionOptions) {
 
 interface InstanceActionOptions extends SharedActionOptions {
   retirement: ReturnType<typeof useInstanceRetirement>;
-  bindAddressCandidates: BindAddressCandidate[];
   clearSelectedInstancePanel: () => void;
   getCurrentInstanceId: () => string | null;
   instanceDetailsById: Partial<Record<string, InstanceDetails>>;
+  instances: InstanceSummary[];
   markRuntimeRefreshed: () => void;
-  modules: ModuleSummary[];
   openInstanceView: (section: ServerWorkspaceSection, instanceId: string) => void;
   onPanelLoaded: (instanceId: string, payload: InstancePanelPatch) => void;
   onPanelProgress: (state: InstancePanelLoadState) => void;
   onPanelSettled: (state: InstancePanelLoadState) => void;
-  selectedInstanceId: string | null;
   setInstanceDetailsById: Setter<Partial<Record<string, InstanceDetails>>>;
-  setSelectedInstanceBackups: Setter<InstanceBackupResult[]>;
+  setSelectedInstanceId: Setter<string | null>;
   setSelectedInstanceDetails: Setter<InstanceDetails | null>;
 }
 
@@ -245,12 +238,6 @@ export function useInstanceActions(options: InstanceActionOptions) {
       before: result.visible_window_count_before,
       remaining: result.remaining_visible_window_count
     });
-  }
-
-  function updateSelectedBackups(instanceId: string, backups: InstanceBackupResult[]) {
-    if (options.getCurrentInstanceId() === instanceId) {
-      options.setSelectedInstanceBackups(backups);
-    }
   }
 
   function backupLabel(backup: InstanceBackupResult) {
@@ -639,14 +626,16 @@ export function useInstanceActions(options: InstanceActionOptions) {
     }
   }
 
-  async function completeBackupMutation(instanceId: string, completed: (name?: string) => UiMessage) {
+  async function completeBackupMutation(instanceId: string, completed: (name: string) => UiMessage) {
+    const name = options.instances.find((instance) => instance.id === instanceId)?.name
+      ?? options.instanceDetailsById[instanceId]?.summary.name ?? instanceId;
+    const receipt = completed(name);
     try {
-      const details = options.instanceDetailsById[instanceId] ?? await readInstanceDetails(instanceId);
-      const backups = await listInstanceBackups(instanceId);
-      updateSelectedBackups(instanceId, backups);
-      options.setActivity(completed(details.summary.name));
+      const backups = await instancePanelReader.refreshBackups(instanceId);
+      options.onPanelLoaded(instanceId, { backups });
+      options.setActivity(receipt);
     } catch (error) {
-      reportOperationRefreshFailure(completed(), error);
+      reportOperationRefreshFailure(receipt, formatInstancePanelError(describeError(error), t));
     }
   }
 
@@ -659,7 +648,7 @@ export function useInstanceActions(options: InstanceActionOptions) {
       options.setActivity(message("activity.instanceBackupFailed", { message: describeError(error) }));
       return;
     }
-    await completeBackupMutation(instanceId, (name = options.instanceDetailsById[instanceId]?.summary.name ?? instanceId) =>
+    await completeBackupMutation(instanceId, (name) =>
       message("activity.instanceBackupCreated", { name, path: result.backup_path, count: result.file_count }));
   }
 
@@ -672,7 +661,7 @@ export function useInstanceActions(options: InstanceActionOptions) {
       options.setActivity(message("activity.instanceBackupRestoreFailed", { message: describeError(error) }));
       return;
     }
-    await completeBackupMutation(instanceId, (name = options.instanceDetailsById[instanceId]?.summary.name ?? instanceId) =>
+    await completeBackupMutation(instanceId, (name) =>
       message("activity.instanceBackupRestored", { name, backupId: result.backup_id, safeguardId: result.safeguard_backup_id }));
   }
 
@@ -696,7 +685,7 @@ export function useInstanceActions(options: InstanceActionOptions) {
       options.setActivity(message("activity.instanceBackupRenameFailed", { message: describeError(error) }));
       return false;
     }
-    await completeBackupMutation(instanceId, (name = options.instanceDetailsById[instanceId]?.summary.name ?? instanceId) =>
+    await completeBackupMutation(instanceId, (name) =>
       message("activity.instanceBackupRenamed", { name, backupName: backupLabel(result) }));
     return true;
   }
@@ -710,7 +699,7 @@ export function useInstanceActions(options: InstanceActionOptions) {
       options.setActivity(message("activity.instanceBackupDeleteFailed", { message: describeError(error) }));
       return;
     }
-    await completeBackupMutation(instanceId, (name = options.instanceDetailsById[instanceId]?.summary.name ?? instanceId) =>
+    await completeBackupMutation(instanceId, (name) =>
       message("activity.instanceBackupDeleted", { name, backupName: backupLabel(result) }));
   }
 

@@ -99,6 +99,14 @@ export class InstancePanelReader {
     return this.read("instances", this.ports.listInstancesFromStorage, signal);
   }
 
+  refreshBackups(instanceId: string) {
+    // Only the list changed. Queue its readback behind any pre-mutation poll.
+    const key = `${instanceId}:backups`;
+    const pending = this.pendingReads.get(key);
+    if (pending) pending.invalidated = true;
+    return this.read(key, () => this.ports.listInstanceBackups(instanceId), new AbortController().signal);
+  }
+
   readIsolation(instanceId: string, signal: AbortSignal) {
     return this.read(instanceId + ":isolation", () => this.ports.readInstanceIsolation(instanceId), signal);
   }

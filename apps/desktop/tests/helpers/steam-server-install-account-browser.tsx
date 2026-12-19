@@ -231,7 +231,7 @@ async function run() {
     search: "", catalogFocusId: libraryDetails.summary.id, catalogScrollLeft: 0, jobs: [], onSearchChange: noOperation, onCatalogFocusChange: noOperation, onCatalogScrollLeftChange: noOperation, onOpenModule: noOperation, onBackToCatalog: noOperation,
     onInstall: noOperation, onUninstall: noOperation, onCreateServer: async () => forbidden(), creatingModuleIds: new Set() };
   function Harness() {
-    const actions = useLibraryActions({ setActivity: (value) => { activity.push(JSON.stringify(value)); }, setBootstrap: noOperation, setSelectedModuleId: noOperation, setSelectedInstanceId: noOperation,
+    const actions = useLibraryActions({ setActivity: (value) => { activity.push(JSON.stringify(value)); }, setBootstrap: noOperation,
       reloadBootstrap: async () => { libraryDetails.summary.install_state = libraryInstalled ? "Installed" : "NotInstalled"; serverProps.moduleInstallations.valheim!.installState = instanceInstalled ? "Installed" : "NotInstalled"; draw(); return bootstrap; },
       refreshInstallationState: async () => ({ modules: [libraryDetails.summary], instanceId: null, preview: { launchPlan: null, launchPlanError: null } }), setLibraryTaskPolling: noOperation, refreshSteamCmdStatus: async () => {},
       setSteamCmdBusy: noOperation, setSteamCmdMessage: noOperation, setSteamCmdStatus: noOperation, setSteamCmdProgress: noOperation });

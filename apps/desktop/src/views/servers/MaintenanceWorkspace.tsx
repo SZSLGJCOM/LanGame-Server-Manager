@@ -15,18 +15,6 @@ interface MaintenanceSection {
 
 const DEFAULT_SECTION_ID = "saves";
 
-/** Section ids from before saves and backups were consolidated; any caller or
- * retained selection that still names them lands on their new home. */
-const RETIRED_SECTION_IDS: Readonly<Record<string, string>> = {
-  "save-import": "saves",
-  "save-policy": "backups",
-  storage: "runtime"
-};
-
-export function resolveMaintenanceSectionId(id: string): string {
-  return RETIRED_SECTION_IDS[id] ?? id;
-}
-
 interface Props {
   active: boolean;
   sections: MaintenanceSection[];
@@ -41,18 +29,14 @@ export function MaintenanceWorkspace({ active, sections, broadcast }: Props) {
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [selectedId, setSelectedId] = useState(DEFAULT_SECTION_ID);
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([DEFAULT_SECTION_ID]));
-  const allSections: MaintenanceSection[] = [...sections, {
+  const allSections = useMemo<MaintenanceSection[]>(() => [...sections, {
     id: "broadcast", title: t("servers.maintenance.broadcast"), icon: "message-square", content: broadcast
-  }];
+  }], [sections, broadcast, t]);
   const fallbackSectionId = allSections.some((section) => section.id === DEFAULT_SECTION_ID) ? DEFAULT_SECTION_ID : allSections[0].id;
   const selectedSectionId = allSections.some((section) => section.id === selectedId) ? selectedId : fallbackSectionId;
-  const roots = useMemo<ConfigurationSectionNode[]>(() => [
-    ...sections.map(({ id, title, icon }, order) => ({
-      id, title, icon, order, breadcrumb: [title], items: [], actionable: true, children: []
-    })),
-    { id: "broadcast", title: t("servers.maintenance.broadcast"), icon: "message-square", order: sections.length,
-      breadcrumb: [t("servers.maintenance.broadcast")], items: [], actionable: true, children: [] }
-  ], [sections, t]);
+  const roots = useMemo<ConfigurationSectionNode[]>(() => allSections.map(({ id, title, icon }, order) => ({
+    id, title, icon, order, breadcrumb: [title], items: [], actionable: true, children: []
+  })), [allSections]);
 
   return <section className="configuration-workspace maintenance-workspace" hidden={!active}>
     <div className="configuration-workspace__body" data-navigation-open={navigationOpen || undefined}
@@ -73,9 +57,7 @@ export function MaintenanceWorkspace({ active, sections, broadcast }: Props) {
       <aside id={navigationId} className="configuration-workspace__sidebar">
         <ConfigurationSectionNavigation roots={roots} selectedSectionId={selectedSectionId}
           ariaLabel={t("servers.tabs.maintenance")}
-          onSelectSection={(requested) => {
-            // Only an id this workspace no longer has is mapped to its consolidated entry.
-            const id = allSections.some((section) => section.id === requested) ? requested : resolveMaintenanceSectionId(requested);
+          onSelectSection={(id) => {
             setSelectedId(id);
             setVisited(previous => previous.has(id) ? previous : new Set([...previous, id]));
             setNavigationOpen(false);

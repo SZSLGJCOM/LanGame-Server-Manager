@@ -36,14 +36,18 @@ const children = ["AiBroadcastWorkbench", "ArkClusterPanel", "ArkClusterSnapshot
   "MaintenanceWorkspace", "MoriaNativeSettingsEditor", "ProgramUpdatePolicyEditor", "RuntimePerformanceEditor", "RuntimeRecoveryEditor",
   "SaveImportPanel", "SaveSlotTable", "SavePolicyEditor", "ScumWipeSettingsEditor"];
 
-function maintenance(moduleId, overrides = {}) {
+function loadMaintenanceWorkspace() {
   const mocks = { "../../api": {}, "../../ark-clusters": { isArkModule: (id) => id === "arksurvivalascended" } };
   for (const name of children) {
     const component = () => null;
     Object.defineProperty(component, "name", { value: name });
     mocks[`./${name}`] = { [name]: component };
   }
-  const { ServerMaintenanceWorkspace } = load("views/servers/ServerMaintenanceWorkspace.tsx", mocks);
+  return load("views/servers/ServerMaintenanceWorkspace.tsx", mocks).ServerMaintenanceWorkspace;
+}
+
+const ServerMaintenanceWorkspace = loadMaintenanceWorkspace();
+function maintenance(moduleId, overrides = {}) {
   const root = ServerMaintenanceWorkspace({ active: true, locale: "zh-CN", t,
     details: { summary: { id: "fixture", module_id: moduleId, status: "stopped", active_process_count: 0 },
       config_file_path: "D:/fixture/config/instance.json", backup_uses_declared_saves_path: true },
@@ -51,11 +55,12 @@ function maintenance(moduleId, overrides = {}) {
   const sections = root.props.sections;
   const section = (id) => sections.find((entry) => entry.id === id);
   const named = (id, name) => findElement([section(id).persistentContent, section(id).content], (element) => element.type?.name === name);
-  return { sections, section, named };
+  return { sections, section, named, broadcast: root.props.broadcast };
 }
 
 test("saves and backups are two consolidated maintenance entries", () => {
-  const view = maintenance("minecraft");
+  const onSaveSettings = async () => {};
+  const view = maintenance("minecraft", { onSaveSettings });
   assert.deepEqual(view.sections.map((entry) => entry.id), ["saves", "backups", "runtime"]);
   assert.equal(view.section("saves").title, "servers.maintenance.savesTitle");
   assert.equal(view.section("backups").title, "servers.maintenance.backupsTitle");
@@ -73,7 +78,52 @@ test("saves and backups are two consolidated maintenance entries", () => {
   assert.deepEqual(view.named("backups", "SavePolicyEditor").map((element) => element.props.scope), ["backup"]);
   assert.deepEqual(view.named("backups", "DailyMaintenanceEditor").map((element) => element.props.action), ["backup"]);
   assert.deepEqual(view.named("runtime", "DailyMaintenanceEditor").map((element) => element.props.action), ["restart"]);
+  for (const name of ["InstanceIsolationPanel", "InstanceAutostartEditor", "RuntimeRecoveryEditor",
+    "RuntimePerformanceEditor", "ProgramUpdatePolicyEditor"]) {
+    assert.equal(view.named("runtime", name).length, 1, name);
+  }
+  for (const section of ["saves", "backups"]) {
+    const [policy] = view.named(section, "SavePolicyEditor");
+    assert.equal(policy.props.onSaveSettings, onSaveSettings);
+    assert.equal(policy.props.details.summary.id, "fixture");
+    assert.equal(policy.props.readOnly, false);
+  }
   assert.equal(view.named("backups", "ArkClusterSnapshotSection").length, 0, "Only ARK exposes cluster snapshots");
+});
+
+test("navigation matches the available maintenance sections and keeps broadcast last", () => {
+  const { MaintenanceWorkspace } = load("views/servers/MaintenanceWorkspace.tsx", { "../../i18n": { useI18n: () => ({ t }) } });
+  const view = maintenance("arksurvivalascended", { aiSettings: {} });
+  assert.equal(view.broadcast.type.name, "AiBroadcastWorkbench");
+  assert.equal(view.broadcast.props.active, true);
+  const sections = view.sections.map(({ id, title, icon }) => ({ id, title, icon, content: id }));
+  const html = renderToStaticMarkup(React.createElement(MaintenanceWorkspace, { active: true, sections, broadcast: "News" }));
+  const ids = ["saves", "backups", "runtime", "cluster", "broadcast"];
+  assert.deepEqual([...html.matchAll(/data-configuration-section-id="([^"]+)"/g)].map((match) => match[1]), ids);
+  assert.deepEqual([...html.matchAll(/data-maintenance-section="([^"]+)"/g)].map((match) => match[1]), ids);
+  assert.doesNotMatch(html, /role="tablist"|<details\b/);
+});
+
+test("save and backup lists have distinct localized accessible labels", () => {
+  const { ZH_CN_EXTRA_MESSAGES } = require("../src/i18n-messages-zh-extra.ts");
+  const { EN_US_EXTRA_MESSAGES } = require("../src/i18n-messages-en-extra.ts");
+  for (const [catalog, saves, backups] of [[ZH_CN_EXTRA_MESSAGES, "存档列表", "备份列表"], [EN_US_EXTRA_MESSAGES, "Save list", "Backup list"]]) {
+    const view = maintenance("minecraft", { t: key => catalog[key] });
+    for (const [section, label] of [["saves", saves], ["backups", backups]]) {
+      const cards = findElement(view.section(section).content, element => element.type === "section");
+      assert.deepEqual(cards.map(card => card.props["aria-label"]), [label]);
+    }
+  }
+});
+
+test("autosave availability follows each game's editable native save policy", () => {
+  const { listSettingsModuleIds } = require("../src/views/settings/module-registry.ts");
+  const { nativeSavePolicyKeys } = require("../src/views/settings/save-policy.ts");
+  for (const id of listSettingsModuleIds()) {
+    const [chip] = maintenance(id).named("saves", "MaintenanceChip");
+    if (nativeSavePolicyKeys(id).length) assert.equal(chip.props.disabledReason, null, id);
+    else assert.match(chip.props.disabledReason, /servers\.savePolicy\.frequency/, id);
+  }
 });
 
 test("ARK cluster snapshots live under backups while cluster operations keep their entry", () => {
@@ -150,13 +200,47 @@ test("backup and restore controls require no active or unresolved runtime", () =
   }
 });
 
-test("retired section ids resolve to their consolidated entries", () => {
-  const { resolveMaintenanceSectionId } = load("views/servers/MaintenanceWorkspace.tsx");
-  assert.equal(resolveMaintenanceSectionId("save-import"), "saves");
-  assert.equal(resolveMaintenanceSectionId("save-policy"), "backups");
-  assert.equal(resolveMaintenanceSectionId("storage"), "runtime", "directories merged into Runtime");
-  for (const id of ["saves", "backups", "runtime", "cluster", "broadcast"]) {
-    assert.equal(resolveMaintenanceSectionId(id), id);
+function backupCount(content) {
+  const [help] = findElement(content, (element) => typeof element.props.children === "function"
+    && element.props.description !== undefined);
+  const rendered = help.props.children({ anchorRef() {}, interactionProps: {}, descriptionId: undefined });
+  const [count] = findElement(rendered, (element) => element.props.className === "server-backup-count");
+  return { total: count.props.children, breakdown: help.props.description };
+}
+
+test("unreadable or truncated archive backup metadata cannot be reported as an empty backup history", () => {
+  for (const retained of [{ entries: [], truncated: false, issues: ["Retained metadata is unreadable"] },
+    { entries: [], truncated: true, issues: [] }]) {
+    const content = maintenance("minecraft", { archive: { backups: retained, maintenance: { crash_restart_limit: 3 } } }).section("backups").content;
+    const counts = backupCount(content);
+    assert.deepEqual(counts, { total: "—", breakdown: null }, "unknown counts never read as an empty history");
+    assert.deepEqual(findElement(content, (element) => element.type.name === "BackupTable"), []);
+    assert.ok(findElement(content, (element) => element.type === "p" && element.props.role === "status").length > 0);
+  }
+});
+
+test("pending and failed live backup reads distinguish missing data from a known list", () => {
+  const entries = ["manual", "pre_restore", "manual", "auto_stop"].map(backup_kind => ({ backup_kind }));
+  for (const panelLoadState of [{ pending: ["backups"], errors: {} }, { pending: [], errors: { backups: "Read failed" } }]) {
+    const empty = maintenance("minecraft", { panelLoadState });
+    assert.deepEqual(backupCount(empty.section("backups").content), { total: "—", breakdown: null });
+    assert.equal(empty.named("backups", "BackupTable").length, 0);
+    const view = maintenance("minecraft", { selectedBackups: entries, panelLoadState });
+    assert.deepEqual(backupCount(view.section("backups").content), { total: 4,
+      breakdown: "servers.backups.manualTitle 2 · servers.backups.autoTitle 1 · servers.backups.safeguardTitle 1" });
+    assert.equal(view.named("backups", "BackupTable")[0].props.backups, entries);
+  }
+});
+
+test("a readable empty archive and a normal empty instance retain the shared empty backup list", () => {
+  for (const archive of [undefined, { backups: { entries: [], truncated: false, issues: [] },
+    maintenance: { crash_restart_limit: 3 } }]) {
+    const content = maintenance("minecraft", { archive }).section("backups").content;
+    const counts = backupCount(content);
+    assert.deepEqual(counts, { total: 0,
+      breakdown: "servers.backups.manualTitle 0 · servers.backups.autoTitle 0 · servers.backups.safeguardTitle 0" });
+    const [table] = findElement(content, (element) => element.type.name === "BackupTable");
+    assert.deepEqual(table.props.backups, []);
   }
 });
 

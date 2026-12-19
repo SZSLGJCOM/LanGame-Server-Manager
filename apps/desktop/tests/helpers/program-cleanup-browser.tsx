@@ -54,7 +54,7 @@ function Harness() {
   t = i18n.t;
   const [activity, setActivity] = useState<UiMessage>(message("activity.idle"));
   const actions = useLibraryActions({
-    setActivity, setBootstrap: noop, setSelectedModuleId: noop, setSelectedInstanceId: noop,
+    setActivity, setBootstrap: noop,
     setLibraryTaskPolling: noop, setSteamCmdBusy: noop, setSteamCmdMessage: noop,
     setSteamCmdStatus: noop, setSteamCmdProgress: noop, onSteamCmdOperationStart: noop,
     refreshSteamCmdStatus: async () => {}, reloadBootstrap: async () => bootstrap,

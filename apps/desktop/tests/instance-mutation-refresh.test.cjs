@@ -171,16 +171,18 @@ test("all crashed maps and the skipped automatic backup remain visible together"
   assert.equal(activity.tone, "error");
 });
 
-test("backup acknowledgement survives a later details read failure", async () => {
+test("backup acknowledgement and list refresh remain available without instance details", async () => {
   const h = instanceActionFixture({ api: {
     createInstanceBackup: async () => backup,
+    listInstanceBackups: async () => [backup],
     readInstanceDetails: async () => { throw new Error("Details unavailable"); }
   } });
   await h.actions.handleCreateBackup("a");
   const activity = h.state.activity.at(-1);
-  assert.equal(activity.key, "activity.operationRefreshFailed");
-  assert.match(activity.params.refreshMessage, /Details unavailable/);
-  assert.equal(h.state.calls.filter((call) => call.name === "createInstanceBackup").length, 1);
+  assert.equal(activity.key, "activity.instanceBackupCreated");
+  assert.equal(activity.params.name, "Server A");
+  assert.deepEqual(h.state.selected.backups, [backup]);
+  assert.deepEqual(h.state.calls.map(call => call.name), ["createInstanceBackup", "listInstanceBackups"]);
 });
 
 test("a start warning remains available when its view refresh fails", async () => {

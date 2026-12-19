@@ -66,7 +66,7 @@ export function ServerMaintenanceWorkspace(props: ServerMaintenanceWorkspaceProp
   const { locale, t } = props;
   const readOnly = Boolean(props.archive);
   const moduleId = props.details.summary.module_id;
-  // No native save setting in the capability table: the chip explains how the game saves instead of opening an empty editor.
+  const status = props.details.summary.status.toLowerCase();
   const autoSaveUnavailable = nativeSavePolicyKeys(moduleId).length === 0 ? [
     t(`servers.savePolicy.mechanism.${moduleId}`, undefined, t("servers.savePolicy.gameManaged")),
     `${t("servers.savePolicy.frequency")}${locale === "zh-CN" ? "：" : ": "}${t(`servers.savePolicy.frequency.${moduleId}`, undefined, t("servers.savePolicy.frequency.gameManaged"))}`
@@ -74,18 +74,15 @@ export function ServerMaintenanceWorkspace(props: ServerMaintenanceWorkspaceProp
   const onChanged = props.onResumeAutoRefresh;
   const backups = props.archive?.backups.entries ?? props.selectedBackups ?? [];
   const panelLoadState = readOnly ? undefined : props.panelLoadState;
-  const backupNeedsStop = ["starting", "running", "stopping"].includes(props.details.summary.status.toLowerCase())
+  const backupNeedsStop = ["starting", "running", "stopping"].includes(status)
     || Boolean(props.details.active_run) || instanceHasRunningProcess(props.details.summary, props.details.active_run);
   const canRestoreBackup = !readOnly && !backupNeedsStop;
-  const manualBackups = backups.filter((backup) => backup.backup_kind === "manual");
-  const autoStopBackups = backups.filter((backup) => backup.backup_kind === "auto_stop");
-  const safeguardBackups = backups.filter((backup) => backup.backup_kind === "pre_restore");
+  const counts = { manual: 0, auto_stop: 0, pre_restore: 0 };
+  for (const backup of backups) counts[backup.backup_kind]++;
   const backupCountsUnknown = readOnly
     ? Boolean(props.archive?.backups.truncated || props.archive?.backups.issues.length)
     : backups.length === 0 && Boolean(panelLoadState?.pending.includes("backups") || panelLoadState?.errors.backups);
-  const status = props.details.summary.status.toLowerCase();
   const statusTag = <span className={`runtime-status-tag is-${status}`}>{t(`status.instance.${status}`, undefined, props.details.summary.status)}</span>;
-  // Runtime policies: a balanced grid of settings chips; each popover holds only its controls.
   const policies = <MaintenanceGroup className="runtime-policies" label={t("servers.maintenance.policiesGroup")}
     help={t("servers.maintenance.policiesHelp")}>
     <div className="runtime-policies__grid">
@@ -128,9 +125,9 @@ export function ServerMaintenanceWorkspace(props: ServerMaintenanceWorkspaceProp
             <div className="server-workbench-section-label server-maintenance-card-label">
               <ShellIcon name="history" className="server-workbench-section-icon" />
               <ConfigurationHelp description={backupCountsUnknown ? null : [
-                `${t("servers.backups.manualTitle")} ${manualBackups.length}`,
-                `${t("servers.backups.autoTitle")} ${autoStopBackups.length}`,
-                `${t("servers.backups.safeguardTitle")} ${safeguardBackups.length}`].join(" · ")}>{(help) =>
+                `${t("servers.backups.manualTitle")} ${counts.manual}`,
+                `${t("servers.backups.autoTitle")} ${counts.auto_stop}`,
+                `${t("servers.backups.safeguardTitle")} ${counts.pre_restore}`].join(" · ")}>{(help) =>
                 <span ref={help.anchorRef} {...help.interactionProps} tabIndex={help.descriptionId ? 0 : undefined}
                   aria-describedby={help.descriptionId}>{t("servers.maintenance.backupHistory")}
                   <span className="server-backup-count">{backupCountsUnknown ? "—" : backups.length}</span></span>}</ConfigurationHelp>
@@ -157,7 +154,7 @@ export function ServerMaintenanceWorkspace(props: ServerMaintenanceWorkspaceProp
             {props.archive?.backups.issues.map((issue, index) => <p key={index} className="form-note form-note--error" role="status">{issue}</p>)}
             {props.archive?.backups.truncated ? <p className="form-note" role="status">{t("servers.archives.workspace.truncated")}</p> : null}
             <div className="server-backup-list-scroll" tabIndex={0} role="region" aria-label={t("servers.backups.eyebrow")}>
-              {backups.length > 0 || (!backupCountsUnknown && !panelLoadState?.pending.includes("backups") && !panelLoadState?.errors.backups) ? <BackupTable
+              {backups.length > 0 || !backupCountsUnknown ? <BackupTable
                 backups={backups} locale={locale} t={t} canRestoreBackup={canRestoreBackup} readOnly={readOnly}
                 instanceId={props.details.summary.id} onRestoreBackup={props.onRestoreBackup}
                 onRenameBackup={props.onRenameBackup} onDeleteBackup={props.onDeleteBackup}
