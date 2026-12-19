@@ -674,8 +674,8 @@ id = "takaro_connector"
 kind = "runtime_api"
 path = "takaro/plugin.json"
 authority = "upstream_takaro_connector"
-description = "Operator-selected local player management. The exact preview was verified with authenticated loopback HTTP on a private build 27235125 world."
-url = "https://github.com/gettakaro/connectors/blob/2e8500a1280696192674c03f09a37c6082339a9a/games/enshrouded/mod/docs/API.md"
+description = "Optional local player management through the authenticated loopback API. Takaro 0.14.0 supports builds 27410843 and 27235125. The earlier preview was exercised on a private 27235125 world."
+url = "https://github.com/gettakaro/connectors/blob/f71ec0f9d199900b565d9d6db3cd39a9abee51e5/games/enshrouded/mod/docs/API.md"
 
 [[items]]
 source = "takaro_connector"

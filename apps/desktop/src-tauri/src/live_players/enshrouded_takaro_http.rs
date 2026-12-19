@@ -5,11 +5,15 @@ use serde_json::Value;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
-use super::{Context, PORT, bearer, capable, io, transport, verify_installed};
+use super::{
+    Context, PORT, UNSUPPORTED_BUILD, bearer, capable, io, takaro_package, transport,
+    verify_installed,
+};
 
 pub(super) struct LocalApi {
     token: String,
     port: u16,
+    build: takaro_package::Build,
     version: &'static str,
 }
 
@@ -20,7 +24,8 @@ impl LocalApi {
             transport::verify_process(&context)?;
             let _root = io::pin_directory(&context.root)?;
             let exe = io::executable_digest(&context.root.join("enshrouded_server.exe"))?;
-            let version = verify_installed(&context.root, &exe)?;
+            let build = takaro_package::Build::for_executable(&exe).ok_or(UNSUPPORTED_BUILD)?;
+            let version = verify_installed(&context.root, build)?;
             let dir = context.root.join("takaro");
             let _directory = io::pin_directory(&dir)?;
             let config =
@@ -29,6 +34,7 @@ impl LocalApi {
             Ok(Self {
                 token: bearer(&config)?.to_owned(),
                 port: PORT,
+                build,
                 version,
             })
         })
@@ -37,17 +43,23 @@ impl LocalApi {
     }
 
     #[cfg(all(test, windows))]
-    pub(super) fn test_listener(port: u16, token: String) -> Self {
+    pub(super) fn test_listener(
+        port: u16,
+        token: String,
+        build: takaro_package::Build,
+        version: &'static str,
+    ) -> Self {
         Self {
             token,
             port,
-            version: "0.12.1",
+            build,
+            version,
         }
     }
 
     pub(super) async fn health(&self, context: &Context) -> Result<Value, String> {
         let info = self.call(context, "/health", None).await?;
-        if info["gameBuild"] != "1321983"
+        if info["gameBuild"] != self.build.version
             || info["version"] != self.version
             || info["status"] != "ok"
             || !capable(&info, "gameThread")

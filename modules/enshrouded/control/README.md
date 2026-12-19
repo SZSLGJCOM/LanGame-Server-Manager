@@ -30,36 +30,30 @@ dedicated server still saved the world during normal shutdown. For this build
 the stock server documents moderation through the in-game Social tab and ban
 list edits while stopped. [Public API acceptance](../reference-fixtures/2026-12-11-public-admin-api-build-27235125.json)
 
-On this build operators can opt into **Use the local Takaro preview for player management**.
-During a stopped update, repair or startup, LanGame verifies the server build and the
-publisher's archive and connector hashes. It prepares the files in the private instance
-and records ownership. Disabling the option retires the connector installed by LanGame.
-A separately installed, matching connector can also be used. The preferred
-0.12.1 preview is [`c4775811`](https://github.com/gettakaro/connectors/releases/tag/enshrouded-dev).
-LanGame also recognizes the earlier `1b867910`, `c5a75632`, `099b6b89` and `2e8500a1`
-packages. It verifies and retains each original ZIP under
-`extensions/enshrouded` in its data directory for installation or repair
-across instances. Operators can seed that directory using the upstream filename.
+### Local player management with Takaro
 
-If the release page cannot be reached or returns a server error, LanGame
-looks up the same filename under the same tag through GitHub's release API.
-Both routes require the reviewed ZIP and DLL hashes.
+**Manage players locally with Takaro** is optional. LanGame checks the server executable,
+ZIP and DLL against the reviewed SHA-256 values before using a package.
 
-On first installation with an empty cache, if the publisher has removed the
-preferred asset (HTTP 404 or 410), LanGame tries the separately published
-`0.13.0-dev.15b217d` archive for the same game build. Cached copies of
-`0.13.0-dev.a8c2a76` and `0.13.0-dev.58f3e1a` remain usable. LanGame checks
-each revision's archive and DLL sizes and hashes and requires the local API to report the version of
-the installed DLL. Takaro labels this candidate for testing, replaces it on
-pull-request updates and removes it when the pull request closes. If both
-assets are removed, new installations need a retained original ZIP.
-[Upstream release candidate](https://github.com/gettakaro/connectors/releases/tag/pr-1072-enshrouded)
+| Steam build | Game build | Connector |
+| --- | --- | --- |
+| 27410843 | 1326332 | [Takaro 0.14.0](https://github.com/gettakaro/connectors/releases/tag/enshrouded-v0.14.0) |
+| 27235125 | 1321983 | Takaro 0.14.0 or a previously verified 0.12.1 or 0.13.0 preview |
 
-Stopped updates and repairs also compare an already installed connector with
-the preferred reviewed revision. LanGame upgrades its own previous revision.
-If the newer package cannot be verified, the compatible installed copy stays
-available and the maintenance log records the reason. An externally installed
-compatible connector stays under the operator's control.
+The [upstream Windows guide](https://github.com/gettakaro/connectors/blob/f71ec0f9d199900b565d9d6db3cd39a9abee51e5/games/enshrouded/README.md)
+lists both builds for the same DLL. The [publisher’s test report](https://github.com/gettakaro/connectors/releases/download/enshrouded-v0.14.0/takaro-enshrouded-0.14.0.verify-proton-1326332.json)
+records the executable hash for 27410843 and a successful startup and health check under Proton.
+The [local API](https://github.com/gettakaro/connectors/blob/f71ec0f9d199900b565d9d6db3cd39a9abee51e5/games/enshrouded/mod/docs/API.md)
+must report the expected game build and installed plugin version before moderation actions.
+
+LanGame reuses a matching ZIP from `extensions/enshrouded` in its data directory.
+For offline setup, put `takaro-enshrouded-plugin-proton-1326332-0.14.0.zip` there.
+With an empty cache LanGame downloads the stable release. The older preview assets
+were withdrawn. Cached previews remain available for 27235125 only.
+
+Updates and repairs upgrade a managed preview to the stable release when available.
+If the upgrade fails, a compatible installed connector remains in place and the
+maintenance log records the reason. External copies remain under operator control.
 
 The connector serves the player list and
 moderation through authenticated HTTP on `127.0.0.1:18890`. One instance per host can

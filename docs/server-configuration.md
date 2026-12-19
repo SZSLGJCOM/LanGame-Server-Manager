@@ -46,7 +46,7 @@ Use **Administration & Permissions** to set passwords, permissions and reserved 
 
 Stop the server before editing bans in **Player Access**. Use the game's numeric `accountId` from `bannedAccounts` in `enshrouded_server.json`. Leading zeros are optional. Saving other settings preserves the roster, and removing a player unbans only that account. LanGame retains names, dates and extra metadata from existing records and saves a copy of the original JSON in `config/native-ban-recovery/<content-hash>/`.
 
-For dedicated build `27235125`, turn on **Use the local Takaro preview for player management** before starting the instance to use the live player list, kick and ban actions. The manager verifies the plugin during startup, update and repair. The connector uses `127.0.0.1:18890`, so one instance per host can use it at a time. It does not provide an immediate world save. [Verified connector versions and installation](../modules/enshrouded/control/README.md)
+For dedicated builds `27410843` and `27235125`, turn on **Manage players locally with Takaro** before starting the instance to use the live player list, kick and ban actions. The manager verifies the plugin during startup, update and repair. The connector uses `127.0.0.1:18890`, so one instance per host can use it at a time. It does not provide an immediate world save. [Verified connector versions and installation](../modules/enshrouded/control/README.md)
 
 Use **Mods** to keep source links or import a DLL, folder or ZIP into the instance's private `mods` directory. Install a compatible community loader separately.
 
@@ -405,7 +405,7 @@ Valheim 启动时自动准备独立服务端程序、已审核的 BepInEx 加载
 
 请先停服，再到「玩家管理」编辑封禁名单。填写游戏服务器 `enshrouded_server.json` 的 `bannedAccounts` 中记录的数字 `accountId`，可省略前导零。保存其他配置会保留名单，移除一个玩家只会解封该账户。LanGame 会保留已有记录的姓名、日期和额外字段，并把更改前的完整 JSON 备份到 `config/native-ban-recovery/<内容哈希>/`。
 
-专服构建 `27235125` 可在启动前勾选「用 Takaro 预览版在本机管理玩家」，从在线名单选择玩家执行踢人或封禁。管理器在启动、更新和校验实例时核对插件。连接器固定使用 `127.0.0.1:18890`，同一台机器同时可供一个实例使用。该版本的立即保存尚未恢复。[已验证的插件版本及安装说明](../modules/enshrouded/control/README.md)
+专服构建 `27410843` 和 `27235125` 可在启动前勾选「用 Takaro 在本机管理玩家」，从在线名单选择玩家执行踢人或封禁。管理器在启动、更新和校验实例时核对插件。连接器固定使用 `127.0.0.1:18890`，同一台机器同时可供一个实例使用。该插件不支持立即保存。[已验证的插件版本及安装说明](../modules/enshrouded/control/README.md)
 
 在「模组」中可保存来源链接，也可将 DLL、文件夹或 ZIP 导入该实例独立的 `mods` 目录。请另行安装与游戏版本兼容的社区加载器。
 

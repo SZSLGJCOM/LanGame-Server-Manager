@@ -129,7 +129,7 @@ fn optional_preparation_failure_retires_only_the_verified_owned_proxy() {
 }
 
 #[test]
-#[ignore = "requires a genuine Enshrouded 27235125 executable and reviewed upstream connector ZIP"]
+#[ignore = "requires a supported Enshrouded executable and matching connector ZIP"]
 fn takaro_archive_repairs_an_owned_instance_without_touching_its_world_or_foreign_files() {
     use crate::enshrouded_extension::takaro_package;
     let (_scratch, storage, mut details, binding) = startup_fixture();
@@ -154,7 +154,11 @@ fn takaro_archive_repairs_an_owned_instance_without_touching_its_world_or_foreig
     assert!(!dll.exists());
     assert!(prepare(&details).unwrap().1.is_prepared());
     let payload = fs::read(&dll).unwrap();
-    assert!(takaro_package::approved_dll(&payload));
+    let build = takaro_package::Build::for_executable(
+        &io::executable_digest(&root.join("enshrouded_server.exe")).unwrap(),
+    )
+    .unwrap();
+    assert!(build.reviewed_version(&payload).is_some());
     let owner: Ownership =
         serde_json::from_slice(&fs::read(root.join(io::OWNER)).unwrap()).unwrap();
     assert_eq!(
@@ -176,7 +180,7 @@ fn takaro_archive_repairs_an_owned_instance_without_touching_its_world_or_foreig
 }
 
 #[test]
-#[ignore = "requires the official 27235125 server and both reviewed connector archives"]
+#[ignore = "requires build 27235125, a cached preview ZIP and the stable connector ZIP"]
 fn stopped_maintenance_upgrades_the_owned_connector_and_preserves_an_external_copy() {
     use crate::enshrouded_extension::takaro_package;
     let (_scratch, storage, mut details, binding) = startup_fixture();
@@ -208,23 +212,21 @@ fn stopped_maintenance_upgrades_the_owned_connector_and_preserves_an_external_co
     assert_eq!(run(START), ManagedExtensionSync::Prepared);
     let dll = root.join(DLL);
     let previous = fs::read(&dll).unwrap();
-    assert!(takaro_package::approved_dll(&previous));
-    assert_ne!(io::digest(&previous), takaro_package::preferred_hash());
-    fs::copy(&preferred, store.join(preferred.file_name().unwrap())).unwrap();
-    // A cache entry added by another instance should be picked up on the
-    // next maintenance pass, not rechecked after a confirmed withdrawal.
+    assert!(
+        takaro_package::GAME_1321983
+            .reviewed_version(&previous)
+            .is_some()
+    );
+    assert_ne!(io::digest(&previous), takaro_package::PREFERRED_HASH);
+    // A failed upgrade must leave the installed, compatible preview intact.
+    let path = store.join(preferred.file_name().unwrap());
+    fs::write(&path, b"damaged archive").unwrap();
     assert_eq!(
-        refresh_owned_takaro(
-            &storage,
-            &details.summary.id,
-            root,
-            takaro_package::GAME_SHA256,
-            true,
-        )
-        .unwrap(),
+        run(Preparation::Maintenance),
         ManagedExtensionSync::UsingVerifiedFiles
     );
     assert_eq!(fs::read(&dll).unwrap(), previous);
+    fs::copy(&preferred, &path).unwrap();
     assert_eq!(run(START), ManagedExtensionSync::Prepared);
     assert_eq!(fs::read(&dll).unwrap(), previous);
     assert_eq!(
@@ -233,13 +235,13 @@ fn stopped_maintenance_upgrades_the_owned_connector_and_preserves_an_external_co
     );
     assert_eq!(
         io::digest(&fs::read(&dll).unwrap()),
-        takaro_package::preferred_hash()
+        takaro_package::PREFERRED_HASH
     );
     let owned: Ownership =
         serde_json::from_slice(&fs::read(root.join(io::OWNER)).unwrap()).unwrap();
     assert_eq!(
         owned.plugin_sha256.as_deref(),
-        Some(takaro_package::preferred_hash())
+        Some(takaro_package::PREFERRED_HASH)
     );
     fs::remove_file(root.join(io::OWNER)).unwrap();
     fs::write(&dll, &previous).unwrap();
@@ -314,7 +316,7 @@ fn unavailable_takaro_package_allows_only_a_clean_native_runtime() {
             &storage,
             &details.summary.id,
             root,
-            crate::enshrouded_extension::takaro_package::GAME_SHA256,
+            package::GAME_1326332.executable,
             None,
             Preparation::Maintenance,
         )
@@ -351,7 +353,7 @@ fn occupied_takaro_port_disables_only_the_second_instances_managed_proxy() {
         &storage,
         &details.summary.id,
         root,
-        crate::enshrouded_extension::takaro_package::GAME_SHA256,
+        package::GAME_1326332.executable,
         None,
         START,
     )

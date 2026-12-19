@@ -22,7 +22,7 @@ mod http;
 const SETTING: &str = "takaro_local_management";
 const PORT: u16 = 18890;
 pub(crate) const UNSUPPORTED_BUILD: &str =
-    "The selected Takaro connector requires Enshrouded build 27235125.";
+    "The selected Takaro connector requires Enshrouded build 27410843 or 27235125.";
 
 pub(crate) fn selected(details: &InstanceDetails) -> Result<bool, String> {
     let settings: Value = serde_json::from_str(&details.settings_json)
@@ -34,14 +34,11 @@ pub(crate) fn selected(details: &InstanceDetails) -> Result<bool, String> {
     })
 }
 
-fn verify_installed(root: &Path, exe: &str) -> Result<&'static str, String> {
-    if exe != takaro_package::GAME_SHA256 {
-        return Err(UNSUPPORTED_BUILD.into());
-    }
+fn verify_installed(root: &Path, build: takaro_package::Build) -> Result<&'static str, String> {
     let dll = io::read_regular(&root.join("dbghelp.dll"), takaro_package::MAX_DLL_SIZE)
         .map_err(|_| "The local Takaro connector could not be read from this instance.")?;
-    takaro_package::reviewed_version(&dll).ok_or_else(|| {
-        "The installed Takaro DLL does not match a verified 1321983 preview. The existing file was preserved.".into()
+    build.reviewed_version(&dll).ok_or_else(|| {
+        "The installed Takaro DLL is incompatible with this server build. The existing file was preserved.".into()
     })
 }
 
@@ -62,8 +59,8 @@ fn bearer(config: &Value) -> Result<&str, String> {
         })
 }
 
-pub(crate) fn prepare(root: &Path, exe: &str) -> Result<(), String> {
-    verify_installed(root, exe)?;
+pub(crate) fn prepare(root: &Path, build: takaro_package::Build) -> Result<(), String> {
+    verify_installed(root, build)?;
     let dir = root.join("takaro");
     match fs::create_dir(&dir) {
         Ok(()) => {}

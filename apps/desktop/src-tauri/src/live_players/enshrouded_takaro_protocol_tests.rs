@@ -17,6 +17,8 @@ struct Fixture {
     token: String,
     posted: Vec<String>,
     persist_ban: bool,
+    game_build: &'static str,
+    version: &'static str,
 }
 
 impl Drop for Fixture {
@@ -51,7 +53,7 @@ impl Fixture {
         let mut body = vec![0; length.unwrap()];
         reader.read_exact(&mut body).await.unwrap();
         let output = match first.trim_end() {
-            "GET /health HTTP/1.1" => json!({"gameBuild":"1321983","version":"0.12.1","status":"ok",
+            "GET /health HTTP/1.1" => json!({"gameBuild":self.game_build,"version":self.version,"status":"ok",
                 "capabilities":{"gameThread":"ok","players":"ok","kick":"ok","ban":"ok","listBans":"ok"}}),
             "GET /players HTTP/1.1" if self.posted.is_empty() => json!([online()]),
             "GET /players HTTP/1.1" => json!([]),
@@ -102,8 +104,19 @@ async fn takaro_dispatch_requires_disconnect_and_persisted_ban_and_never_reposts
             .await
             .unwrap();
         let token = uuid::Uuid::new_v4().simple().to_string();
-        let api =
-            http::LocalApi::test_listener(listener.local_addr().unwrap().port(), token.clone());
+        let port = listener.local_addr().unwrap().port();
+        let (build, game_build, version) = if action == "kick" {
+            (takaro_package::GAME_1321983, "1321983", "0.12.1")
+        } else {
+            (takaro_package::GAME_1326332, "1326332", "0.14.0")
+        };
+        let api = http::LocalApi::test_listener(port, token.clone(), build, version);
+        let wrong_game = http::LocalApi::test_listener(
+            port,
+            token.clone(),
+            takaro_package::GAME_1321983,
+            version,
+        );
         let (finish, mut finished) = oneshot::channel();
         let server = tokio::spawn(async move {
             let mut fixture = Fixture {
@@ -111,6 +124,8 @@ async fn takaro_dispatch_requires_disconnect_and_persisted_ban_and_never_reposts
                 token,
                 posted: Vec::new(),
                 persist_ban,
+                game_build,
+                version,
             };
             loop {
                 tokio::select! {
@@ -129,6 +144,13 @@ async fn takaro_dispatch_requires_disconnect_and_persisted_ban_and_never_reposts
             STEAM,
             row.session()
         );
+        if action == "ban" {
+            assert!(
+                dispatch(&wrong_game, &context, action, &binding)
+                    .await
+                    .is_err()
+            );
+        }
         let result = dispatch(&api, &context, action, &binding).await;
         if action == "kick" {
             assert_eq!(result.unwrap().banned, None);
