@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use app_core::{ModulePortGroupSpec, PortBinding};
 
-use crate::{resolve_port_probe_ip, validate_port_binding};
+use crate::port_availability_probe;
 
 #[cfg(test)]
 #[path = "port_remap_tests.rs"]
@@ -24,9 +24,9 @@ pub fn remap_taken_port_bindings_for_module(
     if ports.is_empty() {
         return Ok(None);
     }
-    let probe_ip = resolve_port_probe_ip(bind_ip)?;
+    let available = port_availability_probe(bind_ip)?;
     remap_with_probe(module_id, ports, port_groups, |port| {
-        validate_port_binding(probe_ip, port).is_none()
+        available(&port.protocol, port.port)
     })
 }
 
@@ -77,7 +77,7 @@ fn remap_with_probe(
             continue;
         }
         let range = if unit.members.len() == 1 {
-            automatic_startup_port_remap_range(module_id, requested)
+            app_core::dst_shards::automatic_port_allocation_range(module_id, requested, false)
         } else {
             None
         };
@@ -219,19 +219,5 @@ fn exhausted_error(requested: &PortBinding, range: Option<(u16, u16)>) -> String
             "No free {} port block is available for {} starting from {}",
             requested.protocol, requested.name, requested.port
         )
-    }
-}
-
-fn automatic_startup_port_remap_range(module_id: &str, port: &PortBinding) -> Option<(u16, u16)> {
-    if module_id == "dontstarve"
-        && port.protocol.eq_ignore_ascii_case("udp")
-        && app_core::dst_shards::DST_SHARDS
-            .iter()
-            .any(|shard| shard.game_port == port.name)
-        && (10_998..=11_018).contains(&port.port)
-    {
-        Some((10_998, 11_018))
-    } else {
-        None
     }
 }

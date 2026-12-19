@@ -21,6 +21,21 @@ pub struct DstShardSpec {
     pub id: &'static str,
 }
 
+/// Only automatically assigned DST player ports wrap within the LAN discovery
+/// range. Keep an explicit port outside this range when resolving conflicts.
+pub fn automatic_port_allocation_range(
+    module_id: &str,
+    port: &crate::PortBinding,
+    allocating_defaults: bool,
+) -> Option<(u16, u16)> {
+    const LAN: (u16, u16) = (10_998, 11_018);
+    (module_id == "dontstarve"
+        && port.protocol.eq_ignore_ascii_case("udp")
+        && DST_SHARDS.iter().any(|shard| shard.game_port == port.name)
+        && (allocating_defaults || (LAN.0..=LAN.1).contains(&port.port)))
+    .then_some(LAN)
+}
+
 pub const DST_SHARDS: [DstShardSpec; 4] = [
     DstShardSpec {
         directory: "Master",
@@ -134,5 +149,40 @@ mod tests {
             assert!(error.starts_with("Invalid DST shard_layout"));
             assert!(!error.contains("unknown"));
         }
+    }
+}
+
+#[cfg(test)]
+mod dst_port_allocation_tests {
+    use super::*;
+    use crate::PortBinding;
+
+    #[test]
+    fn all_four_dst_player_ports_use_the_native_lan_discovery_range() {
+        for name in ["master", "caves", "islands", "volcano"] {
+            let port = PortBinding {
+                name: name.into(),
+                protocol: "udp".into(),
+                port: 10999,
+            };
+            assert_eq!(
+                automatic_port_allocation_range("dontstarve", &port, true),
+                Some((10_998, 11_018))
+            );
+            assert_eq!(
+                automatic_port_allocation_range("dontstarve", &port, false),
+                Some((10_998, 11_018))
+            );
+            assert_eq!(automatic_port_allocation_range("other", &port, true), None);
+        }
+        let port = PortBinding {
+            name: "islands_steam_query".into(),
+            protocol: "udp".into(),
+            port: 27019,
+        };
+        assert_eq!(
+            automatic_port_allocation_range("dontstarve", &port, true),
+            None
+        );
     }
 }

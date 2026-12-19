@@ -1,12 +1,10 @@
 use std::collections::{HashMap, HashSet};
 
+use app_core::dst_shards::automatic_port_allocation_range;
 use app_core::{ModulePortGroupSpec, PortBinding};
 use sqlx::{Sqlite, Transaction};
 
 use crate::StorageError;
-
-const DST_LAN_DISCOVERY_PORT_MIN: u16 = 10_998;
-const DST_LAN_DISCOVERY_PORT_MAX: u16 = 11_018;
 
 fn normalize_port_binding(port: &PortBinding) -> PortBinding {
     PortBinding {
@@ -23,6 +21,7 @@ pub(super) async fn persist_instance_ports(
     ports: &[PortBinding],
     port_groups: &[ModulePortGroupSpec],
     current_ports: Option<&[PortBinding]>,
+    probe: &(dyn Fn(&str, u16) -> bool + Sync),
 ) -> Result<Vec<PortBinding>, StorageError> {
     let normalized_ports = ports.iter().map(normalize_port_binding).collect::<Vec<_>>();
     let mut port_indexes = HashMap::new();
@@ -115,6 +114,9 @@ pub(super) async fn persist_instance_ports(
     let mut allocated_groups = HashSet::new();
 
     for (index, port) in normalized_ports.iter().enumerate() {
+        let available = |protocol: &str, number: u16| {
+            !reserved.contains(&(protocol, number)) && probe(protocol, number)
+        };
         if let Some(group_index) = member_groups.get(&port.name).copied() {
             if !allocated_groups.insert(group_index) {
                 continue;
@@ -141,7 +143,7 @@ pub(super) async fn persist_instance_ports(
                         &member_indexes,
                         &normalized_ports,
                         requested_base_port,
-                        &reserved,
+                        available,
                     )?
                 };
             for member_index in member_indexes {
@@ -165,7 +167,7 @@ pub(super) async fn persist_instance_ports(
         } else {
             let allocation_range =
                 automatic_port_allocation_range(module_id, port, current_ports.is_none());
-            next_available_port(port, allocation_range, &reserved)?
+            next_available_port(port, allocation_range, available)?
         };
         if !reserved.insert((port.protocol.as_str(), assigned_port)) {
             return Err(StorageError::PortAllocationExhausted {
@@ -355,7 +357,7 @@ fn next_available_port_for_group(
     member_indexes: &[usize],
     ports: &[PortBinding],
     start_base_port: u16,
-    reserved: &HashSet<(&str, u16)>,
+    available: impl Fn(&str, u16) -> bool,
 ) -> Result<u16, StorageError> {
     let endpoints = member_indexes
         .iter()
@@ -376,7 +378,7 @@ fn next_available_port_for_group(
         .find(|&base| {
             endpoints
                 .iter()
-                .all(|&(protocol, offset)| !reserved.contains(&(protocol, base + offset)))
+                .all(|&(protocol, offset)| available(protocol, base + offset))
         })
         .ok_or_else(|| StorageError::PortAllocationExhausted {
             protocol: endpoints
@@ -391,71 +393,16 @@ fn next_available_port_for_group(
 fn next_available_port(
     port: &PortBinding,
     allocation_range: Option<(u16, u16)>,
-    reserved: &HashSet<(&str, u16)>,
+    available: impl Fn(&str, u16) -> bool,
 ) -> Result<u16, StorageError> {
     // Only games with a bounded discovery range may wrap below the request.
     let (minimum, maximum) = allocation_range.unwrap_or((port.port.max(1), u16::MAX));
     let first = port.port.clamp(minimum, maximum);
     (first..=maximum)
         .chain(minimum..first)
-        .find(|&candidate| !reserved.contains(&(port.protocol.as_str(), candidate)))
+        .find(|&candidate| available(&port.protocol, candidate))
         .ok_or_else(|| StorageError::PortAllocationExhausted {
             protocol: port.protocol.clone(),
             start_port: port.port,
         })
-}
-
-fn automatic_port_allocation_range(
-    module_id: &str,
-    port: &PortBinding,
-    allocating_defaults: bool,
-) -> Option<(u16, u16)> {
-    let dst_player_port = module_id == "dontstarve"
-        && port.protocol.eq_ignore_ascii_case("udp")
-        && matches!(
-            port.name.as_str(),
-            "master" | "caves" | "islands" | "volcano"
-        );
-    if dst_player_port
-        && (allocating_defaults
-            || (DST_LAN_DISCOVERY_PORT_MIN..=DST_LAN_DISCOVERY_PORT_MAX).contains(&port.port))
-    {
-        Some((DST_LAN_DISCOVERY_PORT_MIN, DST_LAN_DISCOVERY_PORT_MAX))
-    } else {
-        None
-    }
-}
-
-#[cfg(test)]
-mod dst_port_allocation_tests {
-    use super::*;
-
-    #[test]
-    fn all_four_dst_player_ports_use_the_native_lan_discovery_range() {
-        for name in ["master", "caves", "islands", "volcano"] {
-            let port = PortBinding {
-                name: name.into(),
-                protocol: "udp".into(),
-                port: 10999,
-            };
-            assert_eq!(
-                automatic_port_allocation_range("dontstarve", &port, true),
-                Some((DST_LAN_DISCOVERY_PORT_MIN, DST_LAN_DISCOVERY_PORT_MAX))
-            );
-            assert_eq!(
-                automatic_port_allocation_range("dontstarve", &port, false),
-                Some((DST_LAN_DISCOVERY_PORT_MIN, DST_LAN_DISCOVERY_PORT_MAX))
-            );
-            assert_eq!(automatic_port_allocation_range("other", &port, true), None);
-        }
-        let port = PortBinding {
-            name: "islands_steam_query".into(),
-            protocol: "udp".into(),
-            port: 27019,
-        };
-        assert_eq!(
-            automatic_port_allocation_range("dontstarve", &port, true),
-            None
-        );
-    }
 }

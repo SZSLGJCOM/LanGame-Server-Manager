@@ -1226,6 +1226,31 @@ fn resolve_port_probe_ip(bind_ip: &str) -> Result<IpAddr, String> {
     })
 }
 
+pub fn port_availability_probe(
+    bind_ip: &str,
+) -> Result<impl Fn(&str, u16) -> bool + use<>, String> {
+    let ip = resolve_port_probe_ip(bind_ip)?;
+    // A removed network adapter cannot be fixed by scanning the entire port range.
+    if !ip.is_unspecified()
+        && let Err(error) = bind_port(ip, "udp", 0)
+        && error.kind() == std::io::ErrorKind::AddrNotAvailable
+    {
+        return Err(format!(
+            "Bind IP '{ip}' is not available on this computer: {error}"
+        ));
+    }
+    Ok(move |protocol: &str, number: u16| bind_port(ip, protocol, number).is_ok())
+}
+
+fn bind_port(ip: IpAddr, protocol: &str, number: u16) -> std::io::Result<()> {
+    let address = SocketAddr::new(ip, number);
+    match protocol {
+        "tcp" => TcpListener::bind(address).map(drop),
+        "udp" => UdpSocket::bind(address).map(drop),
+        _ => Err(std::io::ErrorKind::InvalidInput.into()),
+    }
+}
+
 fn validate_port_binding(probe_ip: IpAddr, port: &PortBinding) -> Option<LaunchValidationIssue> {
     if port.port == 0 {
         return None;
@@ -1233,11 +1258,7 @@ fn validate_port_binding(probe_ip: IpAddr, port: &PortBinding) -> Option<LaunchV
 
     let protocol = port.protocol.trim().to_ascii_lowercase();
     let address = SocketAddr::new(probe_ip, port.port);
-    let bind_error = match protocol.as_str() {
-        "tcp" => TcpListener::bind(address).err(),
-        "udp" => UdpSocket::bind(address).err(),
-        _ => None,
-    }?;
+    let bind_error = bind_port(probe_ip, &protocol, port.port).err()?;
 
     Some(LaunchValidationIssue {
         code: String::from("port_binding_unavailable"),

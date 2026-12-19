@@ -534,6 +534,24 @@ fn console_interrupt_follows_the_workload_after_its_launcher_exits() {
     workload_child.terminate_owned().unwrap();
     workload_child.wait_code().unwrap();
     assert_eq!(exited_target, (workload.pid, &workload.process_identity));
+    // After handoff neither polling nor cleanup may attribute the launcher's
+    // exit status to the workload.
+    assert!(child.try_wait_code().unwrap().flatten().is_some());
+    let observed = runtime_supervisor::wait_for_graceful_tracked_exit(
+        workload.pid,
+        &workload.process_identity,
+        root.pid,
+        child,
+        Duration::ZERO,
+    );
+    assert_eq!(observed.unwrap(), Some(None));
+    let stopped = runtime_supervisor::stop_tracked_process(
+        workload.pid,
+        &workload.process_identity,
+        &root.process_identity,
+        &mut root.child,
+    );
+    assert_eq!(stopped.unwrap(), None);
 }
 
 fn terminate_test_managed_instance(instance: &mut ManagedInstance) {

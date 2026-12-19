@@ -376,7 +376,6 @@ impl RuntimeSupervisor {
         &mut self,
         eligible: impl Fn(&str) -> bool,
     ) -> Result<Vec<ExitedManagedProcess>, RuntimeProcessError> {
-        let mut emptied_instances = Vec::new();
         let mut exited_processes = Vec::new();
         let mut completed_instances = Vec::new();
 
@@ -488,7 +487,9 @@ impl RuntimeSupervisor {
                 }
             }
 
-            completed_instances.push((instance_id.clone(), exited_indexes));
+            if !exited_indexes.is_empty() || instance.processes.is_empty() {
+                completed_instances.push((instance_id.clone(), exited_indexes));
+            }
         }
 
         // Keep every exit owned until all fallible inspection/cleanup succeeds.
@@ -513,12 +514,8 @@ impl RuntimeSupervisor {
             }
 
             if instance.processes.is_empty() {
-                emptied_instances.push(instance_id.clone());
+                self.instances.remove(&instance_id);
             }
-        }
-
-        for instance_id in emptied_instances {
-            self.instances.remove(&instance_id);
         }
 
         Ok(exited_processes)
@@ -908,13 +905,16 @@ pub(super) fn stop_tracked_process(
                     source,
                 })?
         {
-            if tracked_pid != root_pid && process_matches_identity(tracked_pid, tracked_identity)? {
-                kill_process_by_pid(tracked_pid, tracked_identity)?;
-                *child_slot = None;
-                return Ok(None);
-            }
+            let workload_exit = if tracked_pid == root_pid {
+                exit_code
+            } else {
+                if process_matches_identity(tracked_pid, tracked_identity)? {
+                    kill_process_by_pid(tracked_pid, tracked_identity)?;
+                }
+                None
+            };
             *child_slot = None;
-            return Ok(exit_code);
+            return Ok(workload_exit);
         }
 
         #[cfg(windows)]
@@ -1054,27 +1054,23 @@ pub(super) fn wait_for_graceful_tracked_exit(
 ) -> Result<Option<Option<i32>>, RuntimeProcessError> {
     let started_at = Instant::now();
     loop {
-        if let Some(exit_code) =
+        let root_exit =
             child
                 .try_wait_code()
                 .map_err(|source| RuntimeProcessError::WaitTrackedProcess {
                     pid: tracked_pid,
                     source,
-                })?
-        {
-            if tracked_pid != root_pid && process_matches_identity(tracked_pid, tracked_identity)? {
-                if !child.has_owned_process_tree() {
-                    kill_process_by_pid(tracked_pid, tracked_identity)?;
-                    return Ok(Some(None));
-                }
-            } else {
-                return Ok(Some(exit_code));
+                })?;
+        // The handle gives an exit code only for a directly launched workload.
+        // After handoff it belongs to the launcher, even if both have exited.
+        if tracked_pid == root_pid {
+            if root_exit.is_some() {
+                return Ok(root_exit);
             }
-        }
-
-        // The owned child handle remains valid throughout exit. Reopening its PID
-        // here can fail while Windows is tearing the process down.
-        if tracked_pid != root_pid && !process_matches_identity(tracked_pid, tracked_identity)? {
+        } else if !process_matches_identity(tracked_pid, tracked_identity)? {
+            return Ok(Some(None));
+        } else if root_exit.is_some() && !child.has_owned_process_tree() {
+            kill_process_by_pid(tracked_pid, tracked_identity)?;
             return Ok(Some(None));
         }
 
@@ -1087,36 +1083,15 @@ pub(super) fn wait_for_graceful_tracked_exit(
 }
 
 fn select_primary_managed_process(processes: &[ManagedProcess]) -> Option<&ManagedProcess> {
-    processes
-        .iter()
-        .find(|process| process.is_primary)
-        .or_else(|| {
-            processes
-                .iter()
-                .find(|process| process.process_key.eq_ignore_ascii_case("master"))
-        })
-        .or_else(|| {
-            processes
-                .iter()
-                .find(|process| process.process_key.eq_ignore_ascii_case("main"))
-        })
-        .or_else(|| processes.first())
+    processes.get(select_primary_managed_process_index(processes)?)
 }
 
 fn select_primary_managed_process_index(processes: &[ManagedProcess]) -> Option<usize> {
     processes
         .iter()
         .position(|process| process.is_primary)
-        .or_else(|| {
-            processes
-                .iter()
-                .position(|process| process.process_key.eq_ignore_ascii_case("master"))
-        })
-        .or_else(|| {
-            processes
-                .iter()
-                .position(|process| process.process_key.eq_ignore_ascii_case("main"))
-        })
+        .or_else(|| find_managed_process_index(processes, "master"))
+        .or_else(|| find_managed_process_index(processes, "main"))
         .or_else(|| (!processes.is_empty()).then_some(0))
 }
 

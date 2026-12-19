@@ -702,6 +702,7 @@ async fn create_instance_in_pool(
             &descriptor.default_ports,
             &descriptor.runtime.port_groups,
             None,
+            &|_, _| true,
         )
         .await?;
 
@@ -1597,6 +1598,7 @@ async fn update_instance_transaction(
             &requested_ports,
             &port_groups,
             Some(&current_ports),
+            &|_, _| true,
         )
         .await?;
         let backup_retention_count = input.backup_retention_count.max(1);
@@ -1705,6 +1707,17 @@ pub async fn update_instance_ports(
     instance_id: &str,
     ports: &[PortBinding],
 ) -> Result<Vec<PortBinding>, StorageError> {
+    update_instance_ports_with_probe(paths, instance_id, ports, |_, _| true).await
+}
+
+/// During automatic startup recovery the database can move a requested port
+/// past another instance's reservation. Probe each such candidate before commit.
+pub async fn update_instance_ports_with_probe(
+    paths: &StoragePaths,
+    instance_id: &str,
+    ports: &[PortBinding],
+    probe: impl Fn(&str, u16) -> bool + Send + Sync,
+) -> Result<Vec<PortBinding>, StorageError> {
     let _settings_lock = acquire_instance_settings_mutation_lock(paths, instance_id)?;
     let pool = connect_pool(paths).await?;
     let mut tx = pool.begin().await?;
@@ -1741,6 +1754,7 @@ pub async fn update_instance_ports(
         &requested_ports,
         &port_groups,
         Some(&current_ports),
+        &probe,
     )
     .await?;
     sqlx::query(

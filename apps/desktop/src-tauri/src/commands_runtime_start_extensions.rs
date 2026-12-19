@@ -218,11 +218,17 @@ pub(super) async fn materialize_runtime_start_configuration(
 ) -> Result<InstanceDetails, String> {
     let previous_ports = if let Some(remapped_ports) = remapped_ports {
         let previous_ports = instance.ports.clone();
-        update_instance_ports(&paths, &instance.summary.id, &remapped_ports)
-            .await
-            .map_err(|error| {
-                format!("failed to persist startup port remap for `{instance_id}`: {error}")
-            })?;
+        let probe = app_runtime::port_availability_probe(&instance.summary.bind_ip)?;
+        app_storage::update_instance_ports_with_probe(
+            &paths,
+            &instance.summary.id,
+            &remapped_ports,
+            probe,
+        )
+        .await
+        .map_err(|error| {
+            format!("failed to persist startup port remap for `{instance_id}`: {error}")
+        })?;
         Some(previous_ports)
     } else {
         None

@@ -1368,7 +1368,7 @@ fn collect_runescape_dragonwilds_runtime_diagnostics(
         diagnostics.push(runtime_diagnostic_signal(
             "dragonwilds_no_host_console_commands_discovered",
             "info",
-            "RuneScape: Dragonwilds did not expose Redpoint console commands in the smoke log. Keep LanGame player-management actions pending until a host-callable moderation surface is verified.",
+            "RuneScape: Dragonwilds reported no Redpoint console commands. LanGame uses a separate extension for player management.",
             Some(line),
             false,
         ));
@@ -1376,7 +1376,7 @@ fn collect_runescape_dragonwilds_runtime_diagnostics(
 
     if let Some((query_port, line)) = latest_runescape_dragonwilds_query_port_launch_arg(lines) {
         let summary = format!(
-            "RuneScape: Dragonwilds was launched with QueryPort {query_port}, but LanGame keeps live player query disabled until that endpoint returns a stable roster or count protocol."
+            "RuneScape: Dragonwilds started with QueryPort {query_port}. LanGame reads the online roster through the player query extension."
         );
         diagnostics.push(runtime_diagnostic_signal(
             "dragonwilds_query_port_launch_arg_observed",
@@ -1422,9 +1422,7 @@ pub(crate) fn runescape_dragonwilds_query_port_binding_signal(
         return runtime_diagnostic_signal(
             "dragonwilds_query_port_bound",
             "info",
-            &format!(
-                "RuneScape: Dragonwilds has an owned UDP endpoint for QueryPort {query_port}. LanGame still keeps player query disabled until a stable protocol is verified."
-            ),
+            &format!("RuneScape: Dragonwilds has bound UDP QueryPort {query_port}."),
             matched_line,
             false,
         );
@@ -1434,7 +1432,7 @@ pub(crate) fn runescape_dragonwilds_query_port_binding_signal(
         "dragonwilds_query_port_not_bound",
         "warning",
         &format!(
-            "RuneScape: Dragonwilds was launched with QueryPort {query_port}, but the process does not currently own that UDP endpoint. Treat this as discovery metadata only, not a live player query or GM surface."
+            "RuneScape: Dragonwilds has not bound UDP QueryPort {query_port}. If server discovery fails, check the server log for port conflicts."
         ),
         matched_line,
         true,

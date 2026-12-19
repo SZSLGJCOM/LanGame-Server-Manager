@@ -257,6 +257,7 @@ pub use instances::{
     materialize_instance_configuration, materialize_instance_configuration_for_start,
     normalize_complete_instance_settings, read_instance_details, read_instance_port_projections,
     update_instance, update_instance_if_current, update_instance_ports,
+    update_instance_ports_with_probe,
 };
 pub use player_access::{
     ApplyInstancePlayerAccessMutationInput, PlayerAccessMutationOperation,

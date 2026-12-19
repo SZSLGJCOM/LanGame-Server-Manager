@@ -451,6 +451,13 @@ async fn assert_game_offset_group(module_id: &str, default_game_port: u16, secon
         (28_002, 28_003)
     );
 
+    // The registered neighbor blocks 28001. The OS also owns 28003, the
+    // secondary port in the first block the database would choose alone.
+    let shifted = update_instance_ports_with_probe(&paths, &third.summary.id, &requested, |protocol, port| {
+        !(protocol == "udp" && port == 28_003)
+    }).await.unwrap();
+    assert_eq!((port(&shifted, "game"), port(&shifted, secondary)), (28_004, 28_005));
+
     let mut requested = shifted;
     requested
         .iter_mut()
