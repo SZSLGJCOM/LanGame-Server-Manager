@@ -741,6 +741,14 @@ async fn run_native_package(
         },
     )
     .await?;
+    // An external SteamCMD installation must be verified in this process
+    // before the first automatic update, even when the game was copied locally.
+    if std::env::var_os("LANGAME_NATIVE_STEAMCMD_ROOT").is_some()
+        && app_core::InstanceProgramUpdatePolicy::from_settings_json(&details.settings_json)?
+            != app_core::InstanceProgramUpdatePolicy::Pinned
+    {
+        creation::prepare_steamcmd(state.clone(), &storage, descriptor, &package).await?;
+    }
     // Credentials are keyed by the final HTTPS port. Declare the guards before
     // process cleanup so a failed run stops before its credentials are removed.
     let mut satisfactory_world = NativeWorld::new(

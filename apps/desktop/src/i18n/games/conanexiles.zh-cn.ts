@@ -101,7 +101,7 @@ export const ZH_CN_CONAN_EXILES_MESSAGES: MessageCatalog = {
   "conan.settings.sections.combat": "战斗与伤害",
   "conan.settings.sections.combatDescription": "玩家、NPC、随从和建筑的伤害倍率，以及友军伤害与耐久损耗。",
   "conan.settings.sections.network": "网络与远程控制台",
-  "conan.settings.sections.networkDescription": "连接限制与 RCON 访问。",
+  "conan.settings.sections.networkDescription": "服务器还会占用游戏端口之后的一个 UDP 端口。例如，游戏端口为 7777 时，请预留 7778，并另选查询端口。",
   "conan.settings.sections.rates": "进度倍率",
   "conan.settings.sections.ratesDescription": "经验、采集、制作与转化倍率，以及禁用的知识 ID。",
   "conan.settings.sections.purge": "大清洗（Purge）",

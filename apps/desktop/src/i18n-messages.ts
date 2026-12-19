@@ -282,6 +282,8 @@ const baseEnUs: MessageCatalog = {
   "activity.serverStopSent": "Stop command sent: {id}",
   "activity.serverStoppedAbnormally": "Server stopped. The game exited abnormally ({exits}). Check the latest save.",
   "activity.serverStoppedAbnormallyBackupSkipped": "Server stopped. The game exited abnormally ({exits}). Automatic backup was skipped. Check the latest save.",
+  "activity.asaShutdownCrash": "ARK: Survival Ascended crashed during shutdown ({exits}). Check the latest save. If you use LanGame ARK Tools, update it before restarting.",
+  "activity.asaShutdownCrashBackupSkipped": "ARK: Survival Ascended crashed during shutdown ({exits}). Automatic backup was skipped. Check the latest save. If you use LanGame ARK Tools, update it before restarting.",
   "activity.conanShutdownCrash": "Conan Exiles crashed during shutdown ({exits}). Back up the world and check player progress before reopening.",
   "activity.conanRecoveryCreated": "Conan Exiles crashed during shutdown ({exits}). A separate recovery copy passed SQLite checks. Verify player progress before reopening.",
   "activity.conanRecoveryFailed": "Conan Exiles crashed during shutdown ({exits}). The recovery copy could not be verified. Check the log and previous backups before restarting.",

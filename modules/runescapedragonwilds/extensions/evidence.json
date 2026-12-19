@@ -366,6 +366,17 @@
       "stopped_ban_and_unban_same_known_account_two_native_imports": "passed",
       "live_ban_unban": "api_unavailable, applied=false",
       "real_clients": 0
+    },
+    {
+      "observed_at": "2026-12-19",
+      "steam_build_id": 27442398,
+      "shipping_sha256": "a769702d81fb3d8e85ee565019391e21216eb99a57133efa04202955262af786",
+      "native_evidence": "../native-evidence/2026-12-19-public-build-27442398-native.json",
+      "complete_empty_snapshots_per_boot": 1,
+      "native_loader_boots": 2,
+      "managed_manual_checkpoint_native_reload": "passed",
+      "live_ban_unban": "unsupported",
+      "real_clients": 0
     }
   ],
   "not_verified": [

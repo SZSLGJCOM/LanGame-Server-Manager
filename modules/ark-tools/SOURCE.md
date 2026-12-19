@@ -57,12 +57,14 @@ as installation provenance so a later install can reuse the retained directories
 A bounded removal journal preserves originals through interruption or rollback;
 an unfinished transaction prevents server startup until recovery completes.
 
-### ASA 101.27 shutdown
+### ASA shutdown on Windows
 
-On Windows build 27369476, crash dumps showed the Steam task thread entering
-Steamworks while the game thread was unloading online services. The loader
-checks the server executable and the exact offset map before enabling the
-workaround. Other builds continue to use their normal shutdown path.
+On build 27369476, crash dumps showed the Steam task thread entering
+Steamworks while the game thread was unloading online services. Builds
+27369476 and 27513674 have separate executable and offset-map SHA-256 pairs
+in `asa_version.cpp`. The loader enables synchronization only for a matching
+pair. A change to either file requires reviewing both callback signatures
+against the corresponding [symbol archive](symbol-caches.json).
 
 At the start of Unreal's final module unload, LanGame ARK Tools stops admitting
 new Steam worker ticks and waits for any current tick to return. Saving and

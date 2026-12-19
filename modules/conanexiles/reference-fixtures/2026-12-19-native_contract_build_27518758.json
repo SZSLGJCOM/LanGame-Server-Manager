@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "module_id": "conanexiles",
+  "observed_on": "2026-12-19",
+  "steam_app_id": 443030,
+  "build_id": "27518758",
+  "package": {
+    "windows_depot": 443031,
+    "manifest": "8584986710568535839",
+    "state_flags": 4,
+    "appmanifest_sha256": "467741b7fcc648e05dbdc498a7dc030b152605c84fc91579e8e05ba4d5bbd3c0",
+    "executable_bytes": 185896960,
+    "provider_bytes": 5220352,
+    "executable_sha256": "94434a59e89b4710eb159a8191a0aaebafa8fd3148093c3996a59ae7924f40f6",
+    "provider_sha256": "960cb69d166b28e6b2ae8512f43ac406c03c2d4f7e5bfaefd26bc115493c0195"
+  },
+  "static_save_contract": {
+    "compared_to_build": "27317456",
+    "comparison": "The complete Shipping executable differs in 80 bytes. All changes are in the COFF and export timestamps, optional-header checksum, build date and time, debug timestamps, CodeView GUID and reproducible-build record. The executable code, remaining data and complete Dreamworld provider are byte-identical."
+  },
+  "managed_save_and_stop": {
+    "runner_sha256": "d93063a9f99f86a2465a21ef828552e1014229af91e240f3afb26a356a48a120",
+    "sql_receipt": {
+      "ready": true,
+      "invoked": true,
+      "call_returned": true,
+      "write_confirmed": true,
+      "native_error": "none",
+      "elapsed_ms": 790
+    },
+    "exit_code": 777003,
+    "crash_recovery_verified": true,
+    "original_stop_error_retained": true
+  },
+  "stock_windows_shutdown": {
+    "conditions": "No mods, manager or loader. The publisher launcher used a fresh world for the first run. Subsequent runs opened copies of its stopped database.",
+    "launcher_rcon": {
+      "dispatches": 1,
+      "shutdown_received": 1,
+      "exit": 777003,
+      "launcher_exit": 777003,
+      "seconds": 154.102,
+      "a2s_before_stop": false
+    },
+    "launcher_window": {
+      "dispatches": 1,
+      "exit": 777003,
+      "launcher_exit": 777003,
+      "seconds": 144.803,
+      "a2s_before_stop": true
+    },
+    "launcher_window_rcon_disabled": {
+      "dispatches": 1,
+      "exit": 777003,
+      "launcher_exit": 777003,
+      "seconds": 143.225,
+      "a2s_before_stop": true
+    },
+    "shipping_rcon_debugger": {
+      "dispatches": 1,
+      "shutdown_received": 1,
+      "exit": "0xC0000005",
+      "seconds": 134.652,
+      "a2s_before_stop": true,
+      "trace_sha256": "cc3766788a82370cd2028baef9673c640cd833bef799265c19bc9cd8d49147f1",
+      "observation": "The server logged termination of the key distribution service, engine teardown and log closure. The debugger recorded first- and second-chance write access violations. The fault and three callers were in the Shipping executable during UCRT exit callbacks. The package contains no matching private symbols for the callback."
+    },
+    "sqlite_quick_check": "ok",
+    "tables": 29,
+    "actor_positions": 108,
+    "actor_identity_sha256": "a50655a1907448b95da2938646173b4f62a44d1cc73e8957c97d78901dbda873",
+    "limits": "SQLite checks and identical id/class/map rows cover a world without players. The managed stop failed and did not reach the normal restart check."
+  },
+  "udp_observations": "The first launcher used the game port plus one for queries. The process bound that port twice and did not answer A2S before shutdown. Using a separate query port restored A2S. In simultaneous runs the stock and managed processes both bound game, game plus one, query and UDP 14001. One used loopback and the other used the wildcard address."
+}

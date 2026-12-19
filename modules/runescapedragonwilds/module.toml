@@ -107,7 +107,7 @@ wait_after_ms = 12000
 status = "runtime_actions"
 planned_surface = "The dragonwilds_native transport uses the instance-owned player control extension. Stopped-instance moderation edits the native KnownPlayerList."
 reason = "The separately owned UE4SS control extension binds online moderation to the current boot, connection and complete EOS account. Kick uses the native authority function; ban and unban use the pinned game build's native moderation state and confirm the game's persisted KnownPlayerList. Owner/admin grants remain in-game. The read-only roster remains available when control has not been prepared."
-verification = "On build 27267061 the manager read the empty online roster, saved and reopened the same world, and verified a ban and an unban across separate starts. Live ban and unban in the empty Windows server returned api_unavailable and left the native flags unchanged. See extensions/README.md for the accepted actions. Standard Steam A2S_INFO remains unavailable on the verified QueryPort."
+verification = "On build 27442398 the manager read a complete empty roster on both starts and reloaded the exact world saved before shutdown. Live ban and unban remain unsupported on this build. Stopped ban and unban were verified on build 27267061. See extensions/README.md for coverage by build. Standard Steam A2S_INFO remains unavailable on the verified QueryPort."
 
 [storage]
 runtime_copy_exclusions = ["RSDragonwilds/Saved", "langame_player_query", "langame_player_control"]

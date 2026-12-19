@@ -16,6 +16,8 @@ The adapter selects a profile by the complete executable hash and requires the p
 | 26672347 | `Dreamworld.dll` | `bef60c18c3a8aa9cf8677da6bb0de0d7ee8b341991abb8b898ddb9d944ee8b32` |
 | 27317456 | `ConanSandboxServer-Win64-Shipping.exe` | `fae4a25c7458b0ea52c6f4738e53c2b979d89ccf682fc5eac80f8137a8daeeb8` |
 | 27317456 | `Dreamworld.dll` | `960cb69d166b28e6b2ae8512f43ac406c03c2d4f7e5bfaefd26bc115493c0195` |
+| 27518758 | `ConanSandboxServer-Win64-Shipping.exe` | `94434a59e89b4710eb159a8191a0aaebafa8fd3148093c3996a59ae7924f40f6` |
+| 27518758 | `Dreamworld.dll` | `960cb69d166b28e6b2ae8512f43ac406c03c2d4f7e5bfaefd26bc115493c0195` |
 | All profiles | `ue4ss/UE4SS.dll` | `91d5444f41d19d0bb502f0fbdc15d76421e20359e898caa39e41e134c8f87958` |
 
 The loader also installs the unmodified [Conan UE 5.8 virtual-function layout](VTableLayout.ini) from [UE4SS commit `b0d470ba0ff2cb9ba1832b7b9fad01a1cd4fc1a6`](https://github.com/UE4SS-RE/RE-UE4SS/blob/b0d470ba0ff2cb9ba1832b7b9fad01a1cd4fc1a6/assets/CustomGameConfigs/Conan%20Exiles%20Enhanced/VTableLayout.ini), SHA-256 `20bd7529e536c9267b60f8b13990785401bf3cb4c091d2f59dd94105ccba2c10`. All admitted executable/provider pairs use that layout; other modules retain their own profiles. The required settings explicitly select engine version 5.8 before the loader parses the layout. In this pinned UE4SS build, parsing precedes automatic engine detection; leaving the override unset incorrectly gives `FProperty` the older `UField` inheritance. A conflicting operator version override is preserved and reported. Conan's additional `FProperty` virtual function shifts `GetMinAlignment` to slot 46. Without this layout, UE4SS calls slot 45, receives a pointer instead of an alignment, and may abort initialization depending on the loaded address. The upstream [intermittent-initialization fix](https://github.com/UE4SS-RE/RE-UE4SS/commit/3fe752355dd240e09e50c6e4ad4524053da555c7) and subsequent 5.8 layout update cover this distinction. The layout is installed before proxy activation and is tracked by the existing ownership receipt. An earlier complete owned runtime can gain the missing layout; unknown or externally edited layout files are preserved as conflicts. Upstream [MIT terms](LICENSE-UE4SS.txt) apply to this file.
@@ -53,6 +55,26 @@ The current adapter observes the original native job without invoking another sa
 Every pending poll republishes the exact original nonce, operation, timestamp and world/component addresses. The native replay cache observes that job only, rejects changed keys and retains unexpired entries under saturation. The overall deadline is also bounded by a monotonic clock. One outstanding job remains busy after a timeout or world change until its actual callbacks settle; expiry never cancels a job or permits its callback storage to be freed. Callback modules are pinned for process lifetime and the one bounded state survives Lua cancellation. Existing shutdown, backup and moderation behavior are separate.
 
 ## Native acceptance
+
+On [Windows build 27518758](../reference-fixtures/2026-12-19-native_contract_build_27518758.json),
+the managed **Save current world** action received a successful native SQL
+receipt. Only build metadata changed in the Shipping executable since
+27317456. The complete Dreamworld file still matches.
+
+**Stop the instance before exiting LanGame.** Wait for the result. This
+build can take longer than the tray's 120-second exit deadline. One
+authenticated `shutdown` requested engine exit in under a second, but the
+publisher launcher took 154 seconds to exit and returned **777003**.
+Closing the game's own control window reproduced the fault. Both runs
+used the stock server without a loader, mods or players.
+
+In a separate diagnostic run, the unmodified Shipping server reported
+the key distribution service stopped, closed its log and faulted during
+C runtime exit callbacks. The debugger recorded the same write access
+violation in the game executable at first and second chance. The package
+lacks matching private symbols to identify the callback. The managed run
+also returned **777003** and preserved a
+verified recovery copy. Check player progress before restarting.
 
 Build **27317456** supports **Save current world** through the bundled
 bridge. The writer changed since 26672347. The component layout, transaction

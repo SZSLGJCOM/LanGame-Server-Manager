@@ -251,11 +251,22 @@ std::vector<Handle> PinPreparedSymbols(const std::filesystem::path& executable) 
     if (offsets.size + bitfields.size > 768ULL * 1024 * 1024) throw PreparationFailure{"prepared symbol maps are oversized"};
     ValidateMap(offsets, 8);
     ValidateMap(bitfields, 32);
-    // ASA 101.27 (Steam build 27369476). A missing hook target can terminate
-    // AsaApi 2.11. Only use the two signatures verified with this exact map.
-    steamShutdownSupported =
-        executableHash == "be36f1dc6dbacd23b7c6a97d172384c724d55715ea276fdf34b786974ac8bd04" &&
-        Sha256(offsets) == "0411cae69784f8d5bf66f72bb276b95db48fd4470f6cc7735ca8f654586d0913";
+    // AsaApi 2.11 can terminate on a missing hook target. Each reviewed
+    // executable must use the map that supplied both shutdown callbacks.
+    static constexpr struct { const char* image; const char* offsets; } shutdownProfiles[] = {
+        // Steam build 27369476
+        {"be36f1dc6dbacd23b7c6a97d172384c724d55715ea276fdf34b786974ac8bd04",
+         "0411cae69784f8d5bf66f72bb276b95db48fd4470f6cc7735ca8f654586d0913"},
+        // Steam build 27513674
+        {"d1b0891da66c75890d467a8a341187d07ddaedf556798e3befdc81c9b636b9a1",
+         "afebf840c322451f6b49dc8c610110ad730fecf07b6a23a4a601c2ad721e64f8"},
+    };
+    for (const auto& profile : shutdownProfiles) {
+        if (executableHash == profile.image) {
+            steamShutdownSupported = Sha256(offsets) == profile.offsets;
+            break;
+        }
+    }
     // Keep the configuration, selection, maps and every parent directory stable
     // while upstream reopens them. Missing/replaced files otherwise retry forever,
     // even with AutomaticCacheDownload disabled. No downloads occur in this proxy.

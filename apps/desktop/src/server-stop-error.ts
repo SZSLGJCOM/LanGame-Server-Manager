@@ -40,6 +40,12 @@ export function finalizedStopErrorMessage(instanceId: string, error: string): Ui
       ? "activity.serverExitUnknownBackupSkipped"
       : "activity.serverExitUnknown", { exits: exits.join(", ") }, { tone: "error" });
   }
+  if ("module_id" in result && result.module_id === "arksurvivalascended"
+    && issues.some(issue => issue.exit_code === 777003)) {
+    return message(result.auto_backup_skipped
+      ? "activity.asaShutdownCrashBackupSkipped"
+      : "activity.asaShutdownCrash", { exits: exits.join(", ") }, { tone: "error" });
+  }
   if ("module_id" in result && result.module_id === "conanexiles" && issues.length === 1) {
     const recovery = "recovery_backup_created" in result ? result.recovery_backup_created : null;
     if (result.auto_backup_skipped && typeof recovery === "boolean") {

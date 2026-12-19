@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "module_id": "runescapedragonwilds",
+  "verified_on": "2026-12-19",
+  "package": {
+    "steam_app_id": 4019830,
+    "steam_build_id": "27442398",
+    "windows_depot_id": 4019831,
+    "depot_manifest_id": "4842572459606643623",
+    "native_build": "++dominion+hotfix-CL-271820",
+    "shipping_sha256": "a769702d81fb3d8e85ee565019391e21216eb99a57133efa04202955262af786"
+  },
+  "managed_start_save_stop_restart": {
+    "test": "commands::tests::manual_runtime_tests::native_lifecycle_tests::native_manual_save",
+    "test_binary_sha256": "f89d369a020225346c5e41741b2b0d56a405c4ce2a11ca5e87eb5aea30fbe079",
+    "report_sha256": "f8063db35f6d632137553fa4f0f8d5847bb56c24f1e59f56f78ad0f6f0b3d5ef",
+    "environment": "Isolated Windows instance created from a local package with program updates pinned.",
+    "elapsed_seconds": 214.71,
+    "initial_and_restart_run_ids": [1, 2],
+    "complete_empty_file_ipc_rosters_per_boot": [1, 1],
+    "save_requests_sent": 1,
+    "save_receipt": "requested",
+    "independent_observation": "The server logged a successful save for the active world and the save files changed before the first periodic autosave.",
+    "pre_stop_slot_bytes": 53119,
+    "pre_stop_slot_sha256": "946c75dfa482ffbbe170216c9954726cd02e6da9b95355ac523cffb858e90fb4",
+    "pre_stop_backup_bytes": 53135,
+    "pre_stop_backup_sha256": "0400d300854c8dd82376b8e223c5fdfeccbbdb5a65a69a84471d7a1ebcc892c1",
+    "shutdown_snapshot_excluded": true,
+    "restarted_from_exact_pre_stop_checkpoint": true,
+    "normal_stop_exit_codes": [0, 0],
+    "cleanup": "passed"
+  },
+  "not_verified": ["multiplayer sessions", "moderation", "cross-version world migration"]
+}

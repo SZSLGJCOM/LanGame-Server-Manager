@@ -101,7 +101,7 @@ export const EN_US_CONAN_EXILES_MESSAGES: MessageCatalog = {
   "conan.settings.sections.combat": "Combat & Damage",
   "conan.settings.sections.combatDescription": "Damage dealt and received by players, NPCs, followers, and buildings, plus friendly fire and durability loss.",
   "conan.settings.sections.network": "Network & Remote Console",
-  "conan.settings.sections.networkDescription": "Connection limits and RCON access.",
+  "conan.settings.sections.networkDescription": "Conan also uses the next UDP port after the game port. For example, with game port 7777, keep 7778 free and use a separate query port.",
   "conan.settings.sections.rates": "Progression Rates",
   "conan.settings.sections.ratesDescription": "Experience, harvesting, crafting and conversion rates, and disabled knowledge IDs.",
   "conan.settings.sections.purge": "The Purge",

@@ -278,16 +278,26 @@ fn verify_events(
         .iter()
         .position(|entry| entry["action"] == MARKER && entry["context"]["probe_id"] == marker)
         .ok_or("native prestart evidence lost its current-cycle marker")?;
-    let observed = entries[start + 1..]
-        .iter()
-        .filter(|entry| {
-            entry["context"]["instance_id"] == instance_id && entry["context"]["source"] == "manual"
-        })
+    let mut events = entries[start + 1..].iter().filter(|entry| {
+        entry["context"]["instance_id"] == instance_id && entry["context"]["source"] == "manual"
+    });
+    let observed = events
+        .clone()
         .filter_map(|entry| entry["action"].as_str()?.strip_prefix(PREFIX))
         .collect::<Vec<_>>();
     if observed != expected {
+        let detail = events
+            .find(|entry| entry["action"] == "instance.prestart_update.failed")
+            .and_then(|entry| serde_json::from_str::<Value>(entry["message"].as_str()?).ok());
+        let code = detail
+            .as_ref()
+            .and_then(|detail| detail["code"].as_str())
+            .filter(|code| {
+                code.len() <= 64 && code.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
+            })
+            .unwrap_or("unavailable");
         return Err(format!(
-            "native prestart evidence differs: expected={expected:?} observed={observed:?}"
+            "native prestart evidence differs: expected={expected:?} observed={observed:?} error_code={code}"
         ));
     }
     Ok(())
@@ -318,6 +328,23 @@ fn prestart_probe_requires_current_instance_ordered_completion() {
         entries.extend(outcomes.into_iter().map(|outcome| event("sample", outcome)));
         assert!(verify_events(&entries, "current", "sample", &["started", "completed"]).is_err());
     }
+    let mut failure = event("sample", "failed");
+    failure["message"] = json!(
+        json!({
+            "code": "steamcmd_command_failed",
+            "output_excerpt": "private"
+        })
+        .to_string()
+    );
+    let reason = verify_events(
+        &[marker, event("sample", "started"), failure],
+        "current",
+        "sample",
+        &["started", "completed"],
+    )
+    .unwrap_err();
+    assert!(reason.contains("error_code=steamcmd_command_failed"));
+    assert!(!reason.contains("private"));
     let mut completed = entries;
     completed.extend([event("sample", "started"), event("sample", "completed")]);
     verify_events(&completed, "current", "sample", &["started", "completed"]).unwrap();

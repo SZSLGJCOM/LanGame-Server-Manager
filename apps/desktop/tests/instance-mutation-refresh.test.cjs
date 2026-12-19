@@ -99,13 +99,16 @@ test("a refresh failure preserves the shutdown crash and never repeats the stop"
   assert.equal(h.state.calls.filter(call => call.name === "stopInstance").length, 1);
 });
 
-test("Conan crash recovery reports the copy separately from the failed stop", async () => {
+test("shutdown errors preserve backup status and show only the affected game's recovery advice", async () => {
   for (const [module, enabled, created, key, exitCode = 777003, label = "777003"] of [
     ["conanexiles", true, true, "activity.conanRecoveryCreated"],
     ["conanexiles", true, true, "activity.conanRecoveryCreated", -1073741819, "0xC0000005"],
     ["conanexiles", true, null, "activity.serverStoppedAbnormallyBackupSkipped", -1073741571, "0xC00000FD"],
     ["conanexiles", true, false, "activity.conanRecoveryFailed"],
     ["conanexiles", false, null, "activity.conanShutdownCrash"],
+    ["arksurvivalascended", true, null, "activity.asaShutdownCrashBackupSkipped"],
+    ["arksurvivalascended", false, null, "activity.asaShutdownCrash"],
+    ["arksurvivalascended", true, null, "activity.serverStoppedAbnormallyBackupSkipped", 9, "9"],
     ["dontstarve", true, null, "activity.serverStoppedAbnormallyBackupSkipped"]
   ]) {
     const receipt = { ...arkCrash, module_id: module, auto_backup_skipped: enabled,

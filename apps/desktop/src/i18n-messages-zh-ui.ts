@@ -419,6 +419,8 @@ export const ZH_CN_UI_MESSAGES: MessageCatalog = {
   "activity.serverStopSent": "停止命令已发送：{id}",
   "activity.serverStoppedAbnormally": "服务器已停止，游戏进程异常退出（{exits}）。请检查最新存档。",
   "activity.serverStoppedAbnormallyBackupSkipped": "服务器已停止，游戏进程异常退出（{exits}）。已跳过自动备份，请检查最新存档。",
+  "activity.asaShutdownCrash": "方舟 ASA 停服时崩溃（{exits}）。请检查最新存档。如果使用了 LanGame ARK Tools，请在重新开服前更新扩展。",
+  "activity.asaShutdownCrashBackupSkipped": "方舟 ASA 停服时崩溃（{exits}），已跳过自动备份。请检查最新存档。如果使用了 LanGame ARK Tools，请在重新开服前更新扩展。",
   "activity.conanShutdownCrash": "《流放者柯南》停服时异常退出（{exits}）。请先备份世界，确认玩家进度后再开放服务器。",
   "activity.conanRecoveryCreated": "《流放者柯南》停服时异常退出（{exits}）。已单独保留通过数据库检查的恢复副本。重新开放前请核对玩家进度。",
   "activity.conanRecoveryFailed": "《流放者柯南》停服时异常退出（{exits}），未能确认恢复副本可用。请先检查日志和此前的备份，再决定是否重启。",

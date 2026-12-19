@@ -124,6 +124,12 @@ pub(super) async fn verify<R: tauri::Runtime>(
     if running.summary.module_id == "corekeeper" && cycle == "initial" {
         checkpoint::require_corekeeper_loaded(&runtime.package.root, running)?;
     }
+    if running.summary.module_id == "runescapedragonwilds"
+        && matches!(cycle, "initial" | "restart")
+        && checkpoint::enabled()?
+    {
+        checkpoint::dragon::verify_roster(runtime, running, cycle).await?;
+    }
     if cycle == "restart" && checkpoint::enabled()? {
         checkpoint::verify(runtime, running).await?;
         require_current(runtime, running, &expected).await?;

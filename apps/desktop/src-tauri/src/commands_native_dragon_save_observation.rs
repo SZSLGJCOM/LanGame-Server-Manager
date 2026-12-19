@@ -116,6 +116,41 @@ fn observation_window(creation_time: u64, now_ms: u128) -> Result<Duration, Stri
     Ok(Duration::from_secs(30))
 }
 
+pub(in super::super) async fn verify_roster<R: tauri::Runtime>(
+    runtime: &runtime::NativeRuntime<'_, '_, R>,
+    running: &InstanceDetails,
+    cycle: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        let snapshot = crate::commands::refresh_instance_live_players(
+            runtime.state.clone(),
+            running.summary.id.clone(),
+        )
+        .await?;
+        if snapshot.source == Some(app_core::ModulePlayerListSource::FileIpc)
+            && snapshot.status == app_core::RuntimeLivePlayerStatus::Ready
+            && snapshot.complete
+            && !snapshot.stale
+            && snapshot.current_players == Some(0)
+            && snapshot.entries.is_empty()
+        {
+            println!(
+                "NATIVE_DRAGONWILDS_ROSTER cycle={cycle} source=file_ipc complete=true current_players=0"
+            );
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            return Err(format!(
+                "Dragonwilds did not return a fresh empty roster on {cycle}: {:?}",
+                snapshot.issue
+            )
+            .into());
+        }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+}
+
 pub(in super::super) async fn prepare<R: tauri::Runtime>(
     runtime: &runtime::NativeRuntime<'_, '_, R>,
     running: &InstanceDetails,
