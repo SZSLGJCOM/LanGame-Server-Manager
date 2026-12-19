@@ -179,7 +179,6 @@ jobs:
           save-cache: ${{ matrix.cache_writer }}
       - name: Run the selected isolated Rust group
         env:
-          CARGO_LOG: ${{ matrix.group == 'desktop' && 'cargo::compiler::fingerprint=info' || '' }}
           RUST_PACKAGES_JSON: ${{ needs.scope.outputs.rust_packages }}
         run: python -B scripts/verify_project.py --component rust-tests --rust-packages-json "$env:RUST_PACKAGES_JSON" --rust-group ${{ matrix.group }} --shard-index ${{ matrix.shard }} --shard-count ${{ matrix.count }} --output "${{ runner.temp }}/verification"
       - name: Retain test group evidence

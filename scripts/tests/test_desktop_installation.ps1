@@ -163,8 +163,8 @@ $uninstaller = Join-Path $installDir 'uninstall.exe'
 $games = (New-Item -ItemType Directory -Path (Join-Path $root 'games')).FullName
 $expectedIds = @(Get-ChildItem -Path "$repo\modules\*\module.toml" -File | ForEach-Object { $_.Directory.Name })
 $previous = Join-Path $root 'previous.exe'
-$previousHash = '05c65dca52db9d3d1d45e412663ca2d4e3f41bc17057221068ca3b31f331a2c3'
-Invoke-WebRequest -Uri 'https://github.com/SZSLGJCOM/LanGame-Server-Manager/releases/download/v0.2.9/LanGame.Server.Manager_0.2.9_x64-setup.exe' -OutFile $previous -TimeoutSec 180
+$previousHash = 'ffec4fafbf0fce56e9b0ad8d21e5fb91cb304d4eb67f965947fdc79659b40f69'
+Invoke-WebRequest -Uri 'https://github.com/SZSLGJCOM/LanGame-Server-Manager/releases/download/v0.3.0/LanGame.Server.Manager_0.3.0_x64-setup.exe' -OutFile $previous -TimeoutSec 180
 if ((Read-InstallerDigest $previous) -ine $previousHash) { throw 'Unexpected previous installer digest.' }
 
 # Use the same WebView2 configuration as the release, without a signing key or an update feed.
@@ -239,12 +239,12 @@ public static extern bool GetNamedPipeServerProcessId(System.IntPtr pipe, out ui
 Assert-CleanRunner
 if (Test-Path -LiteralPath $installDir) { throw 'Installation directory already exists.' }
 Invoke-Setup $previous "/S /D=$installDir" $previousHash
-$null = Confirm-Product '0.2.9' '1f87b4e9620c93d94be5948b5b43effc08a4765c2a213d7fccd757347d85a4de' '360f9213d7ea79448bf191804cf9c5b520ef77234529179cf11f23db82d963f7'
+$null = Confirm-Product '0.3.0' '57ff31014821013ee03f8ddcad795391e4704942ad9023c9c8088b36ac1e448a' 'bb8e0f4689d46194b7836bf68db20408773cfa54c48a5cb14d6318416444411a'
 $previousData = Test-InstalledRuntime $env:LOCALAPPDATA
 # Omit /R so the silent upgrade does not launch an interactive tray application.
 Invoke-Setup $current '/S /UPDATE' $setupHash
 Assert-DataPreserved $previousData
-Write-Host 'Upgrade preserved the 0.2.9 location, database and settings.'
+Write-Host 'Upgrade preserved the 0.3.0 location, database and settings.'
 Test-InstalledRelease $env:LOCALAPPDATA
 # Keep the upgraded data and give only the next service process an empty local data directory.
 $freshData = (New-Item -ItemType Directory -Path (Join-Path $root 'fresh-data')).FullName

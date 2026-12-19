@@ -39,7 +39,8 @@ class ArkBuildArchiveTests(unittest.TestCase):
             def do_GET(self):
                 owner.requests.append(self.path)
                 body = b"wrong SDK" if self.path == "/corrupt" else CURRENT
-                self.send_response(503 if self.path == "/unavailable" else 200)
+                unavailable = self.path == "/unavailable" or (self.path == "/recover" and len(owner.requests) == 1)
+                self.send_response(503 if unavailable else 200)
                 self.send_header("Content-Length", str(64 * 1024 * 1024 + 1 if self.path == "/oversized" else len(body)))
                 self.end_headers()
                 self.wfile.write(body)
@@ -69,7 +70,7 @@ Add-Type -AssemblyName System.Net.Http
 $tokens = $null; $errors = $null
 $ast = [Management.Automation.Language.Parser]::ParseFile({quote(BUILDER)}, [ref]$tokens, [ref]$errors)
 if ($errors.Count) {{ throw ($errors | Out-String) }}
-foreach ($name in @('Get-ArchiveSha256', 'Get-VerifiedArchive')) {{
+foreach ($name in @('Get-ArchiveSha256', 'Save-ArchiveDownload', 'Get-VerifiedArchive')) {{
     $function = $ast.Find({{ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }}, $true)
     if ($null -eq $function) {{ throw "Missing production function: $name" }}
     Invoke-Expression $function.Extent.Text
@@ -122,6 +123,10 @@ Write-Output ('RESULT:' + (ConvertTo-Json -Compress -InputObject $resolved))
         self.assertEqual(self.requests, ["/archive"])
         self.assertFalse((self.output / (ARCHIVE + ".download")).exists())
 
+    def test_transient_service_failure_retries_once_before_verifying(self):
+        self.assert_resolved(self.resolve(endpoint="/recover"), self.output / ARCHIVE)
+        self.assertEqual(self.requests, ["/recover", "/recover"])
+
     def test_failed_downloads_preserve_old_cache_and_remove_partial(self):
         archive = self.output / ARCHIVE
         for endpoint, error in [("/corrupt", "SHA-256 mismatch"), ("/unavailable", "503"), ("/oversized", "exceeds 64 MiB")]:
@@ -130,6 +135,7 @@ Write-Output ('RESULT:' + (ConvertTo-Json -Compress -InputObject $resolved))
                 result = self.resolve(endpoint=endpoint)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(error, result.stderr)
+                self.assertEqual(self.requests.count(endpoint), 2 if endpoint == "/unavailable" else 1)
                 self.assertEqual(archive.read_bytes(), b"previous SDK")
                 self.assertFalse((self.output / (ARCHIVE + ".download")).exists())
 

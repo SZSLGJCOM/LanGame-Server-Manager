@@ -50,6 +50,43 @@ function Get-ArchiveSha256([string]$Path) {
     } finally { $stream.Dispose(); $algorithm.Dispose() }
 }
 
+function Save-ArchiveDownload([string]$Name, [string]$Url, [string]$Partial) {
+    for ($attempt = 1; $attempt -le 2; $attempt++) {
+        $client = [Net.Http.HttpClient]::new()
+        $client.Timeout = [Threading.Timeout]::InfiniteTimeSpan
+        $cancel = [Threading.CancellationTokenSource]::new([TimeSpan]::FromSeconds(120))
+        $response = $null; $inputStream = $null; $outputStream = $null
+        try {
+            $response = $client.GetAsync($Url, [Net.Http.HttpCompletionOption]::ResponseHeadersRead, $cancel.Token).GetAwaiter().GetResult()
+            if ($attempt -eq 1 -and [int]$response.StatusCode -in 502, 503, 504) {
+                Write-Host "[ARK] $Name returned HTTP $([int]$response.StatusCode); retrying once."
+                continue
+            }
+            $response.EnsureSuccessStatusCode() | Out-Null
+            $limit = 64MB
+            if ($response.Content.Headers.ContentLength -gt $limit) { throw "Archive exceeds 64 MiB: $Name" }
+            $inputStream = $response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+            $outputStream = [IO.File]::Create($Partial)
+            $buffer = [byte[]]::new(65536)
+            $total = 0L
+            while (($read = $inputStream.ReadAsync($buffer, 0, $buffer.Length, $cancel.Token).GetAwaiter().GetResult()) -gt 0) {
+                $total += $read
+                if ($total -gt $limit) { throw "Archive exceeds 64 MiB: $Name" }
+                $outputStream.Write($buffer, 0, $read)
+            }
+            return
+        } catch [OperationCanceledException] {
+            if ($attempt -eq 2) { throw "Timed out downloading $Name from $Url after two attempts." }
+            Write-Host "[ARK] Timed out downloading $Name; retrying once."
+        } finally {
+            if ($outputStream) { $outputStream.Dispose() }
+            if ($inputStream) { $inputStream.Dispose() }
+            if ($response) { $response.Dispose() }
+            $cancel.Dispose(); $client.Dispose()
+        }
+    }
+}
+
 function Get-VerifiedArchive([string]$Name, [string]$Url, [string]$Sha256) {
     # An explicit offline input remains strict. Workstation caches are only hints:
     # source updates can pin a different SDK while the synchronized ZIP stays old.
@@ -76,29 +113,7 @@ function Get-VerifiedArchive([string]$Name, [string]$Url, [string]$Sha256) {
     }
     try {
         $partial = $destination + '.download'
-        $client = [Net.Http.HttpClient]::new()
-        $cancel = [Threading.CancellationTokenSource]::new([TimeSpan]::FromSeconds(120))
-        $response = $null; $inputStream = $null; $outputStream = $null
-        try {
-            $response = $client.GetAsync($Url, [Net.Http.HttpCompletionOption]::ResponseHeadersRead, $cancel.Token).GetAwaiter().GetResult()
-            $response.EnsureSuccessStatusCode() | Out-Null
-            $limit = 64MB
-            if ($response.Content.Headers.ContentLength -gt $limit) { throw "Archive exceeds 64 MiB: $Name" }
-            $inputStream = $response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
-            $outputStream = [IO.File]::Create($partial)
-            $buffer = [byte[]]::new(65536)
-            $total = 0L
-            while (($read = $inputStream.ReadAsync($buffer, 0, $buffer.Length, $cancel.Token).GetAwaiter().GetResult()) -gt 0) {
-                $total += $read
-                if ($total -gt $limit) { throw "Archive exceeds 64 MiB: $Name" }
-                $outputStream.Write($buffer, 0, $read)
-            }
-        } finally {
-            if ($outputStream) { $outputStream.Dispose() }
-            if ($inputStream) { $inputStream.Dispose() }
-            if ($response) { $response.Dispose() }
-            $cancel.Dispose(); $client.Dispose()
-        }
+        Save-ArchiveDownload $Name $Url $partial
         if ((Get-ArchiveSha256 $partial) -ne $Sha256) {
             throw "SHA-256 mismatch for $Name"
         }
