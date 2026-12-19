@@ -34,6 +34,9 @@ async fn archive_details_preview_reads_policies_history_log_and_backups_without_
         "auto-stop-original",
         "archive-instance",
     );
+    let staging = fixture.instance_root.join("backups/.publish-000000abcdef");
+    fs::create_dir(&staging).unwrap();
+    fs::write(staging.join("backup.json"), b"{").unwrap();
     let pool = connect_pool(&fixture.paths).await.unwrap();
     sqlx::query("UPDATE instances SET auto_backup_on_stop=1,backup_retention_count=7,crash_restart_limit=3 WHERE id='archive-instance'")
         .execute(&pool).await.unwrap();

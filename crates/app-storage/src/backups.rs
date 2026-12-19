@@ -47,18 +47,34 @@ fn require_stopped_backup_source(record: &StoredInstanceRecord) -> Result<(), St
     Ok(())
 }
 
+async fn load_backup_instance(
+    paths: &StoragePaths,
+    instance_id: &str,
+) -> Result<StoredInstanceRecord, StorageError> {
+    let pool = connect_pool(paths).await?;
+    let record = fetch_instance_record(&pool, instance_id).await;
+    pool.close().await;
+    record
+}
+
+fn resolve_backup_roots(
+    paths: &StoragePaths,
+    record: &StoredInstanceRecord,
+) -> Result<(PathBuf, PathBuf), StorageError> {
+    let descriptor = load_module_descriptor(paths, &record.summary.module_id)?;
+    let install = effective_instance_install_root(record)?;
+    let saves = effective_instance_saves_dir(descriptor.as_ref(), &install, record)?;
+    Ok((install, saves))
+}
+
 /// Starting or changing live saves must not bypass an interrupted directory
 /// replacement. A restore retry performs verified recovery while stopped.
 pub async fn ensure_instance_backup_ready(
     paths: &StoragePaths,
     instance_id: &str,
 ) -> Result<(), StorageError> {
-    let pool = connect_pool(paths).await?;
-    let record = fetch_instance_record(&pool, instance_id).await?;
-    let descriptor = load_module_descriptor(paths, &record.summary.module_id)?;
-    let install = effective_instance_install_root(&record)?;
-    let saves = effective_instance_saves_dir(descriptor.as_ref(), &install, &record)?;
-    pool.close().await;
+    let record = load_backup_instance(paths, instance_id).await?;
+    let (_, saves) = resolve_backup_roots(paths, &record)?;
     run_instance_transaction(instance_root(&record), move || {
         recovery::ensure_record_ready(&record, &saves)
     })
@@ -93,6 +109,16 @@ pub async fn create_instance_auto_stop_backup(
 }
 
 const CONAN_RECOVERY: &str = "auto-stop-recovery";
+const BACKUP_STAGING_PREFIX: &str = ".publish";
+
+// SQLite rebuilds its transient shared-memory index. Always keep the WAL.
+fn transient_backup_file(module_id: &str, crash_recovery: bool) -> Option<&'static Path> {
+    match module_id {
+        "scum" => Some(Path::new("SaveFiles/SCUM.db-shm")),
+        "conanexiles" if crash_recovery => Some(Path::new("game_0.db-shm")),
+        _ => None,
+    }
+}
 
 pub async fn create_conan_recovery_backup(
     paths: &StoragePaths,
@@ -113,8 +139,7 @@ async fn create_stopped_backup(
     prefix: &'static str,
     kind: InstanceBackupKind,
 ) -> Result<InstanceBackupResult, StorageError> {
-    let pool = connect_pool(paths).await?;
-    let record = fetch_instance_record(&pool, instance_id).await?;
+    let record = load_backup_instance(paths, instance_id).await?;
     require_stopped_backup_source(&record)?;
     if prefix == CONAN_RECOVERY
         && (record.summary.module_id != "conanexiles"
@@ -126,10 +151,7 @@ async fn create_stopped_backup(
             "Conan crash recovery requires a failed stop with automatic backups enabled",
         ));
     }
-    let descriptor = load_module_descriptor(paths, &record.summary.module_id)?;
-    let install_root = effective_instance_install_root(&record)?;
-    let saves_dir = effective_instance_saves_dir(descriptor.as_ref(), &install_root, &record)?;
-    pool.close().await;
+    let (_, saves_dir) = resolve_backup_roots(paths, &record)?;
 
     let instance_id = String::from(instance_id);
     let transaction_root = instance_root(&record);
@@ -161,13 +183,9 @@ pub async fn create_instance_pre_restore_backup(
     instance_id: &str,
     source_backup_id: &str,
 ) -> Result<InstanceBackupResult, StorageError> {
-    let pool = connect_pool(paths).await?;
-    let record = fetch_instance_record(&pool, instance_id).await?;
+    let record = load_backup_instance(paths, instance_id).await?;
     require_stopped_backup_source(&record)?;
-    let descriptor = load_module_descriptor(paths, &record.summary.module_id)?;
-    let install_root = effective_instance_install_root(&record)?;
-    let saves_dir = effective_instance_saves_dir(descriptor.as_ref(), &install_root, &record)?;
-    pool.close().await;
+    let (_, saves_dir) = resolve_backup_roots(paths, &record)?;
     let instance_id = instance_id.to_owned();
     let source_backup_id = source_backup_id.to_owned();
     run_instance_transaction(instance_root(&record), move || {
@@ -198,13 +216,9 @@ pub(crate) async fn create_instance_archive_backup(
     paths: &StoragePaths,
     instance_id: &str,
 ) -> Result<InstanceBackupResult, StorageError> {
-    let pool = connect_pool(paths).await?;
-    let record = fetch_instance_record(&pool, instance_id).await?;
+    let record = load_backup_instance(paths, instance_id).await?;
     require_stopped_backup_source(&record)?;
-    let descriptor = load_module_descriptor(paths, &record.summary.module_id)?;
-    let install_root = effective_instance_install_root(&record)?;
-    let saves_dir = effective_instance_saves_dir(descriptor.as_ref(), &install_root, &record)?;
-    pool.close().await;
+    let (_, saves_dir) = resolve_backup_roots(paths, &record)?;
 
     let instance_id = instance_id.to_owned();
     run_instance_transaction(instance_root(&record), move || {
@@ -223,9 +237,7 @@ pub async fn list_instance_backups(
     paths: &StoragePaths,
     instance_id: &str,
 ) -> Result<Vec<InstanceBackupResult>, StorageError> {
-    let pool = connect_pool(paths).await?;
-    let record = fetch_instance_record(&pool, instance_id).await?;
-    pool.close().await;
+    let record = load_backup_instance(paths, instance_id).await?;
 
     let instance_id = String::from(instance_id);
     let transaction_root = instance_root(&record);
@@ -241,9 +253,7 @@ pub async fn rename_instance_backup(
     backup_id: &str,
     display_name: Option<String>,
 ) -> Result<InstanceBackupResult, StorageError> {
-    let pool = connect_pool(paths).await?;
-    let record = fetch_instance_record(&pool, instance_id).await?;
-    pool.close().await;
+    let record = load_backup_instance(paths, instance_id).await?;
 
     let instance_id = String::from(instance_id);
     let backup_id = String::from(backup_id);
@@ -263,9 +273,7 @@ pub async fn delete_instance_backup(
     instance_id: &str,
     backup_id: &str,
 ) -> Result<InstanceBackupResult, StorageError> {
-    let pool = connect_pool(paths).await?;
-    let record = fetch_instance_record(&pool, instance_id).await?;
-    pool.close().await;
+    let record = load_backup_instance(paths, instance_id).await?;
 
     let instance_id = String::from(instance_id);
     let backup_id = String::from(backup_id);
@@ -336,10 +344,7 @@ where
             let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
             let record = fetch_instance_record(&mut *tx, &instance_id).await?;
             require_stopped_backup_source(&record)?;
-            let descriptor = load_module_descriptor(&paths, &record.summary.module_id)?;
-            let install_root = effective_instance_install_root(&record)?;
-            let saves_dir =
-                effective_instance_saves_dir(descriptor.as_ref(), &install_root, &record)?;
+            let (install_root, saves_dir) = resolve_backup_roots(&paths, &record)?;
             ensure_instance_paths_available(
                 &paths,
                 &mut tx,
@@ -361,9 +366,7 @@ where
                 let paths = checked_paths.clone();
                 Box::pin(async move {
                     let current = fetch_instance_record(&mut *connection, &record.summary.id).await?;
-                    let descriptor = load_module_descriptor(&paths, &current.summary.module_id)?;
-                    let install = effective_instance_install_root(&current)?;
-                    let current_saves = effective_instance_saves_dir(descriptor.as_ref(), &install, &current)?;
+                    let (install, current_saves) = resolve_backup_roots(&paths, &current)?;
                     if current.config_dir != record.config_dir || current_saves != saves
                         || serde_json::to_value(&current.summary)? != serde_json::to_value(&record.summary)?
                     {
@@ -466,7 +469,7 @@ where
     let random = Uuid::new_v4().as_u128() & 0x0000_ffff_ffff_ffff;
     let backup_id = format!("{prefix}-{created_at_unix_ms}-{random:012x}");
     let backup_path = backup_root.join(&backup_id);
-    let staging_path = create_unique_directory(&backup_root, ".publish")?;
+    let staging_path = create_unique_directory(&backup_root, BACKUP_STAGING_PREFIX)?;
     let mut staging_cleanup = DirectoryCleanup::new(staging_path.clone(), backup_root.clone());
     let staging_saves_path = staging_path.join("saves");
     fs::create_dir(&staging_saves_path).map_err(|source| StorageError::CreatePath {
@@ -487,13 +490,8 @@ where
     } else {
         None
     };
-    // SQLite rebuilds its transient shared-memory index. Always keep the WAL.
     let crash_recovery = prefix == CONAN_RECOVERY;
-    let omitted = match record.summary.module_id.as_str() {
-        "scum" => Some(Path::new("SaveFiles/SCUM.db-shm")),
-        "conanexiles" if crash_recovery => Some(Path::new("game_0.db-shm")),
-        _ => None,
-    };
+    let omitted = transient_backup_file(&record.summary.module_id, crash_recovery);
     let stats =
         copy_directory_contents_excluding(saves_dir, &staging_saves_path, omitted, before_copy)?;
     if crash_recovery {
@@ -793,6 +791,19 @@ where
     Ok(stats)
 }
 
+// A crash after writing backup.json can leave an unpublished directory whose
+// manifest already names its final destination. Keep its files out of retention.
+pub(crate) fn is_backup_staging_path(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.rsplit_once('-'))
+        .is_some_and(|(prefix, nonce)| {
+            prefix == BACKUP_STAGING_PREFIX
+                && nonce.len() == 12
+                && nonce.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
+}
+
 fn collect_instance_backups(
     record: &StoredInstanceRecord,
     instance_id: &str,
@@ -836,6 +847,9 @@ fn collect_instance_backups(
             continue;
         }
         validate_direct_child_directory(&backup_path, &backup_root)?;
+        if is_backup_staging_path(&backup_path) {
+            continue;
+        }
 
         let manifest_path = backup_path.join("backup.json");
         match fs::symlink_metadata(&manifest_path) {
@@ -1011,7 +1025,11 @@ fn validated_backup_path(
     let mut components = path.components();
     let is_single_normal = matches!(components.next(), Some(std::path::Component::Normal(_)))
         && components.next().is_none();
-    if backup_id.trim() != backup_id || backup_id.is_empty() || !is_single_normal {
+    if backup_id.trim() != backup_id
+        || backup_id.is_empty()
+        || !is_single_normal
+        || is_backup_staging_path(path)
+    {
         return Err(StorageError::InvalidBackupId {
             backup_id: String::from(backup_id),
         });
@@ -1064,16 +1082,26 @@ fn read_instance_backup_manifest(backup_path: &Path) -> Result<InstanceBackupRes
             source,
         })?;
     require_plain_file(&manifest_path, backup_path, &metadata)?;
-    let manifest_text =
-        fs::read_to_string(&manifest_path).map_err(|source| StorageError::ReadConfig {
-            path: manifest_path,
-            source,
-        })?;
-    let manifest_value: Value = serde_json::from_str(&manifest_text)?;
-    let mut backup: InstanceBackupResult = serde_json::from_value(manifest_value.clone())?;
-    if manifest_value.get("backup_kind").is_none() {
+    let bytes = fs::read(&manifest_path).map_err(|source| StorageError::ReadConfig {
+        path: manifest_path,
+        source,
+    })?;
+    Ok(parse_backup_manifest(backup_path, &bytes)?)
+}
+
+pub(crate) fn parse_backup_manifest(
+    directory: &Path,
+    bytes: &[u8],
+) -> Result<InstanceBackupResult, serde_json::Error> {
+    let value: Value = serde_json::from_slice(bytes)?;
+    let infer_kind = value.get("backup_kind").is_none();
+    let mut backup: InstanceBackupResult = serde_json::from_value(value)?;
+    if infer_kind {
         backup.backup_kind = infer_backup_kind_from_backup_id(&backup.backup_id);
     }
+    // A recorded absolute path may be stale after a move. Only the verified
+    // directory can identify the files used for preview and restoration.
+    backup.backup_path = directory.to_string_lossy().into_owned();
     Ok(backup)
 }
 
@@ -1107,19 +1135,7 @@ where
 {
     let canonical_source = canonical_plain_directory(source_dir, source_dir)?;
     let canonical_target = canonical_plain_directory(target_dir, target_dir)?;
-    // Resolve only the declared transient file, using the filesystem's own case
-    // semantics. Imported Windows saves can spell SaveFiles differently.
-    let omitted_canonical_file = match omitted_relative_file {
-        Some(relative) => {
-            let path = canonical_source.join(relative);
-            match fs::canonicalize(&path) {
-                Ok(path) => Some(path),
-                Err(source) if source.kind() == std::io::ErrorKind::NotFound => None,
-                Err(source) => return Err(StorageError::ReadPath { path, source }),
-            }
-        }
-        None => None,
-    };
+    let omitted_canonical_file = resolve_transient_file(&canonical_source, omitted_relative_file)?;
     copy_directory_contents_recursive(
         source_dir,
         target_dir,
@@ -1128,6 +1144,23 @@ where
         omitted_canonical_file.as_deref(),
         before_copy,
     )
+}
+
+// Resolve with the filesystem's case semantics. Imported Windows saves can
+// spell SaveFiles differently. Files with the same name elsewhere still count.
+fn resolve_transient_file(
+    root: &Path,
+    relative: Option<&Path>,
+) -> Result<Option<PathBuf>, StorageError> {
+    let Some(relative) = relative else {
+        return Ok(None);
+    };
+    let path = root.join(relative);
+    match fs::canonicalize(&path) {
+        Ok(path) => Ok(Some(path)),
+        Err(source) if source.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(source) => Err(StorageError::ReadPath { path, source }),
+    }
 }
 
 fn copy_directory_contents_recursive<F>(

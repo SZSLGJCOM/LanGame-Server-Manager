@@ -141,6 +141,41 @@ impl Drop for Fixture {
 }
 
 #[tokio::test]
+async fn checked_backup_and_restore_bind_the_world_and_wal_without_the_transient_index() {
+    let fixture = Fixture::new().await;
+    let database = &fixture.context.database;
+    let shm = database.with_file_name("SCUM.db-shm");
+    let wal = database.with_file_name("SCUM.db-wal");
+    // Simulate sidecars left behind after the server has exited. Neither
+    // backup nor restore should open the live SQLite database.
+    fs::write(&shm, b"index").unwrap();
+    fs::write(&wal, b"old WAL").unwrap();
+    let backup = crate::create_instance_backup(&fixture.paths, ID)
+        .await
+        .unwrap();
+    let preview = crate::prepare_instance_backup_restore(&fixture.paths, ID, &backup.backup_id)
+        .await
+        .unwrap();
+    assert!(preview.matches_current_saves());
+    fs::write(&shm, b"rebuilt index").unwrap();
+    preview.validate_current_contents().unwrap();
+    fs::write(&wal, b"new WAL").unwrap();
+    assert!(preview.validate_current_contents().is_err());
+
+    let preview = crate::prepare_instance_backup_restore(&fixture.paths, ID, &backup.backup_id)
+        .await
+        .unwrap();
+    let result = crate::restore_prepared_instance_backup(&fixture.paths, ID, preview)
+        .await
+        .unwrap();
+    let safeguard = Path::new(&result.safeguard_backup_path).join("saves/SaveFiles");
+    assert_eq!(fs::read(safeguard.join("SCUM.db-wal")).unwrap(), b"new WAL");
+    assert!(!safeguard.join("SCUM.db-shm").exists());
+    assert_eq!(fs::read(wal).unwrap(), b"old WAL");
+    assert!(!shm.exists());
+}
+
+#[tokio::test]
 async fn sqlite_write_changes_only_three_slots_and_preserves_unknown_world_and_regions() {
     for layout in [
         NativeLayout::Build25803875,

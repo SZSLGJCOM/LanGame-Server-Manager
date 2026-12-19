@@ -2,7 +2,7 @@ use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
-use app_core::{InstanceBackupKind, InstanceBackupResult};
+use app_core::InstanceBackupResult;
 
 use super::{InstanceArchiveBackups, InstanceArchiveLog};
 use crate::instance_archive_files::native;
@@ -125,6 +125,12 @@ pub(super) fn read_backups(root: &Path, instance_id: &str) -> InstanceArchiveBac
                 continue;
             }
         };
+        if metadata.is_dir()
+            && !crate::backups::is_link_or_reparse(&metadata)
+            && crate::backups::is_backup_staging_path(&path)
+        {
+            continue;
+        }
         if metadata.is_file() {
             result.issues.push(format!(
                 "Retained backup entry {label} has no directory manifest and was not listed."
@@ -188,27 +194,12 @@ fn read_backup(
             "Backup manifest exceeds 256 KiB.".into(),
         ));
     }
-    let value: serde_json::Value = serde_json::from_slice(&bytes)
-        .map_err(|error| BackupReadError::Issue(error.to_string()))?;
-    let mut backup: InstanceBackupResult = serde_json::from_value(value.clone())
+    let backup = crate::backups::parse_backup_manifest(path, &bytes)
         .map_err(|error| BackupReadError::Issue(error.to_string()))?;
     if backup.backup_id != label || backup.instance_id != instance_id {
         return Err(BackupReadError::Issue(
             "Backup manifest does not belong to this archive and directory.".into(),
         ));
     }
-    // Match the normal backup reader's historical kind inference, without
-    // trusting any recorded absolute path as filesystem authority.
-    if value.get("backup_kind").is_none() {
-        let id = backup.backup_id.to_ascii_lowercase();
-        backup.backup_kind = if id.starts_with("pre-restore-") {
-            InstanceBackupKind::PreRestore
-        } else if id.starts_with("auto-stop-") {
-            InstanceBackupKind::AutoStop
-        } else {
-            InstanceBackupKind::Manual
-        };
-    }
-    backup.backup_path = path.to_string_lossy().into_owned();
     Ok(backup)
 }

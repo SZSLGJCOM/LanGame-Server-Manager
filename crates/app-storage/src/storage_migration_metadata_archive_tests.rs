@@ -202,6 +202,9 @@ async fn coordinator_migrates_archive_commits_settings_cleans_source_and_restore
 
     let fixture = Fixture::new();
     let (pool, id, archived) = archived_fixture(&fixture).await;
+    let unfinished = "backups/.publish-0123456789ab/backup.json";
+    fs::create_dir_all(archived.join(unfinished).parent().unwrap()).unwrap();
+    fs::write(archived.join(unfinished), b"{").unwrap();
     #[cfg(windows)]
     let mod_state_leaf = {
         let logical_target = fixture.paths.instances_root.join("one/runtime/Mods");
@@ -286,6 +289,7 @@ async fn coordinator_migrates_archive_commits_settings_cleans_source_and_restore
 
     let restored = crate::restore_instance_archive(&next, &id).await.unwrap();
     assert_eq!(Path::new(&restored.restored_instance_root), instance_root);
+    assert_eq!(fs::read(instance_root.join(unfinished)).unwrap(), b"{");
     #[cfg(windows)]
     {
         let state = instance_root.join("runtime").join(&mod_state_leaf);

@@ -19,6 +19,7 @@ fn checked_restore_fixture(
         source_sha256: backup_tree_sha256(&Path::new(&backup.backup_path).join("saves")).unwrap(),
         target_sha256: backup_tree_sha256(&record.saves_dir).unwrap(),
         target_path: record.saves_dir.clone(),
+        transient_target_file: None,
         backup,
     };
     (root, record, prepared)
@@ -189,6 +190,7 @@ fn historical_ark_primary_backup_restores_without_replacing_sibling_maps() {
             source_sha256: backup_tree_sha256(&Path::new(&backup.backup_path).join("saves")).unwrap(),
             target_sha256: backup_tree_sha256(&target).unwrap(),
             target_path: target,
+            transient_target_file: None,
             backup,
         };
         let result = restore_instance_backup_transaction_checked(

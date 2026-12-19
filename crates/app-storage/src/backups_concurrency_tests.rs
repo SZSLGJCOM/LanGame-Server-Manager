@@ -116,6 +116,28 @@ impl Drop for Fixture {
 }
 
 #[tokio::test]
+async fn backup_preview_uses_the_verified_directory_after_a_move() {
+    let fixture = Fixture::new().await;
+    let backup = &fixture.backup;
+    let directory = Path::new(&backup.backup_path);
+    let mut stale = backup.clone();
+    stale.backup_path = fixture
+        .root
+        .join("old-backup")
+        .to_string_lossy()
+        .into_owned();
+    write_instance_backup_manifest(directory, &stale).unwrap();
+    let preview =
+        prepare_instance_backup_restore(&fixture.paths, &backup.instance_id, &backup.backup_id)
+            .await
+            .unwrap();
+    assert_eq!(Path::new(&preview.backup.backup_path), directory);
+    preview.validate_current_contents().unwrap();
+    fs::write(directory.join("saves/world"), b"changed world").unwrap();
+    assert!(preview.validate_current_contents().is_err());
+}
+
+#[tokio::test]
 async fn backup_creation_rejects_every_active_transition_without_changing_saved_data() {
     let fixture = Box::pin(Fixture::new()).await;
     let pool = connect_pool(&fixture.paths).await.unwrap();

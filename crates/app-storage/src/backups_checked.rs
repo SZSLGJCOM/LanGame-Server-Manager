@@ -6,6 +6,7 @@ pub struct PreparedInstanceBackupRestore {
     source_sha256: String,
     target_sha256: String,
     target_path: PathBuf,
+    transient_target_file: Option<&'static Path>,
     dst_settings_sha256: Option<String>,
 }
 
@@ -53,7 +54,7 @@ impl PreparedInstanceBackupRestore {
             return Err(backup_confirmation_error(&path, "DST configuration changed after preview"));
         }
         if backup_tree_sha256(source)? != self.source_sha256
-            || backup_tree_sha256(target)? != self.target_sha256
+            || backup_tree_sha256_excluding(target, self.transient_target_file)? != self.target_sha256
         {
             return Err(backup_confirmation_error(
                 target,
@@ -69,12 +70,8 @@ pub async fn prepare_instance_backup_restore(
     instance_id: &str,
     backup_id: &str,
 ) -> Result<PreparedInstanceBackupRestore, StorageError> {
-    let pool = connect_pool(paths).await?;
-    let record = fetch_instance_record(&pool, instance_id).await?;
-    let descriptor = load_module_descriptor(paths, &record.summary.module_id)?;
-    let install_root = effective_instance_install_root(&record)?;
-    let saves_dir = effective_instance_saves_dir(descriptor.as_ref(), &install_root, &record)?;
-    pool.close().await;
+    let record = load_backup_instance(paths, instance_id).await?;
+    let (_, saves_dir) = resolve_backup_roots(paths, &record)?;
     let instance_id = instance_id.to_owned();
     let backup_id = backup_id.to_owned();
     run_instance_transaction(instance_root(&record), move || {
@@ -82,11 +79,15 @@ pub async fn prepare_instance_backup_restore(
         let path = validated_backup_path(&record, &backup_id)?;
         let backup = load_instance_backup_for_instance(&path, &instance_id, &backup_id)?;
         let saves_dir = backup_restore_scope(&record, &saves_dir, &backup);
+        // Bind every byte of the selected backup. The live world must match
+        // what a normal safeguard would copy, even when restoring a crash copy.
+        let transient_target_file = transient_backup_file(&record.summary.module_id, false);
         Ok(PreparedInstanceBackupRestore {
             backup,
             source_sha256: backup_tree_sha256(&path.join("saves"))?,
-            target_sha256: backup_tree_sha256(&saves_dir)?,
+            target_sha256: backup_tree_sha256_excluding(&saves_dir, transient_target_file)?,
             target_path: saves_dir,
+            transient_target_file,
             dst_settings_sha256: read_dst_backup_settings(&path.join("dst-instance.json"))?.as_deref().map(dst_settings_hash),
         })
     })
@@ -188,12 +189,18 @@ fn backup_confirmation_error(path: &Path, message: &str) -> StorageError {
 // Streaming content hashes include relative names and empty directories. The
 // fixed limits bound memory/work, and unsafe entries fail instead of disappearing.
 pub fn backup_tree_sha256(root: &Path) -> Result<String, StorageError> {
+    backup_tree_sha256_excluding(root, None)
+}
+
+fn backup_tree_sha256_excluding(root: &Path, transient_file: Option<&Path>) -> Result<String, StorageError> {
     use sha2::{Digest, Sha256};
     use std::io::Read;
     let canonical_root = canonical_plain_directory(root, root)?;
+    let omitted = resolve_transient_file(&canonical_root, transient_file)?;
     let mut pending = vec![(root.to_owned(), 0_usize)];
     let mut entries = std::collections::BTreeMap::new();
     let mut total_bytes = 0_u64;
+    let mut buffer = [0_u8; 65536];
     while let Some((directory, depth)) = pending.pop() {
         if depth > 64 {
             return Err(backup_confirmation_error(
@@ -232,13 +239,15 @@ pub fn backup_tree_sha256(root: &Path) -> Result<String, StorageError> {
                 pending.push((path, depth + 1));
             } else {
                 require_plain_file(&path, &canonical_root, &metadata)?;
+                if omitted.as_ref().is_some_and(|file| canonical_root.join(&relative) == *file) {
+                    continue;
+                }
                 let mut file = fs::File::open(&path).map_err(|source| StorageError::ReadPath {
                     path: path.clone(),
                     source,
                 })?;
                 let mut hash = Sha256::new();
                 let mut bytes = 0_u64;
-                let mut buffer = [0_u8; 65536];
                 loop {
                     let count =
                         file.read(&mut buffer)

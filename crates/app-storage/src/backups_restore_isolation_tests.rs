@@ -7,7 +7,9 @@ struct RestoreIsolationFixture {
 
 impl RestoreIsolationFixture {
     async fn new() -> Self {
-        let root = test_root("restore-isolation");
+        // Leave room for the SQLite WAL and shared-memory suffixes under long
+        // Windows temporary roots, including the private recovery copy.
+        let root = create_unique_directory(&std::env::temp_dir(), "backup").unwrap();
         let repository = Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .unwrap()

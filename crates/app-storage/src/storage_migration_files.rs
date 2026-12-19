@@ -528,7 +528,7 @@ fn scan_sources(
         .iter()
         .filter(|candidate| {
             !roots.iter().any(|other| {
-                PathKey(other.source.clone()) != PathKey(candidate.source.clone())
+                !PathKey::cmp_paths(&other.source, &candidate.source).is_eq()
                     && contains(&other.source, &candidate.source)
             })
         })
@@ -619,20 +619,14 @@ fn scan_sources(
 struct Conflicts {
     paths: BTreeSet<PathKey>,
     details: Vec<FileConflict>,
-    sources: BTreeMap<PathKey, PathBuf>,
-    reused: BTreeSet<PathKey>,
 }
 
 impl Conflicts {
-    fn add(&mut self, path: &Path, message: &str) {
+    fn add(&mut self, source: &Path, path: &Path, message: &str) {
         if self.paths.insert(PathKey(path.to_owned())) && self.details.len() < MAX_CONFLICT_DETAILS
         {
             self.details.push(FileConflict {
-                source: self
-                    .sources
-                    .get(&PathKey(path.to_owned()))
-                    .cloned()
-                    .unwrap_or_default(),
+                source: source.to_owned(),
                 target: path.to_owned(),
                 message: message.into(),
             });
@@ -645,7 +639,9 @@ fn inspect_targets(
     cancellation: Option<&AtomicBool>,
     inspect_existing: bool,
 ) -> Result<Conflicts, StorageError> {
-    let mut desired = BTreeMap::<PathKey, Option<&FileDigest>>::new();
+    // Keep the first source with each target so that only reported conflicts
+    // need to copy a source path. A missing digest denotes a directory.
+    let mut desired = BTreeMap::<PathKey, (&Path, Option<&FileDigest>)>::new();
     let mut conflicts = Conflicts::default();
     for (source, target) in plan
         .roots
@@ -656,47 +652,36 @@ fn inspect_targets(
                 .iter()
                 .map(|entry| (&entry.source, &entry.target)),
         )
-        .chain(
-            plan.files
-                .iter()
-                .map(|entry| (&entry.source, &entry.target)),
-        )
     {
-        conflicts
-            .sources
+        desired
             .entry(PathKey(target.clone()))
-            .or_insert_with(|| source.clone());
-    }
-    for path in plan
-        .roots
-        .iter()
-        .map(|root| &root.target)
-        .chain(plan.directories.iter().map(|entry| &entry.target))
-    {
-        desired.insert(PathKey(path.clone()), None);
+            .or_insert((source, None));
     }
     for entry in &plan.files {
-        let key = PathKey(entry.target.clone());
-        match desired.get(&key) {
-            Some(Some(digest)) if *digest == &entry.digest => (),
-            Some(_) => conflicts.add(
+        let (source, digest) = desired
+            .entry(PathKey(entry.target.clone()))
+            .or_insert((&entry.source, Some(&entry.digest)));
+        if *digest != Some(&entry.digest) {
+            conflicts.add(
+                source,
                 &entry.target,
                 "Multiple source entries map to incompatible destination contents or types.",
-            ),
-            None => {
-                desired.insert(key, Some(&entry.digest));
-            }
+            );
         }
     }
     let mut checked_ancestors = BTreeMap::<PathKey, Option<bool>>::new();
-    for (key, wanted) in &desired {
+    for (key, &(source, wanted)) in &desired {
         cancelled(cancellation)?;
         let path = &key.0;
         let mut blocked = false;
         for ancestor in path.ancestors().skip(1) {
             let ancestor_key = PathKey(ancestor.to_owned());
-            if matches!(desired.get(&ancestor_key), Some(Some(_))) {
-                conflicts.add(path, "A destination ancestor is also mapped as a file.");
+            if matches!(desired.get(&ancestor_key), Some((_, Some(_)))) {
+                conflicts.add(
+                    source,
+                    path,
+                    "A destination ancestor is also mapped as a file.",
+                );
                 blocked = true;
             }
             if !inspect_existing
@@ -726,7 +711,7 @@ fn inspect_targets(
                 observed
             };
             if is_dir == Some(false) {
-                conflicts.add(path, "A destination ancestor is not a directory.");
+                conflicts.add(source, path, "A destination ancestor is not a directory.");
                 blocked = true;
             }
         }
@@ -744,20 +729,20 @@ fn inspect_targets(
                 let actual = hash_reader(file.reader(), path, cancellation, |_| {})?;
                 if wanted.is_some_and(|expected| expected != &actual) {
                     conflicts.add(
+                        source,
                         path,
                         "A destination file already exists with different contents.",
                     );
-                } else {
-                    conflicts.reused.insert(key.clone());
                 }
             }
             Ok(_) => conflicts.add(
+                source,
                 path,
                 "A destination file/directory type conflicts with the source.",
             ),
             Err(error) if error.kind() == io::ErrorKind::NotFound => (),
             Err(error) if error.kind() == io::ErrorKind::NotADirectory => {
-                conflicts.add(path, "A destination ancestor is a file.")
+                conflicts.add(source, path, "A destination ancestor is a file.")
             }
             Err(error) => return Err(read_error(path, error)),
         }
@@ -833,10 +818,10 @@ fn validate_plan(plan: &FilePlan, overrides: &DestinationHashes) -> Result<(), S
             || !target.is_absolute()
             || !roots.iter().any(|root| contains(&root.source, source))
             || excluded(source, &plan.excluded_paths)
-            || PathKey(map_normalized(source, &roots)) != PathKey(target.clone())
-            || PathKey(normalize_resource_path(source)?) != PathKey(source.clone())
+            || !PathKey::cmp_paths(&map_normalized(source, &roots), target).is_eq()
+            || !PathKey::cmp_paths(&normalize_resource_path(source)?, source).is_eq()
             || (!plan.whole_directory
-                && PathKey(normalize_resource_path(target)?) != PathKey(target.clone()))
+                && !PathKey::cmp_paths(&normalize_resource_path(target)?, target).is_eq())
             || !sources.insert(PathKey(source.clone()))
         {
             return Err(invalid(
@@ -903,9 +888,9 @@ fn verify_sources(plan: &FilePlan, cancellation: Option<&AtomicBool>) -> Result<
         ));
     }
     let mut expected_files = plan.files.iter().collect::<Vec<_>>();
-    expected_files.sort_by_key(|file| PathKey(file.source.clone()));
+    expected_files.sort_by(|left, right| PathKey::cmp_paths(&left.source, &right.source));
     for (actual, expected) in observed.files.iter().zip(expected_files) {
-        if PathKey(actual.source.clone()) != PathKey(expected.source.clone())
+        if !PathKey::cmp_paths(&actual.source, &expected.source).is_eq()
             || actual.identity != expected.identity
             || actual.digest != expected.digest
         {
@@ -916,9 +901,9 @@ fn verify_sources(plan: &FilePlan, cancellation: Option<&AtomicBool>) -> Result<
         }
     }
     let mut expected_dirs = plan.directories.iter().collect::<Vec<_>>();
-    expected_dirs.sort_by_key(|entry| PathKey(entry.source.clone()));
+    expected_dirs.sort_by(|left, right| PathKey::cmp_paths(&left.source, &right.source));
     for (actual, expected) in observed.directories.iter().zip(expected_dirs) {
-        if PathKey(actual.source.clone()) != PathKey(expected.source.clone())
+        if !PathKey::cmp_paths(&actual.source, &expected.source).is_eq()
             || actual.identity != expected.identity
         {
             return Err(invalid(
@@ -1283,26 +1268,31 @@ fn verify_destination_layout(
     cancellation: Option<&AtomicBool>,
 ) -> Result<(), StorageError> {
     let mut expected = BTreeMap::<PathKey, bool>::new();
-    for path in plan
+    for (path, is_directory) in plan
         .roots
         .iter()
-        .map(|root| &root.target)
-        .chain(plan.directories.iter().map(|directory| &directory.target))
+        .map(|root| (&root.target, true))
+        .chain(plan.directories.iter().map(|entry| (&entry.target, true)))
+        .chain(plan.files.iter().map(|file| (&file.target, false)))
     {
-        expected.insert(PathKey(path.clone()), true);
-    }
-    for file in &plan.files {
-        expected.insert(PathKey(file.target.clone()), false);
-    }
-    for key in expected.keys().cloned().collect::<Vec<_>>() {
-        for ancestor in key.0.ancestors().skip(1) {
-            if plan
+        cancelled(cancellation)?;
+        expected.insert(PathKey(path.clone()), is_directory);
+        // Nested roots may introduce intermediate directories. Once we reach
+        // a known parent, its own ancestors have already been indexed.
+        for ancestor in path.ancestors().skip(1) {
+            if !plan
                 .takeovers
                 .iter()
                 .any(|root| contains(&root.target, ancestor))
             {
-                expected.entry(PathKey(ancestor.to_owned())).or_insert(true);
+                break;
             }
+            let std::collections::btree_map::Entry::Vacant(entry) =
+                expected.entry(PathKey(ancestor.to_owned()))
+            else {
+                break;
+            };
+            entry.insert(true);
         }
     }
     let mut pending = plan

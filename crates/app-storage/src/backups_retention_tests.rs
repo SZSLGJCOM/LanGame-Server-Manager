@@ -81,6 +81,30 @@ mod retention {
     }
 
     #[test]
+    fn unpublished_backup_survives_pruning_without_hiding_invalid_manifests() {
+        let fixture = BackupFixture::new(1);
+        fixture.create(InstanceBackupKind::AutoStop, 1);
+        let interrupted = fixture.create(InstanceBackupKind::Manual, 2);
+        let root = instance_backup_root(&fixture.record);
+        let staging = root.join(".publish-123456abcdef");
+        fs::rename(interrupted.backup_path, &staging).unwrap();
+        let latest = fixture.create(InstanceBackupKind::AutoStop, 3);
+        fixture.prune(&[]);
+        assert_eq!(fixture.ids(), vec![latest.backup_id]);
+        assert_eq!(
+            fs::read(staging.join("saves/world.db")).unwrap(),
+            b"original"
+        );
+
+        fs::rename(staging, root.join(".publish-not-a-nonce")).unwrap();
+        assert!(matches!(
+            collect_instance_backups(&fixture.record, &fixture.record.summary.id),
+            Err(StorageError::UnsafeManagedPath { .. })
+        ));
+        fixture.cleanup();
+    }
+
+    #[test]
     fn backup_retention_counts_new_manual_backup_toward_limit() {
         check_created_backup_counts_toward_limit(InstanceBackupKind::Manual);
     }

@@ -376,6 +376,8 @@ fn incompatible_sources_mapping_to_one_target_are_conflicts() {
     ];
     let plan = plan(&roots, &[], None, &mut |_| {}).unwrap();
     assert_eq!(plan.conflict_count, 1);
+    assert_eq!(plan.conflicts[0].target, fixture.path("target/file"));
+    assert_eq!(fs::read(&plan.conflicts[0].source).unwrap(), b"second");
     assert!(copy_verified(&plan, None, &mut |_| {}).is_err());
     assert!(!fixture.path("target").exists());
 }

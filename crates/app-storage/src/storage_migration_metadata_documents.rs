@@ -318,7 +318,11 @@ fn backups(
             path: directory.clone(),
             source,
         })?;
-        let path = entry.path().join("backup.json");
+        let backup = entry.path();
+        if crate::backups::is_backup_staging_path(&backup) && owned::plain_directory(&backup)? {
+            continue;
+        }
+        let path = backup.join("backup.json");
         if !exists(&path)? {
             continue;
         }
