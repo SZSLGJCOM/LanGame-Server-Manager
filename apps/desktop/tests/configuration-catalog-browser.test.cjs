@@ -56,6 +56,19 @@ test("Core Keeper preserves existing 32-character passwords through input, save 
   assert.deepEqual(report.browser_errors, []);
 });
 
+test("scenario and save selectors reject malformed paths and retain valid edits", { timeout: 90000 }, async () => {
+  const report = await runBrowserFixture({
+    fixturePath: "configuration-catalog-browser.html", viewport: { width: 960, height: 600 },
+    fixtureCleanup: true, bundleWithMiddleware: true, fixtureMiddleware: fixtureMode("world-selection"),
+    screenshotPath: process.env.LANGAME_CONFIGURATION_REVIEW_DIR
+      ? path.join(process.env.LANGAME_CONFIGURATION_REVIEW_DIR, "world-selection-960x600.png")
+      : undefined
+  });
+  assert.deepEqual(report.modules.map((module) => module.id), ["armareforger", "bellwright", "icarus", "starrupture"]);
+  assert.equal(report.setting_save_readbacks, 5);
+  assert.deepEqual(report.browser_errors, []);
+});
+
 test("Enshrouded 1.0 Flame levels and Automatic enemy amount survive configuration saves", { timeout: 90000 }, async () => {
   const report = await runBrowserFixture({
     fixturePath: "configuration-catalog-browser.html", viewport: { width: 1560, height: 900 }, fixtureCleanup: true, bundleWithMiddleware: true,

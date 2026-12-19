@@ -43,7 +43,7 @@
       "title": "Owner Player Name",
       "description": "Player name that should automatically receive owner permissions when joining this server. LanGame materializes it into the native launch plan as -owner when non-empty and omits -owner when blank. Current dedicated-server builds ignore owner names containing '-' characters, so use the real in-game name you actually join with and avoid hyphens.",
       "default": "",
-      "pattern": "^[^-\"\\r\\n]*$",
+      "pattern": "^[^\\-\"\\r\\n]*$",
       "x-lsgm-section": "access",
       "x-lsgm-order": 100,
       "x-lsgm-player-access-kind": "admin",

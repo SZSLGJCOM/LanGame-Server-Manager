@@ -248,7 +248,7 @@ test("optional ASA boolean controls preserve an explicit false and can return to
   }
 });
 
-test("every bundled module preserves omitted boolean overrides and valid numeric defaults", () => {
+test("bundled controls preserve omitted boolean overrides and accept numeric and text defaults", () => {
   const modulesRoot = path.resolve(__dirname, "../../../modules");
   const modules = fs.readdirSync(modulesRoot).filter((id) => fs.existsSync(path.join(modulesRoot, id, "schema.json")));
   assert.equal(modules.length, 36);
@@ -261,6 +261,13 @@ test("every bundled module preserves omitted boolean overrides and valid numeric
       summary: { id, name: id }, schema_json: schemaJson
     }, "en-US", (_key, _params, fallback) => fallback ?? "");
     assert.deepEqual(validateGuidedSettingsObject(schema, {}).filter((issue) => issue.reason === "number"), [], id);
+    for (const [key, property] of Object.entries(properties)) {
+      if (!property.pattern) continue;
+      const browserPattern = new RegExp(`^(?:${property.pattern})$`, "v");
+      if (typeof property.default === "string") {
+        assert.ok(browserPattern.test(property.default), `${id}:${key}: browser rejects the default value`);
+      }
+    }
     for (const field of schema.fields.filter((field) => field.control === "checkbox" && isOptionalBooleanOverride(field))) {
       const state = { unrelated: "preserve", [field.key]: false };
       assert.deepEqual(writeGuidedFieldValue(state, field, undefined), { unrelated: "preserve" }, `${id}:${field.key}`);

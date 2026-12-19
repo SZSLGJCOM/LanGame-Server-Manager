@@ -42,7 +42,7 @@
     "scenario_id": {
       "type": "string",
       "default": "{ECC61978EDCC2B5A}Missions/23_Campaign.conf",
-      "pattern": "^\\{[0-9A-Fa-f]{16}\\}(?:[a-zA-Z0-9_ -]+/)+[a-zA-Z0-9_ -]+\\.conf$",
+      "pattern": "^\\{[0-9A-Fa-f]{16}\\}(?:[a-zA-Z0-9_ \\-]+/)+[a-zA-Z0-9_ \\-]+\\.conf$",
       "x-lsgm-suggestions": [
         {
           "value": "{ECC61978EDCC2B5A}Missions/23_Campaign.conf",

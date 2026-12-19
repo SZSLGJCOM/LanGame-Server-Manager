@@ -22,7 +22,7 @@
       "description": "Enter the save prefix without _auto.sav. A new name starts a new world and leaves the previous save in place.",
       "default": "World",
       "minLength": 1,
-      "pattern": "^[^<>:\"/\\\\|?*\\x00-\\x1f\\x7f-\\x9f]+$",
+      "pattern": "^[^<>:\"\\/\\\\\\|?*\\x00-\\x1f\\x7f-\\x9f]+$",
       "x-lsgm-section": "room",
       "x-lsgm-order": 10,
       "x-lsgm-source": "launch",

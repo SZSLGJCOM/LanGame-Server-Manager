@@ -295,7 +295,7 @@
       "default": "SURVIVAL_TOGETHER",
       "minLength": 1,
       "maxLength": 128,
-      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.\\-]*$",
       "x-lsgm-suggestions": [
         "SURVIVAL_TOGETHER",
         "RELAXED",
@@ -316,7 +316,7 @@
       "default": "SURVIVAL_TOGETHER",
       "minLength": 1,
       "maxLength": 128,
-      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.\\-]*$",
       "x-lsgm-suggestions": [
         "SURVIVAL_TOGETHER",
         "RELAXED",
@@ -3816,7 +3816,7 @@
       "default": "DST_CAVE",
       "minLength": 1,
       "maxLength": 128,
-      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.\\-]*$",
       "x-lsgm-suggestions": [
         "DST_CAVE"
       ],
@@ -3833,7 +3833,7 @@
       "default": "DST_CAVE",
       "minLength": 1,
       "maxLength": 128,
-      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.\\-]*$",
       "x-lsgm-suggestions": [
         "DST_CAVE"
       ],

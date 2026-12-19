@@ -185,7 +185,7 @@ function verifySection(moduleId: string, sectionId: string, schema: GuidedSettin
 }
 
 async function verifySaveReadback(moduleId: string, fieldKey: string, value: number | string,
-  settingsOverrides: Record<string, unknown> = {}) {
+  settingsOverrides: Record<string, unknown> = {}, invalidValue?: string) {
   const { schema } = await mount(moduleId, settingsOverrides);
   const field = schema.fields.find((entry) => entry.key === fieldKey);
   check(field, `${moduleId}.${fieldKey}: field is missing`);
@@ -197,13 +197,19 @@ async function verifySaveReadback(moduleId: string, fieldKey: string, value: num
     ? String(field.enumOptions?.findIndex((option) => option.value === value)) : String(value);
   check(controlValue !== "-1" && controlValue !== "undefined", `${moduleId}.${fieldKey}: option is missing`);
   const before = saves.length;
-  await act(async () => {
+  const edit = (text: string) => act(async () => {
     const prototype = input instanceof HTMLSelectElement ? HTMLSelectElement.prototype
       : input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(prototype, "value")!.set!.call(input, controlValue);
+    Object.getOwnPropertyDescriptor(prototype, "value")!.set!.call(input, text);
     input.dispatchEvent(new Event("input", { bubbles: true }));
     input.dispatchEvent(new Event("change", { bubbles: true }));
   });
+  if (invalidValue !== undefined) {
+    await edit(invalidValue);
+    check(input.validity.patternMismatch, `${moduleId}.${fieldKey}: malformed value passed the native input pattern`);
+    check(input.getAttribute("aria-invalid") === "true", `${moduleId}.${fieldKey}: missing accessible validation error`);
+  }
+  await edit(controlValue);
   check(input.validity.valid, `${moduleId}.${fieldKey}: native input rejects ${value}`);
   const deadline = performance.now() + 5000;
   while (saves.length === before) {
@@ -240,7 +246,20 @@ async function run() {
   check(!Object.hasOwn(window, "__TAURI_INTERNALS__"), "Catalogue acceptance must not access a native backend");
   await Promise.all([import("../../src/i18n-messages"), import("../../src/i18n-messages-zh-cn")]);
   const { mode } = await fetch("/__configuration_review_mode").then((response) => response.json()) as { mode: string };
-  check(["catalog", "corekeeper-password", "conan-semantics", "barotrauma-campaign", "barotrauma-network", "enshrouded-1-0", "enshrouded-sections", "dontstarve-cursed-confrontation", "configuration-status-notices"].includes(mode), "Unknown configuration review mode");
+  check(["catalog", "world-selection", "corekeeper-password", "conan-semantics", "barotrauma-campaign", "barotrauma-network", "enshrouded-1-0", "enshrouded-sections", "dontstarve-cursed-confrontation", "configuration-status-notices"].includes(mode), "Unknown configuration review mode");
+  if (mode === "world-selection") {
+    localStorage.setItem("langame.locale", "en-US");
+    const edits = [
+      ["armareforger", "scenario_id", "{C41618FD18E9D714}Missions/23_Campaign_Arland.conf", "Missions/invalid.conf"],
+      ["bellwright", "world_save_name", "Village 1", "village|1"],
+      ["icarus", "load_prospect", "Olympus", "old/prospect"],
+      ["starrupture", "session_name", "Base 2", "invalid|session"],
+      ["starrupture", "save_game_name", "AutoSave2.sav", "folder/AutoSave2.sav"]
+    ] as const;
+    for (const id of new Set(edits.map(([id]) => id))) await verifyModuleCatalog(id);
+    for (const [id, key, valid, invalid] of edits) await verifySaveReadback(id, key, valid, {}, invalid);
+    return { status: "passed", modules, setting_save_readbacks: saves.length, browser_errors: errors };
+  }
   if (mode === "configuration-status-notices") {
     const activity = () => fixture.querySelector<HTMLElement>(".shell-activity-bar")!;
     async function clickNoticeAction(label: string) {

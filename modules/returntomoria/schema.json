@@ -7,7 +7,7 @@
       "default": "Dedicated Server World",
       "x-lsgm-default-source": "instance_name",
       "minLength": 1,
-      "pattern": "^[^\\r\\n\\\"]+$",
+      "pattern": "^[^\\r\\n\"]+$",
       "title": "World Name",
       "description": "World to load or create. This is also the name players see when searching for the session.",
       "x-lsgm-section": "room",
@@ -31,7 +31,7 @@
     "world_file_name": {
       "type": "string",
       "default": "",
-      "pattern": "^[^\\r\\n\\\"]*$",
+      "pattern": "^[^\\r\\n\"]*$",
       "title": "Optional World Filename",
       "description": "Optional save filename used when multiple saves have the same world name. Leave empty to select by world name.",
       "x-lsgm-section": "room",
@@ -243,7 +243,7 @@
     "optional_dlc_array": {
       "type": "string",
       "default": "DurinsFolk",
-      "pattern": "^[A-Za-z0-9_.-]+(?:,[A-Za-z0-9_.-]+)*$",
+      "pattern": "^[A-Za-z0-9_.\\-]+(?:,[A-Za-z0-9_.\\-]+)*$",
       "title": "New World DLC",
       "description": "Comma-separated DLC identifiers enabled when creating a new world. DurinsFolk is the current upstream default.",
       "x-lsgm-section": "world",
@@ -255,7 +255,7 @@
     "upgrade_optional_dlc_array": {
       "type": "string",
       "default": "",
-      "pattern": "^$|^[A-Za-z0-9_.-]+(?:,[A-Za-z0-9_.-]+)*$",
+      "pattern": "^$|^[A-Za-z0-9_.\\-]+(?:,[A-Za-z0-9_.\\-]+)*$",
       "title": "Existing World DLC Upgrade",
       "description": "Comma-separated DLC identifiers to apply when an existing world next loads. Empty skips upgrading. DurinsFolk is documented; upgrading is irreversible and requires a world backup.",
       "x-lsgm-section": "world",

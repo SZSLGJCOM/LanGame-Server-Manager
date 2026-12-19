@@ -10,9 +10,9 @@ export const EN_US_STARRUPTURE_MESSAGES: MessageCatalog = {
   "starrupture.settings.groups.runtime.title": "World Saves",
   "starrupture.settings.groups.runtime.description": "The dedicated server writes saves into the selected session folder.",
   "settings.schema.starrupture.session_name.title": "Session Name",
-  "settings.schema.starrupture.session_name.description": "Folder under StarRupture/Saved/SaveGames. Use up to 20 characters. Changing this name selects a different world.",
+  "settings.schema.starrupture.session_name.description": "Folder under StarRupture/Saved/SaveGames. Use up to 20 characters. Omit periods and trim spaces at both ends. Changing this name selects a different world.",
   "settings.schema.starrupture.save_game_name.title": "Save File",
-  "settings.schema.starrupture.save_game_name.description": "Leave blank to create an empty session or load its most recently modified .sav with a matching .met file. Enter a .sav filename to always load that file.",
+  "settings.schema.starrupture.save_game_name.description": "Leave blank to load the latest valid save or start a new world in an empty session. To always load one save, enter its .sav filename without a path. Each save needs a matching .met file.",
   "settings.schema.starrupture.save_game_interval.title": "Autosave Interval (seconds)",
   "settings.schema.starrupture.save_game_interval.description": "Time between native autosaves. Shorter intervals reduce the amount of progress at risk if the server stops unexpectedly."
 };
