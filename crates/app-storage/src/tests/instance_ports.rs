@@ -3,22 +3,33 @@ include!("windrose_ports.rs");
 /// Supply a missing synthetic library without copying a mutable instance runtime.
 /// Independent creation preserves this package for subsequent fixtures.
 async fn replenish_test_library(paths: &StoragePaths, descriptor: &ModuleDescriptor) {
-    let relative = descriptor.install.as_ref()
+    let relative = descriptor
+        .install
+        .as_ref()
         .map(|install| install.shared_game_dir.as_str())
         .unwrap_or(&descriptor.summary.id);
     let root = paths.games_root.join(relative);
     if !root.exists() {
         fs::create_dir_all(&root).unwrap();
-        fs::write(root.join("fixture-program.bin"), b"clean synthetic server program").unwrap();
+        fs::write(
+            root.join("fixture-program.bin"),
+            b"clean synthetic server program",
+        )
+        .unwrap();
     }
     if descriptor.storage.program_sharing == app_modules::ModuleProgramSharing::Shared {
-        sync_game_installs(paths, &[GameInstallSyncRecord {
-            module_id: descriptor.summary.id.clone(),
-            install_root: root.to_string_lossy().into_owned(),
-            install_state: InstallState::Installed,
-            current_version: Some("fixture-version".into()),
-            mark_verified: true,
-        }]).await.unwrap();
+        sync_game_installs(
+            paths,
+            &[GameInstallSyncRecord {
+                module_id: descriptor.summary.id.clone(),
+                install_root: root.to_string_lossy().into_owned(),
+                install_state: InstallState::Installed,
+                current_version: Some("fixture-version".into()),
+                mark_verified: true,
+            }],
+        )
+        .await
+        .unwrap();
     }
 }
 
@@ -235,8 +246,16 @@ async fn terraria_persists_new_transport_pairs_and_retains_legacy_tcp_registrati
     .await
     .unwrap();
     let id = &instance.summary.id;
-    let tcp = instance.ports.iter().find(|port| port.name == "game").unwrap();
-    let udp = instance.ports.iter().find(|port| port.name == "gns").unwrap();
+    let tcp = instance
+        .ports
+        .iter()
+        .find(|port| port.name == "game")
+        .unwrap();
+    let udp = instance
+        .ports
+        .iter()
+        .find(|port| port.name == "gns")
+        .unwrap();
     assert_eq!((&tcp.protocol[..], tcp.port), ("tcp", 7777));
     assert_eq!((&udp.protocol[..], udp.port), ("udp", 7777));
     let requested = [PortBinding {
@@ -329,13 +348,17 @@ async fn return_to_moria_shared_transport_port_is_coupled_on_create_and_update()
     // A settings save with unchanged endpoints keeps both original reservations.
     let pool = connect_pool(&paths).await.unwrap();
     let ids = || {
-        sqlx::query_scalar::<_, i64>("SELECT id FROM instance_ports WHERE instance_id=?1 ORDER BY id")
-            .bind(&second.summary.id)
-            .fetch_all(&pool)
+        sqlx::query_scalar::<_, i64>(
+            "SELECT id FROM instance_ports WHERE instance_id=?1 ORDER BY id",
+        )
+        .bind(&second.summary.id)
+        .fetch_all(&pool)
     };
     let before = ids().await.unwrap();
     assert_eq!(before.len(), updated.len());
-    update_instance_ports(&paths, &second.summary.id, &updated).await.unwrap();
+    update_instance_ports(&paths, &second.summary.id, &updated)
+        .await
+        .unwrap();
     assert_eq!(ids().await.unwrap(), before);
     pool.close().await;
     cleanup_root(&root);
@@ -356,7 +379,12 @@ async fn ark_evolved_offset_port_group_allocates_and_updates_as_an_atomic_block(
     assert_game_offset_group("arksurvivalevolved", 7777, "peer", "game_peer").await;
 }
 
-async fn assert_game_offset_group(module_id: &str, default_game_port: u16, secondary: &str, group_id: &str) {
+async fn assert_game_offset_group(
+    module_id: &str,
+    default_game_port: u16,
+    secondary: &str,
+    group_id: &str,
+) {
     let root = unique_test_root();
     let mut paths = test_paths(&root);
     paths.modules_root = repo_root().join("modules");
@@ -372,7 +400,10 @@ async fn assert_game_offset_group(module_id: &str, default_game_port: u16, secon
         .first()
         .expect("game/query offset group");
     assert_eq!(group.id, group_id);
-    assert_eq!(group.members, [String::from("game"), String::from(secondary)]);
+    assert_eq!(
+        group.members,
+        [String::from("game"), String::from(secondary)]
+    );
     assert_eq!(
         group.member_offsets,
         Some(std::collections::BTreeMap::from([
@@ -453,10 +484,18 @@ async fn assert_game_offset_group(module_id: &str, default_game_port: u16, secon
 
     // The registered neighbor blocks 28001. The OS also owns 28003, the
     // secondary port in the first block the database would choose alone.
-    let shifted = update_instance_ports_with_probe(&paths, &third.summary.id, &requested, |protocol, port| {
-        !(protocol == "udp" && port == 28_003)
-    }).await.unwrap();
-    assert_eq!((port(&shifted, "game"), port(&shifted, secondary)), (28_004, 28_005));
+    let shifted = update_instance_ports_with_probe(
+        &paths,
+        &third.summary.id,
+        &requested,
+        |protocol, port| !(protocol == "udp" && port == 28_003),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        (port(&shifted, "game"), port(&shifted, secondary)),
+        (28_004, 28_005)
+    );
 
     let mut requested = shifted;
     requested
@@ -677,17 +716,38 @@ async fn ark_evolved_creation_skips_an_entire_pair_when_only_native_peer_is_rese
     fs::create_dir_all(paths.database_path.parent().unwrap()).unwrap();
     prepare_shared_install(&paths, &descriptor);
     initialize_database(&paths).await.unwrap();
-    sync_modules(&paths, std::slice::from_ref(&descriptor)).await.unwrap();
+    sync_modules(&paths, std::slice::from_ref(&descriptor))
+        .await
+        .unwrap();
     let create = |name: &str| CreateInstanceInput {
-        name: name.to_owned(), module_id: descriptor.summary.id.clone()
+        name: name.to_owned(),
+        module_id: descriptor.summary.id.clone(),
     };
-    let blocker = create_instance(&paths, &descriptor, create("Other transport owner")).await.unwrap();
-    replace_instance_ports_for_test(&paths, &blocker.summary.id, &[PortBinding {
-        name: "external_transport".to_owned(), protocol: "udp".to_owned(), port: 7778
-    }]).await;
+    let blocker = create_instance(&paths, &descriptor, create("Other transport owner"))
+        .await
+        .unwrap();
+    replace_instance_ports_for_test(
+        &paths,
+        &blocker.summary.id,
+        &[PortBinding {
+            name: "external_transport".to_owned(),
+            protocol: "udp".to_owned(),
+            port: 7778,
+        }],
+    )
+    .await;
     replenish_test_library(&paths, &descriptor).await;
-    let created = create_instance(&paths, &descriptor, create("ARK paired ports")).await.unwrap();
-    let port = |name: &str| created.ports.iter().find(|binding| binding.name == name).unwrap().port;
+    let created = create_instance(&paths, &descriptor, create("ARK paired ports"))
+        .await
+        .unwrap();
+    let port = |name: &str| {
+        created
+            .ports
+            .iter()
+            .find(|binding| binding.name == name)
+            .unwrap()
+            .port
+    };
     assert_eq!(port("game"), 7779);
     assert_eq!(port("peer"), 7780);
     assert_eq!(port("query"), 27015);
