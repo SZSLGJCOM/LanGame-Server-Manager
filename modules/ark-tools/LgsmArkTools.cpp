@@ -12,6 +12,7 @@
 #include <vector>
 
 #ifdef LGSM_ASA
+#include "AsaSteamShutdown.h"
 namespace ServerApi = AsaApi;
 constexpr const char* Edition = "asa";
 #else
@@ -323,7 +324,10 @@ void Unload() {
 }
 
 #ifdef LGSM_ASA
-extern "C" __declspec(dllexport) void Plugin_Init() { Load(); }
+extern "C" __declspec(dllexport) void Plugin_Init() {
+    Load();
+    AsaSteamShutdown::Install();
+}
 extern "C" __declspec(dllexport) void Plugin_Unload() { Unload(); }
 #else
 BOOL APIENTRY DllMain(HMODULE, DWORD reason, LPVOID) {

@@ -2,7 +2,7 @@
 
 Starting the instance automatically prepares its independent runtime, installs and configures the fixed official UE4SS **3.0.1-1125-g527a483b**, a correctly generated genuine upstream **DSOUND proxy**, and the owned `LgsmWorldSave` policy and native bridge before creating the game process. This Shipping image imports `DSOUND.dll`; it does not import the default DWM proxy or the version proxy. Renaming a DLL does not supply the required exports. The generated proxy is bundled with LanGame; users need no native build tools. Archive/core/proxy hashes are checked and required [native-save settings](UE4SS-settings.ini) are merged while preserving unrelated fields, comments and existing Mods. A compatible verified loader can be reused; ambiguous entries, unknown core/proxy files and externally edited owned files are preserved and reported as conflicts. Owned interrupted publication can resume. Shared program files remain untouched. The private mod contains `Scripts/main.lua`, `enabled.txt` and `native/LgsmConanSaveControl.dll` plus its ownership marker.
 
-The adapter has fixed profiles for Enhanced Steam builds **25488622**, **25792439**, **26552396** and **26672347**. A profile is selected from the complete executable hash and requires its paired provider:
+The adapter selects a profile by the complete executable hash and requires the paired Dreamworld provider listed below.
 
 | Build | File | SHA-256 |
 | --- | --- | --- |
@@ -14,6 +14,8 @@ The adapter has fixed profiles for Enhanced Steam builds **25488622**, **2579243
 | 26552396 | `Dreamworld.dll` | `66d26b63424218b8831a8478ff2cb5166bdd9dad35107727c2b5e57a442fafdf` |
 | 26672347 | `ConanSandboxServer-Win64-Shipping.exe` | `1954037ce360eb330d0ee90bbc1ae0d9beb9d1ea42fe7cc7fb31db4c0306be6a` |
 | 26672347 | `Dreamworld.dll` | `bef60c18c3a8aa9cf8677da6bb0de0d7ee8b341991abb8b898ddb9d944ee8b32` |
+| 27317456 | `ConanSandboxServer-Win64-Shipping.exe` | `fae4a25c7458b0ea52c6f4738e53c2b979d89ccf682fc5eac80f8137a8daeeb8` |
+| 27317456 | `Dreamworld.dll` | `960cb69d166b28e6b2ae8512f43ac406c03c2d4f7e5bfaefd26bc115493c0195` |
 | All profiles | `ue4ss/UE4SS.dll` | `91d5444f41d19d0bb502f0fbdc15d76421e20359e898caa39e41e134c8f87958` |
 
 The loader also installs the unmodified [Conan UE 5.8 virtual-function layout](VTableLayout.ini) from [UE4SS commit `b0d470ba0ff2cb9ba1832b7b9fad01a1cd4fc1a6`](https://github.com/UE4SS-RE/RE-UE4SS/blob/b0d470ba0ff2cb9ba1832b7b9fad01a1cd4fc1a6/assets/CustomGameConfigs/Conan%20Exiles%20Enhanced/VTableLayout.ini), SHA-256 `20bd7529e536c9267b60f8b13990785401bf3cb4c091d2f59dd94105ccba2c10`. All admitted executable/provider pairs use that layout; other modules retain their own profiles. The required settings explicitly select engine version 5.8 before the loader parses the layout. In this pinned UE4SS build, parsing precedes automatic engine detection; leaving the override unset incorrectly gives `FProperty` the older `UField` inheritance. A conflicting operator version override is preserved and reported. Conan's additional `FProperty` virtual function shifts `GetMinAlignment` to slot 46. Without this layout, UE4SS calls slot 45, receives a pointer instead of an alignment, and may abort initialization depending on the loaded address. The upstream [intermittent-initialization fix](https://github.com/UE4SS-RE/RE-UE4SS/commit/3fe752355dd240e09e50c6e4ad4524053da555c7) and subsequent 5.8 layout update cover this distinction. The layout is installed before proxy activation and is tracked by the existing ownership receipt. An earlier complete owned runtime can gain the missing layout; unknown or externally edited layout files are preserved as conflicts. Upstream [MIT terms](LICENSE-UE4SS.txt) apply to this file.
@@ -51,6 +53,20 @@ The current adapter observes the original native job without invoking another sa
 Every pending poll republishes the exact original nonce, operation, timestamp and world/component addresses. The native replay cache observes that job only, rejects changed keys and retains unexpired entries under saturation. The overall deadline is also bounded by a monotonic clock. One outstanding job remains busy after a timeout or world change until its actual callbacks settle; expiry never cancels a job or permits its callback storage to be freed. Callback modules are pinned for process lifetime and the one bounded state survives Lua cancellation. Existing shutdown, backup and moderation behavior are separate.
 
 ## Native acceptance
+
+Build **27317456** supports **Save current world** through the bundled
+bridge. The writer changed since 26672347. The component layout, transaction
+boundaries, callback path and ten Dreamworld routines were rechecked against
+the new pair. In isolated Windows runs, the bridge received successful SQL
+completion callbacks. A fresh process reopened a snapshot taken before
+shutdown. All 108 actor identities matched and SQLite integrity checks
+passed. This test world had no players. [Build and test record](../reference-fixtures/2026-12-15-native_contract_build_27317456.json)
+
+**Shutdown can still crash after a confirmed save.** A normal RCON stop
+returned 777003. In a separate diagnostic run the plugin stopped polling
+with no pending work before shutdown. The same exit callback still faulted
+after the server closed its log. Manual saving and shutdown have separate
+results.
 
 On Windows build **27317456**, a server could log receipt of `shutdown`
 and drop the connection before the game thread requested an exit. LanGame
@@ -96,8 +112,8 @@ database still contained all 108 records after stopping. [Managed desktop and SQ
 Stock RCON listed 25 commands and rejected `SaveAll`. The authenticated
 server console exported 284 commands and 7,633 variables. It acknowledged
 `exec SaveAll` and an unknown command with the same generic receipt. SQLite
-showed no change during two observation windows per command. On-demand
-whole-world saving remains unavailable on this build. [Command inventories and SQLite observations](../reference-fixtures/2026-12-12-shutdown_build_27317456.json) · [Enhanced Dev Kit](https://exiles-enhanced.inflexion.io/modding/)
+showed no change during two observation windows per command. Neither
+stock command provided a verified on-demand world save. [Command inventories and SQLite observations](../reference-fixtures/2026-12-12-shutdown_build_27317456.json) · [Enhanced Dev Kit](https://exiles-enhanced.inflexion.io/modding/)
 
 On 2026-12-11, a fresh anonymous SteamCMD query still returned
 Windows build 27294868. Stock RCON listed 25 commands. Its save filter returned

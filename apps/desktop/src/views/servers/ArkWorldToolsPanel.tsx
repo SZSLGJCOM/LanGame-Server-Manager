@@ -50,8 +50,7 @@ export function ArkWorldToolsPanel({ details, context, busy, sendingToolId, onSe
           <ShellIcon name={clearing ? "loader" : "trash"} /><span>{clearing ? text("发送中", "Sending") : text("清野龙", "Clear")}</span>
         </InlineConfirmAction>
       </ConfigurationActionHelp>
-      <ArkToolsExtensionActions instanceId={details.summary.id} instanceName={details.summary.name}
-        status={details.summary.status} settingsJson={details.settings_json} processKey={context.scope?.processKey ?? "main"}
+      <ArkToolsExtensionActions details={details} processKey={context.scope?.processKey ?? "main"}
         runId={context.scope?.runId ?? null} runtimeRunning={context.running} busy={busy} />
     </form>
     {result ? <div className="ark-world-tools-feedback">{result}</div> : null}

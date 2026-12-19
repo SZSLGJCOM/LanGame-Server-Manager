@@ -244,8 +244,13 @@ fn inspection_embedded(previous: bool) -> EmbeddedArkTools {
 }
 
 #[test]
-fn asa_managed_configuration_disables_implicit_symbol_download() {
+fn asa_managed_configuration_requires_offline_extension_maintenance() {
     let files = embedded_files(&ASA, inspection_embedded(false)).unwrap();
+    let info: serde_json::Value = serde_json::from_slice(&files[INFO]).unwrap();
+    assert_eq!(info["PreventUnloading"], true);
+    let ase = embedded_files(&ASE, inspection_embedded(false)).unwrap();
+    let ase_info: serde_json::Value = serde_json::from_slice(&ase[INFO]).unwrap();
+    assert!(ase_info.get("PreventUnloading").is_none());
     let configuration: serde_json::Value = serde_json::from_slice(&files["config.json"]).unwrap();
     assert_eq!(
         configuration["settings"]["AutomaticCacheDownload"]["Enable"], false,

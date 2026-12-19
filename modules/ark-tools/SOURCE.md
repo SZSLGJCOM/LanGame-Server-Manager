@@ -57,6 +57,20 @@ as installation provenance so a later install can reuse the retained directories
 A bounded removal journal preserves originals through interruption or rollback;
 an unfinished transaction prevents server startup until recovery completes.
 
+### ASA 101.27 shutdown
+
+On Windows build 27369476, crash dumps showed the Steam task thread entering
+Steamworks while the game thread was unloading online services. The loader
+checks the server executable and the exact offset map before enabling the
+workaround. Other builds continue to use their normal shutdown path.
+
+At the start of Unreal's final module unload, LanGame ARK Tools stops admitting
+new Steam worker ticks and waits for any current tick to return. Saving and
+`DoExit` still use the server's native commands. The manager records the
+actual process exit code. The ASA plugin cannot be unloaded while its callbacks
+can run. Stop the instance and use the extension update action to install both
+the loader and the plugin.
+
 The protocol uses authenticated RCON commands `LgsmArkTools.Status`, `Spawn`,
 `Inspect`, and `Players`, with a 32-character hexadecimal request ID and JSON replies
 prefixed by `LGSM_ARK_TOOLS `. Spawn calls the native world-coordinate API,

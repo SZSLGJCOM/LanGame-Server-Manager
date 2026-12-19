@@ -363,8 +363,16 @@ async function run() {
   check(worldTools.top >= creatureAction.bottom && worldTools.bottom <= innerHeight - 16,
     'Time and wild-creature cleanup remain pinned below the creature actions');
   await input(element<HTMLSelectElement>('.ark-creature-spawner__parameters select'), 'true');
+  const configured = details;
+  details = { ...details, settings_json: JSON.stringify({ ...JSON.parse(details.settings_json), rcon_enabled: false }) };
+  await render();
+  check(element<HTMLButtonElement>('.ark-creature-spawner button[type="submit"]').disabled,
+    'Disabling RCON on the current instance prevents spawning even with a live map');
+  details = configured;
+  await render();
   await click(element('.ark-creature-spawner button[type="submit"]'));
-  check(spawns.length === 1 && spawns[0].processKey === 'main' && spawns[0].runId === 15 && spawns[0].playerId === 123
+  check(spawns.length === 1 && spawns[0].instanceId === details.summary.id
+    && spawns[0].processKey === 'main' && spawns[0].runId === 15 && spawns[0].playerId === 123
     && spawns[0].x === -90000 && spawns[0].y === 60000 && spawns[0].z === 900, 'Selected native player supplies confirmed spawn position and independent PlayerID');
   check(fixture.textContent?.includes('ID 1234:5678'), 'Typed native spawn verification remains visible');
   await tool('ark_give_item_to_player');

@@ -5,16 +5,19 @@ import { ActivityNotice } from "../../components/ActivityNotice";
 import { InlineConfirmAction } from "../../components/InlineConfirmAction";
 import { ShellIcon } from "../../components/ShellIcon";
 import { selectLocaleText, useI18n } from "../../i18n";
+import { instanceIsIdle } from "../../runtime-action-state";
+import type { InstanceDetails } from "../../types";
 import { ConfigurationActionHelp } from "../settings/ConfigurationFieldHelp";
 import { useArkToolsInstallation } from "./useArkToolsInstallation";
 
 interface Props {
-  instanceId: string; instanceName: string; status: string; settingsJson: string;
+  details: InstanceDetails;
   processKey: string; runId: number | null; runtimeRunning: boolean; busy: boolean;
 }
 
 /** Extension maintenance belongs to the world toolbar, independent of the selected spawn tool. */
-export function ArkToolsExtensionActions({ instanceId, instanceName, status, settingsJson, processKey, runId, runtimeRunning, busy }: Props) {
+export function ArkToolsExtensionActions({ details, processKey, runId, runtimeRunning, busy }: Props) {
+  const { id: instanceId, name: instanceName, status } = details.summary;
   const { locale } = useI18n();
   const text = (zh: string, en: string) => selectLocaleText(locale, zh, en);
   const host = arkToolsHostAvailable();
@@ -23,7 +26,7 @@ export function ArkToolsExtensionActions({ instanceId, instanceName, status, set
   const [error, setError] = useState<string | null>(null);
   const request = useRef(0);
   const installation = useArkToolsInstallation(instanceId, instanceName, host, setExtension);
-  const stopped = status.toLowerCase() === "stopped" && !runtimeRunning;
+  const idle = instanceIsIdle(details);
   const working = busy || installation.active || installation.removing;
 
   useEffect(() => {
@@ -40,14 +43,14 @@ export function ArkToolsExtensionActions({ instanceId, instanceName, status, set
       if (request.current === current) setError(describeError(reason));
     }).finally(() => { if (request.current === current) setChecking(false); });
     return () => { ++request.current; };
-  }, [host, instanceId, processKey, runId, status, runtimeRunning, settingsJson, installation.active, installation.removing]);
+  }, [host, instanceId, processKey, runId, status, runtimeRunning, idle, details.settings_json, installation.active, installation.removing]);
 
-  const disabled = !host || !stopped || working || checking || installation.recovering;
+  const disabled = !host || !idle || working || checking || installation.recovering;
   const commonHelp = !host ? text("请在本机桌面客户端管理服务端扩展。", "Manage the server extension in the local desktop client.")
-    : !stopped ? text("请先停止实例再安装、更新或卸载服务端扩展。", "Stop the instance before installing, updating, or uninstalling the server extension.")
+    : !idle ? text("请先停止实例再安装、更新或卸载服务端扩展。", "Stop the instance before installing, updating, or uninstalling the server extension.")
     : working ? text("正在处理当前操作，请稍候。", "The current operation is in progress. Please wait.")
     : checking || installation.recovering ? text("正在检查服务端扩展，请稍候。", "Checking the server extension. Please wait.") : null;
-  const updateHelp = extension?.updateAvailable ? stopped
+  const updateHelp = extension?.updateAvailable ? idle
     ? text("服务端扩展已安装，有可用更新。点击“检查并更新”完成更新。", "The server extension is installed and an update is available. Select Update to install the current version.")
     : text("服务端扩展已安装，有可用更新。停止实例后点击“检查并更新”。", "The server extension is installed and an update is available. Stop the instance, then select Update.") : null;
   const installHelp = commonHelp ?? updateHelp ?? (extension?.installed
@@ -68,7 +71,7 @@ export function ArkToolsExtensionActions({ instanceId, instanceName, status, set
     <ConfigurationActionHelp reason={removalHelp}>
       <InlineConfirmAction type="button" className="secondary-button ark-spawn-tool" data-ark-tools-action="uninstall"
         aria-label={text("卸载服务端扩展", "Uninstall server extension")}
-        scopeKey={`${instanceId}:${processKey}:${runId}:${status}:${runtimeRunning}`} disabled={disabled || !extension?.canUninstall}
+        scopeKey={`${instanceId}:${processKey}:${runId}:${status}:${idle}`} disabled={disabled || !extension?.canUninstall}
         confirmation={text("卸载后，玩家地图和生物工具将停用。游戏存档及已经生成的生物会保留；如果还有其他 ArkApi 插件，共享框架也会保留。确认卸载此实例的服务端扩展？",
           "Uninstalling disables the player map and creature tools. Game saves and creatures already spawned are preserved. The shared framework is retained when other ArkApi plugins are present. Uninstall this instance's server extension?")}
         confirmLabel={text("确认卸载", "Confirm uninstall")} onConfirm={async () => {

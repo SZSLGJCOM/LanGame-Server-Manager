@@ -1,4 +1,5 @@
 import { normalizeInstanceStatus } from "./instance-status";
+import type { InstanceDetails } from "./types";
 
 export type RuntimeActionIntent = "start" | "stop";
 export type RuntimeActionPending = "starting" | "cancelling" | "stopping";
@@ -29,6 +30,11 @@ interface InstanceRuntimeSummaryLike {
 
 interface InstanceActiveRunLike {
   processes?: RuntimeProcessStateLike[] | null;
+}
+
+export function instanceIsIdle({ summary, active_run }: InstanceDetails): boolean {
+  const status = summary.status.toLowerCase();
+  return (status === "stopped" || status === "error") && active_run == null && summary.active_process_count === 0;
 }
 
 export function runtimeProcessIsRunning(process: RuntimeProcessStateLike): boolean {

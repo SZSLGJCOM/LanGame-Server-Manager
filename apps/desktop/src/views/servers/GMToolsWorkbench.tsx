@@ -223,11 +223,7 @@ function GMToolsForm(props: GMToolsWorkbenchProps & { activeToolId: string; arkC
         {isArkModule(moduleId) ? (
           <div className="ark-creature-tool" hidden={activeTool?.id !== "ark_spawn_creature"}>
             <ArkCreatureSpawner
-              instanceId={props.details.summary.id}
-              instanceName={props.details.summary.name}
-              moduleId={moduleId}
-              status={props.details.summary.status}
-              settingsJson={props.details.settings_json}
+              details={props.details}
               processKey={props.arkContext?.scope?.processKey ?? "main"}
               runId={props.arkContext?.scope?.runId ?? null}
               runtimeRunning={props.arkContext?.running}

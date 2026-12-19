@@ -22,6 +22,8 @@
 extern "C" UINT_PTR mProcs[17]{};
 
 namespace {
+bool steamShutdownSupported = false;
+
 constexpr const char* Imports[] = {
     "GetFileVersionInfoA", "GetFileVersionInfoByHandle", "GetFileVersionInfoExA", "GetFileVersionInfoExW",
     "GetFileVersionInfoSizeA", "GetFileVersionInfoSizeExA", "GetFileVersionInfoSizeExW", "GetFileVersionInfoSizeW",
@@ -119,7 +121,7 @@ std::string ReadText(Input input, const char* reason) {
     return text;
 }
 
-std::string ExecutableHash(Input executable) {
+std::string Sha256(Input input) {
     struct Hash {
         BCRYPT_ALG_HANDLE algorithm{};
         BCRYPT_HASH_HANDLE hash{};
@@ -127,20 +129,20 @@ std::string ExecutableHash(Input executable) {
     } digest;
     if (BCryptOpenAlgorithmProvider(&digest.algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0) < 0
         || BCryptCreateHash(digest.algorithm, &digest.hash, nullptr, 0, nullptr, 0, 0) < 0)
-        throw PreparationFailure{"executable SHA-256 initialization failed"};
+        throw PreparationFailure{"SHA-256 initialization failed"};
     std::array<unsigned char, 65536> buffer{};
-    auto remaining = executable.size;
+    auto remaining = input.size;
     while (remaining) {
         DWORD read{};
-        if (!ReadFile(executable.handle, buffer.data(), static_cast<DWORD>(std::min<std::uint64_t>(remaining, buffer.size())), &read, nullptr) || !read)
-            throw PreparationFailure{"server executable could not be hashed", GetLastError()};
+        if (!ReadFile(input.handle, buffer.data(), static_cast<DWORD>(std::min<std::uint64_t>(remaining, buffer.size())), &read, nullptr) || !read)
+            throw PreparationFailure{"could not read input for SHA-256", GetLastError()};
         if (BCryptHashData(digest.hash, buffer.data(), read, 0) < 0)
-            throw PreparationFailure{"executable SHA-256 update failed"};
+            throw PreparationFailure{"SHA-256 update failed"};
         remaining -= read;
     }
     std::array<unsigned char, 32> bytes{};
     if (BCryptFinishHash(digest.hash, bytes.data(), static_cast<ULONG>(bytes.size()), 0) < 0)
-        throw PreparationFailure{"executable SHA-256 calculation failed"};
+        throw PreparationFailure{"SHA-256 calculation failed"};
     constexpr char hex[] = "0123456789abcdef";
     std::string result;
     for (const auto byte : bytes) { result += hex[byte >> 4]; result += hex[byte & 15]; }
@@ -234,7 +236,8 @@ std::vector<Handle> PinPreparedSymbols(const std::filesystem::path& executable) 
     Pin(cache, true, 0, pins, "symbol directory is unavailable or unsafe");
     const auto selection = ReadText(Pin(cache / L"cached_key.cache", false, 16384, pins,
         "prepared symbol metadata is missing or unsafe; run Check and update"), "symbol metadata is unreadable");
-    const auto directory = CacheDirectory(selection, ExecutableHash(image));
+    const auto executableHash = Sha256(image);
+    const auto directory = CacheDirectory(selection, executableHash);
     auto selected = cache;
     if (!directory.empty()) {
         selected /= L"generations";
@@ -248,6 +251,11 @@ std::vector<Handle> PinPreparedSymbols(const std::filesystem::path& executable) 
     if (offsets.size + bitfields.size > 768ULL * 1024 * 1024) throw PreparationFailure{"prepared symbol maps are oversized"};
     ValidateMap(offsets, 8);
     ValidateMap(bitfields, 32);
+    // ASA 101.27 (Steam build 27369476). A missing hook target can terminate
+    // AsaApi 2.11. Only use the two signatures verified with this exact map.
+    steamShutdownSupported =
+        executableHash == "be36f1dc6dbacd23b7c6a97d172384c724d55715ea276fdf34b786974ac8bd04" &&
+        Sha256(offsets) == "0411cae69784f8d5bf66f72bb276b95db48fd4470f6cc7735ca8f654586d0913";
     // Keep the configuration, selection, maps and every parent directory stable
     // while upstream reopens them. Missing/replaced files otherwise retry forever,
     // even with AutomaticCacheDownload disabled. No downloads occur in this proxy.
@@ -292,6 +300,10 @@ void InitializeOptionalApi() noexcept {
         ReportOptionalFailure("API preparation threw a C++ exception");
     }
 }
+}
+
+extern "C" __declspec(dllexport) BOOL WINAPI LgsmSupportsSteamShutdown() {
+    return steamShutdownSupported;
 }
 
 BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {

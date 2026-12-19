@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ActivityNotice } from "../../components/ActivityNotice";
 import { ConfigurationActionHelp } from "../settings/ConfigurationFieldHelp";
 import type { TranslateFn } from "../../i18n";
+import { instanceIsIdle } from "../../runtime-action-state";
 import type { InstanceDetails, ModuleDetails, SaveInstanceSettingsOptions, UpdateInstanceInput } from "../../types";
 import { useInstanceSettingsSaveCoordinator } from "../settings/InstanceSettingsSaveContext";
 import { normalizeConfigurationSaveError } from "../settings/configuration-save-error";
@@ -42,8 +43,7 @@ function PolicyEditors({ details, moduleDetails, t, readOnly, onSaveSettings }: 
     catch { readError = t("servers.programPolicy.invalid"); }
   }
   const ready = moduleDetails?.summary.id === details.summary.module_id;
-  const idle = ["stopped", "error"].includes(details.summary.status.toLowerCase())
-    && details.active_run == null && details.summary.active_process_count === 0;
+  const idle = instanceIsIdle(details);
 
   async function persist(scope: UpdatePolicyScope, baselineJson: string, policy: ProgramUpdatePolicy): Promise<boolean> {
     if (pending.current || !parsed.value || !onSaveSettings) return false;

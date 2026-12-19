@@ -81,6 +81,11 @@ int wmain(int argc, wchar_t** argv) {
     const auto proxy_path = std::filesystem::path(buffer).parent_path() / L"version.dll";
     const auto proxy = LoadLibraryW(proxy_path.c_str());
     if (!proxy) { std::fprintf(stderr, "Proxy failed to load: %lu\n", GetLastError()); return 3; }
+    const auto supports = reinterpret_cast<BOOL(WINAPI*)()>(GetProcAddress(proxy, "LgsmSupportsSteamShutdown"));
+    if (!supports || supports()) {
+        std::fprintf(stderr, "Unexpected Steam shutdown support for the fixture executable\n");
+        return 9;
+    }
     count = GetSystemDirectoryW(buffer, static_cast<UINT>(std::size(buffer)));
     if (!count || count >= std::size(buffer)) return 4;
     const auto system_path = std::filesystem::path(buffer) / L"version.dll";

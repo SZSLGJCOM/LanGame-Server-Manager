@@ -148,9 +148,7 @@ test("ARK GM tools merge equivalent spawn and item actions into compact forms", 
     values: ["blueprint"]
   });
   assert.match(source, /isFieldVisible\(field, toolValues\)/);
-  assert.match(source, /<ArkCreatureSpawner/);
-  assert.match(source, /instanceId=\{props\.details\.summary\.id\}/);
-  assert.match(source, /settingsJson=\{props\.details\.settings_json\}/);
+  assert.match(source, /<ArkCreatureSpawner\s+details=\{props\.details\}/);
   assert.doesNotMatch(source, /navigator\.clipboard|client_console/);
   assert.match(source, /<ArkItemSpawnPanel/);
 });

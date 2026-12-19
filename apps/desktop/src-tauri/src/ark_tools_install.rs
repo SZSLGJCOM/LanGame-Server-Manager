@@ -146,6 +146,15 @@ fn embedded_files(
         ),
     ]);
     if profile.module_id == ASA.module_id {
+        // The Steam worker can be executing plugin code during a live reload.
+        // AsaApi must retain the module until the server process exits.
+        let mut info: serde_json::Value =
+            serde_json::from_slice(&result[INFO]).map_err(|e| e.to_string())?;
+        info["PreventUnloading"] = true.into();
+        result.insert(
+            INFO.into(),
+            serde_json::to_vec_pretty(&info).map_err(|e| e.to_string())?,
+        );
         let proxy = embedded
             .proxy
             .ok_or("The embedded ASA loader is unavailable")?;

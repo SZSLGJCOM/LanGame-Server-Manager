@@ -119,19 +119,27 @@ foreach ($case in $cases) {
             New-Item -ItemType Junction -Path $cache -Target $retained | Out-Null
         }
     }
-    $stdout = Join-Path $directory 'stdout.log'
-    $stderr = Join-Path $directory 'stderr.log'
     $selectionArgument = if ($generation) { $generation } else { '-' }
-    $process = Start-Process -FilePath (Join-Path $directory 'ArkAscendedServer.exe') -ArgumentList @($case.Entered, $case.Completed, $selectionArgument) -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+    # Windows PowerShell can lose the exit code of a short-lived Start-Process child.
+    $process = [Diagnostics.Process]::new()
     try {
+        $process.StartInfo.FileName = Join-Path $directory 'ArkAscendedServer.exe'
+        $process.StartInfo.Arguments = "$($case.Entered) $($case.Completed) $selectionArgument"
+        $process.StartInfo.UseShellExecute = $false
+        $process.StartInfo.CreateNoWindow = $true
+        $process.StartInfo.RedirectStandardOutput = $true
+        $process.StartInfo.RedirectStandardError = $true
+        if (-not $process.Start()) { throw "Could not start ASA proxy $($case.Name)." }
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
         if (-not $process.WaitForExit(10000)) { $process.Kill(); $process.WaitForExit(); throw "ASA proxy $($case.Name) timed out." }
-        $errorText = [IO.File]::ReadAllText($stderr)
+        $errorText = $stderr.GetAwaiter().GetResult()
         if ($process.ExitCode -ne 0) { throw "ASA proxy $($case.Name) failed ($($process.ExitCode)): $errorText" }
         if (($case.Diagnostic -and -not $errorText.Contains($case.Diagnostic)) -or
             (-not $case.Diagnostic -and $errorText.Length -ne 0)) {
             throw "ASA proxy $($case.Name) diagnostic did not match: $errorText"
         }
-        Write-Output "$($case.Name): $([IO.File]::ReadAllText($stdout).Trim())"
+        Write-Output "$($case.Name): $($stdout.GetAwaiter().GetResult().Trim())"
     } finally { $process.Dispose() }
 }
 Write-Output "PASS: all $($cases.Count) isolated ASA proxy cases; production exports and pinned inputs verified; no game or external API was loaded."

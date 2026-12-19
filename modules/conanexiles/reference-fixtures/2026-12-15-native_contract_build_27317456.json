@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "module_id": "conanexiles",
+  "observed_on": "2026-12-15",
+  "steam_app_id": 443030,
+  "build_id": "27317456",
+  "evidence_classification": "static_contract_and_isolated_native_saves_with_failed_shutdown",
+  "package": {
+    "windows_depot": 443031,
+    "manifest": "2621795573662556060",
+    "state_flags": 4,
+    "appmanifest_sha256": "a4f3e20ca36399c123944158d2602808d3a514cb31155bb82906717391b58fd4",
+    "executable_bytes": 185896960,
+    "provider_bytes": 5220352,
+    "executable_sha256": "fae4a25c7458b0ea52c6f4738e53c2b979d89ccf682fc5eac80f8137a8daeeb8",
+    "provider_sha256": "960cb69d166b28e6b2ae8512f43ac406c03c2d4f7e5bfaefd26bc115493c0195"
+  },
+  "static_save_contract": {
+    "compared_to_build": "26672347",
+    "save_rva": "0x44dbaa0",
+    "writer_rva": "0x44dbb90",
+    "pre_removal_rva": "0x44dd5a0",
+    "transfer_rva": "0x4e78d80",
+    "component_class_rva": "0xaa016f0",
+    "weak_owner_rva": "0x1683260",
+    "review": "Seven of eight normalized function bodies matched. The 1406-byte writer changed. Rechecked 13 cross-function calls, 22 layout instructions, transaction boundaries and the completion carrier. The ten recorded Dreamworld routines matched the previous byte hashes.",
+    "writer_normalized_sha256": "e5c6d852eb3ddb97dda91acb538ffa6f86e7d046010697a98f4ae374b43560cd"
+  },
+  "isolated_native_save": {
+    "runtime": "Windows Shipping server, UE4SS 3.0.1-1125-g527a483b and the compiled LgsmConanSaveControl bridge. No players or additional mods.",
+    "previous_bridge_probe": "api_unavailable",
+    "saves_per_run": 2,
+    "success_criteria": "Each fresh probe selected the same live world for its save. Each request returned invoked, call_returned and write_confirmed with a matching launch and process identity. A2S and authenticated listplayers still responded.",
+    "checkpoint_method": "SQLite online backup and serveruid.txt before RCON shutdown. Each subsequent process opened the preceding second save in a new Saved directory.",
+    "first_reopened_checkpoint_sha256": "60fad7cad8b90810f272732fb10c7b7215c21eb23c1a5af4745e42a9acd7316b",
+    "actors_loaded_per_run": 92,
+    "actor_positions_matching_on_id_class_map": 108,
+    "characters": 0,
+    "tables": 29,
+    "sqlite_integrity_check": "ok",
+    "server_uid_preserved": true
+  },
+  "shutdown": {
+    "command": "One authenticated RCON shutdown per run, with a reply in each case.",
+    "clean_exits": 0,
+    "runs_after_confirmed_saves": [
+      { "case": "bridge", "debugger": true, "exit": "0xC0000005" },
+      { "case": "reopen", "debugger": false, "exit": 777003 },
+      { "case": "stop_idle_poller_before_shutdown", "debugger": true, "exit": "0xC0000005" },
+      { "case": "service_lifetime_trace", "debugger": true, "exit": "0xC0000005" }
+    ],
+    "diagnostic_polling_control": "Only the third run used a test-only Lua change. The loop returned with no pending request, dispatch or reply. A2S and RCON still responded before shutdown.",
+    "diagnostic_memory_observation": "At CRT exit the main thread accessed the same buffer while committed, then a 4096-byte decommit covered it. The next access found it reserved. The write fault and its three caller offsets matched the original server.",
+    "service_lifetime_observation": "The server reported the key distribution web service terminated before ConanSandboxStopped and log closure. The service object observed at the stop call was visited again during CRT exit. Its wait call led to the same first and second chance write exception. The server has no matching private symbols in this package.",
+    "polling_control_trace_sha256": "9404dfedb4562fda52e979d089e4c834af7354f228360700ec8f97586088e0ea",
+    "service_lifetime_trace_sha256": "c6bcd67d031f51be3b638fe3be0e70f96948b3af6f95b343e7906f6697e45dcd"
+  },
+  "limits": "Direct native bridge acceptance only. The managed lifecycle fixture rejected the elevated session before startup. Player progression, multiplayer and desktop installation were outside the direct test. Shutdown failed in all four runs."
+}

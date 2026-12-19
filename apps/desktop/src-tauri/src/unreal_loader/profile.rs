@@ -36,6 +36,9 @@ impl Profile {
             ("conanexiles", "1954037ce360eb330d0ee90bbc1ae0d9beb9d1ea42fe7cc7fb31db4c0306be6a") => {
                 Ok(Some("bef60c18c3a8aa9cf8677da6bb0de0d7ee8b341991abb8b898ddb9d944ee8b32"))
             }
+            ("conanexiles", "fae4a25c7458b0ea52c6f4738e53c2b979d89ccf682fc5eac80f8137a8daeeb8") => {
+                Ok(Some("960cb69d166b28e6b2ae8512f43ac406c03c2d4f7e5bfaefd26bc115493c0195"))
+            }
             (
                 "scum",
                 "070fcad918ba04eb9797db29674cadbd6691427b936fe354bca23b008c8c9971"

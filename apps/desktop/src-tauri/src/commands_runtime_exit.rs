@@ -146,7 +146,7 @@ pub(super) fn native_crash_exit_reason(
 ) -> Option<&'static str> {
     match exit_code? as u32 {
         // ECrashExitCodes in UE 5.8. The original exception requires a crash trace.
-        UE_CRASH_REPORTER_CRASHED if module_id == "conanexiles" => {
+        UE_CRASH_REPORTER_CRASHED if matches!(module_id, "arksurvivalascended" | "conanexiles") => {
             Some("Unreal Engine CrashReporterCrashed")
         }
         0x8000_0001 => Some("STATUS_GUARD_PAGE_VIOLATION"),
@@ -185,13 +185,15 @@ mod tests {
     use super::{conan_recovery_exit, native_crash_exit_reason};
 
     #[test]
-    fn conan_crash_reporter_exit_is_classified_only_for_its_own_server() {
-        assert_eq!(
-            native_crash_exit_reason("conanexiles", Some(777_003)),
-            Some("Unreal Engine CrashReporterCrashed")
-        );
+    fn crash_reporter_exit_is_scoped_to_confirmed_unreal_servers() {
+        for module_id in ["arksurvivalascended", "conanexiles"] {
+            assert_eq!(
+                native_crash_exit_reason(module_id, Some(777_003)),
+                Some("Unreal Engine CrashReporterCrashed")
+            );
+            assert_eq!(native_crash_exit_reason(module_id, Some(0)), None);
+        }
         assert_eq!(native_crash_exit_reason("rust", Some(777_003)), None);
-        assert_eq!(native_crash_exit_reason("conanexiles", Some(0)), None);
         for code in [777_003, -1_073_741_819] {
             assert!(conan_recovery_exit(Some(code)));
             assert!(native_crash_exit_reason("conanexiles", Some(code)).is_some());

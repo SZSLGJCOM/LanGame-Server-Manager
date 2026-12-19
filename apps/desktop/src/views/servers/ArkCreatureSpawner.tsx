@@ -6,6 +6,8 @@ import { ConfigurationActionHelp, ConfigurationHelp } from "../settings/Configur
 import { ShellIcon } from "../../components/ShellIcon";
 import { describeError } from "../../app-state";
 import { selectLocaleText, useI18n } from "../../i18n";
+import { instanceIsIdle } from "../../runtime-action-state";
+import type { InstanceDetails } from "../../types";
 import { parseArkEnabledModIds, type ArkCustomCreatureEntry } from "./gm-tools";
 import { ArkCatalogPicker } from "./ArkCatalogPicker";
 import { resolveArkCreatureBlueprint } from "./ark-creature-blueprints";
@@ -13,7 +15,7 @@ import { useArkToolsInstallation } from "./useArkToolsInstallation";
 import type { ArkMapPlayer } from "../../ark-world-map";
 import "./ark-creature-spawner.css";
 
-interface Props { instanceId: string; instanceName: string; moduleId: string; status: string; settingsJson: string; processKey: string;
+interface Props { details: InstanceDetails; processKey: string;
   runId: number | null; runtimeRunning?: boolean; selectedPlayer?: ArkMapPlayer | null; extensionStatus?: ArkToolsStatus | null }
 function savedCreatures(id: string): ArkCustomCreatureEntry[] {
   try {
@@ -26,7 +28,9 @@ function savedCreatures(id: string): ArkCustomCreatureEntry[] {
   } catch { return []; }
 }
 
-export function ArkCreatureSpawner({ instanceId, instanceName, moduleId, status, settingsJson, processKey, runId, runtimeRunning, selectedPlayer, extensionStatus }: Props) {
+export function ArkCreatureSpawner({ details, processKey, runId, runtimeRunning, selectedPlayer, extensionStatus }: Props) {
+  const { id: instanceId, name: instanceName, module_id: moduleId, status } = details.summary;
+  const settingsJson = details.settings_json;
   const { locale } = useI18n();
   const text = (zh: string, en: string) => selectLocaleText(locale, zh, en);
   const scope = useMemo(() => ({ instanceId, processKey, runId, status, runtimeRunning }), [instanceId, processKey, runId, status, runtimeRunning]);
@@ -53,7 +57,6 @@ export function ArkCreatureSpawner({ instanceId, instanceName, moduleId, status,
   const installation = useArkToolsInstallation(instanceId, instanceName, host, setExtension);
   const working = busy || installation.active || installation.removing;
   const running = runtimeRunning ?? status.toLowerCase() === "running";
-  const stopped = status.toLowerCase() === "stopped";
   const playerTarget = selectedPlayer && selectedPlayer.x !== null && selectedPlayer.y !== null && selectedPlayer.z !== null
     ? { x: selectedPlayer.x, y: selectedPlayer.y, z: selectedPlayer.z, playerId: selectedPlayer.playerId } : null;
   const missingPlayer = positionMode === "player" && !playerTarget;
@@ -130,7 +133,7 @@ export function ArkCreatureSpawner({ instanceId, instanceName, moduleId, status,
   const connectionHelp = text("服务端扩展尚未连接，连接状态会自动更新；持续失败时请检查运行日志。", "The server extension is not connected yet. Connection status updates automatically; check the runtime log if the problem persists.");
   const spawnReason = !host ? hostHelp : working ? text("正在处理当前操作，请稍候。", "The current operation is in progress. Please wait.")
     : checking ? checkingHelp : !extension ? text("尚未确认服务端扩展状态，等待自动检查。", "Waiting for the automatic server extension status check.")
-    : !extension.installed ? stopped
+    : !extension.installed ? instanceIsIdle(details)
       ? text("请先安装服务端扩展，再启动当前地图后生成生物。", "Install the server extension, then start the selected map to spawn creatures.")
       : text("生成生物需要服务端扩展。请先停止实例并安装服务端扩展，再启动当前地图。", "Spawning requires the server extension. Stop the instance, install the server extension, then start the selected map.")
     : !running || !runId ? text("扩展已安装，请先启动当前地图。", "The extension is installed. Start the selected map first.")

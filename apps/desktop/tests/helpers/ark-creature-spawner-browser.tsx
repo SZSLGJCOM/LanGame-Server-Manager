@@ -50,7 +50,10 @@ let resolveRemove: ((result: ArkToolsRemovalResult) => void) | undefined;
 const removals: string[] = [];
 const removed: ArkToolsRemovalResult = { installed: false, updateAvailable: false, connected: false, canUninstall: false, issue: null, frameworkRetained: false };
 const player: ArkMapPlayer = { playerId: 12345, name: "测试玩家", accountId: "fixture-account", team: 1000, x: 100, y: 200, z: 300 };
-let props: React.ComponentProps<typeof ArkCreatureSpawner> = { instanceId: "ark-a", instanceName: "方舟测试服", moduleId: "arksurvivalascended", status: "Stopped", processKey: "main", runId: 7,
+type FixtureProps = Omit<React.ComponentProps<typeof ArkCreatureSpawner>, "details"> & {
+  instanceId: string; instanceName: string; moduleId: string; status: string; settingsJson: string;
+};
+let props: FixtureProps = { instanceId: "ark-a", instanceName: "方舟测试服", moduleId: "arksurvivalascended", status: "Stopped", processKey: "main", runId: 7,
   selectedPlayer: null,
   settingsJson: JSON.stringify({ rcon_enabled: true, admin_password: "fixture-admin-password", mod_ids_csv: "123456" }) };
 const spawnCalls: ArkSpawnInput[] = [];
@@ -135,13 +138,16 @@ async function waitFor(checkReady: () => boolean, message: string) {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 15)); });
   }
 }
-async function render(next: Partial<typeof props> = {}, showSpawner = true, showItems = false, width = railWidth) {
+async function render({ otherMapRunning = false, ...next }: Partial<typeof props> & { otherMapRunning?: boolean } = {},
+  showSpawner = true, showItems = false, width = railWidth) {
   props = { ...props, ...next };
   railWidth = width;
   const running = props.runtimeRunning ?? props.status === "Running";
   const details: InstanceDetails = { ...baseDetails, summary: { ...baseDetails.summary, id: props.instanceId, name: props.instanceName,
-    module_id: props.moduleId, status: props.status === "Running" ? "Running" : "Stopped", active_process_count: running ? 1 : 0 },
-    settings_json: props.settingsJson, active_run: running && props.runId ? { run_id: props.runId } : null };
+    module_id: props.moduleId, status: props.status, active_process_count: running || otherMapRunning ? 1 : 0 },
+    settings_json: props.settingsJson, active_run: otherMapRunning
+      ? { run_id: 8, processes: [{ run_id: 8, process_key: "other", status: "Running" }] }
+      : running && props.runId ? { run_id: props.runId } : null };
   const context: ArkMapToolContext = { scope: props.runId ? { instanceId: props.instanceId, processKey: props.processKey, runId: props.runId } : null,
     scopeKey: `${props.instanceId}:${props.processKey}:${props.runId}:${running}`, running, live: running, selectedPlayer: props.selectedPlayer ?? null, extension: props.extensionStatus ?? null,
     send: async () => { throw new Error("Unexpected map command"); } };
@@ -149,7 +155,7 @@ async function render(next: Partial<typeof props> = {}, showSpawner = true, show
     <div style={{ height: '100vh', display: 'flex', flexDirection: 'column' }}>
       <main style={{ padding: 24, width: '100%', maxWidth: railWidth === null ? 1000 : railWidth + 48, margin: "0 auto", flex: 1, minHeight: 0, boxSizing: 'border-box', display: 'flex' }}>
         {showSpawner || showItems ? <div className="ark-map-tools">
-          <div className="ark-creature-tool" hidden={!showSpawner}><ArkCreatureSpawner {...props} /></div>
+          <div className="ark-creature-tool" hidden={!showSpawner}><ArkCreatureSpawner {...props} details={details} /></div>
           {showItems ? <FixtureItems /> : null}
           <ArkWorldToolsPanel details={details} context={context} busy={false} sendingToolId={null}
             onSend={async () => { throw new Error("Unexpected world command"); }} result={null} />
@@ -290,7 +296,13 @@ async function removalChecks() {
   await render({ status: "Running" });
   check(installationButton().disabled && element(".ark-extension-feedback .is-info").textContent?.includes("停止实例后"),
     "The update notice explains that a running instance must be stopped before updating");
-  await render({ status: "Stopped" });
+  await render({ status: "Error", otherMapRunning: true });
+  check(installationButton().disabled && namedButton("卸载服务端扩展").disabled,
+    "An error on the selected map cannot unlock extension changes while another map runs");
+  await render({ status: "Error" });
+  check(!installationButton().disabled && !namedButton("卸载服务端扩展").disabled && submit().disabled
+    && actionHelp(installationButton()).includes("点击“检查并更新”"),
+    "After a failed exit, extension maintenance is available without restarting the game");
   await render({}, false);
   await render();
   check(!installationButton().disabled && !namedButton("卸载服务端扩展").disabled
@@ -325,9 +337,9 @@ async function removalChecks() {
 
   const repairExtension = { installed: false, updateAvailable: false, connected: false, canUninstall: true, issue: "Managed extension file is missing" };
   extensionStates.set("ark-repair-install", repairExtension);
-  await render({ instanceId: "ark-repair-install", status: "Stopped" });
-  check(!namedButton("卸载服务端扩展").disabled && !installationButton().disabled,
-    "An incomplete managed extension remains removable and can be prepared again");
+  await render({ instanceId: "ark-repair-install", status: "Error" });
+  check(!namedButton("卸载服务端扩展").disabled && !installationButton().disabled && actionHelp(submit()).includes("请先安装服务端扩展"),
+    "A failed exit with missing extension files offers repair without asking to stop again");
   check(element(".ark-extension-feedback [role=alert]").textContent?.includes(repairExtension.issue),
     "An incomplete installation explains why preparation and removal are both available");
   await click(installationButton());

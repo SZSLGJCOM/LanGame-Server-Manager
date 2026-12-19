@@ -140,6 +140,9 @@ fn conan_reviewed_images_retain_strict_provider_pairing() {
         include_str!(
             "../../../../../modules/conanexiles/reference-fixtures/2026-11-16-native_contract_build_26672347.json"
         ),
+        include_str!(
+            "../../../../../modules/conanexiles/reference-fixtures/2026-12-15-native_contract_build_27317456.json"
+        ),
     ] {
         let evidence: serde_json::Value = serde_json::from_str(source).unwrap();
         let image = evidence["package"]["executable_sha256"].as_str().unwrap();

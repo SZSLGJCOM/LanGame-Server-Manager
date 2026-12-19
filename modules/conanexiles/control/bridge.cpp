@@ -27,6 +27,9 @@ constexpr GameProfile PROFILES[]{
     {"1954037ce360eb330d0ee90bbc1ae0d9beb9d1ea42fe7cc7fb31db4c0306be6a",
      "bef60c18c3a8aa9cf8677da6bb0de0d7ee8b341991abb8b898ddb9d944ee8b32",
      "48895c24184889742420574881ec80000000488b05e7f53a064833c448894424", 0x44e9500, 0xab68430, 0x16844d0},
+    {"fae4a25c7458b0ea52c6f4738e53c2b979d89ccf682fc5eac80f8137a8daeeb8",
+     "960cb69d166b28e6b2ae8512f43ac406c03c2d4f7e5bfaefd26bc115493c0195",
+     "48895c24184889742420574881ec80000000488b05477e25064833c448894424", 0x44dbaa0, 0xaa016f0, 0x1683260},
 };
 const GameProfile* selected_profile{};
 bool select_game_profile(std::string_view identity) {
