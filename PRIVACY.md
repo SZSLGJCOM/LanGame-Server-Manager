@@ -56,9 +56,9 @@ On Windows, closing the main window hides it to the tray. The runtime service, s
 
 ### Other external connections
 
-Official builds check for updates automatically. With regional updates enabled, the manager checks langame.cn first and consults GitHub if the regional feed fails or offers no newer version. Otherwise it goes directly to GitHub. Only if GitHub fails to provide a usable response may the manager check through the third-party proxies gh-proxy.org and ghfast.top. The default source configuration disables update checks.
+Official builds check for updates automatically. With regional updates enabled, the manager checks langame.cn first and consults GitHub if the regional feed fails or offers no newer version. Builds configured for GitHub alone go directly to GitHub. The manager may check through the third-party proxy gh-proxy.org only if GitHub fails to provide a usable response. The default source configuration disables update checks.
 
-In-app updates download the selected installer from GitCode or GitHub and may use the same proxies. The manager verifies the installer signature and signed version before installation, regardless of the source.
+In-app updates download the selected installer from GitCode or GitHub and may use the same proxy. The manager verifies the installer signature and signed version before installation, regardless of the source.
 
 ARK map images and the ArkApi and AsaApi packages can come from GitHub or GitCode. Preparing or updating the optional ASA server extension may also download symbols from cdn.pelayori.com, cdn.shadowhunter.co.za, cdn.shadowhunter-systems.co.za or, for mirrored builds, GitCode. The requested symbol filename includes the server executable's SHA-256. The manager does not send the executable, local path or saved worlds. Ordinary startup uses the local symbol cache.
 
@@ -130,7 +130,7 @@ Windows 下关闭主窗口会隐藏到托盘，运行时服务、服务器和定
 
 ### 其他外部连接
 
-官方发行版会自动检查更新。启用地区清单时，应用先访问 langame.cn，若请求失败或未发现新版本，再查询 GitHub。仅配置 GitHub 时，应用直接查询 GitHub。只有 GitHub 未能返回有效结果时，应用才可能通过第三方代理 gh-proxy.org 和 ghfast.top 查询。源码默认配置关闭更新检查。
+官方发行版会自动检查更新。启用地区清单时，应用先访问 langame.cn，若请求失败或未发现新版本，再查询 GitHub。仅配置 GitHub 时，应用直接查询 GitHub。只有 GitHub 未能返回有效结果时，应用才可能通过第三方代理 gh-proxy.org 查询。源码默认配置关闭更新检查。
 
 应用内更新会从 GitCode 或 GitHub 下载所选版本的安装包，也可能使用上述代理。无论使用哪个来源，应用都会在安装前校验安装包签名和签名中记录的版本。
 

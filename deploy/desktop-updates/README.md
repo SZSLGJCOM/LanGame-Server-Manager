@@ -179,7 +179,7 @@ reload。不要原地覆盖正在使用的清单。失败时保留旧配置/旧�
 APNIC 数据按发行流程刷新；超过 31 天需重新取得。原先只内置 GitHub feed 的旧客户端
 无法通过部署此服务直接迁移；需要原 GitHub 更新通路或手动安装带新入口的正式版本。
 
-公共代理不是本服务的存储后端。`gh-proxy.org` 的公开用途说明主要面向开源软件分发，`ghfast.top` 未公开明确大规模自动更新额度与 SLA。网络可达不构成服务承诺，不应将第三方公共代理表述为官方托管或有 SLA 保障的镜像源。
+客户端可通过第三方公共代理 `gh-proxy.org` 重试 GitHub 请求。地区服务本身不依赖该代理，发布前应独立验证 GitHub 和 GitCode 的匿名下载与验签。
 
 ## 验证与原始资料
 
@@ -193,7 +193,7 @@ python -B -m unittest scripts.tests.test_desktop_update_service scripts.tests.te
 - [Nginx realip 信任范围](https://nginx.org/en/docs/http/ngx_http_realip_module.html)
 - [APNIC 格式与国家字段限制](https://www.apnic.net/about-apnic/corporate-documents/documents/resource-guidelines/rir-statistics-exchange-format/)
 - [GitCode 官方固定版本附件下载 API](https://docs.gitcode.com/en/docs/apis/get-api-v-5-repos-owner-repo-releases-attach-files-file-name-download/)
-- [GH-Proxy 服务条款](https://gh-proxy.com/terms)、[GHFast 服务联系页](https://ghfast.top/contact)
+- [GH-Proxy 服务条款](https://gh-proxy.com/terms)
 
 原子 symlink、锁及故障恢复的五个发布测试仅在 POSIX/Linux 运行；Windows 不具备同一
 symlink 权限/语义时明确跳过。部署验收必须在 Linux 跑完整套件，并追加真实 Nginx 1.24
