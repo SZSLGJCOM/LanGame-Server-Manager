@@ -4,34 +4,43 @@ const test = require("node:test");
 const { runBrowserFixture } = require("./helpers/runtime-browser-process.cjs");
 const workspaceModules = ["ConfigurationWorkspace", "ModWorkbench", "PlayerCenterWorkbench", "GMToolsWorkbench", "ServerMaintenanceWorkspace"];
 
+// Bundled Vite requests use opaque route IDs. Observe the workspace factories
+// in each delivered patch, including the separate retry entry.
+function workspaceEntries(code) {
+  const entries = [];
+  const factories = /\.registerFactory\("src\/views\/(?:settings|servers)\/(\w+)\.tsx(\?module-retry)?"/g;
+  for (const [, name, retry] of code.matchAll(factories)) {
+    if (workspaceModules.includes(name)) entries.push(name + (retry ?? ""));
+  }
+  return entries;
+}
+
 for (const viewport of [{ width: 1560, height: 900 }, { width: 960, height: 600 }]) {
   test(`server detail navigation survives instance and archive card changes at ${viewport.width}x${viewport.height}`, { timeout: 90000 }, async () => {
     let failedModRequest = false;
     const workspaceRequests = [];
     const report = await runBrowserFixture({ fixturePath: "server-detail-navigation-browser.html", viewport, bundleWithMiddleware: true,
       fixtureMiddleware(request, response, next) {
-        let url = new URL(request.url, "http://fixture.local");
-        if (url.pathname === "/@vite/lazy") {
-          // Locked Vite appends this suffix even when the source already has ?module-retry.
-          const id = url.searchParams.get("id");
-          const root = path.resolve(__dirname, "..").replaceAll("\\", "/") + "/";
-          const lazySuffix = "?rolldown-lazy=1";
-          assert.ok(id?.startsWith(root) && id.endsWith(lazySuffix), "Locked Vite lazy entry must belong to this fixture root");
-          url = new URL("/" + id.slice(root.length, -lazySuffix.length), url);
-        }
+        const url = new URL(request.url, "http://fixture.local");
         if (url.pathname === "/__workspace_requests") {
           response.writeHead(200, { "Content-Type": "application/json" });
           response.end(JSON.stringify(workspaceRequests));
           return;
         }
-        if (workspaceModules.some((name) => url.pathname.endsWith(`/${name}.tsx`))) {
-          workspaceRequests.push(url.href);
-        }
-        if (url.pathname === "/src/views/servers/ModWorkbench.tsx" && !url.searchParams.has("module-retry") && !failedModRequest) {
-          failedModRequest = true;
-          response.writeHead(503, { "Content-Type": "text/plain" });
-          response.end("Simulated unavailable workspace chunk");
-          return;
+        if (url.pathname === "/__rolldown_hmr_patch.js") {
+          const end = response.end.bind(response);
+          response.end = (body, ...args) => {
+            if (response.statusCode === 200) {
+              const entries = workspaceEntries(body.toString());
+              workspaceRequests.push(...entries);
+              if (!failedModRequest && entries.includes("ModWorkbench")) {
+                failedModRequest = true;
+                response.writeHead(503, { "Content-Type": "text/plain" });
+                return end("Simulated unavailable workspace chunk");
+              }
+            }
+            return end(body, ...args);
+          };
         }
         next();
       },
@@ -45,7 +54,7 @@ for (const viewport of [{ width: 1560, height: 900 }, { width: 960, height: 600 
     assert.equal(report.instance_maintenance_navigation_verified, true);
     assert.equal(report.preview_failure_maintenance_verified, true);
     for (const name of workspaceModules) {
-      assert.ok(workspaceRequests.some((entry) => new URL(entry).pathname.endsWith(`/${name}.tsx`)),
+      assert.ok(workspaceRequests.includes(name),
         `${name} must load through its real lazy request instead of being included in the initial bundle`);
     }
     assert.deepEqual(report.normal_tabs, ["runtime", "settings", "mods", "players", "maintenance", "gm"]);

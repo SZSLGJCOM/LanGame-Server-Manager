@@ -24,12 +24,15 @@ FRONTEND_FULL_PREFIXES = (
 NATIVE_RISK_PREFIXES = (
     "apps/desktop/src-tauri/", "crates/app-runtime/", "crates/app-platform-win/",
     "crates/app-core/", "crates/app-storage/", ".cargo/",
+    "modules/ark-tools/",
     "apps/desktop/tests/helpers/desktop-reliability.",
     "scripts/tests/test_desktop_installer_",
     "scripts/tests/fixtures/retired-package-resources/",
 )
 NATIVE_RISK_FILES = {"apps/desktop/scripts/verify_desktop_reliability.cjs",
                      "apps/desktop/tests/desktop-reliability-driver.test.cjs",
+                     "scripts/test_asa_version_proxy.ps1", "scripts/build_ark_tools.ps1",
+                     "scripts/build_control_output.ps1",
                      "scripts/prepare_desktop_installer_tools.ps1"}
 SHARED_RISK_FILES = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "apps/desktop/package.json",
                      "apps/desktop/package-lock.json", "scripts/verify_project.py",
@@ -273,6 +276,9 @@ def rust_selection(paths: list[str]) -> list[str]:
             selected.add(owner)
             if not test_only:
                 changed.add(owner)
+        elif path.startswith("scripts/build_") and path.endswith(".ps1"):
+            # The Windows control builders are inputs to the desktop build script.
+            changed.add("langame-desktop")
         elif path.startswith(("crates/", "apps/desktop/src-tauri/", "modules/", "migrations/",
                               ".cargo/", "apps/desktop/src/api")):
             return sorted(packages)

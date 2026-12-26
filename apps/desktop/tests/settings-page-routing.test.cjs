@@ -3,25 +3,11 @@ const childProcess = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+require("./helpers/register-configuration-imports.cjs");
 
 const root = path.resolve(__dirname, "..", "..", "..");
-const desktopRoot = path.join(root, "apps", "desktop");
 const modulesDir = path.join(root, "modules");
-const settingsDir = path.join(desktopRoot, "src", "views", "settings");
-
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = function compileTypeScript(module, filename) {
-    const source = fs.readFileSync(filename, "utf8");
-    const outputText = transpileTypeScript(source, filename);
-    module._compile(outputText, filename);
-  };
-}
-require.extensions[".css"] = function compileEmptyCss(module) {
-  module._compile("", module.filename);
-};
-
-const { listSettingsModuleIds } = require(path.join(settingsDir, "module-registry.ts"));
+const { listSettingsModuleIds } = require("../src/views/settings/module-registry.ts");
 
 function readBundledModuleIds() {
   return fs.readdirSync(modulesDir)

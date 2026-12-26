@@ -77,18 +77,21 @@ class VerificationSelectionTests(unittest.TestCase):
                 "apps/desktop/src/runtime-log-stream.ts", "apps/desktop/src/storage-management-requests.ts",
                 "apps/desktop/src/hooks/useInstanceArchives.ts", "apps/desktop/tsconfig.json",
                 "apps/desktop/tests/helpers/runtime-browser-process.cjs", "apps/desktop/tests/fixtures/dontstarve-world-lua.json"),
-            ("none", True, False): tuple(f"crates/{crate}/src/lib.rs" for crate in
-                                         ("app-knowledge", "app-modules", "app-network", "app-steamcmd", "app-new-component")),
+            ("none", True, False): (
+                "crates/app-knowledge/src/lib.rs", "crates/app-modules/src/lib.rs", "crates/app-network/src/lib.rs",
+                "crates/app-steamcmd/src/lib.rs", "crates/app-new-component/src/lib.rs", "scripts/build_scum_save_control.ps1"),
             ("none", True, True): ("crates/app-storage/src/backups.rs", "crates/app-storage/src/lib.rs",
-                                   "crates/app-runtime/src/lib.rs", "crates/app-platform-win/src/lib.rs"),
+                                   "crates/app-runtime/src/lib.rs", "crates/app-platform-win/src/lib.rs",
+                                   "scripts/build_ark_tools.ps1", "scripts/build_control_output.ps1"),
             ("all", True, True): (
                 "scripts/verify_project.py", "Cargo.lock", "apps/desktop/package-lock.json", ".github/actions/setup-frontend/action.yml",
                 "crates/app-core/src/lib.rs", "apps/desktop/src-tauri/src/commands.rs", "crates/app-knowledge/Cargo.toml",
                 "crates/app-modules/Cargo.toml", "crates/app-new-component/Cargo.toml", "crates/app-knowledge/build.rs",
-                "crates/app-knowledge/runtime_build.rs"),
+                "crates/app-knowledge/runtime_build.rs", "modules/ark-tools/tests/proxy_host_tests.cpp"),
             ("all", True, False): ("apps/desktop/src/api-transport.ts", "modules/palworld/schema.json", "migrations/0001.sql"),
             ("all", False, True): ("apps/desktop/tests/helpers/desktop-reliability.tsx",),
             ("none", False, True): (
+                "scripts/test_asa_version_proxy.ps1",
                 "scripts/tests/test_desktop_installer_guard.ps1", "scripts/tests/test_desktop_installer_language.ps1",
                 "scripts/tests/test_desktop_installer_resources.ps1", "scripts/prepare_desktop_installer_tools.ps1",
                 "scripts/tests/fixtures/retired-package-resources/enshrouded.json"),

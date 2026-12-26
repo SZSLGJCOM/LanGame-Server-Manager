@@ -4,28 +4,13 @@ const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("@typescript/typescript6");
-const {
-  parseSource,
-  transpileTypeScript
-} = require("../scripts/typescript_source_tools.cjs");
+const { parseSource } = require("../scripts/typescript_source_tools.cjs");
+require("./helpers/register-configuration-imports.cjs");
 
 const repoRoot = path.resolve(__dirname, "..", "..", "..");
 const desktopRoot = path.join(repoRoot, "apps", "desktop");
 const modulesRoot = path.join(repoRoot, "modules");
 const moduleAssetsPath = path.join(desktopRoot, "src", "api-mock", "module-assets.ts");
-
-function registerTypeScriptRequireExtension(extension) {
-  require.extensions[extension] = function compileTypeScript(module, filename) {
-    const source = fs.readFileSync(filename, "utf8");
-    module._compile(transpileTypeScript(source, filename), filename);
-  };
-}
-
-registerTypeScriptRequireExtension(".ts");
-registerTypeScriptRequireExtension(".tsx");
-require.extensions[".css"] = function compileEmptyCss(module) {
-  module._compile("", module.filename);
-};
 
 const {
   CANONICAL_GAME_CONFIG_ACCEPTANCE_MODULE_IDS,

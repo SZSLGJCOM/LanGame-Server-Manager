@@ -246,10 +246,7 @@ async function run() {
   await settleUntil(() => Boolean(fixture.querySelector(".server-detail-tabs")), "Normal detail tabs did not mount");
   check(fixture.querySelectorAll('.server-detail-tabs [role="tab"]').length === 6, "All six normal tabs must exist");
   const resources = await workspaceRequests();
-  for (const workspace of ["ConfigurationWorkspace", "ModWorkbench", "PlayerCenterWorkbench", "GMToolsWorkbench", "ServerMaintenanceWorkspace"]) {
-    check(!resources.some((url) => new URL(url).pathname.endsWith(`/${workspace}.tsx`)), `${workspace} must not load before its tab is opened`);
-  }
-  // Run the known loading regression first so pre-fix execution fails at the target behavior.
+  check(resources.length === 0, `Workspaces loaded before their tabs opened: ${resources.join(", ")}`);
   await chooseTab("mods", true);
   await settleUntil(() => Boolean(fixture.querySelector('[role="tabpanel"] [role="alert"] button')), "Failed module must expose a local retry");
   check(Boolean(fixture.querySelector(".server-list-card")), "A failed tab must preserve the server list");
@@ -259,10 +256,8 @@ async function run() {
   await waitForWorkspace("mods");
   check(!fixture.querySelector('[role="tabpanel"] [role="alert"]'), "Retry must replace the error with the requested workspace");
   const recoveredRequests = await workspaceRequests();
-  check(recoveredRequests.some((entry) => {
-    const url = new URL(entry);
-    return url.pathname.endsWith("/ModWorkbench.tsx") && url.searchParams.has("module-retry");
-  }), "Recovery must use a fresh module entry");
+  check(recoveredRequests[0] === "ModWorkbench" && recoveredRequests[1] === "ModWorkbench?module-retry",
+    "Recovery must use a fresh module entry");
   await chooseTab("maintenance");
   const retainedMaintenance = element(".maintenance-workspace");
   await chooseTab("runtime");

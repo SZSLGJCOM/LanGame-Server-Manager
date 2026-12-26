@@ -2,14 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) => {
-    module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-  };
-}
-require.extensions[".css"] = (module) => module._compile("", module.filename);
+require("./helpers/register-configuration-imports.cjs");
 
 const { parseGuidedSettingsSchema } = require("../src/views/settings/guided-settings.ts");
 const { buildConfigurationWorkspaceModel, configurationNavigationRoots } = require("../src/views/settings/configuration-workspace-model.ts");
@@ -33,10 +26,11 @@ function scalarType(property) {
 }
 
 function assertGroupedControls(schema, definition, locale, t, readOnly, context) {
+  const bySection = Map.groupBy(schema.fields, (field) => field.sectionId);
   for (const section of schema.sections) {
-    const controls = schema.fields.filter((field) => field.sectionId === section.id &&
-      (readOnly || !(field.presentation.state === "specialized" &&
-        resolveConfigurationRendererContract(field.presentation.rendererId, definition)?.kind === "module-addon")));
+    const fields = bySection.get(section.id) ?? [];
+    const controls = readOnly ? fields : fields.filter((field) => !(field.presentation.state === "specialized" &&
+      resolveConfigurationRendererContract(field.presentation.rendererId, definition)?.kind === "module-addon"));
     const groups = definition.buildFieldGroups(section.id, controls, locale, t);
     const rendered = groups.length ? groups.flatMap((group) => group.fields) : controls;
     assert.deepEqual(sortedKeys(rendered), sortedKeys(controls), `${context}.${section.id} must render each owned control once`);
@@ -70,6 +64,7 @@ for (const moduleId of moduleIds) for (const [locale, catalog] of catalogs) {
     const schemas = Object.fromEntries(surfaces.map((surface) => [surface,
       parseGuidedSettingsSchema(details, locale, t, { surface })]));
     const models = {};
+    const ownersByKey = new Map();
     for (const [surface, schema] of Object.entries(schemas)) {
       const context = `${moduleId}.${locale}.${surface}`;
       assert.equal(schema.parseError, null, context);
@@ -77,6 +72,8 @@ for (const moduleId of moduleIds) for (const [locale, catalog] of catalogs) {
       assert.deepEqual(models[surface].items.map((item) => item.fieldKey).sort(),
         sortedKeys(schema.presentationFields), `${context} must keep all presentation fields in a valid section`);
       for (const field of schema.fields) {
+        if (!ownersByKey.has(field.key)) ownersByKey.set(field.key, []);
+        ownersByKey.get(field.key).push(surface);
         assert.equal(surfaceByOwner[field.presentation.owner], surface, `${context}.${field.key}`);
         assert.equal(field.sectionId, properties[field.key]["x-lsgm-section"], `${context}.${field.key}`);
       }
@@ -89,13 +86,14 @@ for (const moduleId of moduleIds) for (const [locale, catalog] of catalogs) {
       assert.ok(field, `${moduleId}.${key} must retain schema presentation metadata`);
       const editable = scalarType(property) && ["editable", "specialized"].includes(field.presentation.state);
       const expectedSurface = editable ? surfaceByOwner[field.presentation.owner] : undefined;
-      const owners = surfaces.filter((surface) => schemas[surface].fields.some((candidate) => candidate.key === key));
+      const owners = ownersByKey.get(key) ?? [];
       assert.deepEqual(owners, expectedSurface ? [expectedSurface] : [], `${moduleId}.${key} must have one scalar editing owner`);
     }
     const navigation = flatten(configurationNavigationRoots(models.general.roots));
+    const sectionIds = new Set(navigation.map((node) => node.id));
     for (const item of models.general.items) {
       if (item.owner === "configuration" && ["editable", "specialized"].includes(item.state)) {
-        assert.ok(navigation.some((node) => node.id === item.sectionId), `${moduleId}.${item.fieldKey} must be reachable`);
+        assert.ok(sectionIds.has(item.sectionId), `${moduleId}.${item.fieldKey} must be reachable`);
       }
     }
     for (const node of navigation) {

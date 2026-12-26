@@ -1,30 +1,12 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+require("./helpers/register-configuration-imports.cjs");
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = function compileTypeScript(module, filename) {
-    const source = fs.readFileSync(filename, "utf8");
-    module._compile(transpileTypeScript(source, filename), filename);
-  };
-}
-
-const desktopRoot = path.resolve(__dirname, "..");
-const navigationPath = path.join(
-  desktopRoot,
-  "src",
-  "views",
-  "settings",
-  "ConfigurationSectionNavigation.tsx"
-);
-const navigationSource = fs.readFileSync(navigationPath, "utf8");
 const {
   collectConfigurationNavigationAncestors,
   reconcileConfigurationNavigationExpansion,
   toggleConfigurationNavigationExpansion
-} = require(navigationPath);
+} = require("../src/views/settings/ConfigurationSectionNavigation.tsx");
 
 function node(id, options = {}) {
   return {
@@ -51,14 +33,19 @@ const roots = [
 ];
 
 test("expands every ancestor of the selected configuration section", () => {
+  const ancestors = collectConfigurationNavigationAncestors(roots, "imprinting");
+  assert.deepEqual([...ancestors], ["world", "breeding"]);
   assert.deepEqual(
-    [...collectConfigurationNavigationAncestors(roots, "imprinting")],
+    [...reconcileConfigurationNavigationExpansion(roots, new Set(), ancestors)],
     ["world", "breeding"]
   );
-  assert.deepEqual(
-    [...reconcileConfigurationNavigationExpansion(roots, new Set(), "imprinting")],
-    ["world", "breeding"]
-  );
+});
+
+test("searching another branch discards the previous path", () => {
+  const sections = [...roots, node("cluster", { children: [node("master")] })];
+  assert.deepEqual([...collectConfigurationNavigationAncestors(sections, "master")], ["cluster"]);
+  assert.deepEqual([...collectConfigurationNavigationAncestors(sections, "missing")], []);
+  assert.deepEqual([...collectConfigurationNavigationAncestors(sections, "world")], []);
 });
 
 test("toggles a branch without changing unrelated expansion state", () => {
@@ -75,30 +62,13 @@ test("toggles a branch without changing unrelated expansion state", () => {
 });
 
 test("drops stale branch ids when a different game hierarchy loads", () => {
+  const sections = [node("cluster", { children: [node("master", { actionable: true })] })];
   assert.deepEqual(
     [...reconcileConfigurationNavigationExpansion(
-      [node("cluster", { children: [node("master", { actionable: true })] })],
+      sections,
       new Set(["world", "breeding"]),
-      "master"
+      collectConfigurationNavigationAncestors(sections, "master")
     )],
     ["cluster"]
   );
-});
-
-test("wires parent branches as real disclosure buttons", () => {
-  assert.match(navigationSource, /aria-expanded=\{expanded\}/);
-  assert.match(navigationSource, /aria-controls=\{childListId\}/);
-  assert.match(navigationSource, /onClick=\{toggleNode\}/);
-  assert.match(navigationSource, /expanded\s*\?\s*\(\s*<ul/);
-  assert.doesNotMatch(
-    navigationSource,
-    /hasChildren\s*\?\s*\(\s*<ul/,
-    "children must not remain permanently expanded"
-  );
-});
-
-test("keeps selection and disclosure as separate actions for future actionable parents", () => {
-  assert.match(navigationSource, /onClick=\{selectNode\}/);
-  assert.match(navigationSource, /configuration-section-navigation__disclosure/);
-  assert.match(navigationSource, /activeAncestor\s*\?\s*"is-active-ancestor"/);
 });

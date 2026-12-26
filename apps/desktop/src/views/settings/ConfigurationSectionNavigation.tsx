@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ShellIcon } from "../../components/ShellIcon";
 import { useConfigurationFieldHelp } from "./ConfigurationFieldHelp";
 import type {
@@ -17,26 +17,10 @@ export interface ConfigurationSectionNavigationProps {
 interface ConfigurationNavigationBranchProps {
   node: ConfigurationSectionNode;
   selectedSectionId: GuidedSectionId | null;
+  activeAncestors: ReadonlySet<GuidedSectionId>;
   expandedIds: ReadonlySet<GuidedSectionId>;
   onSelectSection: (sectionId: GuidedSectionId) => void;
   onToggleSection: (sectionId: GuidedSectionId) => void;
-}
-
-function findConfigurationNavigationAncestors(
-  nodes: readonly ConfigurationSectionNode[],
-  targetId: GuidedSectionId,
-  ancestors: readonly GuidedSectionId[] = []
-): readonly GuidedSectionId[] | null {
-  for (const node of nodes) {
-    if (node.id === targetId) return ancestors;
-    const match = findConfigurationNavigationAncestors(
-      node.children,
-      targetId,
-      [...ancestors, node.id]
-    );
-    if (match) return match;
-  }
-  return null;
 }
 
 function collectConfigurationNavigationBranchIds(
@@ -56,18 +40,29 @@ export function collectConfigurationNavigationAncestors(
   roots: readonly ConfigurationSectionNode[],
   selectedSectionId: GuidedSectionId | null
 ): Set<GuidedSectionId> {
-  if (!selectedSectionId) return new Set();
-  return new Set(findConfigurationNavigationAncestors(roots, selectedSectionId) ?? []);
+  const ancestors = new Set<GuidedSectionId>();
+  function visit(nodes: readonly ConfigurationSectionNode[]): boolean {
+    for (const node of nodes) {
+      if (node.id === selectedSectionId) return true;
+      if (!node.children.length) continue;
+      ancestors.add(node.id);
+      if (visit(node.children)) return true;
+      ancestors.delete(node.id);
+    }
+    return false;
+  }
+  if (selectedSectionId) visit(roots);
+  return ancestors;
 }
 
 export function reconcileConfigurationNavigationExpansion(
   roots: readonly ConfigurationSectionNode[],
   current: ReadonlySet<GuidedSectionId>,
-  selectedSectionId: GuidedSectionId | null
+  activeAncestors: ReadonlySet<GuidedSectionId>
 ): Set<GuidedSectionId> {
   const branchIds = collectConfigurationNavigationBranchIds(roots);
   const next = new Set([...current].filter((id) => branchIds.has(id)));
-  for (const id of collectConfigurationNavigationAncestors(roots, selectedSectionId)) {
+  for (const id of activeAncestors) {
     next.add(id);
   }
   return next;
@@ -97,10 +92,7 @@ function ConfigurationNavigationBranch(props: ConfigurationNavigationBranchProps
   const active = node.id === props.selectedSectionId;
   const hasChildren = node.children.length > 0;
   const expanded = hasChildren && props.expandedIds.has(node.id);
-  const activeAncestor = hasChildren && collectConfigurationNavigationAncestors(
-    [node],
-    props.selectedSectionId
-  ).has(node.id);
+  const activeAncestor = props.activeAncestors.has(node.id);
   const childListId = hasChildren ? navigationChildListId(node.id) : undefined;
   const selectNode = () => props.onSelectSection(node.id);
   const toggleNode = () => props.onToggleSection(node.id);
@@ -190,6 +182,7 @@ function ConfigurationNavigationBranch(props: ConfigurationNavigationBranchProps
               key={child.id}
               node={child}
               selectedSectionId={props.selectedSectionId}
+              activeAncestors={props.activeAncestors}
               expandedIds={props.expandedIds}
               onSelectSection={props.onSelectSection}
               onToggleSection={props.onToggleSection}
@@ -202,15 +195,17 @@ function ConfigurationNavigationBranch(props: ConfigurationNavigationBranchProps
 }
 
 export function ConfigurationSectionNavigation(props: ConfigurationSectionNavigationProps) {
-  const [expandedIds, setExpandedIds] = useState(() =>
-    reconcileConfigurationNavigationExpansion(props.roots, new Set(), props.selectedSectionId)
+  const activeAncestors = useMemo(
+    () => collectConfigurationNavigationAncestors(props.roots, props.selectedSectionId),
+    [props.roots, props.selectedSectionId]
   );
+  const [expandedIds, setExpandedIds] = useState(activeAncestors);
 
   useEffect(() => {
     setExpandedIds((current) =>
-      reconcileConfigurationNavigationExpansion(props.roots, current, props.selectedSectionId)
+      reconcileConfigurationNavigationExpansion(props.roots, current, activeAncestors)
     );
-  }, [props.roots, props.selectedSectionId]);
+  }, [props.roots, activeAncestors]);
 
   const toggleSection = (sectionId: GuidedSectionId) => {
     setExpandedIds((current) => toggleConfigurationNavigationExpansion(current, sectionId));
@@ -225,6 +220,7 @@ export function ConfigurationSectionNavigation(props: ConfigurationSectionNaviga
               key={root.id}
               node={root}
               selectedSectionId={props.selectedSectionId}
+              activeAncestors={activeAncestors}
               expandedIds={expandedIds}
               onSelectSection={props.onSelectSection}
               onToggleSection={toggleSection}

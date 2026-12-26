@@ -111,6 +111,14 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-frontend
       - run: python -B scripts/verify_project.py --component frontend-tests --tier quick
+      # The Linux policy job skips PowerShell and NTFS-specific tests.
+      - name: Verify Windows control builds and artwork paths
+        run: >-
+          python -B -m unittest -v
+          scripts.tests.test_ark_build_archives
+          scripts.tests.test_control_build_output.ControlBuildOutputTests.test_archive_verification_without_powershell_module_autoload
+          scripts.tests.test_control_build_output.ControlBuildOutputTests.test_real_builder_path_boundaries
+          scripts.tests.test_prepare_ark_map_artwork.PrepareArkMapArtworkTests.test_windows_junction_ancestors_are_rejected_for_input_and_output
 
   frontend-browser:
     name: Desktop UI regression (${{ matrix.shard }}/4)

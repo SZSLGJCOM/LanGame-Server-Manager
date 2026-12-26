@@ -4,12 +4,13 @@ import { createRoot } from "react-dom/client";
 import { bootstrapApp, readInstanceDetails, readModuleDetails } from "../../src/api";
 import { I18nProvider, useI18n } from "../../src/i18n";
 import { GuidedSettingsForm } from "../../src/views/settings/GuidedSettingsForm";
+import { ConfigurationSectionNavigation } from "../../src/views/settings/ConfigurationSectionNavigation";
 import { InstanceConnectionSettingsPanel } from "../../src/views/settings/InstanceConnectionSettingsPanel";
 import { ArkRulesEditor } from "../../src/views/settings/ArkRulesEditor";
 import { SevenDaysServerAdminPanel } from "../../src/views/settings/SevenDaysServerAdminPanel";
 import { ScumJsonSettingsRenderer } from "../../src/views/settings/ScumJsonSettingsRenderer";
 import type { InstanceDetails, ModuleDetails } from "../../src/types";
-import type { GuidedSettingsField, SettingsObject } from "../../src/views/settings/settings-schema";
+import type { ConfigurationSectionNode, GuidedSettingsField, SettingsObject } from "../../src/views/settings/settings-schema";
 import { controlContractViolations, measureControl } from "./measure-control-contracts";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -67,7 +68,40 @@ function Controls({ details, moduleDetails }: { details: InstanceDetails; module
     </div>
   </main>;
 }
+async function checkSectionNavigation() {
+  const child: ConfigurationSectionNode = { id: "rules", title: "Rules", order: 1, breadcrumb: ["World", "Rules"],
+    items: [], children: [], actionable: true };
+  const parent = { ...child, id: "world", title: "World", breadcrumb: ["World"], children: [child] };
+  const selections: string[] = [];
+  function Navigation() {
+    const [selected, setSelected] = useState<string | null>(null);
+    return <ConfigurationSectionNavigation roots={[parent]} ariaLabel="Settings" selectedSectionId={selected}
+      onSelectSection={(id) => { selections.push(id); setSelected(id); }} />;
+  }
+  await act(async () => { root.render(<Navigation />); });
+  const select = element('[data-configuration-section-id="world"] > button:not([aria-expanded])');
+  const toggle = element('[data-configuration-section-id="world"] > button[aria-expanded]');
+  const listId = toggle.getAttribute("aria-controls");
+  check(listId && toggle.getAttribute("aria-expanded") === "false" && !document.getElementById(listId),
+    "Collapsed categories must keep their children out of the DOM");
+  await act(async () => { select.click(); });
+  check(select.getAttribute("aria-current") === "page" && toggle.getAttribute("aria-expanded") === "false",
+    "Selecting a category must not expand it");
+  await act(async () => { toggle.click(); });
+  const rules = element('[data-configuration-section-id="rules"] > button');
+  check(toggle.getAttribute("aria-expanded") === "true" && document.getElementById(listId)?.contains(rules),
+    "Disclosure must expose its linked child list");
+  await act(async () => { rules.click(); });
+  check(rules.getAttribute("aria-current") === "page" && select.classList.contains("is-active-ancestor"),
+    "Selecting a child must highlight its parent");
+  await act(async () => { toggle.click(); });
+  check(toggle.getAttribute("aria-expanded") === "false" && !document.getElementById(listId),
+    "Closing the branch must remove its child list");
+  return selections;
+}
+
 async function run() {
+  const selections = await checkSectionNavigation();
   const bootstrap = await bootstrapApp({ includeSystemSnapshot: false });
   const summary = bootstrap.state.instances.find((instance) => instance.module_id === "minecraft");
   check(summary, "A synthetic Minecraft instance is required");
@@ -123,7 +157,7 @@ async function run() {
       `Network control escapes its configuration content: ${selector}`);
   }
   check(errors.length === 0, `Browser errors: ${errors.join("; ")}`);
-  return { status: "passed", browser_errors: errors, measurements, violations: controlContractViolations(measurements) };
+  return { status: "passed", browser_errors: errors, selections, measurements, violations: controlContractViolations(measurements) };
 }
 run().catch((error) => ({ status: "failed", error: String(error), browser_errors: errors }))
   .then((report) => fetch(`/__reliability_result/${nonce}`, { method: "POST", body: JSON.stringify(report) }));
