@@ -37,20 +37,23 @@ function View({ snapshot }: { snapshot: DstWorldMap }): React.JSX.Element {
   const [fitRevision, setFitRevision] = useState(0);
   const [selectedPlayer, setSelectedPlayer] = useState<string | null>(null);
   const fit = () => { setZoom(1); setSelectedPlayer(null); setFitRevision(value => value + 1); };
-  return <main className="gmt-form dst-world-map settings-schema-section" style={{ padding: 24, maxWidth: 1280, margin: "0 auto" }}>
-    <header className="gmt-form-header"><div className="gmt-form-header-left">
-      <h1 className="gmt-form-title">原生世界采集画面 · 离线渲染验收</h1>
-      <p className="gmt-form-desc">管理员全图 · 已保存的服务器快照，不代表当前实时状态。</p>
-    </div></header>
-    <div className="dst-map-toolbar"><p className="dst-map-note">
-      {snapshot.shard} · {snapshot.width} × {snapshot.height} · 第 {snapshot.day} 天 · 采集于 {new Date(snapshot.capturedAtUnixMs).toLocaleString("zh-CN")}
-    </p></div>
-    <DstWorldMapCanvas snapshot={snapshot} selectedPlayer={selectedPlayer} zoom={zoom} live={false}
-      fitRevision={fitRevision} onZoomChange={setZoom} onCancelFollow={() => setSelectedPlayer(null)} onFit={fit}
-      controls={<MapZoomControls zoom={zoom} onChange={setZoom} onFit={fit} />} />
-    <p className="dst-map-note">地标 {snapshot.landmarks?.length ?? 0} · 纹理 {Object.keys(snapshot.art?.textures ?? {}).length} · 游戏图标 {Object.keys(snapshot.art?.icons ?? {}).length}
-      {snapshot.landmarksTruncated ? " · 地标采集达到上限，部分对象未显示" : ""}</p>
-    <DstMapArtworkStatus art={snapshot.art} />
+  return <main className="dst-world-map" style={{ height: "100vh", padding: 24, boxSizing: "border-box" }}>
+    <div className="dst-map-layout">
+      <DstWorldMapCanvas snapshot={snapshot} selectedPlayer={selectedPlayer} zoom={zoom} live={false}
+        fitRevision={fitRevision} onZoomChange={setZoom} onCancelFollow={() => setSelectedPlayer(null)} onFit={fit}
+        controls={<MapZoomControls zoom={zoom} onChange={setZoom} onFit={fit} />}
+        renderDetails={details => <aside className="dst-map-sidebar">
+          <h1 className="gmt-form-title">原生世界采集画面 · 离线渲染验收</h1>
+          <p className="gmt-form-desc">管理员全图 · 已保存的服务器快照，不代表当前实时状态。</p>
+          <p className="dst-map-note">
+            {snapshot.shard} · {snapshot.width} × {snapshot.height} · 第 {snapshot.day} 天 · 采集于 {new Date(snapshot.capturedAtUnixMs).toLocaleString("zh-CN")}
+          </p>
+          <p className="dst-map-note">地标 {snapshot.landmarks?.length ?? 0} · 纹理 {Object.keys(snapshot.art?.textures ?? {}).length} · 游戏图标 {Object.keys(snapshot.art?.icons ?? {}).length}
+            {snapshot.landmarksTruncated ? " · 地标采集达到上限，部分对象未显示" : ""}</p>
+          <DstMapArtworkStatus art={snapshot.art} />
+          {details}
+        </aside>} />
+    </div>
   </main>;
 }
 async function selectZoom(zoom: number) {
@@ -221,16 +224,19 @@ async function run() {
   const focus = focusPrefab === null ? null : await focusNativeLandmark(snapshot, focusPrefab, zoom);
   if (focus === null) await selectZoom(zoom);
   const sourceLandmarks = new Map(snapshot.landmarks.map(item => [item.id, item]));
+  const icons = snapshot.art.icons;
   const visibleLandmarks = [...fixture.querySelectorAll<SVGGElement>(".dst-map-landmarks g")];
   check(visibleLandmarks.length > 0 && visibleLandmarks.length <= snapshot.landmarks.length
     && visibleLandmarks.length < 2000, "The native map must display a bounded visible selection from captured landmarks");
   check(visibleLandmarks.every(element => {
     const item = sourceLandmarks.get(element.getAttribute("data-landmark-id") ?? "");
-    return item && element.getAttribute("transform") === `translate(${item.mapX} ${snapshot.height - item.mapZ})`
-      && element.querySelector("title")?.textContent === item.prefab;
-  }), "Displayed landmark coordinates and labels must come directly from the native capture");
+    if (!item || element.getAttribute("transform") !== `translate(${item.mapX} ${snapshot.height - item.mapZ})`) return false;
+    const icon = icons[item.icon];
+    return icon ? element.querySelector("image")?.getAttribute("href") === icon
+      : element.querySelector("circle.dst-map-landmark-fallback") !== null;
+  }), "Each visible landmark must match its captured coordinates and icon or missing-artwork marker");
   const landmarkImages = [...fixture.querySelectorAll<SVGImageElement>(".dst-map-landmarks image")];
-  check(landmarkImages.length > 0 && landmarkImages.every(image => imageSources.includes(image.getAttribute("href") ?? "")), "Displayed landmark images must come directly from captured game artwork");
+  check(landmarkImages.length > 0, "At least one visible landmark must use captured game artwork");
   check(fixture.querySelector("h1")?.textContent === "原生世界采集画面 · 离线渲染验收", "Offline capture provenance must remain visible");
   const viewport = fixture.querySelector<HTMLElement>(".dst-map-viewport")!;
   const bounds = viewport.getBoundingClientRect();
