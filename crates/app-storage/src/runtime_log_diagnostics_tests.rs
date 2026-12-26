@@ -28,7 +28,7 @@ fn core_keeper_requires_a_reloaded_world_after_mono_reports_an_unknown_signal() 
         "Got a UNKNOWN while executing native code. This usually indicates",
         report,
         "used by your application.",
-        "at Unity.Entities.AttachToEntityClonerInjection:Initialize <0x0001a>",
+        "ECSManager: ServerWorld conversion complete.",
         "ConvertAuthoringDataRoutine complete. Process was successful.",
         "successfully loaded world file into SerializeWorld",
         "timescale = 0",
@@ -44,6 +44,11 @@ fn core_keeper_requires_a_reloaded_world_after_mono_reports_an_unknown_signal() 
         }
     }
     assert_eq!(classify("vrising", &reload), [report]);
+    for missing in 5..reload.len() {
+        let mut incomplete = reload.to_vec();
+        incomplete.remove(missing);
+        assert_eq!(classify("corekeeper", &incomplete), [report]);
+    }
     for issue in ["Got a SIGSEGV", "Unhandled exception", "fatal: disk full"] {
         let mut failed = reload;
         failed[if issue == "Got a SIGSEGV" { 2 } else { 4 }] = issue;

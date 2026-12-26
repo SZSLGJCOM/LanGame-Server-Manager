@@ -88,8 +88,8 @@ pub fn runtime_fatal_log_lines(module_id: &str, lines: &[String]) -> Vec<String>
     failures
 }
 
-// Core Keeper 1.3.1.3 can print Mono's UNKNOWN report during ECS registration
-// and still reload the world. A listening socket alone does not prove recovery.
+// Core Keeper 1.3.1.3 reports UNKNOWN at different points in ECS startup.
+// Only the subsequent world conversion, reload and idle state prove recovery.
 #[derive(Default, Clone, Copy)]
 pub(crate) enum CoreKeeperStartup {
     #[default]
@@ -97,8 +97,8 @@ pub(crate) enum CoreKeeperStartup {
     Banner,
     Unknown,
     Reported,
-    Initializing,
-    Converted,
+    WorldConverted,
+    AuthoringComplete,
     Loaded,
     Recovered,
 }
@@ -123,17 +123,11 @@ impl CoreKeeperStartup {
             (Banner | Unknown, "") => *self,
             (Banner, separator) if separator.bytes().all(|b| b == b'=') => Banner,
             (Banner | Unknown, _) => Initial,
-            (Reported, frame)
-                if frame.starts_with(
-                    "at Unity.Entities.AttachToEntityClonerInjection:Initialize <",
-                ) =>
-            {
-                Initializing
+            (Reported, "ECSManager: ServerWorld conversion complete.") => WorldConverted,
+            (WorldConverted, "ConvertAuthoringDataRoutine complete. Process was successful.") => {
+                AuthoringComplete
             }
-            (Initializing, "ConvertAuthoringDataRoutine complete. Process was successful.") => {
-                Converted
-            }
-            (Converted, "successfully loaded world file into SerializeWorld") => Loaded,
+            (AuthoringComplete, "successfully loaded world file into SerializeWorld") => Loaded,
             (Loaded, "timescale = 0") => Recovered,
             _ => *self,
         };
