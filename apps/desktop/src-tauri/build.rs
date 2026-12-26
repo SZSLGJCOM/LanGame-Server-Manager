@@ -12,6 +12,10 @@ fn main() {
             "cargo:rerun-if-changed={}",
             root.join("scripts/build_control_output.ps1").display()
         );
+        println!(
+            "cargo:rerun-if-changed={}",
+            root.join("scripts/build_unreal_proxy.ps1").display()
+        );
         // MSVC counts unnormalized SDK includes against MAX_PATH; retain the
         // short ARK output leaf in deeply nested release build directories.
         for (script, leaf, sources) in [
@@ -88,9 +92,16 @@ fn build_control(root: &std::path::Path, script: &str, leaf: &str, sources: &[&s
         println!("cargo:rerun-if-changed={}", root.join(source).display());
     }
     let output =
-        std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo OUT_DIR is missing"))
-            .join(leaf);
+        std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo OUT_DIR is missing"));
     let mut command = std::process::Command::new("powershell.exe");
+    // Both targets consume the same pinned sources. The loader rechecks each
+    // file before building and still honors an explicit offline input.
+    if leaf == "unreal-loader-proxies" && std::env::var_os("LANGAME_PROXY_SOURCE_DIR").is_none() {
+        command.env(
+            "LANGAME_PROXY_SOURCE_DIR",
+            output.join("dragonwilds-player-query/sources"),
+        );
+    }
     command
         .args([
             "-NoLogo",
@@ -102,7 +113,7 @@ fn build_control(root: &std::path::Path, script: &str, leaf: &str, sources: &[&s
         ])
         .arg(&script)
         .arg("-OutDir")
-        .arg(output);
+        .arg(output.join(leaf));
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

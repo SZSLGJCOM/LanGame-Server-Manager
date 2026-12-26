@@ -32,7 +32,7 @@ NATIVE_RISK_PREFIXES = (
 NATIVE_RISK_FILES = {"apps/desktop/scripts/verify_desktop_reliability.cjs",
                      "apps/desktop/tests/desktop-reliability-driver.test.cjs",
                      "scripts/test_asa_version_proxy.ps1", "scripts/build_ark_tools.ps1",
-                     "scripts/build_control_output.ps1",
+                     "scripts/build_control_output.ps1", "scripts/build_unreal_proxy.ps1",
                      "scripts/prepare_desktop_installer_tools.ps1"}
 SHARED_RISK_FILES = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "apps/desktop/package.json",
                      "apps/desktop/package-lock.json", "scripts/verify_project.py",

@@ -14,7 +14,7 @@ $builders = @(
     @{ Name = 'windrose'; Script = 'build_windrose_save_control.ps1'; Leaf = 'windrose-save-control'; Stop = 'MSVC C++ Build Tools are required to build the bundled Windrose control.' },
     @{ Name = 'native-save'; Script = 'build_unreal_save_control.ps1'; Leaf = 'native-world-save'; Stop = 'MSVC C++ Build Tools are required for native world-save adapters.' },
     @{ Name = 'scum-save'; Script = 'build_scum_save_control.ps1'; Leaf = 'scum-save-control'; Stop = 'MSVC C++ Build Tools are required to build the bundled SCUM control.' },
-    @{ Name = 'unreal-loader'; Script = 'build_unreal_loader_proxies.ps1'; Leaf = 'unreal-loader-proxies'; Stop = 'MSVC C++ Build Tools are required for the bundled Unreal loader proxies.' }
+    @{ Name = 'unreal-loader'; Script = 'build_unreal_loader_proxies.ps1'; Leaf = 'unreal-loader-proxies'; Stop = 'MSVC C++ Build Tools are required.' }
 )
 foreach ($builder in $builders) {
     Copy-Item -LiteralPath (Join-Path $repository ('scripts/' + $builder.Script)) -Destination $fixtureScripts
@@ -24,8 +24,9 @@ foreach ($moduleId in @('scum')) {
     [IO.Directory]::CreateDirectory($control) | Out-Null
     Copy-Item -LiteralPath (Join-Path $repository ('modules/' + $moduleId + '/control/Build.ps1')) -Destination $control
 }
-$helper = Join-Path $repository 'scripts/build_control_output.ps1'
-if (Test-Path -LiteralPath $helper) { Copy-Item -LiteralPath $helper -Destination $fixtureScripts }
+foreach ($helper in 'build_control_output.ps1', 'build_unreal_proxy.ps1') {
+    Copy-Item -LiteralPath (Join-Path $repository "scripts/$helper") -Destination $fixtureScripts
+}
 $extensions = Join-Path $fixtureRepository 'modules/runescapedragonwilds/extensions'
 [IO.Directory]::CreateDirectory($extensions) | Out-Null
 Copy-Item -LiteralPath (Join-Path $repository 'modules/runescapedragonwilds/extensions/proxy-sources.json') -Destination $extensions
