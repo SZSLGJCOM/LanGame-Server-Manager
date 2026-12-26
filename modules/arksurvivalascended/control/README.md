@@ -10,7 +10,7 @@ it does not replay earlier requests. Normal shutdown remains its separate
 native save-and-exit sequence. The normal stop command allows 180 seconds for
 native exit. Tests measured 112 seconds for a fresh Dragontopia world and 60
 seconds after reopening its save. The separate desktop application exit
-watchdog allows 120 seconds for all shutdown work.
+watchdog allows five minutes for all instances and backups combined.
 
 Dragontopia startup uses the `advertising for join` log marker. The smoke check
 and runtime readiness check both allow 30 minutes. On Windows dedicated build

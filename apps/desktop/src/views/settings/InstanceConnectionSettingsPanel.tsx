@@ -58,6 +58,7 @@ export function InstanceConnectionSettingsPanel(props: InstanceConnectionSetting
   const scanBusy = useRef(false);
   const candidates = scan?.baseline === props.bindAddressCandidates ? scan.candidates : props.bindAddressCandidates;
   const astroneer = props.details.summary.module_id === "astroneer";
+  const conan = props.details.summary.module_id === "conanexiles";
   const joinCandidates = astroneerJoinAddressCandidates(candidates);
   const savedAddress = readAstroneerAdvertisedAddress(props.details.settings_json);
   const savedRadminAddress = readAstroneerConnectionMode(props.details.settings_json) === "radmin" ? savedAddress : "";
@@ -134,9 +135,9 @@ export function InstanceConnectionSettingsPanel(props: InstanceConnectionSetting
 
   return (
     <div className="instance-connection-settings">
-      {runtimeOwnsNetworkSettings || (astroneer && props.details.summary.active_process_count > 0) ? (
+      {runtimeOwnsNetworkSettings || ((astroneer || conan) && props.details.summary.active_process_count > 0) ? (
         <ActivityNotice tone="warning">
-          {astroneer ? t("astroneer.network.stopFirst") : t(
+          {astroneer ? t("astroneer.network.stopFirst") : conan ? t("conan.settings.network.runtimeLock") : t(
             "settings.network.runtimeLock",
             undefined,
             "Stop the server before changing its listen address or ports."

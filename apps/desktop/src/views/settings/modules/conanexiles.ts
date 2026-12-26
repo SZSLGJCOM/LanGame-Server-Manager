@@ -334,6 +334,8 @@ function buildConanFieldGroups(
 
 export const conanExilesSettingsDefinition: SettingsModuleDefinition = {
   id: "conanexiles",
+  isFieldDisabled: (field, _settings, networkLocked) =>
+    Boolean(networkLocked) && (field.key === "rcon_enabled" || field.key === "rcon_password"),
   getSections: buildConanSections,
   buildFieldGroups: (sectionId, fields, _locale, t) => buildConanFieldGroups(sectionId, fields, _locale, t),
   getFieldCopy: (key, t, locale = "en-US") => buildConanFieldCopy(key, t, locale),

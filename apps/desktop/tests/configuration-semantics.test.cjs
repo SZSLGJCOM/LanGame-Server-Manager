@@ -434,6 +434,25 @@ test("survival modules keep gameplay, operator credentials and network controls 
   assert.equal(terrariaSections.find((section) => section.id === "journey")?.parentId, "access");
 });
 
+test("Conan keeps its stop channel locked while other RCON settings can be staged", () => {
+  const { GuidedSettingsForm } = require(path.join(settingsRoot, "GuidedSettingsForm.tsx"));
+  const schema = schemaFor("conanexiles");
+  for (const networkLocked of [true, false]) {
+    const html = renderToStaticMarkup(React.createElement(I18nContext.Provider, {
+      value: { locale: "en-US", t: (key, _params, fallback) => EN_US_MESSAGES[key] ?? fallback ?? key }
+    }, React.createElement(GuidedSettingsForm, {
+      schema, moduleDetails: { summary: { id: "conanexiles" } }, selectedSectionId: "network",
+      settings: { rcon_enabled: true, rcon_password: "fixture-password" }, networkLocked
+    })));
+    const inputs = html.match(/<input\b[^>]*>/g) ?? [];
+    for (const key of ["rcon-enabled", "rcon-password", "rcon-max-karma"]) {
+      const input = inputs.find((item) => item.includes(`id="configuration-conanexiles-${key}-input"`));
+      assert.ok(input, key);
+      assert.equal(input.includes("disabled="), networkLocked && key !== "rcon-max-karma", key);
+    }
+  }
+});
+
 test("Windrose world identity renderer follows the room, enforces process guards and renders unique DOM IDs", () => {
   const { windroseSettingsDefinition } = require(path.join(settingsRoot, "modules/windrose.ts"));
   const { fieldPresentationOverrides, specializedRenderers } = windroseSettingsDefinition;

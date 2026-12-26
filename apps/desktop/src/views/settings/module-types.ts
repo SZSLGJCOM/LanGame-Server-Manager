@@ -90,7 +90,7 @@ export interface SettingsModuleDefinition {
   resolveFieldEditorVariant?: (key: string) => GuidedEditorVariant | undefined;
   resolveFieldIcon?: (key: string) => string | undefined;
   getFieldValidationMessage?: (context: SettingsModuleFieldValidationContext) => string | undefined;
-  isFieldDisabled?: (field: GuidedSettingsField, settings: Readonly<SettingsObject>) => boolean;
+  isFieldDisabled?: (field: GuidedSettingsField, settings: Readonly<SettingsObject>, networkLocked?: boolean) => boolean;
   initializeSettings?: (
     settings: Readonly<SettingsObject>,
     context: SettingsModuleSettingsContext

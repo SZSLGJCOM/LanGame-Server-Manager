@@ -16,6 +16,7 @@ import { ConfigurationSaveStatus } from "./ConfigurationSaveStatus";
 import { ConfigurationLoadError } from "./ConfigurationLoadError";
 import { GuidedSettingsForm } from "./GuidedSettingsForm";
 import { InstanceConnectionSettingsPanel } from "./InstanceConnectionSettingsPanel";
+import { instanceRuntimeOwnsNetworkSettings } from "./instance-port-presentation";
 import {
   buildConfigurationWorkspaceModel,
   resolveConfigurationSectionId
@@ -163,12 +164,13 @@ export function ConfigurationWorkspace(props: ConfigurationWorkspaceProps) {
   }), [props.details.summary.id, props.details.summary.name]);
   const modelResult = useMemo(() => buildModel(schema), [schema]);
   const model = modelResult.model;
+  const networkLocked = instanceRuntimeOwnsNetworkSettings(props.details) || props.details.summary.active_process_count > 0;
   const validationSchema = useMemo(() => ({
     ...schema,
     fields: schema.fields.filter((field) =>
-      !moduleDefinition?.isFieldDisabled?.(field, settingsParseResult.value ?? {})
+      !moduleDefinition?.isFieldDisabled?.(field, settingsParseResult.value ?? {}, networkLocked)
     )
-  }), [moduleDefinition, schema, settingsParseResult.value]);
+  }), [moduleDefinition, networkLocked, schema, settingsParseResult.value]);
   const schemaIssues = useMemo(() => {
     if (readOnly || !settingsParseResult.value) return [];
     const activeFields = new Set(validationSchema.fields.map((field) => field.key));
@@ -465,7 +467,7 @@ export function ConfigurationWorkspace(props: ConfigurationWorkspaceProps) {
             {activeGuidedFields.length > 0 ? (
               <GuidedSettingsForm schema={schema} settings={settingsParseResult.value ?? {}}
                 moduleDetails={localizedModuleDetails} selectedSectionId={selectedSectionId}
-                disabled={editorDisabled} readOnly={readOnly} idPrefix={idPrefix}
+                disabled={editorDisabled} networkLocked={networkLocked} readOnly={readOnly} idPrefix={idPrefix}
                 defaultContext={defaultContext} validationIssues={validationIssues} validationDisplay="activity"
                 onChange={handleFieldChange} onBatchChange={handleBatchChange} />
             ) : null}

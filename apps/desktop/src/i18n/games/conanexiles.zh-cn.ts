@@ -86,6 +86,7 @@ export const ZH_CN_CONAN_EXILES_MESSAGES: MessageCatalog = {
   "conan.settings.groups.minionsDescription": "人口上限、每位玩家增量及超额人口清理。",
   "conan.settings.groups.network": "远程控制台",
   "conan.settings.groups.networkDescription": "RCON 访问与请求限制。",
+  "conan.settings.network.runtimeLock": "LanGame 通过 RCON 停服。请先停止服务器，再修改监听地址、端口、RCON 开关或密码。",
   "conan.settings.groups.ownership": "归属与拾取策略",
   "conan.settings.groups.ownershipDescription": "玩家拥有的建筑和尸体拾取是否应保持受保护。",
   "conan.settings.groups.purge": "大清洗规则",

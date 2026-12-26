@@ -230,7 +230,7 @@ When a memory budget is configured, startup checks configured active budgets aga
 
 ### Closing the interface and stopping the runtime
 
-On Windows, closing the main window hides it to the system tray while the current user's local runtime service and managed servers keep running. Click the tray icon or open LanGame again to restore the interface. The tray menu follows the interface language and contains **Open** and **Exit**. **Exit** immediately stops interface refreshes, hands shutdown ownership to an independent helper, and closes the interface and tray without waiting for game saves. The backend stops servers through the same save/stop workflow as manual stopping; it creates backup archives only when the instance's automatic backup on stop setting is enabled. No additional save is dispatched just for exit. The backend ends after cleanup, with a 120-second final deadline from the first click if saving or cleanup stalls; unsaved data may be lost at that cutoff. Repeated clicks do not extend the deadline. Closing the window alone does not stop servers.
+On Windows, closing the main window hides it to the system tray while the current user's local runtime service and managed servers keep running. Click the tray icon or open LanGame again to restore the interface. The tray menu follows the interface language and contains **Open** and **Exit**. **Exit** immediately stops interface refreshes, hands shutdown ownership to an independent helper, and closes the interface and tray without waiting for game saves. The backend stops servers through the same save/stop workflow as manual stopping; it creates backup archives only when the instance's automatic backup on stop setting is enabled. No additional save is dispatched just for exit. The backend exits after cleanup. All instances share a five-minute deadline from the first click, including time for shutdown commands, native exit and backups. Slow servers and queued batches may still lose unsaved changes at the cutoff. Repeated clicks do not extend it. For Conan Exiles Enhanced, keep RCON enabled and stop the instance separately to inspect any recovery copy before restarting. Closing the window alone does not stop servers.
 
 For [Conan Exiles Enhanced](../modules/conanexiles/control/README.md#native-acceptance), use **Save game**, check the result, then stop the instance before exiting LanGame. The instance allows 240 seconds for shutdown. Windows build 27518758 can exceed the tray deadline and crash during exit even after a confirmed save. Check player progress before restarting. With automatic stop backups enabled, check the separate recovery copy as well.
 
@@ -542,7 +542,7 @@ CPU 百分比以整台主机的 CPU 配额为基准，不是单个逻辑处理�
 
 ### 关闭界面与停止运行服务
 
-在 Windows 上关闭主窗口会隐藏到系统托盘，当前用户的本地运行服务及受管服务器继续运行。点击托盘图标或再次打开 LanGame 即可恢复界面。托盘菜单跟随界面语言，中文显示「打开」和「退出」。「退出」会立即停止界面刷新，将停服责任交给独立助手，随后关闭界面和托盘，不等待游戏保存。后台沿用手动停止的保存、停服流程；只有实例开启「停止时自动备份」才创建备份归档，不因退出额外发送保存命令。后台清理完成后自行结束；若保存或清理卡住，自首次点击起最多等待 120 秒后强制结束，届时尚未保存的数据可能丢失。重复点击不会延长期限；单纯关闭窗口不停止服务器。
+在 Windows 上关闭主窗口会隐藏到系统托盘，当前用户的本地运行服务及受管服务器继续运行。点击托盘图标或再次打开 LanGame 即可恢复界面。托盘菜单跟随界面语言，中文显示「打开」和「退出」。「退出」会立即停止界面刷新，将停服责任交给独立助手，随后关闭界面和托盘，不等待游戏保存。后台沿用手动停止的保存、停服流程；只有实例开启「停止时自动备份」才创建备份归档，不因退出额外发送保存命令。后台清理完成后自行结束。所有实例从首次点击起共用 5 分钟，包含发送命令、等待游戏退出和备份的时间。停服缓慢或分批排队的实例仍可能在超时时丢失未保存的数据。重复点击不会延长期限。单纯关闭窗口不停止服务器。《流放者柯南》增强版请保持 RCON 可用，建议单独停服，重开前检查恢复副本。
 
 使用[流放者柯南增强版](../modules/conanexiles/control/README.md#native-acceptance)时，建议先点击「保存存档」并确认结果，再停止实例，等待停服结果后退出 LanGame。单独停止实例可等待 240 秒。Windows 版 27518758 即使已确认保存，也可能在退出时超过托盘时限并崩溃。重新开服前请核对玩家进度。如果启用了「停止时自动备份」，还请检查单独生成的恢复副本。
 

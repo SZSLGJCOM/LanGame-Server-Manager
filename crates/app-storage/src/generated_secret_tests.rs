@@ -94,6 +94,83 @@ fn persisted_settings(instance: &InstanceProvisioning) -> Map<String, Value> {
 }
 
 #[tokio::test]
+async fn running_conan_preserves_shutdown_access_until_stopped() {
+    let root = unique_test_root();
+    let mut paths = test_paths(&root);
+    paths.modules_root = repo_root().join("modules");
+    let descriptor = app_modules::discover_modules(&paths.modules_root)
+        .unwrap()
+        .into_iter()
+        .find(|module| module.summary.id == "conanexiles")
+        .unwrap();
+    fs::create_dir_all(paths.database_path.parent().unwrap()).unwrap();
+    initialize_database(&paths).await.unwrap();
+    sync_modules(&paths, std::slice::from_ref(&descriptor))
+        .await
+        .unwrap();
+    replenish_test_library(&paths, &descriptor).await;
+    let instance = create_instance(
+        &paths,
+        &descriptor,
+        CreateInstanceInput {
+            name: "Conan RCON".into(),
+            module_id: descriptor.summary.id.clone(),
+        },
+    )
+    .await
+    .unwrap();
+    let id = &instance.summary.id;
+    let log = root.join("conan.log");
+    let run = record_started_test_instance(&paths, id, 9_999_997, &log.to_string_lossy())
+        .await
+        .unwrap();
+    // Older instances can omit the default-on switch.
+    let config = &instance.config_file_path;
+    let mut document: Value = serde_json::from_slice(&fs::read(config).unwrap()).unwrap();
+    document["settings"]
+        .as_object_mut()
+        .unwrap()
+        .remove("rcon_enabled");
+    fs::write(config, document.to_string()).unwrap();
+    let update = |settings: &Map<String, Value>| UpdateInstanceInput {
+        id: id.clone(),
+        bind_ip: instance.summary.bind_ip.clone(),
+        auto_backup_on_stop: false,
+        backup_retention_count: 2,
+        settings_json: serde_json::to_string(settings).unwrap(),
+        ports: instance.ports.clone(),
+    };
+    let mut staged = persisted_settings(&instance);
+    let password = staged.remove("rcon_password").unwrap();
+    staged.insert("rcon_max_karma".into(), Value::from(75));
+    update_instance(&paths, update(&staged)).await.unwrap();
+    let saved = persisted_settings(&instance);
+    assert!(saved["rcon_password"] == password);
+    assert_eq!(saved["rcon_enabled"], true);
+    assert_eq!(saved["rcon_max_karma"], 75);
+    for (key, value) in [
+        ("rcon_enabled", Value::Bool(false)),
+        ("rcon_password", Value::from("fixture-replacement")),
+    ] {
+        let mut changed = staged.clone();
+        changed.insert(key.into(), value);
+        let error = update_instance(&paths, update(&changed)).await.unwrap_err();
+        assert!(matches!(error, StorageError::InvalidModuleSetting { field, .. } if field == key));
+        assert!(persisted_settings(&instance) == saved);
+    }
+    mark_instance_process_stopped(&paths, id, run.run_id, Some(0), false)
+        .await
+        .unwrap();
+    staged.insert("rcon_enabled".into(), Value::Bool(false));
+    staged.insert("rcon_password".into(), Value::from("fixture-replacement"));
+    update_instance(&paths, update(&staged)).await.unwrap();
+    let stopped = persisted_settings(&instance);
+    assert_eq!(stopped["rcon_enabled"], false);
+    assert!(stopped["rcon_password"] == "fixture-replacement");
+    cleanup_root(&root);
+}
+
+#[tokio::test]
 async fn new_manual_save_instances_enable_unique_authenticated_rcon_and_preserve_explicit_disable()
 {
     let root = unique_test_root();

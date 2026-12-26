@@ -83,8 +83,7 @@ same single help query now has a bounded 60-second response window; no command
 is replayed. Native SaveAndExit may itself close Echo, so shutdown confirmation
 uses the existing complete-process-tree wait instead of requiring the listener
 to remain alive. Help and process-tree observation share one 90-second normal
-shutdown allowance, within the existing 120-second final application-exit
-deadline. The observed local native exit alone took 30.85 seconds, longer than
+shutdown allowance within the five-minute application exit deadline. The observed local native exit alone took 30.85 seconds, longer than
 the former 15-second budget. An expired normal-stop allowance retains managed
 ownership instead of forcibly stopping the server.
 

@@ -1,6 +1,6 @@
 use super::{
     ActiveStorageOperation, DesktopState, StorageContextOperationGuard,
-    StorageContextOperationLease, StorageContextShutdownGuard, StorageOperationScope,
+    StorageContextOperationLease, StorageOperationScope,
 };
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -72,12 +72,22 @@ impl DesktopState {
         }
     }
 
-    /// Admission is already closed by shutdown_in_progress. Cancel preparatory
-    /// work, but retain every lease until its owner commits or rolls back.
+    #[cfg(test)]
     pub(crate) async fn drain_storage_operations_for_shutdown(
         &self,
         timeout: Duration,
-    ) -> Result<StorageContextShutdownGuard, String> {
+    ) -> Result<super::StorageContextShutdownGuard, String> {
+        self.wait_for_storage_writers(timeout, None).await?;
+        self.begin_storage_shutdown_exclusive()
+    }
+
+    /// The shutdown owner is joined separately. Its save and backup workers
+    /// keep their lease and must finish before the caller can take exclusivity.
+    pub(crate) async fn wait_for_storage_writers(
+        &self,
+        timeout: Duration,
+        shutdown_owner: Option<&StorageContextOperationGuard>,
+    ) -> Result<(), String> {
         let deadline = tokio::time::Instant::now() + timeout;
         self.autostart.cancel_all()?;
         loop {
@@ -93,6 +103,11 @@ impl DesktopState {
                     .map_err(|_| String::from("storage context coordinator lock poisoned"))?;
                 let mut names = Vec::new();
                 for operation in coordinator.active_operations.values() {
+                    if shutdown_owner.is_some_and(|owner| {
+                        Arc::ptr_eq(&operation.cancellation, &owner._lease.cancellation)
+                    }) {
+                        continue;
+                    }
                     operation.cancellation.store(true, Ordering::SeqCst);
                     names.push(operation.name.clone());
                 }
@@ -107,7 +122,7 @@ impl DesktopState {
             self.install_operations.request_cancel_all()?;
             self.steamcmd_preparation.request_cancel_all()?;
             if pending.is_empty() {
-                return self.begin_storage_shutdown_exclusive();
+                return Ok(());
             }
             let now = tokio::time::Instant::now();
             if now >= deadline {
@@ -149,16 +164,23 @@ mod tests {
             .unwrap();
         assert!(state.begin_storage_context_operation("new work").is_err());
         assert!(state.begin_storage_context_transition().is_err());
-        assert!(
-            state
-                .drain_storage_operations_for_shutdown(Duration::ZERO)
-                .await
-                .is_err()
-        );
+        let error = state
+            .wait_for_storage_writers(Duration::ZERO, Some(&stop))
+            .await
+            .unwrap_err();
+        assert!(error.contains("existing backup"));
+        assert!(!error.contains("application server shutdown"));
         assert!(unrelated_write.cancellation_token().load(Ordering::SeqCst));
+        assert!(!stop.cancellation_token().load(Ordering::SeqCst));
         drop(unrelated_write);
-        assert!(state.begin_storage_shutdown_exclusive().is_err());
+        state
+            .wait_for_storage_writers(Duration::ZERO, Some(&stop))
+            .await
+            .unwrap();
+        let backup_worker = stop.clone();
         drop(stop);
+        assert!(state.begin_storage_shutdown_exclusive().is_err());
+        drop(backup_worker);
         state
             .drain_storage_operations_for_shutdown(Duration::ZERO)
             .await

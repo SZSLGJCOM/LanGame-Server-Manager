@@ -18,6 +18,7 @@ interface GuidedSettingsFormProps {
   moduleDetails?: ModuleDetails | null;
   selectedSectionId?: string | null;
   disabled?: boolean;
+  networkLocked?: boolean;
   readOnly?: boolean;
   idPrefix?: string;
   defaultContext?: GuidedFieldDefaultContext;
@@ -135,7 +136,7 @@ export function GuidedSettingsForm(props: GuidedSettingsFormProps) {
         key={field.key}
         className={fieldClassName(field, shouldUseFullWidth(field, moduleId))}
         copy={copy}
-        disabled={props.disabled || (!props.readOnly && moduleDefinition?.isFieldDisabled?.(field, props.settings))}
+        disabled={props.disabled || (!props.readOnly && moduleDefinition?.isFieldDisabled?.(field, props.settings, props.networkLocked))}
         readOnly={props.readOnly}
         field={field}
         idPrefix={props.idPrefix ?? `configuration-${moduleId ?? "module"}`}

@@ -61,8 +61,10 @@ the managed **Save current world** action received a successful native SQL
 receipt. Only build metadata changed in the Shipping executable since
 27317456. The complete Dreamworld file still matches.
 
-**Stop the instance before exiting LanGame.** Wait for the result. This
-build can take longer than the tray's 120-second exit deadline. One
+**Enable automatic backup on stop and stop this instance separately.**
+Keep RCON available and check the result before restarting. Tray exit now
+allows five minutes for all servers and backups combined. The extra time
+allows slow teardown to finish but cannot prevent a game crash. One
 authenticated `shutdown` requested engine exit in under a second, but the
 publisher launcher took 154 seconds to exit and returned **777003**.
 Closing the game's own control window reproduced the fault. Both runs

@@ -3,8 +3,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-/// One allowance for the whole request, including IPC, saves and background work.
-pub(super) const EXIT_GRACE_TIMEOUT: Duration = Duration::from_secs(120);
+/// The longest bundled stop waits four minutes after dispatch. Leave one
+/// minute for handoff, command delivery and backup, shared by the whole batch.
+pub(super) const EXIT_GRACE_TIMEOUT: Duration = Duration::from_secs(300);
 static SERVICE_EXIT_ARMED: AtomicBool = AtomicBool::new(false);
 
 pub(super) fn deadline_tick_ms(grace: Duration) -> u64 {
@@ -19,8 +20,9 @@ fn system_tick_ms() -> u64 {
 fn remaining_budget(deadline_tick_ms: u64, now_tick_ms: u64) -> Result<Duration, String> {
     let remaining = Duration::from_millis(deadline_tick_ms.saturating_sub(now_tick_ms));
     if remaining > EXIT_GRACE_TIMEOUT {
-        return Err(String::from(
-            "Final exit deadline exceeds the 120-second limit",
+        return Err(format!(
+            "Final exit deadline exceeds the {}-second limit",
+            EXIT_GRACE_TIMEOUT.as_secs()
         ));
     }
     Ok(remaining)
@@ -105,6 +107,10 @@ mod tests {
             Duration::from_secs(80)
         );
         assert_eq!(remaining_budget(121_000, 121_001).unwrap(), Duration::ZERO);
-        assert!(remaining_budget(121_001, 1_000).is_err());
+        assert_eq!(
+            remaining_budget(301_000, 155_000).unwrap(),
+            Duration::from_secs(146)
+        );
+        assert!(remaining_budget(301_001, 1_000).is_err());
     }
 }

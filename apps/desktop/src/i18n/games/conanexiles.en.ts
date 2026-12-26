@@ -86,6 +86,7 @@ export const EN_US_CONAN_EXILES_MESSAGES: MessageCatalog = {
   "conan.settings.groups.minionsDescription": "Population caps, per-player allowance, and overpopulation cleanup.",
   "conan.settings.groups.network": "Remote console",
   "conan.settings.groups.networkDescription": "RCON access and request limits.",
+  "conan.settings.network.runtimeLock": "LanGame uses RCON to stop the server. Stop it before changing the listen address, ports, RCON switch or password.",
   "conan.settings.groups.ownership": "Ownership and loot policy",
   "conan.settings.groups.ownershipDescription": "Whether player-owned structures and corpse loot should remain protected.",
   "conan.settings.groups.purge": "Purge Rules",

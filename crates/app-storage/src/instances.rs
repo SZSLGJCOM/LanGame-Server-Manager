@@ -1411,18 +1411,28 @@ async fn update_instance_transaction(
                     InstanceStatus::Starting | InstanceStatus::Running | InstanceStatus::Stopping
                 ),
         )?;
-        reject_active_sensitive_changes(
-            &record.summary.module_id,
+        let instance_running = matches!(
             &record.summary.status,
-            has_active_run,
-            record.summary.active_process_count,
-            &persisted_settings,
-            &incoming_settings,
-            native_permissions.as_ref(),
-        )?;
-        let sensitive_baseline =
-            matches!(record.summary.module_id.as_str(), "returntomoria" | "scum")
-                .then(|| persisted_settings.clone());
+            InstanceStatus::Starting | InstanceStatus::Running | InstanceStatus::Stopping
+        ) || has_active_run
+            || record.summary.active_process_count > 0;
+        let sensitive_baseline = match record.summary.module_id.as_str() {
+            "returntomoria" | "scum" => {
+                reject_active_sensitive_changes(
+                    &record.summary.module_id,
+                    &record.summary.status,
+                    has_active_run,
+                    record.summary.active_process_count,
+                    &persisted_settings,
+                    &incoming_settings,
+                    native_permissions.as_ref(),
+                )?;
+                Some(persisted_settings.clone())
+            }
+            // Compare only after restoring omitted passwords and applying schema defaults.
+            "conanexiles" if instance_running => Some(persisted_settings.clone()),
+            _ => None,
+        };
         let humanitz_roster_baseline =
             (record.summary.module_id == "humanitz").then(|| persisted_settings.clone());
         preserve_generated_secrets(
@@ -1496,11 +1506,6 @@ async fn update_instance_transaction(
             return Err(error);
         }
         let port_groups = crate::ark_maps::port_groups(descriptor.as_ref(), &settings)?;
-        let instance_running = matches!(
-            &record.summary.status,
-            InstanceStatus::Starting | InstanceStatus::Running | InstanceStatus::Stopping
-        ) || has_active_run
-            || record.summary.active_process_count > 0;
         let current_ports = load_instance_ports(&mut *tx, &input.id).await?;
         let mut requested_ports = crate::ark_maps::requested_ports(
             descriptor.as_ref(),

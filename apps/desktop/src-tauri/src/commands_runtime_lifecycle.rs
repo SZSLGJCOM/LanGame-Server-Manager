@@ -1067,19 +1067,23 @@ pub(super) async fn shutdown_instances_and_drain_storage(
         // Still signal cancellation, but the retained batch cannot drain until retry.
         Duration::ZERO
     };
+    // Long game shutdowns have their own deadlines. Only unrelated writers
+    // share the storage drain timeout, and neither side can grant exclusivity.
     let (stop, drain) = tokio::join!(
         async {
-            let result = if exits.is_ok() || state.is_final_exit_requested() {
+            if exits.is_ok() || state.is_final_exit_requested() {
                 shutdown_all_running_instances_for_app_exit(app_handle, &lease).await
             } else {
                 Ok(())
-            };
-            drop(lease);
-            result
+            }
         },
-        state.drain_storage_operations_for_shutdown(drain_timeout),
+        state.wait_for_storage_writers(drain_timeout, Some(&lease)),
     );
-    (stop, exits.and(drain))
+    drop(lease);
+    let storage = exits
+        .and(drain)
+        .and_then(|()| state.begin_storage_shutdown_exclusive());
+    (stop, storage)
 }
 
 async fn shutdown_all_running_instances_for_app_exit<L: StorageContextTaskLease>(
@@ -1465,9 +1469,7 @@ fn shutdown_observation_budget(
 ) -> Duration {
     let requested = Duration::from_millis(requested_ms);
     if module_id == "soulmask" {
-        // Cold-world help and native exit share one allowance. Do not add
-        // 60 seconds of help to 90 seconds of exit behind the application's
-        // existing 120-second final-exit watchdog.
+        // Cold-world help and native exit share a single instance allowance.
         requested.min(Duration::from_millis(configured_ms).saturating_sub(elapsed))
     } else {
         requested

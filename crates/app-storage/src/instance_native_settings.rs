@@ -125,6 +125,25 @@ pub(crate) fn reject_active_sensitive_changes(
         return Ok(());
     }
     let changed = match module_id {
+        // Shutdown reads instance.json, while Conan keeps the Game.ini values
+        // from startup. Older instances may omit the default-on switch.
+        "conanexiles" => {
+            let enabled = |settings: &Map<String, Value>| {
+                settings
+                    .get("rcon_enabled")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true)
+            };
+            if enabled(persisted) != enabled(incoming) {
+                Some("rcon_enabled")
+            } else if string_setting(persisted, "rcon_password")
+                != string_setting(incoming, "rcon_password")
+            {
+                Some("rcon_password")
+            } else {
+                None
+            }
+        }
         "returntomoria" => {
             let current = permissions
                 .and_then(|snapshot| snapshot.current_value(persisted))
