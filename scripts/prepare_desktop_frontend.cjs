@@ -116,7 +116,7 @@ function main() {
     }
     throw new Error(`Dependencies remain incomplete after npm install:\n${failures.join("\n")}`);
   }
-  throw new Error(`Frontend dependencies are incomplete on this computer:\n${failures.join("\n")}\nRun start.bat to restore dependencies from package-lock.json.`);
+  throw new Error(`Frontend dependencies are incomplete on this computer:\n${failures.join("\n")}\nFrom the repository root, run npm ci --prefix apps/desktop --strict-allow-scripts.`);
 }
 
 try {

@@ -30,7 +30,7 @@ The default NSIS installer uses Tauri's `embedBootstrapper` mode with `silent: t
 
 Pass `-OfflineInstaller` to produce the separate `x64-offline-setup.exe` with `offlineInstaller` and `silent: true`. It embeds Microsoft's full x64 Evergreen Standalone Installer, allowing a missing runtime to be installed without networking. Both packages install the same application and reuse an existing runtime. The offline package is larger and does not contain game server downloads. Evergreen remains serviced by Microsoft when connectivity is available.
 
-The build machine needs Microsoft's official downloads and Tauri's packaging tools. The pinned Tauri CLI 2.13.0 acquires the embedded bootstrapper from [Microsoft's bootstrapper endpoint](https://go.microsoft.com/fwlink/p/?LinkId=2124703) and caches it. On a user's machine, that bootstrapper obtains the runtime through Microsoft's delivery service; this repository does not pin its internal runtime URL. For the offline package, the bundler resolves Microsoft's [x64 download endpoint](https://go.microsoft.com/fwlink/?linkid=2124701), requires its HEAD redirect under `https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/`, and caches by the resolved identifier; resolution still occurs for a cached offline payload. There is no third-party mirror or language-dependent source. See the [pinned bundler implementation](https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.13.0/crates/tauri-bundler/src/bundle/windows/util.rs), [Tauri installation modes](https://v2.tauri.app/distribute/windows-installer/#webview2-installation-options), and [Microsoft runtime distribution](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution).
+The build machine needs Microsoft's official downloads and Tauri's packaging tools. The pinned Tauri CLI 2.13.1 acquires the embedded bootstrapper from [Microsoft's bootstrapper endpoint](https://go.microsoft.com/fwlink/p/?LinkId=2124703) and caches it. On a user's machine, that bootstrapper obtains the runtime through Microsoft's delivery service; this repository does not pin its internal runtime URL. For the offline package, the bundler resolves Microsoft's [x64 download endpoint](https://go.microsoft.com/fwlink/?linkid=2124701), requires its HEAD redirect under `https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/`, and caches by the resolved identifier; resolution still occurs for a cached offline payload. There is no third-party mirror or language-dependent source. See the [pinned bundler implementation](https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.13.1/crates/tauri-bundler/src/bundle/windows/util.rs), [Tauri installation modes](https://v2.tauri.app/distribute/windows-installer/#webview2-installation-options), and [Microsoft runtime distribution](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution).
 
 Those bundler downloads do not verify Authenticode or compare a pinned digest. Before distribution, inspect the actual embedded bootstrapper or standalone installer without executing it, require `Get-AuthenticodeSignature` to report `Valid` with a Microsoft publisher, and record its SHA-256. The setup's own publisher signature and updater `.sig` are separate checks. Configuration tests and build receipts do not replace this payload inspection or clean-machine acceptance.
 
@@ -83,6 +83,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_desktop_update
 `-BuildPortable` is explicit. It runs Tauri from `apps/desktop`, pins `x86_64-pc-windows-msvc` and NSIS, forwards Cargo `--locked`, applies the generated merge configuration, and restores the caller's frontend and static-runtime environment settings afterward. Both the exact current-version installer and its `.exe.sig` must be freshly generated. Omitting both `-EnableGitHubUpdates` and `-EnableRegionalUpdates` produces a signed build whose update checks remain disabled.
 
 Managed build environments supply an external PowerShell script through `-ManagedBuildAdapter` or `LGSM_DESKTOP_BUILD_ADAPTER` and select `-BuildManaged`. With an adapter configured, `-BuildPortable` is rejected. The repository does not auto-discover external scripts or import private build modules.
+
+On provisioned Windows release hosts, check for the local launcher at `%LOCALAPPDATA%\LanGame\ReleaseSigning\Build-LgsmRelease.ps1`. Run it with `-CheckOnly` to compare the installed public key with the repository before building. It accepts `-OutputRoot`, `-EvidenceRoot`, `-NotesFile` and optionally `-OfflineInstaller`. The launcher stays outside this checkout and does not publish anything.
 
 The adapter runs in a separate Windows PowerShell process and supports two actions:
 
@@ -138,7 +140,7 @@ Publish the incremented version's installer, signature and matching manifest tog
 
 ## Installer and update acceptance
 
-To test both installer variants, dispatch CI on `master` with `check_installation` selected. Separate Windows runners build the online and offline NSIS packages and verify the embedded Microsoft WebView2 installer. Each runner tests a clean install and an upgrade from 0.2.9, including Windows registration, installed modules, runtime startup, shutdown and data retention after uninstall. The jobs use no signing key and upload no installer. Verify the actual distribution packages separately.
+To test both installer variants, dispatch CI on `master` with `check_installation` selected. Separate Windows runners build the online and offline NSIS packages and verify the embedded Microsoft WebView2 installer. Each runner tests a clean install and an upgrade from 0.3.1, including Windows registration, installed modules, runtime startup, shutdown and data retention after uninstall. The jobs use no signing key and upload no installer. Verify the actual distribution packages separately.
 
 The installer and uninstaller guard against a running desktop or runtime. Exit LGSM through its coordinated shutdown action before manually upgrading or uninstalling; closing the window to the tray does not stop the application. The guard must not force-kill an active game server. Application updates download before coordinating runtime shutdown and installation.
 
@@ -200,6 +202,7 @@ References: [Tauri updater and static JSON](https://v2.tauri.app/plugin/updater/
 
 1. 将 Cargo、npm、Tauri 及对应锁文件版本统一为待发布版本。保留精确候选提交的完整 CI 结果；同一候选已通过完整检查时无需重复运行。
 2. 在仓库外的新目录准备 UTF-8 更新说明。普通 Windows 主机使用 `-BuildPortable`；受管主机通过 `-ManagedBuildAdapter` 或 `LGSM_DESKTOP_BUILD_ADAPTER` 指定仓库外 PowerShell 适配器并使用 `-BuildManaged`；适配器执行构建及回执验证，签名和更新选项保持一致。无法安全复用构建目录时，可加 `-FreshTarget` 申请受管独立目录，仍遵守资源准入与容量限制。私钥通过发行环境传入，保留现有 updater 公钥。
+   已配置的发行机可从 `%LOCALAPPDATA%\LanGame\ReleaseSigning\Build-LgsmRelease.ps1` 进入。先用 `-CheckOnly` 核对公钥，构建时指定 `-OutputRoot`、`-EvidenceRoot` 和 `-NotesFile`，离线包另加 `-OfflineInstaller`。此入口只构建，不发布。
 3. 小包使用 `embedBootstrapper`，缺 WebView2 时从微软联网安装。用独立输出目录加 `-OfflineInstaller` 构建内嵌完整 WebView2 的离线包；两包版本、更新通道与签名密钥一致。
 4. `-EnableGitHubUpdates` 启用 GitHub 更新。`-EnableRegionalUpdates` 优先查询官网地区清单，地区清单不可用或未发现新版本时再查 GitHub。GitHub 确认已是最新版即停止检查，只有未能取得有效结果时才通过公共代理查询。未配置更新源时不发起检查。地区服务、GitCode 附件与匿名读取须先通过[部署验收](../deploy/desktop-updates/README.md)。
 5. 检查实际安装包、两份 updater 签名、微软 WebView2 载荷签名和两个应用可执行文件的运行库依赖。在隔离 Windows 环境执行安装、升级、卸载、数据保留、真实开服和旧版在线更新验收。编译测试或配置回执不能替代实际安装。
@@ -233,7 +236,7 @@ pwsh -NoProfile -File scripts/tests/test_desktop_installer_guard.ps1 `
 
 `-NsisRoot` 必须包含 `makensis.exe` 以及测试所需的 Tauri NSIS 插件。`-CompileOnly` 只验证编译；省略它即执行安装/卸载场景，包括保留已修改文件以及删除失败后重试。完整测试应在受支持、且应用控制策略允许测试可执行文件运行的 Windows 测试机上执行。仅编译通过不能证明运行时行为。
 
-手动在 `master` 运行 CI 时可选 `check_installation`。在线版和离线版分别在独立的 Windows 环境构建，并校验包内的微软 WebView2 安装程序。每个环境都验证从 0.2.9 升级和全新安装，检查注册信息、游戏模块、后台启停及卸载后的数据保留。任务不使用签名密钥，也不上传安装包。实际分发包仍须单独验收。
+手动在 `master` 运行 CI 时可选 `check_installation`。在线版和离线版分别在独立的 Windows 环境构建，并校验包内的微软 WebView2 安装程序。每个环境都验证从 0.3.1 升级和全新安装，检查注册信息、游戏模块、后台启停及卸载后的数据保留。任务不使用签名密钥，也不上传安装包。实际分发包仍须单独验收。
 
 Windows 原生 CI 任务通过 `scripts/prepare_desktop_installer_tools.ps1` 准备 Tauri 固定版本的 NSIS 工具，校验下载的资产，并运行同一测试入口。
 

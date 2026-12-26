@@ -6,7 +6,7 @@ license-file.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-httpdate = "=1.0.3"
+httpdate = "=1.0.4"
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -33,7 +33,7 @@ Supports [36 games](docs/games.md#english).
 
 Download the Windows installer from [GitHub Releases](https://github.com/SZSLGJCOM/LanGame-Server-Manager/releases), install it, and add a server in the app. Runs on Windows 10 / 11 and Windows Server.
 
-Players on the same LAN can join directly, or you can pair it with networking tools such as Radmin VPN or Hamachi. For public hosting, the app configures Windows Firewall rules automatically; router port forwarding is up to you. See the [networking guide](https://langame.cn/networking/).
+Players on the same LAN can join directly, or you can pair it with networking tools such as Radmin VPN or Hamachi. On startup, the app tries to configure Windows Firewall and may request administrator approval. If the server starts but players cannot connect, check firewall warnings and port settings. For public hosting, configure port forwarding on your router. See the [networking guide](https://langame.cn/networking/).
 
 ## Development
 

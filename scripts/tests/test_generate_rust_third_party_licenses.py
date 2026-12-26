@@ -149,13 +149,13 @@ class RustLicenseGeneratorTests(unittest.TestCase):
             / "apps/desktop/src-tauri/src/test_fixtures/mod_archives/LICENSE-unrar-rs"
         ).read_bytes()
         payload = crate_archive(
-            "unrar-rs", "0.16.11", license_text=license_text,
+            "unrar-rs", "0.16.13", license_text=license_text,
             declared_license=None, license_file="LICENSE",
             repository="https://github.com/scryer-media/rarpar",
-            vcs_sha1="428aeb1f19e219d2404c3c335642ca864f0f002a",
+            vcs_sha1="d0f27162e7f7e8e268362c9a9bd85bf712aff480",
         )
         package = {
-            "name": "unrar-rs", "version": "0.16.11",
+            "name": "unrar-rs", "version": "0.16.13",
             "checksum": hashlib.sha256(payload).hexdigest(),
             "source": generator.CRATES_IO_SOURCE,
         }
@@ -176,7 +176,7 @@ class RustLicenseGeneratorTests(unittest.TestCase):
         options = {
             "license_text": license_text, "declared_license": None,
             "license_file": "LICENSE", "repository": "https://github.com/scryer-media/rarpar",
-            "vcs_sha1": "428aeb1f19e219d2404c3c335642ca864f0f002a",
+            "vcs_sha1": "d0f27162e7f7e8e268362c9a9bd85bf712aff480",
         }
         for changed in (
             {"license_text": None},
@@ -187,9 +187,9 @@ class RustLicenseGeneratorTests(unittest.TestCase):
             {"vcs_sha1": "b" * 40},
         ):
             with self.subTest(changed=tuple(changed)):
-                payload = crate_archive("unrar-rs", "0.16.11", **(options | changed))
+                payload = crate_archive("unrar-rs", "0.16.13", **(options | changed))
                 package = {
-                    "name": "unrar-rs", "version": "0.16.11",
+                    "name": "unrar-rs", "version": "0.16.13",
                     "checksum": hashlib.sha256(payload).hexdigest(),
                     "source": generator.CRATES_IO_SOURCE,
                 }

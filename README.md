@@ -33,7 +33,7 @@ LanGame Server Manager 是一款 Windows 桌面应用，用来安装、配置和
 
 从 [GitHub Releases](https://github.com/SZSLGJCOM/LanGame-Server-Manager/releases) 下载 Windows 安装包，安装后在应用中添加服务器即可。支持 Windows 10 / 11 和 Windows Server。
 
-同一局域网可直接联机，也可搭配 Radmin VPN、Hamachi 等组网工具；公网联机时应用会自动配置 Windows 防火墙规则，路由器端口映射需自行设置，详见[联机教程](https://langame.cn/networking/)。
+同一局域网可直接联机，也可使用 Radmin VPN、Hamachi 等组网工具。应用在启动服务器时会尝试配置 Windows 防火墙，可能需要管理员授权。若服务器已启动但玩家无法连接，请检查防火墙提示和端口。公网联机还需自行设置路由器端口映射，详见[联机教程](https://langame.cn/networking/)。
 
 ## 开发
 

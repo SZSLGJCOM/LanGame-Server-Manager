@@ -314,9 +314,9 @@ SHA-256: c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383
     SOFTWARE
 
 ================================================================================
-Package / 软件包: @types/react@19.3.3
+Package / 软件包: @types/react@19.3.4
 Declared license / 声明许可证: MIT
-Locked source / 锁定来源: https://registry.npmjs.org/@types/react/-/react-19.3.3.tgz
+Locked source / 锁定来源: https://registry.npmjs.org/@types/react/-/react-19.3.4.tgz
 License source / 许可证来源: npm package file: LICENSE
 SHA-256: c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383
 --------------------------------------------------------------------------------
@@ -457,9 +457,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-Package / 软件包: framer-motion@15.0.2
+Package / 软件包: framer-motion@15.0.3
 Declared license / 声明许可证: MIT
-Locked source / 锁定来源: https://registry.npmjs.org/framer-motion/-/framer-motion-15.0.2.tgz
+Locked source / 锁定来源: https://registry.npmjs.org/framer-motion/-/framer-motion-15.0.3.tgz
 License source / 许可证来源: npm package file: LICENSE.md
 SHA-256: 5ff46083b88563822b0560dd6221ab89d2f74bc97a52d4c97a75020fd62c6f32
 --------------------------------------------------------------------------------
@@ -570,9 +570,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-Package / 软件包: motion-dom@15.0.2
+Package / 软件包: motion-dom@15.0.3
 Declared license / 声明许可证: MIT
-Locked source / 锁定来源: https://registry.npmjs.org/motion-dom/-/motion-dom-15.0.2.tgz
+Locked source / 锁定来源: https://registry.npmjs.org/motion-dom/-/motion-dom-15.0.3.tgz
 License source / 许可证来源: npm package file: LICENSE.md
 SHA-256: 1bf0dc3f7727723e5a032ed12164a47cf92c05204cb1a3485f123c24e2833ed1
 --------------------------------------------------------------------------------
@@ -628,9 +628,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-Package / 软件包: motion@15.0.2
+Package / 软件包: motion@15.0.3
 Declared license / 声明许可证: MIT
-Locked source / 锁定来源: https://registry.npmjs.org/motion/-/motion-15.0.2.tgz
+Locked source / 锁定来源: https://registry.npmjs.org/motion/-/motion-15.0.3.tgz
 License source / 许可证来源: npm package file: LICENSE.md
 SHA-256: 1bf0dc3f7727723e5a032ed12164a47cf92c05204cb1a3485f123c24e2833ed1
 --------------------------------------------------------------------------------

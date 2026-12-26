@@ -43,11 +43,11 @@ AUDITED_SOURCES = {
 # Custom license-file declarations require review of the exact packaged text;
 # they must never be reduced to an SPDX license that omits an extra restriction.
 LICENSE_FILE_RULES = {
-    "unrar-rs@0.16.11": {
+    "unrar-rs@0.16.13": {
         "license_file": "LICENSE",
         "sha256": "97dfd1950dfb0901afbf6e51cae496e12281e97f670fdb2a2aab3252d2561086",
         "repository": "https://github.com/scryer-media/rarpar",
-        "vcs_sha1": "428aeb1f19e219d2404c3c335642ca864f0f002a",
+        "vcs_sha1": "d0f27162e7f7e8e268362c9a9bd85bf712aff480",
         "selected_license": "Apache-2.0 with the additional UnRAR restriction (custom license)",
     },
 }
@@ -142,14 +142,6 @@ add_rule(
     repository="https://github.com/akhilles/crc-catalog.git",
     vcs_sha1="ed4ad631f22b05055c21a3a4127eb7cf6d75bb62",
     sources=[audited("spdx-apache-2.0")],
-)
-add_rule(
-    "defmt-parser@1.0.0",
-    declared_license="MIT OR Apache-2.0",
-    selected_license="Apache-2.0",
-    repository="https://github.com/knurling-rs/defmt",
-    vcs_sha1="4a8cdb44891ed57b8ff5a023b6bec7137c48708f",
-    sources=[sibling("defmt@1.1.1", "LICENSE-APACHE")],
 )
 for package_id in ("dlopen2@0.8.2", "dlopen2_derive@0.4.3"):
     add_rule(
@@ -328,7 +320,7 @@ add_rule(
     selected_license="Apache-2.0",
     repository="https://github.com/tauri-apps/tauri",
     vcs_sha1="9379ff12ec0d87b969bb3e845acc5e34f19f5b31",
-    sources=[sibling("tauri-build@2.8.0", "LICENSE-APACHE-2.0")],
+    sources=[sibling("tauri-build@2.8.1", "LICENSE-APACHE-2.0")],
 )
 for package_id, vcs_sha1 in (
     ("webview2-com@0.39.1", "edc2caf886175ccaebe86078c9cfe1ae2a187328"),

@@ -17,7 +17,7 @@ Search existing issues, [README.en.md](README.en.md), and relevant documentation
 
 ### Prepare the change
 
-1. Read [LanGame Contributor Agreement 1.0](CONTRIBUTOR_AGREEMENT.md#english) before preparing material for inclusion, then follow the public setup instructions in [README.en.md](README.en.md).
+1. Read [LanGame Contributor Agreement 1.0](CONTRIBUTOR_AGREEMENT.md#english) before preparing material for inclusion, then follow the [build instructions](docs/development.md#english).
 2. Read the [development guide](docs/development.md#english) for repository structure, engineering conventions, and verification commands. Identify the owning module and affected callers.
 3. For changes that cross a storage, process, network, or UI boundary, record the affected data flow and lifecycle before implementation.
 4. Keep credentials, private addresses, player data, runtime output, proprietary game files, and unlicensed media outside the repository.
@@ -67,7 +67,7 @@ Before merge, maintainers must verify each needed rightsholder's confirmation an
 
 ### 准备改动
 
-1. 准备提交供接纳的材料前，先阅读 [LanGame 贡献协议 1.0](CONTRIBUTOR_AGREEMENT.md#简体中文)，再按 [README.md](README.md) 中的说明准备开发环境。
+1. 准备提交供接纳的材料前，先阅读 [LanGame 贡献协议 1.0](CONTRIBUTOR_AGREEMENT.md#简体中文)，再按 [构建说明](docs/development.md#简体中文)准备开发环境。
 2. 阅读[开发指南](docs/development.md#简体中文)，了解仓库结构、工程约定和验证命令，确认所属模块和受影响的调用方。
 3. 改动跨越存储、进程、网络或界面边界时，先记录受影响的数据流与生命周期。
 4. 凭据、私有地址、玩家数据、运行输出、专有游戏文件和未经许可的媒体不得进入仓库。

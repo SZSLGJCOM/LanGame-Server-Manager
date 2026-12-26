@@ -7,7 +7,7 @@ if ($env:OS -ne 'Windows_NT' -or [string]::IsNullOrWhiteSpace($env:RUNNER_TEMP))
     throw 'Installer tools require a Windows runner with RUNNER_TEMP.'
 }
 $package = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../apps/desktop/package.json') -Raw | ConvertFrom-Json
-if ($package.devDependencies.'@tauri-apps/cli' -cne '2.13.0') {
+if ($package.devDependencies.'@tauri-apps/cli' -cne '2.13.1') {
     throw 'Review the installer tool pins when changing the Tauri CLI version.'
 }
 $runnerTemp = [IO.Path]::GetFullPath($env:RUNNER_TEMP).TrimEnd('\')
@@ -18,7 +18,7 @@ if (-not $output.StartsWith($runnerTemp + '\', [StringComparison]::OrdinalIgnore
 }
 
 # NSIS and plugin releases match the pinned Tauri bundler.
-# https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.13.0/crates/tauri-bundler/src/bundle/windows/nsis/mod.rs
+# https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.13.1/crates/tauri-bundler/src/bundle/windows/nsis/mod.rs
 # SHA256 digests and sizes are also pinned from the corresponding official GitHub release assets.
 $downloads = @(
     @{

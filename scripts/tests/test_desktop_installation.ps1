@@ -163,8 +163,8 @@ $uninstaller = Join-Path $installDir 'uninstall.exe'
 $games = (New-Item -ItemType Directory -Path (Join-Path $root 'games')).FullName
 $expectedIds = @(Get-ChildItem -Path "$repo\modules\*\module.toml" -File | ForEach-Object { $_.Directory.Name })
 $previous = Join-Path $root 'previous.exe'
-$previousHash = 'ffec4fafbf0fce56e9b0ad8d21e5fb91cb304d4eb67f965947fdc79659b40f69'
-Invoke-WebRequest -Uri 'https://github.com/SZSLGJCOM/LanGame-Server-Manager/releases/download/v0.3.0/LanGame.Server.Manager_0.3.0_x64-setup.exe' -OutFile $previous -TimeoutSec 180
+$previousHash = '747707b2b24cfb9179b03b92669f7d086d7d943ac87ac6188a110f2e1488ab8d'
+Invoke-WebRequest -Uri 'https://github.com/SZSLGJCOM/LanGame-Server-Manager/releases/download/v0.3.1/LanGame.Server.Manager_0.3.1_x64-setup.exe' -OutFile $previous -TimeoutSec 180
 if ((Read-InstallerDigest $previous) -ine $previousHash) { throw 'Unexpected previous installer digest.' }
 
 # Use the same WebView2 configuration as the release, without a signing key or an update feed.
@@ -220,7 +220,7 @@ if ($signature.Status -ne 'Valid' -or
 }
 Write-Host "Verified $Installer setup SHA-256 $setupHash and Microsoft $expected SHA-256 $(Read-InstallerDigest $embedded)"
 $catalogHash = Read-InstallerDigest "$release\install_catalog.exe"
-# Tauri 2.13.0 tags the executable before packaging, then restores the build output.
+# Tauri 2.13.1 tags the executable before packaging, then restores the build output.
 $desktopHash = @'
 from pathlib import Path
 import hashlib, sys
@@ -239,12 +239,12 @@ public static extern bool GetNamedPipeServerProcessId(System.IntPtr pipe, out ui
 Assert-CleanRunner
 if (Test-Path -LiteralPath $installDir) { throw 'Installation directory already exists.' }
 Invoke-Setup $previous "/S /D=$installDir" $previousHash
-$null = Confirm-Product '0.3.0' '57ff31014821013ee03f8ddcad795391e4704942ad9023c9c8088b36ac1e448a' 'bb8e0f4689d46194b7836bf68db20408773cfa54c48a5cb14d6318416444411a'
+$null = Confirm-Product '0.3.1' '246b229c8291e0691884cfcb7fcd05ee25a37b4db662ae1644b1cdc5bfbc1643' 'e301d5c125f5a8576e337923ccab91827a75aec363ddbab9dcd7d8dc0bdf55d5'
 $previousData = Test-InstalledRuntime $env:LOCALAPPDATA
 # Omit /R so the silent upgrade does not launch an interactive tray application.
 Invoke-Setup $current '/S /UPDATE' $setupHash
 Assert-DataPreserved $previousData
-Write-Host 'Upgrade preserved the 0.3.0 location, database and settings.'
+Write-Host 'Upgrade preserved the 0.3.1 location, database and settings.'
 Test-InstalledRelease $env:LOCALAPPDATA
 # Keep the upgraded data and give only the next service process an empty local data directory.
 $freshData = (New-Item -ItemType Directory -Path (Join-Path $root 'fresh-data')).FullName
