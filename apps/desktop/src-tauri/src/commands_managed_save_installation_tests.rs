@@ -18,6 +18,9 @@ fn corekeeper_patches_select_the_complete_verified_dependency_tuple() {
         include_str!(
             "../../../../modules/corekeeper/reference-fixtures/2026-12-11-native-save-27121972.json"
         ),
+        include_str!(
+            "../../../../modules/corekeeper/reference-fixtures/2026-12-26-native-save-27381648.json"
+        ),
     ] {
         let evidence: serde_json::Value = serde_json::from_str(fixture).unwrap();
         let actual = evidence["native_files"].as_object().unwrap();
@@ -33,6 +36,26 @@ fn corekeeper_patches_select_the_complete_verified_dependency_tuple() {
         }
         assert!(!select_corekeeper_files("unknown", &mut selected));
     }
+}
+
+#[test]
+fn vrising_rejects_metadata_from_a_different_build() {
+    let game = profile("vrising").unwrap();
+    let evidence: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../modules/vrising/reference-fixtures/2026-12-26-native-save-27503232.json"
+    ))
+    .unwrap();
+    let hashes = &evidence["native_files"];
+    let mut files = native_files(game).unwrap();
+    let previous = files.clone();
+    let primary = hashes[files[0].0].as_str().unwrap();
+    let metadata = hashes[files[1].0].as_str().unwrap();
+    assert!(matches_native_file(game, 0, primary, &mut files));
+    assert!(matches_native_file(game, 1, metadata, &mut files));
+    assert!(!matches_native_file(game, 1, previous[1].1, &mut files));
+    assert!(matches_native_file(game, 0, previous[0].1, &mut files));
+    assert!(matches_native_file(game, 1, previous[1].1, &mut files));
+    assert!(!matches_native_file(game, 1, metadata, &mut files));
 }
 
 fn previous_vrising_observer(root: &Path) {

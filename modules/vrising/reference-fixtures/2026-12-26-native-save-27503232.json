@@ -1,0 +1,10 @@
+{
+  "module_id": "vrising",
+  "steam_app_id": 1829350,
+  "steam_build_id": "27503232",
+  "verified_on": "2026-12-26",
+  "native_files": {
+    "GameAssembly.dll": "443d2a5cfd072d852cf9157d17a85532ee47449f67bd588026fe594336b51e0e",
+    "VRisingServer_Data/il2cpp_data/Metadata/global-metadata.dat": "e6bd49cd7860fea4478b25e84d3574f357c92271a198b901863031e1e3eeee0e"
+  }
+}

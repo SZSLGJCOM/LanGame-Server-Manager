@@ -1,0 +1,28 @@
+{
+  "verified_at": "2026-12-26",
+  "module_id": "rimworld",
+  "together_release": "26.12.24.1",
+  "windows_archive_sha256": "79faac9960d097d7cc799b7ffd2f4f7301d2b9988a7974ed5e860c83f81c21e8",
+  "server_executable_sha256": "aa28f2880048874492b27ba0a44df12424cfc6c3cdc81565f32ba1dd1f4cdb90",
+  "client_archive_sha256": "5796924fa752f26281c1965bf1e61ff92d10718beb2fc38f3985cced158101d2",
+  "client_versions": {"1.6": "26.10.15.1", "1.7": "26.12.24.1"},
+  "environment": "Windows x64 loopback, no game clients, UPnP, browser and telemetry disabled",
+  "native_version": "26.12.24.1 (0)",
+  "runs": ["fresh", "upgrade from 26.11.21.1 (1)", "restart after upgrade"],
+  "commands": ["getversion", "list", "deeplist", "modlist", "banlist", "backup", "quit"],
+  "native_exit": 0,
+  "native_backup": {
+    "ServerConfig.MaxPlayers": 7,
+    "Market.UseGlobalServer": false,
+    "Market.MaxEntriesPerPlayer": 3,
+    "Rollback.IsEnabled": false
+  },
+  "password": {
+    "file": "Configs/PasswordConfig.bin",
+    "native_default": {"File": null},
+    "legacy_file_migrated_by_server": false,
+    "setpassword_field": "File.HashedPassword",
+    "matches_previous_digest_format": true,
+    "preserved_after_restart": true
+  }
+}

@@ -21,6 +21,15 @@ struct Package {
 }
 
 const STABLE: Package = Package {
+    filename: "takaro-enshrouded-plugin-proton-1326332-0.15.1.zip",
+    version: "0.15.1",
+    archive_size: 1_063_145,
+    archive_sha256: "7289b9a5de5f4d87ad03b73ecdb3718aacb298965ff87f4c3a795daa921eebf2",
+    dll_size: 2_625_024,
+    dll_sha256: "aeca9bbcb51c8d99385dcac3ef1c56d1471df9f0dd410210c94b0c3037215c80",
+};
+
+const STABLE_0_14: Package = Package {
     filename: "takaro-enshrouded-plugin-proton-1326332-0.14.0.zip",
     version: "0.14.0",
     archive_size: 1_049_237,
@@ -39,7 +48,7 @@ pub(crate) struct Build {
 pub(crate) const GAME_1326332: Build = Build {
     executable: "8fbc801bcbe6645cf0a37f8f98a7d9352e475506bb7118640f55e9037814a427",
     version: "1326332",
-    packages: &[STABLE],
+    packages: &[STABLE, STABLE_0_14],
 };
 
 pub(crate) const GAME_1321983: Build = Build {
@@ -48,6 +57,7 @@ pub(crate) const GAME_1321983: Build = Build {
     // Withdrawn previews can still be used offline on their original server.
     packages: &[
         STABLE,
+        STABLE_0_14,
         Package {
             filename: "takaro-enshrouded-plugin-proton-1321983-0.12.1-dev.c4775811.zip",
             version: "0.12.1",
@@ -231,8 +241,12 @@ mod tests {
         assert_eq!(legacy.match_dll(2_590_208, preview), Some("0.12.1"));
         assert_eq!(current.match_dll(2_590_208, preview), None);
         for build in [legacy, current] {
-            assert_eq!(build.match_dll(2_594_304, PREFERRED_HASH), Some("0.14.0"));
-            assert_eq!(build.match_dll(2_594_303, PREFERRED_HASH), None);
+            assert_eq!(build.match_dll(2_625_024, PREFERRED_HASH), Some("0.15.1"));
+            assert_eq!(build.match_dll(2_594_304, PREFERRED_HASH), None);
+            assert_eq!(
+                build.match_dll(2_594_304, STABLE_0_14.dll_sha256),
+                Some("0.14.0")
+            );
         }
     }
 

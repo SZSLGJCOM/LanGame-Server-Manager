@@ -5,13 +5,18 @@ provides `forcesave <username>`; this is not a first-party RimWorld dedicated
 server API. The public `save_world` action remains `rimworld_save`/`save` as a
 closed manager operation.
 
-The pinned [26.11.21.1 (1) release](https://github.com/RimWorld-Together/Rimworld-Together/releases/tag/26.11.21.1_%281%29)
+The pinned [26.12.24.1 release](https://github.com/RimWorld-Together/Rimworld-Together/releases/tag/26.12.24.1)
 requires **stable RimWorld 1.7**, the matching Together client mod (Workshop
 3005289691) and Harmony (2009463077). Players on 1.6 need the
 [26.10.15.1 release](https://github.com/RimWorld-Together/Rimworld-Together/releases/tag/26.10.15.1).
-Upstream notes recommend backing up existing servers before upgrading to
-26.11.21.1 because player saves and user backups now use player hashes instead
-of raw usernames. The hotfix also changes how guild membership is looked up.
+Back up the instance before upgrading. Versions from 26.11.21.1 onward use
+player hashes for saves and backups.
+
+Together 26.12.24.1 reads the join password from `Configs/PasswordConfig.bin`.
+It ignores the earlier `PasswordConfig.json`. When the new file is missing,
+LanGame copies the existing digest into the new format before launch. An
+explicit password change or reset applies to the installed version. Keep the
+old configuration with its original server when restoring an older backup.
 
 The market button uses `Configs/Actions/Market.json`. `IsEnabled` controls
 access from the game UI. `UseGlobalServer` selects the public cross-server

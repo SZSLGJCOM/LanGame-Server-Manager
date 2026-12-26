@@ -18,10 +18,7 @@ namespace LanGame.CoreKeeper
             string sdkHash;
             string groupAssembly = "Pug.Other";
             string groupHash = null;
-            string primary;
-            using (var file = SaveFiles.OpenPinnedFile(manager.Assembly.Location, 512L * 1024 * 1024))
-            using (var sha = System.Security.Cryptography.SHA256.Create())
-                primary = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "").ToLowerInvariant();
+            string primary = NativeBinding.FileDigest(manager.Assembly.Location);
             switch (primary)
             {
                 case "631b58cfb806e838bc0c770963b3ec13edeba368007e2ad91e280bd7bf8ad2b0":
@@ -49,6 +46,13 @@ namespace LanGame.CoreKeeper
                     sdkHash = "149fbe2991ea37912a15e256953c14a0d9065515afa7f18d27c77ee9df39aaa8";
                     groupAssembly = "Pug.ECS.SystemGroups";
                     groupHash = "85d56b8bb091b8b3cb7e84d17972207903751eebd945da0dc220f0b675a1009f";
+                    break;
+                case "00ab56b820184a6641c520da101c94f10d0d397ac3ab06681758c926dab69df0":
+                    entitiesHash = "58d855449c256c961ba6d775a213873fd9fe873bd8b9a958c0d9b8bd98bb6c52";
+                    componentsHash = "b5709f76a05a7f2957b361e3f27d8ee619811b4a6598e017140cb53917f57c8a";
+                    sdkHash = "fda91b9bceee1f9981c899e82cbff8d14e8e74e22cc2d5f4451c306ff5a2518b";
+                    groupAssembly = "Pug.ECS.SystemGroups";
+                    groupHash = "eeaa096a6037b814e571fff68c6665bed24cf58dfb45b1a4d208445fc1eadbc3";
                     break;
                 default:
                     throw new SaveFailure("unsupported_native_build");

@@ -260,6 +260,9 @@ std::vector<Handle> PinPreparedSymbols(const std::filesystem::path& executable) 
         // Steam build 27513674
         {"d1b0891da66c75890d467a8a341187d07ddaedf556798e3befdc81c9b636b9a1",
          "afebf840c322451f6b49dc8c610110ad730fecf07b6a23a4a601c2ad721e64f8"},
+        // Steam build 27643206
+        {"76b352b36c6e2fded46e951daeab4ba3f0b3b15cce615e2c897e00060ddc6372",
+         "a42f969cf0e3d3526883ec0c48a8aa92404858d61febfbda93b2dbad1d99e764"},
     };
     for (const auto& profile : shutdownProfiles) {
         if (executableHash == profile.image) {

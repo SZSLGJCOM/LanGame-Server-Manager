@@ -38,22 +38,21 @@ pub(super) fn render_server_image_url_json(settings: &Map<String, Value>) -> Str
     .to_string()
 }
 
-pub(super) fn render_rimworld_password_json(settings: &Map<String, Value>) -> String {
+pub(super) fn rimworld_password_hash(settings: &Map<String, Value>) -> String {
     let password = settings
         .get("server_password")
         .and_then(Value::as_str)
         .unwrap_or_default();
     // Official RTShared Hasher uses ASCII, SHA256 and uppercase hex without dashes.
     // The schema accepts printable ASCII only, avoiding .NET's lossy replacement.
-    let hash = if password.is_empty() {
+    if password.is_empty() {
         String::new()
     } else {
         Sha256::digest(password.as_bytes())
             .iter()
             .map(|byte| format!("{byte:02X}"))
             .collect::<String>()
-    };
-    format!("\"{hash}\"")
+    }
 }
 
 fn failure(path: &Path, message: impl ToString) -> StorageError {
@@ -105,11 +104,75 @@ fn read_optional_json(path: &Path) -> Result<Option<(Value, Vec<u8>)>, StorageEr
     Ok(Some((value, bytes)))
 }
 
+// Together 26.12.24.1 no longer reads PasswordConfig.json. A pinned older
+// install still needs that file, even when the catalog has been updated.
+fn uses_password_envelope(root: &Path) -> Result<bool, StorageError> {
+    const CURRENT: &str = "aa28f2880048874492b27ba0a44df12424cfc6c3cdc81565f32ba1dd1f4cdb90";
+    const PREVIOUS: &str = "039f4b1788c6f09ca2d086018af32c94c918d96056b7457103178776d58b322b";
+    let config = root.join("Configs/PasswordConfig.bin");
+    let has_current = config
+        .try_exists()
+        .map_err(|error| failure(&config, error))?;
+    let path = root.join("RTServer.exe");
+    let mut image = match crate::instance_archive_files::native::open_verified_file(&path, false) {
+        Ok(image) => image,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            // A configuration preview can precede deployment of the program.
+            let inventory =
+                crate::program_seed::read_clean_package_copy_inventory(root, Some("rimworld"))?;
+            return Ok(inventory
+                .as_ref()
+                .and_then(|record| {
+                    record
+                        .package
+                        .files
+                        .iter()
+                        .find(|(name, _)| name.eq_ignore_ascii_case("RTServer.exe"))
+                })
+                .map_or(has_current, |(_, digest)| digest == CURRENT));
+        }
+        Err(error) => return Err(failure(&path, error)),
+    };
+    // Manual upgrades and rollbacks can leave both files and a stale receipt.
+    // Hash the executable only when its size suggests a change of format.
+    let bytes = image
+        .reader()
+        .metadata()
+        .map_err(|error| failure(&path, error))?
+        .len();
+    match (bytes, has_current) {
+        (75_262_485, false) => Ok(crate::private_runtime_refresh::hash_open_file(
+            image.reader(),
+            &path,
+            None,
+        )? == CURRENT),
+        (69_131_303 | 69_142_747 | 75_269_969 | 75_272_529, true) => {
+            let digest =
+                crate::private_runtime_refresh::hash_open_file(image.reader(), &path, None)?;
+            Ok(digest != PREVIOUS && old_market_archive(&digest).is_none())
+        }
+        _ => Ok(has_current),
+    }
+}
+
+fn is_password_hash(value: &str) -> bool {
+    value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+fn password_path(root: &Path) -> Result<(&'static str, &'static str), StorageError> {
+    Ok(if uses_password_envelope(root)? {
+        ("Configs/PasswordConfig.bin", "/File/HashedPassword")
+    } else {
+        ("Configs/PasswordConfig.json", "/Password")
+    })
+}
+
 pub(super) fn materialize_configuration(
     context: &ModuleSupportMaterializationContext<'_>,
     files: &mut ManagedConfigMutation,
 ) -> Result<(), StorageError> {
-    let path = context.install_root.join("Configs/PasswordConfig.json");
+    let (relative, key) = password_path(context.install_root)?;
+    let path = context.install_root.join(relative);
     let existing = read_optional_json(&path)?;
     // An omitted field keeps a password set by the native server. Explicit empty
     // input clears it; a retired enabled whitelist still blocks startup below.
@@ -119,7 +182,35 @@ pub(super) fn materialize_configuration(
     let (mut document, original) = existing
         .map(|(value, bytes)| (value, Some(bytes)))
         .unwrap_or_else(|| (Value::Object(Map::new()), None));
-    document["Password"] = serde_json::from_str(&render_rimworld_password_json(context.settings))?;
+    let mut password = rimworld_password_hash(context.settings);
+    if key == "/Password" {
+        document["Password"] = Value::String(password);
+    } else {
+        if !context.settings.contains_key("server_password")
+            && let Some((legacy, _)) =
+                read_optional_json(&context.install_root.join("Configs/PasswordConfig.json"))?
+        {
+            let Some(previous) = legacy
+                .get("Password")
+                .and_then(Value::as_str)
+                .filter(|value| value.is_empty() || is_password_hash(value))
+            else {
+                return Err(failure(
+                    &path,
+                    "Cannot migrate the old RimWorld password. Set or clear it in Room Settings.",
+                ));
+            };
+            password = previous.to_ascii_uppercase();
+        }
+        if password.is_empty() {
+            document["File"] = Value::Null;
+        } else {
+            if !document["File"].is_null() && !document["File"].is_object() {
+                return Err(failure(&path, "Invalid RimWorld password configuration"));
+            }
+            document["File"]["HashedPassword"] = Value::String(password);
+        }
+    }
     files.apply(vec![super::templates_materialize::ManagedConfigMergePlan {
         destination_path: path,
         original,
@@ -282,14 +373,13 @@ pub(super) fn validate_before_start(
     if !was_restricted {
         return Ok(());
     }
-    let password = read_optional_json(&context.install_root.join("Configs/PasswordConfig.json"))?;
+    let (relative, key) = password_path(context.install_root)?;
+    let password = read_optional_json(&context.install_root.join(relative))?;
     let has_password = password
         .as_ref()
-        .and_then(|(value, _)| value.get("Password"))
+        .and_then(|(value, _)| value.pointer(key))
         .and_then(Value::as_str)
-        .is_some_and(|value| {
-            value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
-        });
+        .is_some_and(is_password_hash);
     if has_password {
         return Ok(());
     }

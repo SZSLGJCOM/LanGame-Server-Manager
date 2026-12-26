@@ -108,7 +108,7 @@ async fn takaro_dispatch_requires_disconnect_and_persisted_ban_and_never_reposts
         let (build, game_build, version) = if action == "kick" {
             (takaro_package::GAME_1321983, "1321983", "0.12.1")
         } else {
-            (takaro_package::GAME_1326332, "1326332", "0.14.0")
+            (takaro_package::GAME_1326332, "1326332", "0.15.1")
         };
         let api = http::LocalApi::test_listener(port, token.clone(), build, version);
         let wrong_game = http::LocalApi::test_listener(

@@ -468,7 +468,7 @@ DERIVED_TOKEN_PORT_COVERAGE: dict[tuple[str, str], set[str]] = {
 MATERIALIZATION_RUST_FUNCTION_COVERAGE = {
     "arksurvivalascended": (("read_asa_mod_configurations", ()),),
     "satisfactory": (("plan_user_settings", ()),),
-    "rimworld": (("render_rimworld_password_json", ()), ("rimworld_native_setting_specs", ())),
+    "rimworld": (("rimworld_password_hash", ()), ("rimworld_native_setting_specs", ())),
     "necesse": (("render_necesse_server_settings", ()),),
     "barotrauma": (("materialize_barotrauma_workshop_mods", ()),),
     "conanexiles": (("materialize_conan_modlist", ()),),

@@ -1,0 +1,15 @@
+{
+  "module_id": "corekeeper",
+  "steam_app_id": 1963720,
+  "steam_build_id": "27381648",
+  "verified_on": "2026-12-26",
+  "native_files": {
+    "Pug.Other.dll": "00ab56b820184a6641c520da101c94f10d0d397ac3ab06681758c926dab69df0",
+    "PugMod.SDK.Runtime.dll": "fda91b9bceee1f9981c899e82cbff8d14e8e74e22cc2d5f4451c306ff5a2518b",
+    "UnityEngine.CoreModule.dll": "d184eb633e67cd97d5a0eb0faf3a8f05bdfe17e56c3cef5595cf15c685030aa6",
+    "netstandard.dll": "6ae62e082dc494a2433984177f60ca4db5fae69b1f360a8b33754172b310b8c5",
+    "Unity.Entities.dll": "58d855449c256c961ba6d775a213873fd9fe873bd8b9a958c0d9b8bd98bb6c52",
+    "Pug.ECS.Components.dll": "b5709f76a05a7f2957b361e3f27d8ee619811b4a6598e017140cb53917f57c8a",
+    "Pug.ECS.SystemGroups.dll": "eeaa096a6037b814e571fff68c6665bed24cf58dfb45b1a4d208445fc1eadbc3"
+  }
+}

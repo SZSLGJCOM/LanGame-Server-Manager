@@ -172,12 +172,12 @@
       "maxLength": 128,
       "pattern": "^[\\x21-\\x7E]*$",
       "title": "Join Password",
-      "description": "Use printable ASCII without spaces. Written as an uppercase SHA256 digest to PasswordConfig.json. Leave unset to preserve an existing native password; explicitly clear to allow open access. Instances that previously enabled whitelists require a password before starting. Original whitelist data is preserved.",
+      "description": "Use printable ASCII without spaces. Leave unset to keep the existing password. Clear it to allow open access. Instances that previously used a whitelist require a password before starting. Original whitelist data is preserved.",
       "x-lsgm-default-source": "existing_native_configuration",
       "x-lsgm-section": "room",
       "x-lsgm-order": 40,
-      "x-lsgm-source": "password_config_json",
-      "x-lsgm-source-key": "Password",
+      "x-lsgm-source": "password_config_bin",
+      "x-lsgm-source-key": "File.HashedPassword",
       "x-lsgm-source-surface": "config_file"
     },
     "chat_enable_mo_td": {

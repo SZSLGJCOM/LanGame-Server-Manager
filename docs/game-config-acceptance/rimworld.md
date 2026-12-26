@@ -576,3 +576,58 @@
   }
 }
 ```
+
+## `2026-12-26-native_together_26_12_24_1.json`
+
+- Evidence: `best_effort_verified` at `2026-12-26` (build `Together 26.12.24.1 native password file and unset default`)
+- Sources: `native_together_26_12_24_1`, `password_config_bin`
+- Coverage: editable `1`, specialized `0`, derived `0`, generated `0`, excluded `0`
+
+### Initial native files
+
+```json
+{
+  "files": [
+    {
+      "content": {
+        "File": {
+          "HashedPassword": "fixture-server-password"
+        },
+        "Revision": 1
+      },
+      "path": "Configs/PasswordConfig.bin",
+      "root": "install"
+    }
+  ]
+}
+```
+
+### Settings
+
+```json
+{
+  "server_password": ""
+}
+```
+
+### Expected outputs
+
+```json
+{
+  "files": [
+    {
+      "format": "json",
+      "keys": {
+        "File": null,
+        "Revision": 1
+      },
+      "path": "Configs/PasswordConfig.bin",
+      "root": "install"
+    }
+  ],
+  "launch": {
+    "arguments": [],
+    "executable_suffix": "RTServer.exe"
+  }
+}
+```

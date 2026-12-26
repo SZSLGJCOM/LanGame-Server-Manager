@@ -99,8 +99,8 @@ Each desktop release embeds its mirror list. Desktop 0.2.4 includes the mirror
 for build 26564816. For 98.9 it reuses a matching local cache or downloads from
 the maintainers when the operator installs or updates the extension on a stopped instance.
 
-Builds 27350881, 27369476 and 27513674 each pin a distinct archive from the maintainer
-CDNs. Add `mirrorTag` and `mirrorUrl` from the prepared manifest only after verifying
+Each reviewed build in [symbol-caches.json](symbol-caches.json) pins its own archive.
+Add `mirrorTag` and `mirrorUrl` from the prepared manifest only after verifying
 anonymous downloads from the published mirror. When those fields are present,
 Chinese requests prefer GitCode and international requests prefer the three
 maintainer CDNs. Known images enforce

@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::templates::rimworld::{
-    preserve_retired_settings, render_rimworld_password_json, validate_before_start,
+    preserve_retired_settings, rimworld_password_hash, validate_before_start,
 };
 
 #[path = "templates_rimworld_market_tests.rs"]
@@ -67,10 +67,10 @@ fn password_matches_official_ascii_sha256_format() {
         .unwrap()
         .clone();
     assert_eq!(
-        render_rimworld_password_json(&settings),
-        "\"BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD\""
+        rimworld_password_hash(&settings),
+        "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD"
     );
-    assert_eq!(render_rimworld_password_json(&Map::new()), "\"\"");
+    assert_eq!(rimworld_password_hash(&Map::new()), "");
 }
 
 #[test]
@@ -152,6 +152,50 @@ fn unset_password_preserves_native_state_and_explicit_clear_restores_gate() {
     let saved: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     assert_eq!(saved["Password"], "");
     assert_eq!(saved["Future"], 7);
+}
+
+#[test]
+fn upgraded_server_migrates_the_legacy_password_and_validates_the_active_file() {
+    let fixture = RimWorldFixture::new();
+    let root = &fixture.install;
+    let legacy = root.join("Configs/PasswordConfig.json");
+    let current = root.join("Configs/PasswordConfig.bin");
+    let hash = "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD";
+    let previous = json!({"Password":hash,"Other":42}).to_string();
+    fs::write(&legacy, &previous).unwrap();
+    let receipt = json!({
+        "version": 1, "source": "official_clean_install", "module_id": "rimworld",
+        "files": {"RTServer.exe":"aa28f2880048874492b27ba0a44df12424cfc6c3cdc81565f32ba1dd1f4cdb90"},
+        "directories": []
+    });
+    fs::write(
+        root.join(".langame-clean-package.json"),
+        receipt.to_string(),
+    )
+    .unwrap();
+    let restricted = json!({"use_whitelist":true});
+    let context = fixture.context(restricted.as_object().unwrap());
+    assert!(validate_before_start(&context).is_err());
+    fs::write(&legacy, br#"{"Password":"invalid"}"#).unwrap();
+    assert!(materialize_module_support_files(&context).is_err());
+    assert!(!current.exists());
+    fs::write(&legacy, &previous).unwrap();
+    materialize_module_support_files(&context).unwrap();
+    let read = || serde_json::from_slice::<Value>(&fs::read(&current).unwrap()).unwrap();
+    assert_eq!(read(), json!({"File":{"HashedPassword":hash}}));
+    validate_before_start(&context).unwrap();
+
+    let cleared = json!({"server_password":""});
+    materialize_module_support_files(&fixture.context(cleared.as_object().unwrap())).unwrap();
+    assert!(read()["File"].is_null());
+    materialize_module_support_files(&context).unwrap();
+    assert!(validate_before_start(&context).is_err());
+    assert_eq!(fs::read_to_string(&legacy).unwrap(), previous);
+
+    let changed = json!({"server_password":"abc"});
+    materialize_module_support_files(&fixture.context(changed.as_object().unwrap())).unwrap();
+    assert_eq!(read()["File"]["HashedPassword"], hash);
+    validate_before_start(&context).unwrap();
 }
 
 #[test]

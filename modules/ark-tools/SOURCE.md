@@ -60,9 +60,9 @@ an unfinished transaction prevents server startup until recovery completes.
 ### ASA shutdown on Windows
 
 On build 27369476, crash dumps showed the Steam task thread entering
-Steamworks while the game thread was unloading online services. Builds
-27369476 and 27513674 have separate executable and offset-map SHA-256 pairs
-in `asa_version.cpp`. The loader enables synchronization only for a matching
+Steamworks while the game thread was unloading online services. Each supported
+build has a separate executable and offset-map SHA-256 pair in
+`asa_version.cpp`. The loader enables synchronization only for a matching
 pair. A change to either file requires reviewing both callback signatures
 against the corresponding [symbol archive](symbol-caches.json).
 

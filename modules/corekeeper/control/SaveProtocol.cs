@@ -39,12 +39,15 @@ namespace LanGame.SaveControl
             if (method == null || method.ReturnType != result) throw new SaveFailure("api_unavailable");
             return method;
         }
-        internal static void VerifyFile(string path, string expected)
+        internal static string FileDigest(string path)
         {
             using (FileStream file = SaveFiles.OpenPinnedFile(path, 512L * 1024 * 1024))
             using (SHA256 sha = SHA256.Create())
-                if (BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "").ToLowerInvariant() != expected)
-                    throw new SaveFailure("unsupported_native_build");
+                return BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "").ToLowerInvariant();
+        }
+        internal static void VerifyFile(string path, string expected)
+        {
+            if (FileDigest(path) != expected) throw new SaveFailure("unsupported_native_build");
         }
     }
 

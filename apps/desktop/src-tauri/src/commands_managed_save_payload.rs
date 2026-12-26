@@ -129,13 +129,10 @@ pub(super) fn native_files(game: Profile) -> Result<Vec<(&'static str, &'static 
             ),
         ],
         "vrising" => vec![
-            (
-                "GameAssembly.dll",
-                "ff366577fb0c707c42b8bde242304653aaa37f6ff0665ab9520150ceb692aed1",
-            ),
+            ("GameAssembly.dll", VRISING_PACKAGES[0].0),
             (
                 "VRisingServer_Data/il2cpp_data/Metadata/global-metadata.dat",
-                "58d3cea9b9b546ad3d734ba2a7296ac3c9820491eec7bb108a03cfbcb1065f85",
+                VRISING_PACKAGES[0].1,
             ),
         ],
         "sonsoftheforest" => vec![
@@ -205,14 +202,18 @@ fn matches_native_file(
     if index == 0 {
         match game.module {
             "corekeeper" => return select_corekeeper_files(digest, files),
-            "barotrauma" => {
-                let Some(&(server, core)) =
-                    BAROTRAUMA_PACKAGES.iter().find(|pair| pair.0 == digest)
+            "barotrauma" | "vrising" => {
+                let packages = if game.module == "vrising" {
+                    VRISING_PACKAGES
+                } else {
+                    BAROTRAUMA_PACKAGES
+                };
+                let Some(&(primary, dependency)) = packages.iter().find(|pair| pair.0 == digest)
                 else {
                     return false;
                 };
-                files[0].1 = server;
-                files[1].1 = core;
+                files[0].1 = primary;
+                files[1].1 = dependency;
             }
             _ => {}
         }
@@ -261,6 +262,16 @@ fn select_corekeeper_files(primary: &str, files: &mut Vec<(&'static str, &'stati
                 "85d56b8bb091b8b3cb7e84d17972207903751eebd945da0dc220f0b675a1009f",
             ));
         }
+        "00ab56b820184a6641c520da101c94f10d0d397ac3ab06681758c926dab69df0" => {
+            files[0].1 = "00ab56b820184a6641c520da101c94f10d0d397ac3ab06681758c926dab69df0";
+            files[1].1 = "fda91b9bceee1f9981c899e82cbff8d14e8e74e22cc2d5f4451c306ff5a2518b";
+            files[4].1 = "58d855449c256c961ba6d775a213873fd9fe873bd8b9a958c0d9b8bd98bb6c52";
+            files[5].1 = "b5709f76a05a7f2957b361e3f27d8ee619811b4a6598e017140cb53917f57c8a";
+            files.push((
+                "CoreKeeperServer_Data/Managed/Pug.ECS.SystemGroups.dll",
+                "eeaa096a6037b814e571fff68c6665bed24cf58dfb45b1a4d208445fc1eadbc3",
+            ));
+        }
         _ => {
             let Some(digest) = SERIES_1_3_1.into_iter().find(|&digest| digest == primary) else {
                 return false;
@@ -277,6 +288,17 @@ fn select_corekeeper_files(primary: &str, files: &mut Vec<(&'static str, &'stati
     }
     true
 }
+
+const VRISING_PACKAGES: &[(&str, &str)] = &[
+    (
+        "ff366577fb0c707c42b8bde242304653aaa37f6ff0665ab9520150ceb692aed1",
+        "58d3cea9b9b546ad3d734ba2a7296ac3c9820491eec7bb108a03cfbcb1065f85",
+    ),
+    (
+        "443d2a5cfd072d852cf9157d17a85532ee47449f67bd588026fe594336b51e0e",
+        "e6bd49cd7860fea4478b25e84d3574f357c92271a198b901863031e1e3eeee0e",
+    ),
+];
 
 const BAROTRAUMA_PACKAGES: &[(&str, &str)] = &[
     (
@@ -298,6 +320,10 @@ const BAROTRAUMA_PACKAGES: &[(&str, &str)] = &[
     (
         "d7b4f223a45616f7c62b15502e81e4ee2e026375683bf37db2e6cbfb591ff009",
         "9a7ec797429bb8ba41e01bae8f653820f87482fbd8b10c4625af585c43558061",
+    ),
+    (
+        "4c76031398c15199f7eda98bc8ca2d1563e315727b39903c32fe22d8bb35e548",
+        "7d36ee458d400afb9ac72b78e7f55c8759f84316eb65b8f9b58b63fc912e1b98",
     ),
 ];
 

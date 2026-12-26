@@ -21,17 +21,19 @@ public static class StartupHook
     private static Type main;
     private static int stopped;
     private static bool requirePrimaryWrite;
-    private const string CompanionServer = "8b39b613abc8de1f53248f085d36b9646af79e6a1f7028e3491354d6d7a82a02";
-    private const string CompanionHotfix = "856615129b76a6e8435e658b27cb972ba9133201c5b4ca4232c302c063568efe";
-    private const string CompanionPatch38 = "d7b4f223a45616f7c62b15502e81e4ee2e026375683bf37db2e6cbfb591ff009";
+    private const string Legacy134 = "18278624996b543a2595a0ea9c0c4c14881d511ac307e1a69028d6579e67ad3c";
+    private const string Legacy135 = "d058bbde56286699aa3ffcdd95e87d4d1e430b184ecc3c4007ea442ee9518a46";
     private static readonly string[,] SupportedBuilds = {
-        { CompanionPatch38, "9a7ec797429bb8ba41e01bae8f653820f87482fbd8b10c4625af585c43558061" },
-        { CompanionHotfix, "10d211d41b371ceed9f4645fabd544a8458bd436e83983b7233cfd5ec8462aa0" },
-        { CompanionServer, "e04362c36714bb5e64d610eb05d94b29168829a5f52da600b09b303836ce53cb" },
-        { "d058bbde56286699aa3ffcdd95e87d4d1e430b184ecc3c4007ea442ee9518a46",
-          "48d637d505a2af5136feaafa871e5057e1f280a56f502d08e52f372816efe606" },
-        { "18278624996b543a2595a0ea9c0c4c14881d511ac307e1a69028d6579e67ad3c",
-          "72acd77784b83a0e09584262ab1eea9ee40395b95f3a2e3ec3974da0bc0151b3" }
+        { "4c76031398c15199f7eda98bc8ca2d1563e315727b39903c32fe22d8bb35e548",
+          "7d36ee458d400afb9ac72b78e7f55c8759f84316eb65b8f9b58b63fc912e1b98" },
+        { "d7b4f223a45616f7c62b15502e81e4ee2e026375683bf37db2e6cbfb591ff009",
+          "9a7ec797429bb8ba41e01bae8f653820f87482fbd8b10c4625af585c43558061" },
+        { "856615129b76a6e8435e658b27cb972ba9133201c5b4ca4232c302c063568efe",
+          "10d211d41b371ceed9f4645fabd544a8458bd436e83983b7233cfd5ec8462aa0" },
+        { "8b39b613abc8de1f53248f085d36b9646af79e6a1f7028e3491354d6d7a82a02",
+          "e04362c36714bb5e64d610eb05d94b29168829a5f52da600b09b303836ce53cb" },
+        { Legacy135, "48d637d505a2af5136feaafa871e5057e1f280a56f502d08e52f372816efe606" },
+        { Legacy134, "72acd77784b83a0e09584262ab1eea9ee40395b95f3a2e3ec3974da0bc0151b3" }
     };
     private const BindingFlags Static = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
     private const BindingFlags Instance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
@@ -43,7 +45,7 @@ public static class StartupHook
             string root = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
             string runtime = Path.GetDirectoryName(root);
             string server = VerifyNativeBuild(runtime);
-            requirePrimaryWrite = server == CompanionServer || server == CompanionHotfix || server == CompanionPatch38;
+            requirePrimaryWrite = server != Legacy134 && server != Legacy135;
             main = NativeBinding.Type("DedicatedServer", "Barotrauma.GameMain");
             Type crossThread = NativeBinding.Type("DedicatedServer", "Barotrauma.CrossThread");
             taskType = crossThread.GetNestedType("Task", BindingFlags.NonPublic);
@@ -66,16 +68,12 @@ public static class StartupHook
     }
     private static string VerifyNativeBuild(string runtime)
     {
+        string server = NativeBinding.FileDigest(Path.Combine(runtime, "DedicatedServer.dll"));
         for (int i = 0; i < SupportedBuilds.GetLength(0); i++)
         {
-            try { NativeBinding.VerifyFile(Path.Combine(runtime, "DedicatedServer.dll"), SupportedBuilds[i, 0]); }
-            catch (SaveFailure failure)
-            {
-                if (failure.Code != "unsupported_native_build") throw;
-                continue;
-            }
+            if (server != SupportedBuilds[i, 0]) continue;
             NativeBinding.VerifyFile(Path.Combine(runtime, "BarotraumaCore.dll"), SupportedBuilds[i, 1]);
-            return SupportedBuilds[i, 0];
+            return server;
         }
         throw new SaveFailure("unsupported_native_build");
     }

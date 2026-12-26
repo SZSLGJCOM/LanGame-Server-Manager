@@ -37,21 +37,21 @@ ZIP and DLL against the reviewed SHA-256 values before using a package.
 
 | Steam build | Game build | Connector |
 | --- | --- | --- |
-| 27410843 | 1326332 | [Takaro 0.14.0](https://github.com/gettakaro/connectors/releases/tag/enshrouded-v0.14.0) |
-| 27235125 | 1321983 | Takaro 0.14.0 or a previously verified 0.12.1 or 0.13.0 preview |
+| 27410843 | 1326332 | [Takaro 0.15.1](https://github.com/gettakaro/connectors/releases/tag/enshrouded-v0.15.1) or 0.14.0 |
+| 27235125 | 1321983 | Takaro 0.15.1, 0.14.0 or a previously verified 0.12.1 or 0.13.0 preview |
 
-The [upstream Windows guide](https://github.com/gettakaro/connectors/blob/f71ec0f9d199900b565d9d6db3cd39a9abee51e5/games/enshrouded/README.md)
-lists both builds for the same DLL. The [publisher’s test report](https://github.com/gettakaro/connectors/releases/download/enshrouded-v0.14.0/takaro-enshrouded-0.14.0.verify-proton-1326332.json)
+The [upstream Windows guide](https://github.com/gettakaro/connectors/blob/463040631d185f1b6b2394fec04aada8ffd5d503/games/enshrouded/README.md)
+lists both builds for the same DLL. The [publisher’s test report](https://github.com/gettakaro/connectors/releases/download/enshrouded-v0.15.1/takaro-enshrouded-0.15.1.verify-proton-1326332.json)
 records the executable hash for 27410843 and a successful startup and health check under Proton.
-The [local API](https://github.com/gettakaro/connectors/blob/f71ec0f9d199900b565d9d6db3cd39a9abee51e5/games/enshrouded/mod/docs/API.md)
+The [local API](https://github.com/gettakaro/connectors/blob/463040631d185f1b6b2394fec04aada8ffd5d503/games/enshrouded/mod/docs/API.md)
 must report the expected game build and installed plugin version before moderation actions.
 
 LanGame reuses a matching ZIP from `extensions/enshrouded` in its data directory.
-For offline setup, put `takaro-enshrouded-plugin-proton-1326332-0.14.0.zip` there.
+For offline setup, put `takaro-enshrouded-plugin-proton-1326332-0.15.1.zip` there.
 With an empty cache LanGame downloads the stable release. The older preview assets
 were withdrawn. Cached previews remain available for 27235125 only.
 
-Updates and repairs upgrade a managed preview to the stable release when available.
+Updates and repairs upgrade an older managed connector to the preferred stable release.
 If the upgrade fails, a compatible installed connector remains in place and the
 maintenance log records the reason. External copies remain under operator control.
 

@@ -25,9 +25,19 @@ namespace LanGame.VRising
             if (!String.Equals(Path.GetFileName(image), "VRisingServer.exe", StringComparison.OrdinalIgnoreCase))
                 throw new SaveFailure("wrong_host");
             string game = Path.GetDirectoryName(image);
-            NativeBinding.VerifyFile(Path.Combine(game, "GameAssembly.dll"), "ff366577fb0c707c42b8bde242304653aaa37f6ff0665ab9520150ceb692aed1");
-            NativeBinding.VerifyFile(Path.Combine(game, "VRisingServer_Data/il2cpp_data/Metadata/global-metadata.dat"),
-                "58d3cea9b9b546ad3d734ba2a7296ac3c9820491eec7bb108a03cfbcb1065f85");
+            string metadata;
+            switch (NativeBinding.FileDigest(Path.Combine(game, "GameAssembly.dll")))
+            {
+                case "ff366577fb0c707c42b8bde242304653aaa37f6ff0665ab9520150ceb692aed1":
+                    metadata = "58d3cea9b9b546ad3d734ba2a7296ac3c9820491eec7bb108a03cfbcb1065f85";
+                    break;
+                case "443d2a5cfd072d852cf9157d17a85532ee47449f67bd588026fe594336b51e0e":
+                    metadata = "e6bd49cd7860fea4478b25e84d3574f357c92271a198b901863031e1e3eeee0e";
+                    break;
+                default:
+                    throw new SaveFailure("unsupported_native_build");
+            }
+            NativeBinding.VerifyFile(Path.Combine(game, "VRisingServer_Data/il2cpp_data/Metadata/global-metadata.dat"), metadata);
             Type type = NativeBinding.Type("ProjectM", "ProjectM.ServerBootstrapSystem");
             MethodInfo update = NativeBinding.Method(type, "OnUpdate", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance, typeof(void));
             try
