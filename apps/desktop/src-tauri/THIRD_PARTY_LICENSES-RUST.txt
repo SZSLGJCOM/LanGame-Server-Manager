@@ -2910,14 +2910,14 @@ VCS commit / 版本提交: 1bffdcbbf906a234b913937cb2f57c0245915038
 Authors metadata / 作者元数据: Pascal Seitz <pascal.seitz@gmail.com>; Arthur Silva <arthurprs@gmail.com>; ticki <Ticki@users.noreply.github.com>
 Legal text / 法律文本: 0982c33390159842ecce8e9d6ce2e5e39961fe0e0ffbb2eec39c9ba46db6db10 — checksum-verified crate file lz4_flex-0.14.0/LICENSE
 --------------------------------------------------------------------------------
-Package / 软件包: lzma-rust2@0.26.0
+Package / 软件包: lzma-rust2@0.27.0
 Declared license / 声明许可证: Apache-2.0
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: 4c7861572250348d13073a9035c6a83f3e583ec9a76a65ce92f338fe1107d8f5
-Source archive / 源码归档: https://static.crates.io/crates/lzma-rust2/lzma-rust2-0.26.0.crate
+Archive SHA-256: 20067898f0c218545f6e00c366a15d9e266ef4214de13dd68923f4d57a62ce9f
+Source archive / 源码归档: https://static.crates.io/crates/lzma-rust2/lzma-rust2-0.27.0.crate
 Repository / 仓库: https://github.com/hasenbanck/lzma-rust2/
-VCS commit / 版本提交: 3913b2421ca9f933eb7550ee802375e55dbd05ff
-Legal text / 法律文本: 43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1 — checksum-verified crate file lzma-rust2-0.26.0/LICENSE
+VCS commit / 版本提交: c573964a5cb31f9414a97ccacf21915932969fe4
+Legal text / 法律文本: 43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1 — checksum-verified crate file lzma-rust2-0.27.0/LICENSE
 --------------------------------------------------------------------------------
 Package / 软件包: macro_rules_attribute-proc_macro@0.2.3
 Declared license / 声明许可证: Apache-2.0 OR MIT OR Zlib
@@ -4674,14 +4674,14 @@ Authors metadata / 作者元数据: The Servo Project Developers
 Legal text / 法律文本: 23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3 — checksum-verified crate file servo_arc-0.5.0/LICENSE-MIT
 Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file servo_arc-0.5.0/LICENSE-APACHE
 --------------------------------------------------------------------------------
-Package / 软件包: sevenz-rust2@0.28.0
+Package / 软件包: sevenz-rust2@0.30.0
 Declared license / 声明许可证: Apache-2.0
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: 2ab5b2612d7dfdab380507d98c3264f332cd4a4a125de4d853f258c455acdbd0
-Source archive / 源码归档: https://static.crates.io/crates/sevenz-rust2/sevenz-rust2-0.28.0.crate
+Archive SHA-256: efc3f083f72b3e6eb599b32659a3fad0297d5b0eb36ba219c56c7143c3fc768d
+Source archive / 源码归档: https://static.crates.io/crates/sevenz-rust2/sevenz-rust2-0.30.0.crate
 Repository / 仓库: https://github.com/hasenbanck/sevenz-rust
-VCS commit / 版本提交: abe37f4da8f0c7c66a49074c1f0b7dc84466cd13
-Legal text / 法律文本: 43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1 — checksum-verified crate file sevenz-rust2-0.28.0/LICENSE
+VCS commit / 版本提交: dea0afcc0c9872ef7bf37482325d23fd8f83d2d1
+Legal text / 法律文本: 43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1 — checksum-verified crate file sevenz-rust2-0.30.0/LICENSE
 --------------------------------------------------------------------------------
 Package / 软件包: sha1@0.11.0
 Declared license / 声明许可证: MIT OR Apache-2.0
@@ -5461,15 +5461,15 @@ VCS commit / 版本提交: 5ec9e6b8d5a7111fe9cd35a637bd8b4e4eb1e483
 Authors metadata / 作者元数据: Tokio Contributors <team@tokio.rs>
 Legal text / 法律文本: 253cd04c6714889df2d32f3f64d669179a1c95c76ac43c40882c52eb06bc3552 — checksum-verified crate file tokio-util-0.7.20/LICENSE
 --------------------------------------------------------------------------------
-Package / 软件包: tokio@1.54.2
+Package / 软件包: tokio@1.55.0
 Declared license / 声明许可证: MIT
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: f7702d3d4e86c25d85d951165f46c3ca888d603a63ed730268bec62f60d67312
-Source archive / 源码归档: https://static.crates.io/crates/tokio/tokio-1.54.2.crate
+Archive SHA-256: ecb21a858e7bdbe77dd1bc4a733743458aa1264d26f127ee7de297c57de2af1e
+Source archive / 源码归档: https://static.crates.io/crates/tokio/tokio-1.55.0.crate
 Repository / 仓库: https://github.com/tokio-rs/tokio
-VCS commit / 版本提交: 6eb667dfcfb290b906e40949bb2eccf27a6212fc
+VCS commit / 版本提交: 5fb19a83dcd29e63fbd1c185c3a478607b67bd67
 Authors metadata / 作者元数据: Tokio Contributors <team@tokio.rs>
-Legal text / 法律文本: 253cd04c6714889df2d32f3f64d669179a1c95c76ac43c40882c52eb06bc3552 — checksum-verified crate file tokio-1.54.2/LICENSE
+Legal text / 法律文本: 253cd04c6714889df2d32f3f64d669179a1c95c76ac43c40882c52eb06bc3552 — checksum-verified crate file tokio-1.55.0/LICENSE
 --------------------------------------------------------------------------------
 Package / 软件包: toml@1.2.3+spec-1.1.0
 Declared license / 声明许可证: MIT OR Apache-2.0
@@ -5771,14 +5771,14 @@ Authors metadata / 作者元数据: Sean Gillespie <sean@swgillespie.me>
 Legal text / 法律文本: 98a817e7b85e5fe4e79d165c656a4a139793b8b643d0f3d9cbcc3538ef82ec82 — checksum-verified crate file unicode_categories-0.1.1/LICENSE-MIT
 Legal text / 法律文本: c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08 — checksum-verified crate file unicode_categories-0.1.1/LICENSE-APACHE
 --------------------------------------------------------------------------------
-Package / 软件包: unrar-rs@0.16.13
+Package / 软件包: unrar-rs@0.16.15
 Declared license / 声明许可证: license-file: LICENSE (custom terms)
 Selected reviewed terms / 选用审计条款: Apache-2.0 with the additional UnRAR restriction (custom license)
-Archive SHA-256: 383d3f95a639b31485b65d1acb7aa4c6a308f927a9d3aaece32445080fc9b071
-Source archive / 源码归档: https://static.crates.io/crates/unrar-rs/unrar-rs-0.16.13.crate
+Archive SHA-256: 5555c304d73d7ffbd61653695033e26d4b96f1a5bbac770a239b75e06dac778c
+Source archive / 源码归档: https://static.crates.io/crates/unrar-rs/unrar-rs-0.16.15.crate
 Repository / 仓库: https://github.com/scryer-media/rarpar
-VCS commit / 版本提交: d0f27162e7f7e8e268362c9a9bd85bf712aff480
-Legal text / 法律文本: 97dfd1950dfb0901afbf6e51cae496e12281e97f670fdb2a2aab3252d2561086 — checksum-verified crate file unrar-rs-0.16.13/LICENSE
+VCS commit / 版本提交: 4117cc579d80ae18297ae2dee870bac301f7ec08
+Legal text / 法律文本: 97dfd1950dfb0901afbf6e51cae496e12281e97f670fdb2a2aab3252d2561086 — checksum-verified crate file unrar-rs-0.16.15/LICENSE
 --------------------------------------------------------------------------------
 Package / 软件包: untrusted@0.9.0
 Declared license / 声明许可证: ISC
@@ -10881,7 +10881,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 253cd04c6714889df2d32f3f64d669179a1c95c76ac43c40882c52eb06bc3552
-Source / 来源: checksum-verified crate file tokio-1.54.2/LICENSE
+Source / 来源: checksum-verified crate file tokio-1.55.0/LICENSE
 Source / 来源: checksum-verified crate file tokio-stream-0.1.19/LICENSE
 Source / 来源: checksum-verified crate file tokio-util-0.7.20/LICENSE
 --------------------------------------------------------------------------------
@@ -13347,9 +13347,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1
-Source / 来源: checksum-verified crate file lzma-rust2-0.26.0/LICENSE
+Source / 来源: checksum-verified crate file lzma-rust2-0.27.0/LICENSE
 Source / 来源: checksum-verified crate file reedsolomon-rs-0.6.1/LICENSE
-Source / 来源: checksum-verified crate file sevenz-rust2-0.28.0/LICENSE
+Source / 来源: checksum-verified crate file sevenz-rust2-0.30.0/LICENSE
 --------------------------------------------------------------------------------
                                  Apache License
                            Version 2.0, January 2004
@@ -22696,7 +22696,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 97dfd1950dfb0901afbf6e51cae496e12281e97f670fdb2a2aab3252d2561086
-Source / 来源: checksum-verified crate file unrar-rs-0.16.13/LICENSE
+Source / 来源: checksum-verified crate file unrar-rs-0.16.15/LICENSE
 --------------------------------------------------------------------------------
 unrar-rs license
 
