@@ -155,11 +155,17 @@ async fn read_instance_runtime_data(
 ) -> Result<InstanceRuntimeData, StorageError> {
     let pool = connect_pool(paths).await?;
     let result = async {
+        let mut tx = pool.begin().await?;
+        let record = fetch_instance_record(&mut *tx, instance_id).await?;
+        let (active_run, recent_runs) =
+            load_instance_runs(&mut *tx, instance_id, RECENT_SESSIONS).await?;
+        let ports = load_instance_ports(&mut *tx, instance_id).await?;
+        tx.commit().await?;
         Ok(InstanceRuntimeData {
-            record: fetch_instance_record(&pool, instance_id).await?,
-            active_run: load_active_instance_run(&pool, instance_id).await?,
-            recent_runs: load_recent_instance_runs(&pool, instance_id, 8).await?,
-            ports: load_instance_ports(&pool, instance_id).await?,
+            record,
+            active_run,
+            recent_runs,
+            ports,
         })
     }
     .await;
@@ -361,7 +367,9 @@ pub fn resolve_player_query_target(
 
     for port_name in &player_query.port_names {
         if let Some(port) = ports.iter().find(|port| {
-            port.protocol.eq_ignore_ascii_case("udp") && port.name.eq_ignore_ascii_case(port_name)
+            port.port != 0
+                && port.protocol.eq_ignore_ascii_case("udp")
+                && port.name.eq_ignore_ascii_case(port_name)
         }) {
             return Some((normalize_query_host(bind_ip), port.port));
         }
@@ -1566,8 +1574,8 @@ pub async fn read_instance_log_document(
                 .await?
                 .log_path
         } else {
-            let active_run = load_active_instance_run(&pool, instance_id).await?;
-            let recent_runs = load_recent_instance_runs(&pool, instance_id, 8).await?;
+            let (active_run, recent_runs) =
+                load_instance_runs(&pool, instance_id, RECENT_SESSIONS).await?;
             resolve_instance_log_source_path(&record, active_run.as_ref(), &recent_runs).await?
         };
         Ok(read_log_snapshot(log_source_path, max_lines.max(1)))
@@ -1699,44 +1707,29 @@ pub async fn mark_instance_process_stopped(
         });
     }
 
-    let rows = load_instance_run_rows(&mut *tx, instance_id, None, Some(96)).await?;
-    let current_row = rows
-        .iter()
-        .find(|row| row.run_id == run_id)
-        .cloned()
-        .ok_or_else(|| StorageError::MissingInstanceRun {
-            instance_id: String::from(instance_id),
-            run_id,
-        })?;
-    let session_key = session_group_key(&current_row);
-    let session_rows = rows
-        .iter()
-        .filter(|row| session_group_key(row) == session_key)
-        .cloned()
-        .collect::<Vec<_>>();
-    let session_status = aggregate_run_status(&session_rows);
-    let instance_status = if rows.iter().any(|row| row.status == "running") {
-        if session_status == "error" {
-            "error"
-        } else {
-            "running"
-        }
-    } else if session_status == "error" {
-        "error"
-    } else {
-        "stopped"
-    };
-
+    // A stopped shard can finish long after its peers. Preserve a failure in
+    // this session without consulting the display history or unrelated runs.
     sqlx::query(
         r#"
         UPDATE instances
-        SET status = ?2,
-            updated_at = CURRENT_TIMESTAMP
+        SET status = CASE
+            WHEN ?3 OR EXISTS (
+                SELECT 1 FROM instance_runs
+                WHERE instance_id = ?1
+                  AND session_id = (SELECT session_id FROM instance_runs WHERE id = ?2)
+                  AND (status = 'error' OR crash_flag <> 0)
+            ) THEN 'error'
+            WHEN EXISTS (
+                SELECT 1 FROM instance_runs WHERE instance_id = ?1 AND status = 'running'
+            ) THEN 'running'
+            ELSE 'stopped'
+        END, updated_at = CURRENT_TIMESTAMP
         WHERE id = ?1
         "#,
     )
     .bind(instance_id)
-    .bind(instance_status)
+    .bind(run_id)
+    .bind(crash_flag)
     .execute(&mut *tx)
     .await?;
 
@@ -1760,108 +1753,6 @@ pub async fn mark_instance_process_stopped(
     pool.close().await;
 
     Ok(summary)
-}
-
-async fn load_instance_run_rows<'e, E>(
-    executor: E,
-    instance_id: &str,
-    status: Option<&str>,
-    limit: Option<i64>,
-) -> Result<Vec<StoredInstanceRunRow>, StorageError>
-where
-    E: Executor<'e, Database = Sqlite>,
-{
-    let sql = match (status.is_some(), limit.is_some()) {
-        (true, true) => {
-            r#"
-            SELECT id, session_id,
-                   COALESCE(process_key, 'main') AS process_key,
-                   COALESCE(display_name, process_key, 'Server') AS display_name,
-                   is_primary, status, pid, process_creation_time, process_image_path,
-                   started_at, stopped_at, exit_code, crash_flag, log_path
-            FROM instance_runs
-            WHERE instance_id = ?1 AND status = ?2
-            ORDER BY id DESC
-            LIMIT ?3
-            "#
-        }
-        (true, false) => {
-            r#"
-            SELECT id, session_id,
-                   COALESCE(process_key, 'main') AS process_key,
-                   COALESCE(display_name, process_key, 'Server') AS display_name,
-                   is_primary, status, pid, process_creation_time, process_image_path,
-                   started_at, stopped_at, exit_code, crash_flag, log_path
-            FROM instance_runs
-            WHERE instance_id = ?1 AND status = ?2
-            ORDER BY id DESC
-            "#
-        }
-        (false, true) => {
-            r#"
-            SELECT id, session_id,
-                   COALESCE(process_key, 'main') AS process_key,
-                   COALESCE(display_name, process_key, 'Server') AS display_name,
-                   is_primary, status, pid, process_creation_time, process_image_path,
-                   started_at, stopped_at, exit_code, crash_flag, log_path
-            FROM instance_runs
-            WHERE instance_id = ?1
-            ORDER BY id DESC
-            LIMIT ?2
-            "#
-        }
-        (false, false) => {
-            r#"
-            SELECT id, session_id,
-                   COALESCE(process_key, 'main') AS process_key,
-                   COALESCE(display_name, process_key, 'Server') AS display_name,
-                   is_primary, status, pid, process_creation_time, process_image_path,
-                   started_at, stopped_at, exit_code, crash_flag, log_path
-            FROM instance_runs
-            WHERE instance_id = ?1
-            ORDER BY id DESC
-            "#
-        }
-    };
-
-    let rows = match (status, limit) {
-        (Some(status), Some(limit)) => {
-            sqlx::query(sql)
-                .bind(instance_id)
-                .bind(status)
-                .bind(limit.max(1))
-                .fetch_all(executor)
-                .await?
-        }
-        (Some(status), None) => {
-            sqlx::query(sql)
-                .bind(instance_id)
-                .bind(status)
-                .fetch_all(executor)
-                .await?
-        }
-        (None, Some(limit)) => {
-            sqlx::query(sql)
-                .bind(instance_id)
-                .bind(limit.max(1))
-                .fetch_all(executor)
-                .await?
-        }
-        (None, None) => {
-            sqlx::query(sql)
-                .bind(instance_id)
-                .fetch_all(executor)
-                .await?
-        }
-    };
-
-    Ok(rows.iter().map(map_instance_run_row).collect())
-}
-
-fn session_group_key(row: &StoredInstanceRunRow) -> String {
-    row.session_id
-        .clone()
-        .unwrap_or_else(|| format!("legacy-{}", row.run_id))
 }
 
 fn sort_process_rows(rows: &mut [StoredInstanceRunRow]) {
@@ -1935,10 +1826,8 @@ fn map_process_state(row: &StoredInstanceRunRow) -> InstanceProcessState {
     }
 }
 
-fn aggregate_instance_run_record(rows: &[StoredInstanceRunRow]) -> InstanceRunRecord {
-    let mut sorted_rows = rows.to_vec();
-    sort_process_rows(&mut sorted_rows);
-    let primary = select_primary_process(&sorted_rows);
+fn aggregate_instance_run_record(sorted_rows: &[StoredInstanceRunRow]) -> InstanceRunRecord {
+    let primary = select_primary_process(sorted_rows);
     let processes = sorted_rows
         .iter()
         .map(map_process_state)
@@ -1947,7 +1836,7 @@ fn aggregate_instance_run_record(rows: &[StoredInstanceRunRow]) -> InstanceRunRe
     InstanceRunRecord {
         run_id: primary.run_id,
         session_id: primary.session_id.clone(),
-        status: aggregate_run_status(&sorted_rows),
+        status: aggregate_run_status(sorted_rows),
         pid: primary.pid,
         started_at: sorted_rows
             .iter()
@@ -1957,7 +1846,7 @@ fn aggregate_instance_run_record(rows: &[StoredInstanceRunRow]) -> InstanceRunRe
             .iter()
             .filter_map(|row| row.stopped_at.clone())
             .max(),
-        exit_code: aggregate_exit_code(&sorted_rows, primary),
+        exit_code: aggregate_exit_code(sorted_rows, primary),
         crash_flag: sorted_rows.iter().any(|row| row.crash_flag),
         log_path: primary.log_path.clone(),
         process_count: processes.len(),
@@ -1965,40 +1854,8 @@ fn aggregate_instance_run_record(rows: &[StoredInstanceRunRow]) -> InstanceRunRe
     }
 }
 
-fn aggregate_active_instance_run(rows: &[StoredInstanceRunRow]) -> ActiveInstanceRun {
-    let record = aggregate_instance_run_record(rows);
-    ActiveInstanceRun {
-        run_id: record.run_id,
-        session_id: record.session_id.clone(),
-        pid: record.pid,
-        log_path: record.log_path.clone(),
-        process_count: record.process_count,
-        processes: record.processes,
-    }
-}
+const RECENT_SESSIONS: u8 = 8;
 
-fn aggregate_recent_instance_runs(
-    rows: Vec<StoredInstanceRunRow>,
-    limit: usize,
-) -> Vec<InstanceRunRecord> {
-    let mut grouped = HashMap::<String, Vec<StoredInstanceRunRow>>::new();
-    let mut order = Vec::<String>::new();
-
-    for row in rows {
-        let key = session_group_key(&row);
-        if !grouped.contains_key(&key) {
-            order.push(key.clone());
-        }
-        grouped.entry(key).or_default().push(row);
-    }
-
-    order
-        .into_iter()
-        .take(limit.max(1))
-        .filter_map(|key| grouped.remove(&key))
-        .map(|group| aggregate_instance_run_record(&group))
-        .collect()
-}
 pub(crate) async fn load_active_instance_run<'e, E>(
     executor: E,
     instance_id: &str,
@@ -2006,31 +1863,87 @@ pub(crate) async fn load_active_instance_run<'e, E>(
 where
     E: Executor<'e, Database = Sqlite>,
 {
-    let all_rows = load_instance_run_rows(executor, instance_id, None, Some(96)).await?;
-    let Some(first_row) = all_rows.iter().find(|row| row.status == "running") else {
-        return Ok(None);
-    };
-
-    let active_session_key = session_group_key(first_row);
-    let session_rows = all_rows
-        .into_iter()
-        .filter(|row| session_group_key(row) == active_session_key)
-        .collect::<Vec<_>>();
-
-    Ok(Some(aggregate_active_instance_run(&session_rows)))
+    let (active, _) = load_instance_runs(executor, instance_id, 0).await?;
+    Ok(active)
 }
 
-async fn load_recent_instance_runs<'e, E>(
+/// Select whole sessions, including stopped siblings of a running process.
+/// Legacy runs have no session ID and each owns exactly one row.
+async fn load_instance_runs<'e, E>(
     executor: E,
     instance_id: &str,
-    limit: i64,
-) -> Result<Vec<InstanceRunRecord>, StorageError>
+    recent_limit: u8,
+) -> Result<(Option<ActiveInstanceRun>, Vec<InstanceRunRecord>), StorageError>
 where
     E: Executor<'e, Database = Sqlite>,
 {
-    let row_limit = (limit.max(1) * 6).clamp(12, 96);
-    let rows = load_instance_run_rows(executor, instance_id, None, Some(row_limit)).await?;
-    Ok(aggregate_recent_instance_runs(rows, limit.max(1) as usize))
+    let rows = sqlx::query(
+        r#"
+        WITH recent AS (
+            SELECT DISTINCT session_id, CASE WHEN session_id IS NULL THEN id END AS legacy_id
+            FROM instance_runs WHERE instance_id = ?1
+            ORDER BY id DESC LIMIT ?2
+        ), active AS (
+            SELECT session_id, CASE WHEN session_id IS NULL THEN id END AS legacy_id
+            FROM instance_runs WHERE instance_id = ?1 AND status = 'running'
+            ORDER BY id DESC LIMIT 1
+        ), selected AS (
+            SELECT * FROM recent UNION ALL SELECT * FROM active
+        )
+        SELECT id, session_id,
+               COALESCE(process_key, 'main') AS process_key,
+               COALESCE(display_name, process_key, 'Server') AS display_name,
+               is_primary, status, pid, process_creation_time, process_image_path,
+               started_at, stopped_at, exit_code, crash_flag, log_path
+        FROM instance_runs
+        WHERE id IN (SELECT legacy_id FROM selected)
+           OR (instance_id = ?1 AND session_id IN (SELECT session_id FROM selected))
+        ORDER BY id DESC
+        "#,
+    )
+    .bind(instance_id)
+    .bind(i64::from(recent_limit))
+    .fetch_all(executor)
+    .await?;
+
+    let mut sessions = Vec::<Vec<StoredInstanceRunRow>>::new();
+    let mut indexes = HashMap::new();
+    let mut active_index = None;
+    for row in rows.iter().map(map_instance_run_row) {
+        let index = match &row.session_id {
+            Some(key) => *indexes.entry(key.clone()).or_insert(sessions.len()),
+            None => sessions.len(),
+        };
+        if index == sessions.len() {
+            sessions.push(Vec::new());
+        }
+        if row.status == "running" {
+            active_index.get_or_insert(index);
+        }
+        sessions[index].push(row);
+    }
+
+    for group in &mut sessions {
+        sort_process_rows(group);
+    }
+    let active = active_index.map(|index| {
+        let group = &sessions[index];
+        let primary = select_primary_process(group);
+        ActiveInstanceRun {
+            run_id: primary.run_id,
+            session_id: primary.session_id.clone(),
+            pid: primary.pid,
+            log_path: primary.log_path.clone(),
+            process_count: group.len(),
+            processes: group.iter().map(map_process_state).collect(),
+        }
+    });
+    let recent = sessions
+        .iter()
+        .take(usize::from(recent_limit))
+        .map(|group| aggregate_instance_run_record(group))
+        .collect();
+    Ok((active, recent))
 }
 
 /// Counts consecutive failed sessions independently of the short UI history.
@@ -2767,11 +2680,11 @@ mod player_query_tests {
 
     #[test]
     fn resolve_player_query_target_uses_core_keeper_query_offset_port() {
-        let player_query = ModulePlayerQuerySpec {
+        let mut player_query = ModulePlayerQuerySpec {
             protocol: String::from("a2s_info"),
             port_names: vec![String::from("query")],
         };
-        let ports = vec![
+        let mut ports = vec![
             app_core::PortBinding {
                 name: String::from("game"),
                 protocol: String::from("udp"),
@@ -2787,6 +2700,16 @@ mod player_query_tests {
         assert_eq!(
             resolve_player_query_target("0.0.0.0", &player_query, &ports),
             Some((String::from("127.0.0.1"), 27_018))
+        );
+        ports[1].port = 0;
+        assert_eq!(
+            resolve_player_query_target("0.0.0.0", &player_query, &ports),
+            None
+        );
+        player_query.port_names.push("game".into());
+        assert_eq!(
+            resolve_player_query_target("0.0.0.0", &player_query, &ports),
+            Some((String::from("127.0.0.1"), 27_017))
         );
     }
 

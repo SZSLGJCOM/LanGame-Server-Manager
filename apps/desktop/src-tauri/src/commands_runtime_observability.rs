@@ -483,7 +483,9 @@ fn find_port_binding<'a>(
 ) -> Option<&'a app_core::PortBinding> {
     names.iter().find_map(|name| {
         details.ports.iter().find(|port| {
-            port.protocol.eq_ignore_ascii_case(protocol) && port.name.eq_ignore_ascii_case(name)
+            port.port != 0
+                && port.protocol.eq_ignore_ascii_case(protocol)
+                && port.name.eq_ignore_ascii_case(name)
         })
     })
 }
@@ -822,7 +824,7 @@ async fn build_palworld_game_probe(
     settings: &Value,
 ) -> PalworldOperatorServiceProbe {
     let port = find_port_number(details, "udp", &["query", "game"])
-        .or_else(|| json_u16(settings.get("public_port")));
+        .or_else(|| json_u16(settings.get("public_port")).filter(|port| *port != 0));
     let endpoint = port.map(|port| format!("{host}:{port}"));
     let configured = port.is_some();
 

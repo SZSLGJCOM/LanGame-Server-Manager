@@ -38,14 +38,14 @@ pub(crate) struct FileDigest {
 
 pub(crate) type DestinationHashes = BTreeMap<PathBuf, FileDigest>;
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct PlannedDirectory {
     pub source: PathBuf,
     pub target: PathBuf,
     pub identity: FileIdentity,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct PlannedFile {
     pub source: PathBuf,
     pub target: PathBuf,
@@ -54,14 +54,14 @@ pub(crate) struct PlannedFile {
     pub reused: bool,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct FileConflict {
     pub source: PathBuf,
     pub target: PathBuf,
     pub message: String,
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct FilePlan {
     pub roots: Vec<RootMove>,
     // Missing in the original merge-style journal. Such journals may finish

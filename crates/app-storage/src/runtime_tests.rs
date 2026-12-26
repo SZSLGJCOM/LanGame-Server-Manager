@@ -671,6 +671,38 @@ caves ready
     assert_eq!(overview.recent_runs[0].status, "error");
     assert_eq!(overview.recent_runs[0].process_count, 2);
 
+    // A delayed stop must still find the running shard and its failed sibling
+    // when a newer batch of multi-process sessions fills the history window.
+    let pool = connect_pool(&paths).await.unwrap();
+    sqlx::query(
+        "WITH RECURSIVE numbers(n) AS (
+            VALUES(0) UNION ALL SELECT n+1 FROM numbers WHERE n < 99
+         )
+         INSERT INTO instance_runs(instance_id,session_id,status,process_key,is_primary)
+         SELECT ?1, 'batch-' || (n / 10), 'stopped', 'map-' || (n % 10), n % 10 = 0
+         FROM numbers",
+    )
+    .bind(&created.summary.id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    pool.close().await;
+    let (details, history) =
+        read_instance_details_and_runtime_overview(&paths, &created.summary.id)
+            .await
+            .unwrap();
+    let active = details.active_run.unwrap();
+    assert_eq!(active.run_id, master.run_id);
+    assert_eq!(active.process_count, 2);
+    assert_eq!(history.recent_runs.len(), 8);
+    for (index, run) in history.recent_runs.iter().enumerate() {
+        assert_eq!(
+            run.session_id.as_ref().unwrap(),
+            &format!("batch-{}", 9 - index)
+        );
+        assert_eq!(run.process_count, 10);
+    }
+
     let final_summary =
         mark_instance_process_stopped(&paths, &created.summary.id, master.run_id, Some(0), false)
             .await

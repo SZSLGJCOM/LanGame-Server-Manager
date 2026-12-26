@@ -2,12 +2,13 @@
 
 use super::*;
 
-#[tokio::test]
-async fn program_removal_migration_preserves_existing_v4_database() {
-    let fixture = TestDatabase::new("program-removal-upgrade");
+async fn open_previous_schema(fixture: &TestDatabase, version: i64) -> SqlitePool {
     let previous = fixture.root.join("previous-migrations");
     fs::create_dir_all(&previous).unwrap();
-    for migration in MIGRATOR.iter().filter(|migration| migration.version <= 4) {
+    for migration in MIGRATOR
+        .iter()
+        .filter(|migration| migration.version <= version)
+    {
         let name = format!(
             "{:04}_{}.sql",
             migration.version,
@@ -22,7 +23,14 @@ async fn program_removal_migration_preserves_existing_v4_database() {
         .run(&pool)
         .await
         .unwrap();
-    assert_eq!(pragma_user_version(&pool).await, 4);
+    assert_eq!(pragma_user_version(&pool).await, version);
+    pool
+}
+
+#[tokio::test]
+async fn program_removal_migration_preserves_existing_v4_database() {
+    let fixture = TestDatabase::new("program-removal-upgrade");
+    let pool = open_previous_schema(&fixture, 4).await;
     insert_relational_sentinels(&pool).await;
     let counts = sentinel_counts(&pool).await;
     let history = history_snapshot(&pool).await;
@@ -43,6 +51,54 @@ async fn program_removal_migration_preserves_existing_v4_database() {
             .unwrap(),
         0
     );
+    assert_foreign_keys_are_consistent(&pool).await;
+    pool.close().await;
+}
+
+#[tokio::test]
+async fn disabled_ports_upgrade_preserves_live_rows_and_archived_ids() {
+    let fixture = TestDatabase::new("disabled-ports-upgrade");
+    let pool = open_previous_schema(&fixture, 7).await;
+    insert_relational_sentinels(&pool).await;
+    sqlx::raw_sql(
+        "INSERT INTO instance_ports (id, instance_id, name, port, protocol, created_at)
+         VALUES (21, 'instance-sentinel', 'optional', 0, 'udp', '2026-01-01'),
+                (22, 'instance-sentinel', 'archived', 27778, 'udp', '2026-01-01');
+         DELETE FROM instance_ports WHERE id = 22;",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    pool.close().await;
+
+    initialize_database(&fixture.paths).await.unwrap();
+    let pool = fixture.open().await;
+    let retained: (String, String, i64, String, String) = sqlx::query_as(
+        "SELECT instance_id, name, port, protocol, created_at FROM instance_ports WHERE id = 21",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        retained,
+        (
+            "instance-sentinel".into(),
+            "optional".into(),
+            0,
+            "udp".into(),
+            "2026-01-01".into()
+        )
+    );
+    let register = "INSERT INTO instance_ports (instance_id, name, port, protocol)
+                    VALUES ('instance-sentinel', 'query', ?1, 'udp')";
+    let inserted = sqlx::query(register).bind(0).execute(&pool).await.unwrap();
+    assert!(inserted.last_insert_rowid() > 22);
+    let error = sqlx::query(register)
+        .bind(27777)
+        .execute(&pool)
+        .await
+        .unwrap_err();
+    assert!(error.as_database_error().unwrap().is_unique_violation());
     assert_foreign_keys_are_consistent(&pool).await;
     pool.close().await;
 }

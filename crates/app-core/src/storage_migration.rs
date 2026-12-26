@@ -16,26 +16,26 @@ pub enum StorageMigrationPhase {
     Failed,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct StorageMigrationRoot {
     pub source: String,
     pub target: String,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct StorageMigrationConflict {
     pub source: String,
     pub target: String,
     pub message: String,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct StorageMigrationPreservedDestination {
     pub original_path: String,
     pub backup_path: String,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct StorageMigrationStatus {
     pub operation_id: String,
     pub phase: StorageMigrationPhase,

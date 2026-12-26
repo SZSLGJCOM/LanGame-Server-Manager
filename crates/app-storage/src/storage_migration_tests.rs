@@ -478,6 +478,17 @@ async fn superseded_preview_cannot_execute_even_when_its_payload_is_unchanged() 
         read_status(&fixture.paths).unwrap().unwrap().operation_id,
         current.status().operation_id
     );
+    let mut altered = current;
+    altered.files.files[0].digest.sha256 = "0".repeat(64);
+    let error = execute(
+        &fixture.paths,
+        altered,
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(|_| {}),
+    )
+    .await
+    .unwrap_err();
+    assert!(error.to_string().contains("no longer the current"));
     assert!(fixture.paths.instances_root.join("world.bin").exists());
     assert!(!Path::new(&fixture.next().servers_root).exists());
 }

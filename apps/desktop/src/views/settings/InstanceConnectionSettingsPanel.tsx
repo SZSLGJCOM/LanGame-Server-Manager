@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../../i18n";
 import { fetchBindAddressCandidates } from "../../api";
-import { formatBindAddressCandidateLabel } from "../../bind-addresses";
+import { formatBindAddressCandidateLabel, isWildcardBindAddress } from "../../bind-addresses";
 import { astroneerJoinAddressCandidates, astroneerRadminCandidates, buildAstroneerJoinAddressPatch,
   readAstroneerAdvertisedAddress, readAstroneerConnectionMode, resolveAstroneerConnectionMode } from "../../astroneer-network-settings";
 import type { BindAddressCandidate, InstanceDetails, ModuleDetails, PortBinding } from "../../types";
@@ -17,6 +17,7 @@ import {
   materializeInstancePortEdit,
   networkDraftMatchesPersisted,
   partitionInstancePorts,
+  requiredStartupPortNames,
   resolveVisibleInstancePorts
 } from "./instance-port-presentation";
 import "./InstanceConnectionSettingsPanel.css";
@@ -85,9 +86,12 @@ export function InstanceConnectionSettingsPanel(props: InstanceConnectionSetting
     [props.moduleDetails?.runtime?.port_roles, visiblePorts]
   );
   const networkPersisted = networkDraftMatchesPersisted(props.details, props.bindIp, props.ports);
-  const nonzeroMapPortNames = isArkModule(props.details.summary.module_id)
-    ? visiblePorts.filter((port) => port.name.startsWith("map-")).map((port) => port.name)
-    : [];
+  const nonzeroPortNames = requiredStartupPortNames(props.moduleDetails?.runtime, isWildcardBindAddress(props.bindIp));
+  if (isArkModule(props.details.summary.module_id)) {
+    for (const port of visiblePorts) {
+      if (port.name.startsWith("map-")) nonzeroPortNames.push(port.name);
+    }
+  }
   const localPortDraftDirty = Object.values(portDraftDirtyGroups).some(Boolean);
 
   useEffect(() => () => { scanRequest.current++; }, []);
@@ -162,6 +166,7 @@ export function InstanceConnectionSettingsPanel(props: InstanceConnectionSetting
             >
               <InstancePortFields
                 ports={partitionedPorts.player}
+                nonzeroPortNames={nonzeroPortNames}
                 role="player"
                 caption={t("settings.network.playerPorts", undefined, "Player ports")}
                 disabled={controlState.portsDisabled}
@@ -210,6 +215,7 @@ export function InstanceConnectionSettingsPanel(props: InstanceConnectionSetting
           <div className="instance-connection-settings__ports">
             <InstancePortFields
               ports={partitionedPorts.service}
+              nonzeroPortNames={nonzeroPortNames}
               role="service"
               disabled={controlState.portsDisabled}
               onPortChange={handlePortChange}
@@ -225,7 +231,7 @@ export function InstanceConnectionSettingsPanel(props: InstanceConnectionSetting
           <div className="instance-connection-settings__ports">
             <InstancePortFields
               ports={partitionedPorts.unclassified}
-              nonzeroPortNames={nonzeroMapPortNames}
+              nonzeroPortNames={nonzeroPortNames}
               disabled={controlState.portsDisabled}
               onPortChange={handlePortChange}
               onPortDraftDirtyChange={handleUnclassifiedPortDraftDirtyChange}

@@ -232,9 +232,7 @@ async fn finish_inner(
         sql::apply(paths, &metadata.rows).await?;
         let current = crate::settings::load_persisted_app_settings(paths)?
             .unwrap_or_else(|| paths.settings());
-        if serde_json::to_value(&current)? != serde_json::to_value(&record.prepared.current)?
-            && serde_json::to_value(&current)? != serde_json::to_value(&record.prepared.next)?
-        {
+        if current != record.prepared.current && current != record.prepared.next {
             return Err(invalid(
                 &paths.settings_path,
                 "Settings changed while a migration commit was pending.",
@@ -258,7 +256,7 @@ async fn finish_inner(
         sql::apply(paths, &metadata.rows).await?;
         let current = crate::settings::load_persisted_app_settings(paths)?
             .unwrap_or_else(|| paths.settings());
-        if serde_json::to_value(&current)? != serde_json::to_value(&record.prepared.next)? {
+        if current != record.prepared.next {
             return Err(invalid(
                 &paths.settings_path,
                 "Source cleanup requires the published destination settings.",

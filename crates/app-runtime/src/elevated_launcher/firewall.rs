@@ -249,10 +249,17 @@ mod tests {
     const PARENT_ENV: &str = "LANGAME_FIREWALL_TRANSPORT_PARENT";
     const CREATION_ENV: &str = "LANGAME_FIREWALL_TRANSPORT_CREATION";
     const PROBE: &str = "elevated_launcher::firewall::tests::firewall_helper_probe";
+    const IDENTITY_REJECTED: i32 = 42;
 
     fn fixture_handler(rules: &Value) -> Result<Value, String> {
         match rules[0]["fixture"].as_str() {
-            Some("wait") => std::thread::sleep(Duration::from_secs(20)),
+            Some("wait") => {
+                let ready = pipe::Channel::connect(rules[0]["ready"].as_str().unwrap()).unwrap();
+                ready
+                    .send(&json!(true), Instant::now() + OPERATION_TIMEOUT)
+                    .unwrap();
+                std::thread::park();
+            }
             Some("fail") => return Err("private raw backend diagnostic".into()),
             _ => {}
         }
@@ -267,7 +274,12 @@ mod tests {
         let creation = std::env::var(CREATION_ENV).unwrap().parse().unwrap();
         // Production entry always checks elevation. This subprocess tests only
         // the authenticated transport with a compiled, harmless test handler.
-        std::process::exit(run_helper(&nonce, parent, creation, fixture_handler).unwrap_or(1));
+        let code = match run_helper(&nonce, parent, creation, fixture_handler) {
+            Ok(code) => code,
+            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => IDENTITY_REJECTED,
+            Err(_) => 1,
+        };
+        std::process::exit(code);
     }
 
     fn fixture(nonce: &str, bad_creation: bool) -> (Child, OwnedWindowsHandle) {
@@ -376,19 +388,23 @@ mod tests {
     fn firewall_worker_cannot_keep_the_helper_alive_after_owner_disconnect() {
         let nonce = pipe::nonce().unwrap();
         let channel = pipe::Channel::server(&nonce).unwrap();
+        let marker = pipe::nonce().unwrap();
+        let ready = pipe::Channel::server(&marker).unwrap();
         let (mut child, handle) = fixture(&nonce, false);
-        let deadline = Instant::now() + Duration::from_secs(3);
+        let deadline = Instant::now() + OPERATION_TIMEOUT;
         channel.accept(deadline).unwrap();
         assert_eq!(channel.peer_pid(true).unwrap(), child.id());
         security::verify_handle(handle.as_raw(), child.id()).unwrap();
         channel
             .send(
-                &request_packet(&json!([{"fixture": "wait"}])).unwrap(),
+                &request_packet(&json!([{"fixture": "wait", "ready": marker}])).unwrap(),
                 deadline,
             )
             .unwrap();
-        std::thread::sleep(Duration::from_millis(100));
+        ready.accept(deadline).unwrap();
+        assert_eq!(ready.receive(deadline).unwrap(), json!(true));
         drop(channel);
+        let deadline = Instant::now() + Duration::from_secs(3);
         assert_ne!(wait_helper_exit(&handle, deadline).unwrap(), 0);
         assert!(child.wait().unwrap().code().is_some());
     }
@@ -398,9 +414,9 @@ mod tests {
         let nonce = pipe::nonce().unwrap();
         let channel = pipe::Channel::server(&nonce).unwrap();
         let (mut child, handle) = fixture(&nonce, true);
-        assert_ne!(
-            wait_helper_exit(&handle, Instant::now() + Duration::from_secs(3)).unwrap(),
-            0
+        assert_eq!(
+            wait_helper_exit(&handle, Instant::now() + OPERATION_TIMEOUT).unwrap(),
+            IDENTITY_REJECTED as u32
         );
         assert!(!child.wait().unwrap().success());
         drop(channel);

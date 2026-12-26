@@ -60,7 +60,7 @@ fn remap_with_probe(
         if indexes.insert(port.name.as_str(), index).is_some() {
             return Err(format!("Duplicate port binding name '{}'.", port.name));
         }
-        if !endpoints.insert((port.protocol.clone(), port.port)) {
+        if port.port != 0 && !endpoints.insert((port.protocol.as_str(), port.port)) {
             return Err(format!(
                 "Duplicate port binding '{}' ({}:{}) is invalid; protocol and port must be unique.",
                 port.name, port.protocol, port.port
@@ -73,9 +73,6 @@ fn remap_with_probe(
     for unit in units {
         let requested = &normalized[unit.members[0].0];
         if unit.base == 0 {
-            for (index, _) in &unit.members {
-                reserved.insert((normalized[*index].protocol.clone(), 0));
-            }
             continue;
         }
         let range = if unit.members.len() == 1 {
@@ -94,17 +91,14 @@ fn remap_with_probe(
         loop {
             // Probe the complete transport block before reserving any member.
             // Moving only a peer/query port cannot change the game's derived port.
-            let all_available = unit.members.iter().all(|(index, offset)| {
-                let binding = PortBinding {
-                    port: candidate + offset,
-                    ..normalized[*index].clone()
-                };
-                !reserved.contains(&(binding.protocol.clone(), binding.port)) && available(&binding)
+            let all_available = unit.members.iter().all(|&(index, offset)| {
+                let binding = &mut remapped[index];
+                binding.port = candidate + offset;
+                !reserved.contains(&(binding.protocol.as_str(), binding.port)) && available(binding)
             });
             if all_available {
                 for (index, offset) in &unit.members {
-                    remapped[*index].port = candidate + offset;
-                    reserved.insert((remapped[*index].protocol.clone(), remapped[*index].port));
+                    reserved.insert((normalized[*index].protocol.as_str(), candidate + offset));
                 }
                 break;
             }

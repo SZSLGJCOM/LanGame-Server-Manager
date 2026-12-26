@@ -317,56 +317,6 @@ mod tests {
     }
 
     #[test]
-    fn instance_lock_contends_only_on_the_same_instance_across_processes() {
-        let root = std::env::temp_dir().join(format!(
-            "lsgm-instance-settings-process-lock-{}",
-            Uuid::new_v4().simple()
-        ));
-        let paths = test_paths(&root);
-        fs::create_dir_all(&paths.instances_root).unwrap();
-        let ready_path = root.join("child-ready");
-        let release_path = root.join("child-release");
-        let mut child = Command::new(std::env::current_exe().unwrap())
-            .args([
-                "--exact",
-                "instance_settings_lock::tests::hold_exclusive_lock_in_child_process",
-                "--nocapture",
-            ])
-            .env("LSGM_LOCK_TEST_ROOT", &root)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .unwrap();
-
-        for _ in 0..500 {
-            if ready_path.exists() {
-                break;
-            }
-            assert!(
-                child.try_wait().unwrap().is_none(),
-                "lock child exited early"
-            );
-            thread::sleep(Duration::from_millis(10));
-        }
-        let child_acquired_lock = ready_path.exists();
-        let different_instance_is_available =
-            acquire_instance_settings_mutation_lock(&paths, "different-instance").is_ok();
-        let exclusive_is_blocked = matches!(
-            acquire_instance_settings_mutation_lock(&paths, "locked-instance"),
-            Err(StorageError::InstanceSettingsLocked { .. })
-        );
-        fs::write(&release_path, b"release").unwrap();
-        let child_status = child.wait().unwrap();
-
-        assert!(child_acquired_lock);
-        assert!(different_instance_is_available);
-        assert!(exclusive_is_blocked);
-        assert!(child_status.success());
-        acquire_instance_settings_mutation_lock(&paths, "locked-instance").unwrap();
-        fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
     fn per_instance_mutation_lock_is_visible_across_processes() {
         let root = std::env::temp_dir().join(format!(
             "lsgm-instance-mutation-process-lock-{}",
@@ -468,23 +418,6 @@ mod tests {
         drop(same_module);
         drop(other_module);
         fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
-    fn hold_exclusive_lock_in_child_process() {
-        let Some(root) = std::env::var_os("LSGM_LOCK_TEST_ROOT").map(PathBuf::from) else {
-            return;
-        };
-        let paths = test_paths(&root);
-        let _lock = acquire_instance_settings_mutation_lock(&paths, "locked-instance").unwrap();
-        fs::write(root.join("child-ready"), b"ready").unwrap();
-        for _ in 0..1_000 {
-            if root.join("child-release").exists() {
-                return;
-            }
-            thread::sleep(Duration::from_millis(10));
-        }
-        panic!("parent process did not release lock child");
     }
 
     #[test]

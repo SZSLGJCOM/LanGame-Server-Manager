@@ -23,7 +23,7 @@ mod journal;
 
 pub type Progress = Arc<dyn Fn(StorageMigrationStatus) + Send + Sync>;
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct PreparedMigration {
     current: AppSettings,
     next: AppSettings,
@@ -307,41 +307,42 @@ pub async fn preview(
         metadata_roots,
         status,
     };
-    journal::save(
-        paths,
-        &journal::Journal {
-            version: 1,
-            prepared: prepared.clone(),
-            metadata: None,
-        },
-    )?;
-    progress(prepared.status());
-    Ok(prepared)
+    let record = journal::Journal {
+        version: 1,
+        prepared,
+        metadata: None,
+    };
+    journal::save(paths, &record)?;
+    progress(record.prepared.status());
+    Ok(record.prepared)
 }
 
 pub async fn execute(
     paths: &StoragePaths,
-    mut prepared: PreparedMigration,
+    prepared: PreparedMigration,
     cancellation: Arc<AtomicBool>,
     progress: Progress,
 ) -> Result<StorageMigrationStatus, StorageError> {
-    let _lease = journal::acquire(paths)?;
-    let saved = journal::load(paths)?
+    let lease = journal::acquire(paths)?;
+    let mut record = journal::load(paths)?
         .ok_or_else(|| invalid(&paths.app_data_root, "No migration preview is available."))?;
     if prepared.status.phase != Phase::Ready
         || prepared.status.conflict_count != 0
         || prepared.files.conflict_count != 0
-        || saved.prepared.status.phase != Phase::Ready
-        || serde_json::to_value(&saved.prepared)? != serde_json::to_value(&prepared)?
+        || record.prepared != prepared
     {
         return Err(invalid(
             &paths.app_data_root,
             "This preview is no longer the current conflict-free migration. Check it again before moving files.",
         ));
     }
+    // Execute the exact paths in the journal, releasing the caller's inventory
+    // before any copying or metadata work begins.
+    drop(prepared);
+    let prepared = &mut record.prepared;
     let current =
         crate::settings::load_persisted_app_settings(paths)?.unwrap_or_else(|| paths.settings());
-    if serde_json::to_value(&current)? != serde_json::to_value(&prepared.current)? {
+    if current != prepared.current {
         return Err(invalid(
             &paths.settings_path,
             "Storage settings changed after the preview. Check the migration again.",
@@ -358,19 +359,16 @@ pub async fn execute(
     progress(reported.clone());
     capacity::check(&prepared.files)?;
     prepared.status.phase = Phase::Copying;
-    let mut record = journal::Journal {
-        version: 1,
-        prepared,
-        metadata: None,
-    };
     journal::save(&paths, &record)?;
-    let plan = record.prepared.files.clone();
     let callback = progress.clone();
     let copying_cancel = cancellation.clone();
-    let copied = tokio::task::spawn_blocking(move || {
-        files::copy_verified(&plan, Some(&copying_cancel), &mut |update| {
-            report_files(&reported, update, &callback)
-        })
+    let (mut record, lease, copied) = tokio::task::spawn_blocking(move || {
+        let copied = files::copy_verified(
+            &record.prepared.files,
+            Some(&copying_cancel),
+            &mut |update| report_files(&reported, update, &callback),
+        );
+        (record, lease, copied)
     })
     .await
     .map_err(|error| invalid(&paths.app_data_root, error))?;
@@ -421,6 +419,7 @@ pub async fn execute(
     let commit_paths = paths.clone();
     let runtime = tokio::runtime::Handle::current();
     tokio::task::spawn_blocking(move || {
+        let _lease = lease;
         runtime.block_on(journal::finish(&commit_paths, &mut record, &progress))?;
         Ok(record.prepared.status())
     })

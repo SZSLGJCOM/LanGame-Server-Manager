@@ -387,6 +387,7 @@ export interface ModulePortRoleDetails {
 
 export interface ModuleRuntimeDetails {
   program_sharing?: InstanceProgramMode;
+  startup_readiness?: { probe: { kind: string; port_name?: string } } | null;
   bind_address?: ModuleBindAddressDetails;
   port_roles?: ModulePortRoleDetails[];
   port_groups?: ModulePortGroupDetails[];

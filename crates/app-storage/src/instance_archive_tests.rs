@@ -494,6 +494,10 @@ async fn archive_recovery_retains_pending_when_a_process_appears_after_admission
 #[tokio::test]
 async fn archive_restore_refuses_reserved_ports_and_retries_without_losing_history() {
     let fixture = Fixture::new().await;
+    let pool = connect_pool(&fixture.paths).await.unwrap();
+    sqlx::query("INSERT INTO instance_ports (instance_id,name,port,protocol) VALUES ('archive-instance','query',0,'udp')")
+        .execute(&pool).await.unwrap();
+    pool.close().await;
     fixture.archive().await.unwrap();
     let id = list_instance_archives(&fixture.paths)
         .await
@@ -535,12 +539,14 @@ async fn archive_restore_refuses_reserved_ports_and_retries_without_losing_histo
     assert!(restore_instance_archive(&fixture.paths, &id).await.is_err());
     assert!(!fixture.instance_root.exists());
     let pool = connect_pool(&fixture.paths).await.unwrap();
-    sqlx::query("DELETE FROM instances WHERE id='peer'")
+    sqlx::query("UPDATE instance_ports SET port=0 WHERE instance_id='peer'")
         .execute(&pool)
         .await
         .unwrap();
     pool.close().await;
-    restore_instance_archive(&fixture.paths, &id).await.unwrap();
+    restore_instance_archive(&fixture.paths, &id)
+        .await
+        .expect("a disabled UDP port on another instance must not block restoration");
     assert_eq!(
         fixture.snapshot().await.tables["instance_runs"][0]["id"],
         29

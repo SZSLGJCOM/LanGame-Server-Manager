@@ -27,15 +27,13 @@ async fn canonical_history_starts_without_rewriting_migration_rows() {
 
 #[tokio::test]
 async fn retired_history_is_refused_without_conversion() {
-    for mutation in [
-        "UPDATE _sqlx_migrations SET version = 11 WHERE version = 1; PRAGMA user_version = 11",
-        "DELETE FROM _sqlx_migrations WHERE version = 6; UPDATE _sqlx_migrations SET version = 6 WHERE version = 1; PRAGMA user_version = 6",
-        "DELETE FROM _sqlx_migrations WHERE version = 7; UPDATE _sqlx_migrations SET version = 7 WHERE version = 1; PRAGMA user_version = 7",
-        "UPDATE _sqlx_migrations SET version = 8 WHERE version = 1; PRAGMA user_version = 8",
-        "UPDATE _sqlx_migrations SET version = 9 WHERE version = 1; PRAGMA user_version = 9",
-        "UPDATE _sqlx_migrations SET version = 10 WHERE version = 1; PRAGMA user_version = 10",
-    ] {
-        assert_refused_without_changes(mutation).await;
+    for version in 6..=11 {
+        let mutation = format!(
+            "DELETE FROM _sqlx_migrations WHERE version = {version}; \
+             UPDATE _sqlx_migrations SET version = {version} WHERE version = 1; \
+             PRAGMA user_version = {version}"
+        );
+        assert_refused_without_changes(sqlx::AssertSqlSafe(mutation)).await;
     }
 }
 
@@ -87,7 +85,7 @@ async fn history_verification_never_rewrites_metadata() {
     pool.close().await;
 }
 
-async fn assert_refused_without_changes(mutation: &'static str) {
+async fn assert_refused_without_changes(mutation: impl sqlx::SqlSafeStr) {
     let fixture = TestDatabase::new("history-refusal");
     let pool = fixture.open().await;
     MIGRATOR.run(&pool).await.unwrap();

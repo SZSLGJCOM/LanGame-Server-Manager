@@ -3,6 +3,7 @@ import type {
   ModulePortGroupDetails,
   ModulePortRole,
   ModulePortRoleDetails,
+  ModuleRuntimeDetails,
   PortBinding
 } from "../../types";
 
@@ -254,6 +255,18 @@ export function instanceRuntimeOwnsNetworkSettings(
     status === "running" ||
     status === "stopping"
   );
+}
+
+export function requiredStartupPortNames(runtime: ModuleRuntimeDetails | undefined, wildcardBind: boolean): string[] {
+  const required = new Set<string>();
+  const probe = runtime?.startup_readiness?.probe;
+  if (probe?.kind === "a2s" && probe.port_name) required.add(probe.port_name);
+  if (probe?.kind === "astroneer_world") required.add("console");
+  const bind = runtime?.bind_address;
+  if (!wildcardBind && bind?.mode === "strict") {
+    for (const name of bind.port_names) required.add(name);
+  }
+  return [...required];
 }
 
 export function minimumInstancePortValue(role: ModulePortRole | null, isPrimary: boolean, requiredNonzero = false): 0 | 1 {

@@ -34,7 +34,8 @@ test("ARK Evolved bundled port contract keeps peer equal to game plus one throug
   ].join("; ")], { cwd: root, encoding: "utf8" });
   assert.equal(manifest.status, 0, manifest.stderr || manifest.stdout);
   const module = JSON.parse(manifest.stdout);
-  const { alignInstancePortGroups } = loadPortPresentation();
+  const { alignInstancePortGroups, requiredStartupPortNames } = loadPortPresentation();
+  assert.deepEqual(requiredStartupPortNames(module.runtime, true), ["query"]);
   let current = module.default_ports;
   for (const [name, port, expectedGame] of [["game", 28000, 28000], ["peer", 29001, 29000]]) {
     current = alignInstancePortGroups(current,
@@ -407,8 +408,17 @@ test("an active runtime owns the launch-effective network settings", () => {
   );
 });
 
-test("only the primary player join port requires a non-zero value", () => {
-  const { minimumInstancePortValue } = loadPortPresentation();
+test("startup probes and strict listeners require nonzero ports while optional services may be disabled", () => {
+  const { minimumInstancePortValue, requiredStartupPortNames } = loadPortPresentation();
+  const runtime = {
+    startup_readiness: { probe: { kind: "a2s", port_name: "steam_query" } },
+    bind_address: { mode: "strict", port_names: ["game", "rcon"] }
+  };
+  assert.deepEqual(requiredStartupPortNames(runtime, true), ["steam_query"]);
+  assert.deepEqual(requiredStartupPortNames(runtime, false), ["steam_query", "game", "rcon"]);
+  assert.deepEqual(requiredStartupPortNames({
+    startup_readiness: { probe: { kind: "astroneer_world" } }
+  }, true), ["console"]);
 
   assert.equal(minimumInstancePortValue("player", true), 1);
   assert.equal(minimumInstancePortValue("player", false), 0);

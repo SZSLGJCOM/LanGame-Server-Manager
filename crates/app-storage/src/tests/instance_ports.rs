@@ -196,6 +196,20 @@ async fn dst_default_player_ports_exhaust_the_lan_discovery_range_without_spilli
     assert_eq!(wrapped[0].port, 10_998);
     assert_eq!(wrapped[1].port, 0);
 
+    let mut second = created[1].ports.clone();
+    second[1].port = 0;
+    second.push(PortBinding {
+        name: String::from("caves_steam_query"),
+        protocol: String::from("udp"),
+        port: 0,
+    });
+    let updated = update_instance_ports(&paths, &created[1].summary.id, &second)
+        .await
+        .expect("disabled ports must not compete for UDP 0 within or between instances");
+    assert_eq!(updated[0].port, second[0].port);
+    assert_eq!(updated[1].port, 0);
+    assert_eq!(updated[2].port, 0);
+
     let public_direct_ports = [
         PortBinding {
             name: String::from("master"),

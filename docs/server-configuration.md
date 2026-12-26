@@ -48,7 +48,7 @@ Stop the server before editing bans in **Player Access**. Use the game's numeric
 
 For dedicated builds `27410843` and `27235125`, turn on **Manage players locally with Takaro** before starting the instance to use the live player list, kick and ban actions. The manager verifies the plugin during startup, update and repair. The connector uses `127.0.0.1:18890`, so one instance per host can use it at a time. It does not provide an immediate world save. [Verified connector versions and installation](../modules/enshrouded/control/README.md)
 
-Use **Mods** to keep source links or import a DLL, folder or ZIP into the instance's private `mods` directory. Install a compatible community loader separately.
+On the server host, open **Mods → Store** in the desktop app and paste a [Nexus Mods](mod-management.md#additional-ecosystems-and-runtime-boundaries) project or file link. If several files match, specify the file to install. You can also import a DLL, folder or ZIP into the instance's private `mods` directory. For local imports, install any required loader separately.
 
 Native validation on 1.0.0.1 build 25967645 covered empty-world format upgrade, manual and native backup restoration, and synthetic ban-roster preservation; complex populated worlds, live-client ban enforcement, and community Mod loaders require separate verification.
 
@@ -124,7 +124,7 @@ The Windows tools for Bellwright, StarRupture, Arma Reforger and ICARUS support 
 
 Open an instance's **Maintenance** tab to enable **Start this server automatically when the app launches**. All 36 game modules share this control; each instance saves its own choice, disabled by default. Changes save immediately, with progress, confirmation, and retry on failure. This independent setting does not rewrite game configuration or backup policy.
 
-The choice takes effect the next time LGSM's runtime service starts, including when changed while the instance is running. Reopening the interface while that service is still running does not repeat autostart. Enabled instances use the normal server-start workflow, with failures reported in background tasks. Windows startup of LGSM is an application-level setting.
+The choice takes effect the next time LGSM's runtime service starts, including when changed while the instance is running. Reopening the interface while that service is still running does not repeat autostart. Enabled instances use the normal server-start workflow, with failures reported in background tasks. This option does not register LGSM to start when you sign in to Windows.
 
 ### Daily backups and restarts
 
@@ -270,14 +270,15 @@ Shared world settings, including seasonal event switches, inherit from Master in
 
 ### Mod coverage across all 36 games
 
-The server catalog contains 36 games; Mod support depends on each module's actual installation and loading contract. This is the complete current coverage list:
+The table groups games by installation method. See [Mod sources and runtime requirements](mod-management.md#additional-ecosystems-and-runtime-boundaries) for compatible files, required loaders and update support.
 
 | Workflow | Count | Games |
 |---|---:|---|
 | Server Steam Workshop and instance collections | 10 | Don't Starve Together, Project Zomboid, Unturned, ARK: Survival Evolved, Barotrauma, Conan Exiles, Palworld, Squad, Terraria/tModLoader, Soulmask |
 | Verified Thunderstore package links and local file import | 3 | Core Keeper, Valheim, V Rising |
 | CurseForge project IDs and local file import | 1 | ARK: Survival Ascended |
-| Local file import with source links | 9 | Abiotic Factor, Enshrouded, HumanitZ, Minecraft, Necesse, Rust, 7 Days to Die, Sons of the Forest, Windrose |
+| Nexus Mods downloads (server host desktop app) and local import | 4 | Abiotic Factor, Enshrouded, HumanitZ, 7 Days to Die |
+| Local file import with source links | 5 | Minecraft, Necesse, Rust, Sons of the Forest, Windrose |
 | Inventory and external Mod manager | 2 | Astroneer (AML re-integration), Satisfactory (SMM/ficsit-cli package and loader layout) |
 | Client dependency explanation only | 1 | RimWorld Together |
 | No LanGame server Mod workspace | 10 | Arma Reforger, Bellwright, ICARUS, Nightingale, Return to Moria, Romestead, RuneScape: Dragonwilds, SCUM, StarRupture, The Forest |
@@ -409,7 +410,7 @@ Valheim 启动时自动准备独立服务端程序、已审核的 BepInEx 加载
 
 专服构建 `27410843` 和 `27235125` 可在启动前勾选「用 Takaro 在本机管理玩家」，从在线名单选择玩家执行踢人或封禁。管理器在启动、更新和校验实例时核对插件。连接器固定使用 `127.0.0.1:18890`，同一台机器同时可供一个实例使用。该插件不支持立即保存。[已验证的插件版本及安装说明](../modules/enshrouded/control/README.md)
 
-在「模组」中可保存来源链接，也可将 DLL、文件夹或 ZIP 导入该实例独立的 `mods` 目录。请另行安装与游戏版本兼容的社区加载器。
+在服务器所在电脑的桌面应用中，打开「模组 → 商店」，粘贴 [Nexus Mods](mod-management.md#其他来源与运行环境边界) 的项目或文件链接。若有多个匹配文件，请指定要安装的文件。也可将本地 DLL、文件夹或 ZIP 导入该实例独立的 `mods` 目录。若本地包需要加载器，请另行安装。
 
 1.0.0.1 build 25967645 的隔离原生验证覆盖空世界格式升级、手动及原生备份恢复与合成封禁名单保留；复杂存档、真实客户端玩法与封禁执行、社区加载器仍需分别验证。
 
@@ -477,7 +478,7 @@ Bellwright、StarRupture、Arma Reforger 和 ICARUS 均可通过 SteamCMD 匿名
 
 在实例的「维护」页启用「应用启动时自动启动该服务器」。36 款游戏共用这一入口，每个实例独立保存，默认关闭。切换后立即保存，显示保存进度和结果，失败时可重试。此设置独立保存，不会重写游戏配置或备份策略。
 
-设置在下次启动 LGSM 运行服务时生效，实例运行中也可修改。运行服务仍在后台时，重新打开界面不会再次执行自启动。已启用的实例通过正常服务器启动流程开服，并在后台任务中记录失败。Windows 开机启动 LGSM 属于应用级设置。
+设置在下次启动 LGSM 运行服务时生效，实例运行中也可修改。运行服务仍在后台时，重新打开界面不会再次执行自启动。已启用的实例通过正常服务器启动流程开服，并在后台任务中记录失败。这个开关不会将 LGSM 添加到 Windows 登录启动项。
 
 ### 每日备份与重启
 
@@ -591,14 +592,15 @@ LGSM 在服务端后台记录原生 MiniMap 成功应用的图层与图集，包
 
 ### 全部 36 款游戏的 Mod 覆盖范围
 
-服务器目录共有 36 款游戏，Mod 能力以各模块实际接入的安装与加载方式为准。当前完整清单如下：
+下表按安装方式列出各款游戏。支持的文件格式、所需加载器和更新方式见 [Mod 来源与运行环境](mod-management.md#其他来源与运行环境边界)。
 
 | 接入方式 | 数量 | 游戏 |
 |---|---:|---|
 | 服务端 Steam 创意工坊与实例合集 | 10 | 饥荒联机版、僵尸毁灭工程、Unturned、ARK 生存进化、潜渊症、流放者柯南、幻兽帕鲁、Squad、泰拉瑞亚/tModLoader、灵魂面甲 |
 | 已验证的 Thunderstore 包链接与本地导入 | 3 | Core Keeper、Valheim、V Rising |
 | CurseForge 项目 ID 与本地导入 | 1 | ARK 生存飞升 |
-| 本地文件导入与来源链接 | 9 | Abiotic Factor、Enshrouded、HumanitZ、Minecraft、Necesse、Rust、七日杀、森林之子、Windrose |
+| Nexus Mods 官网下载（服务器本机桌面端）与本地导入 | 4 | 非生物因素、雾锁王国、人类 Z、七日杀 |
+| 本地文件导入与来源链接 | 5 | Minecraft、Necesse、Rust、森林之子、Windrose |
 | 库存与外部 Mod 管理器 | 2 | Astroneer（AML 重新整合）、Satisfactory（SMM/ficsit-cli 包与加载器布局） |
 | 仅说明客户端依赖 | 1 | RimWorld Together |
 | 暂无 LanGame 服务端 Mod 工作区 | 10 | Arma Reforger、Bellwright、ICARUS、Nightingale、Return to Moria、Romestead、RuneScape: Dragonwilds、SCUM、StarRupture、The Forest |

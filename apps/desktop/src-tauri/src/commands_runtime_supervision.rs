@@ -1204,7 +1204,7 @@ pub(super) async fn ensure_firewall_rules_for_start(
     )? {
         return Ok(());
     }
-    if instance.ports.is_empty() {
+    if instance.ports.iter().all(|binding| binding.port == 0) {
         return Ok(());
     }
 
@@ -1306,7 +1306,7 @@ pub(super) async fn ensure_firewall_rules_for_start(
 pub(super) async fn run_firewall_rule_apply_on_blocking_thread<F>(
     instance_id: String,
     instance_name: String,
-    ports: Vec<app_core::PortBinding>,
+    mut ports: Vec<app_core::PortBinding>,
     apply: F,
 ) -> Result<Vec<app_platform_win::WindowsFirewallRuleApplyResult>, String>
 where
@@ -1318,6 +1318,9 @@ where
         + Send
         + 'static,
 {
+    // A disabled service has no listener. Port zero would invalidate the
+    // entire rule batch, including the enabled player ports.
+    ports.retain(|binding| binding.port != 0);
     tokio::task::spawn_blocking(move || apply(instance_id, instance_name, ports))
         .await
         .map_err(|error| format!("firewall rule worker failed: {error}"))?
@@ -1514,7 +1517,14 @@ pub(super) fn ensure_instance_bind_policy_allowed(
         ));
     }
     ensure_bind_required_setting_enabled(instance, policy)?;
-    let _ = resolve_strict_bind_ports(instance, policy)?;
+    for port in resolve_strict_bind_ports(instance, policy)? {
+        if port.port == 0 {
+            return Err(format!(
+                "Set a nonzero port for `{}` to verify binding to {expected_address}.",
+                port.name
+            ));
+        }
+    }
     Ok(())
 }
 

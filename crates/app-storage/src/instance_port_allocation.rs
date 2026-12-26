@@ -99,8 +99,8 @@ pub(super) async fn persist_instance_ports(
 
     if current_ports.is_some() {
         let mut seen = HashMap::new();
-        for port in &normalized_ports {
-            let endpoint = (port.protocol.clone(), port.port);
+        for port in normalized_ports.iter().filter(|port| port.port != 0) {
+            let endpoint = (port.protocol.as_str(), port.port);
             if let Some(previous_name) = seen.insert(endpoint, port.name.as_str()) {
                 let previous_group = member_groups.get(previous_name);
                 let current_group = member_groups.get(port.name.as_str());
@@ -157,7 +157,7 @@ pub(super) async fn persist_instance_ports(
                 let member = &normalized_ports[member_index].name;
                 let offset = port_group_member_offset(group, member);
                 let assigned_port = assigned_base_port + offset;
-                if !reserved.insert((protocol, assigned_port)) {
+                if assigned_port != 0 && !reserved.insert((protocol, assigned_port)) {
                     return Err(StorageError::PortAllocationExhausted {
                         protocol: protocol.to_owned(),
                         start_port: requested_base_port,
@@ -175,7 +175,7 @@ pub(super) async fn persist_instance_ports(
                 automatic_port_allocation_range(module_id, port, current_ports.is_none());
             next_available_port(port, allocation_range, available)?
         };
-        if !reserved.insert((port.protocol.as_str(), assigned_port)) {
+        if assigned_port != 0 && !reserved.insert((port.protocol.as_str(), assigned_port)) {
             return Err(StorageError::PortAllocationExhausted {
                 protocol: port.protocol.clone(),
                 start_port: port.port,

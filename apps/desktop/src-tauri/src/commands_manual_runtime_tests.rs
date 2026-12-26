@@ -2867,6 +2867,30 @@ pub(super) fn firewall_rule_failures_do_not_block_instance_start() {
 }
 
 #[test]
+fn disabled_listener_blocks_only_an_explicit_bind_that_requires_it() {
+    let mut instance = player_snapshot_fixture_instance("soulmask", InstanceStatus::Stopped);
+    instance.ports.push(app_core::PortBinding {
+        name: "rcon".into(),
+        protocol: "tcp".into(),
+        port: 0,
+    });
+    let policy = app_core::ModuleBindAddressSpec {
+        mode: app_core::ModuleBindAddressMode::Strict,
+        port_names: vec!["rcon".into()],
+        ..Default::default()
+    };
+    ensure_instance_bind_policy_allowed(&instance, &policy).unwrap();
+    instance.summary.bind_ip = "192.168.1.150".into();
+    assert!(
+        ensure_instance_bind_policy_allowed(&instance, &policy)
+            .unwrap_err()
+            .contains("rcon")
+    );
+    instance.ports[0].port = 27020;
+    ensure_instance_bind_policy_allowed(&instance, &policy).unwrap();
+}
+
+#[test]
 pub(super) fn strict_bind_firewall_rule_failures_block_instance_start() {
     let decision = firewall_rule_failure_start_decision(
         "Necesse",
@@ -2888,16 +2912,24 @@ pub(super) async fn firewall_rule_application_runs_on_blocking_thread() {
     let result = run_firewall_rule_apply_on_blocking_thread(
         String::from("srv-test"),
         String::from("Test Server"),
-        vec![app_core::PortBinding {
-            name: String::from("game"),
-            protocol: String::from("udp"),
-            port: 27015,
-        }],
+        vec![
+            app_core::PortBinding {
+                name: String::from("game"),
+                protocol: String::from("udp"),
+                port: 27015,
+            },
+            app_core::PortBinding {
+                name: String::from("rcon"),
+                protocol: String::from("tcp"),
+                port: 0,
+            },
+        ],
         move |instance_id, instance_name, ports| {
             *observed_thread_for_apply.lock().unwrap() = Some(std::thread::current().id());
             assert_eq!(instance_id, "srv-test");
             assert_eq!(instance_name, "Test Server");
             assert_eq!(ports.len(), 1);
+            assert_eq!(ports[0].port, 27015);
             Ok(vec![app_platform_win::WindowsFirewallRuleApplyResult {
                 rule_name: String::from("LanGame Test"),
                 protocol: String::from("udp"),

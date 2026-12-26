@@ -64,7 +64,7 @@ pub const DEFAULT_LANGAME_STEAMCMD_ROOT: &str = "D:/LanGame/cmd/steamcmd";
 pub const INSTANCE_CREATION_DEFAULT_BIND_IP: &str = "0.0.0.0";
 pub const INSTANCE_CREATION_DEFAULT_AUTOSTART: bool = false;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppSettings {
     pub servers_root: String,
     /// Empty only in pre-archive-root settings; resolve against servers_root.
@@ -75,7 +75,7 @@ pub struct AppSettings {
     pub steamcmd_root: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppPathSettingsInput {
     pub servers_root: String,
     pub archives_root: String,

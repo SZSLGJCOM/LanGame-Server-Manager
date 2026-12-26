@@ -243,7 +243,12 @@ fn malformed_groups_and_duplicate_endpoint_bindings_fail_before_probing() {
 
 #[test]
 fn disabled_equal_number_groups_stay_disabled_but_derived_groups_reject_zero() {
-    let ports = [binding("game", "udp", 0), binding("game_tcp", "tcp", 0)];
+    let ports = [
+        binding("game", "udp", 0),
+        binding("game_tcp", "tcp", 0),
+        binding("query", "udp", 0),
+        binding("rcon", "tcp", 0),
+    ];
     assert!(
         remap_with_probe("", &ports, &[group("game_tcp", 0)], |_| panic!(
             "disabled bindings must not probe"
