@@ -3,7 +3,7 @@
 //! Disposable vanilla acceptance: mutate the world clock, save once, then query
 //! the restored world without mutating it. This does not upgrade product receipts.
 use super::*;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 // These official servers wait 600000 ms before the first periodic world save.
 // midnight sets dayTime=false/time=16200. The v329 addition in SaveWorldFlags
@@ -49,9 +49,12 @@ struct World {
     digest: String,
 }
 
+type WorldStamp = (u64, SystemTime);
+
 pub(in super::super) struct Observation {
     target: Target,
     before: World,
+    original_stamp: WorldStamp,
     baseline: log_cursor::LogBaseline,
     deadline: Instant,
     minute: u16,
@@ -119,11 +122,10 @@ impl Target {
         Ok(fresh)
     }
 
-    fn world(&self) -> Result<Option<World>, String> {
-        let _pins = log_parent(&self.world)?;
+    fn world_stamp(&self) -> Result<Option<WorldStamp>, String> {
         let metadata = match fs::symlink_metadata(&self.world) {
             Ok(metadata) => metadata,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) if world_is_rotating(&error) => return Ok(None),
             Err(error) => return Err(format!("Inspect Terraria primary world: {error}")),
         };
         #[cfg(windows)]
@@ -135,6 +137,15 @@ impl Target {
         }
         if !metadata.is_file() || metadata.file_type().is_symlink() {
             return Err("Terraria primary world is not an ordinary file".into());
+        }
+        let modified = metadata.modified().map_err(|error| error.to_string())?;
+        Ok(Some((metadata.len(), modified)))
+    }
+
+    fn world(&self) -> Result<Option<World>, String> {
+        let _pins = log_parent(&self.world)?;
+        if self.world_stamp()?.is_none() {
+            return Ok(None);
         }
         let mut options = fs::OpenOptions::new();
         options.read(true);
@@ -148,12 +159,7 @@ impl Target {
             Ok(file) => file,
             // The native writer briefly owns/rotates the primary. All other
             // I/O and format errors retain their cause instead of timing out.
-            Err(error)
-                if error.kind() == std::io::ErrorKind::NotFound
-                    || matches!(error.raw_os_error(), Some(32 | 33)) =>
-            {
-                return Ok(None);
-            }
+            Err(error) if world_is_rotating(&error) => return Ok(None),
             Err(error) => return Err(format!("Read Terraria primary world: {error}")),
         };
         let mut bytes = Vec::new();
@@ -165,6 +171,18 @@ impl Target {
         }
         world(&bytes, self.world_version).map(Some)
     }
+}
+
+fn world_is_rotating(error: &std::io::Error) -> bool {
+    error.kind() == std::io::ErrorKind::NotFound || matches!(error.raw_os_error(), Some(32 | 33))
+}
+
+fn settled_change(
+    original: WorldStamp,
+    previous: Option<WorldStamp>,
+    current: Option<WorldStamp>,
+) -> bool {
+    current.is_some_and(|stamp| stamp.0 != 0 && stamp != original && previous == current)
 }
 
 fn world(bytes: &[u8], expected_version: i32) -> Result<World, String> {
@@ -488,10 +506,14 @@ pub(in super::super) async fn prepare<R: tauri::Runtime>(
         let before = target
             .world()?
             .ok_or("Terraria primary world is still being written before the formal request")?;
+        let original_stamp = target
+            .world_stamp()?
+            .ok_or("Terraria primary world disappeared before the formal request")?;
         let baseline = target.baseline()?;
         Ok(Some(Observation {
             target,
             before,
+            original_stamp,
             baseline,
             deadline: Instant::now() + Duration::from_secs(SAVE_SECONDS),
             minute,
@@ -509,18 +531,30 @@ impl Observation {
 
     fn wait_owned(mut self) -> Result<(), String> {
         let mut saw_save_progress = false;
+        let mut previous = None;
         loop {
             if Instant::now() >= self.deadline {
-                return Err("Terraria did not close exactly one changed primary world after the formal save".into());
+                return Err(format!(
+                    "Terraria primary world did not complete one save: progress={saw_save_progress}, primary_changed={}",
+                    previous.is_some_and(|stamp| stamp != self.original_stamp)
+                ));
             }
             before_autosave(self.target.current_age()?, Duration::ZERO)?;
             let fresh = self.target.fresh(&mut self.baseline)?;
             if fresh.contains("Saving before exit") {
                 return Err("Terraria shutdown save cannot prove manual persistence".into());
             }
-            // The final progress line can arrive before the native writer closes the file.
+            if fresh.lines().any(|line| line.trim() == "Invalid command.") {
+                return Err("Terraria reported an invalid command during the formal save".into());
+            }
             saw_save_progress |= fresh.contains("Saving world data:");
-            if saw_save_progress && let Some(after) = self.target.world()? {
+            // Terraria reports progress while serializing in memory. Opening the old
+            // world exclusively here would block its backup or replacement on Windows.
+            let current = self.target.world_stamp()?;
+            if saw_save_progress
+                && settled_change(self.original_stamp, previous, current)
+                && let Some(after) = self.target.world()?
+            {
                 if after.revision
                     == self
                         .before
@@ -542,6 +576,7 @@ impl Observation {
                     );
                 }
             }
+            previous = current;
             std::thread::sleep(Duration::from_millis(100));
         }
     }
@@ -681,6 +716,18 @@ pub(super) fn require_loaded(before: &str, fresh: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn terraria_does_not_lock_the_original_world_or_an_incomplete_replacement() {
+        let original = (500, SystemTime::UNIX_EPOCH);
+        let changed = (500, original.1 + Duration::from_secs(1));
+        let writing = (80, changed.1);
+        assert!(!settled_change(original, Some(original), Some(original)));
+        assert!(!settled_change(original, Some(original), None));
+        assert!(!settled_change(original, None, Some(writing)));
+        assert!(!settled_change(original, Some(writing), Some(changed)));
+        assert!(settled_change(original, Some(changed), Some(changed)));
+    }
 
     #[test]
     fn terraria_clock_rejects_default_time_and_allows_natural_progress() {
