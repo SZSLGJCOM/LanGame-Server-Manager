@@ -5,7 +5,7 @@ use super::*;
 #[test]
 fn rimworld_release_integrity_reaches_the_install_contract() {
     let release: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../modules/rimworld/reference-fixtures/2026-11-23-together-hotfix.json"
+        "../../../modules/rimworld/reference-fixtures/2026-12-26-together-stable.json"
     ))
     .unwrap();
     let modules = discover_modules(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../modules"))
