@@ -2,6 +2,7 @@ use super::{
     ark_readiness, dragonwilds_health, nightingale_health, sonsoftheforest_health, soulmask_health,
     squad_health, theforest_health, unturned_health, windrose_health,
 };
+use crate::runtime_log_diagnostics::{CoreKeeperStartup, MonoEvent};
 
 const MAX_LINE_BYTES: usize = 64 * 1024;
 
@@ -27,6 +28,7 @@ pub struct StartupLogReadiness {
     module_id: &'static str,
     ready: bool,
     failure: Option<StartupFailure>,
+    corekeeper: CoreKeeperStartup,
     squad: squad_health::Readiness,
     soulmask: soulmask_health::Readiness,
     unturned: unturned_health::Readiness,
@@ -35,6 +37,7 @@ pub struct StartupLogReadiness {
 
 enum StartupFailure {
     Diagnostic,
+    CoreKeeperMono,
     StarRuptureLoad,
     VrisingSteamTimeout,
 }
@@ -85,6 +88,7 @@ impl StartupLogReadiness {
             module_id,
             ready: false,
             failure: None,
+            corekeeper: Default::default(),
             squad: Default::default(),
             soulmask: Default::default(),
             unturned: Default::default(),
@@ -108,8 +112,18 @@ impl StartupLogReadiness {
         }
         let check_diagnostics = matches!(
             self.failure,
-            None | Some(StartupFailure::VrisingSteamTimeout)
+            None | Some(StartupFailure::VrisingSteamTimeout | StartupFailure::CoreKeeperMono)
         );
+        if self.module_id == "corekeeper" && check_diagnostics {
+            match self.corekeeper.observe(line) {
+                Some(MonoEvent::Report) => {
+                    self.failure = Some(StartupFailure::CoreKeeperMono);
+                    return;
+                }
+                Some(MonoEvent::Recovered) => self.failure = None,
+                None => {}
+            }
+        }
         if self.module_id == "vrising"
             && check_diagnostics
             && let Some(connected) = crate::runtime_log_diagnostics::vrising_steam_connection(line)
@@ -245,6 +259,7 @@ impl StartupLogReadiness {
     pub fn reset(&mut self) {
         self.ready = false;
         self.failure = None;
+        self.corekeeper = Default::default();
         self.squad = Default::default();
         self.soulmask = Default::default();
         self.unturned = Default::default();

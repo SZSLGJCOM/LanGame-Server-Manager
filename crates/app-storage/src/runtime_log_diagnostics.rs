@@ -4,6 +4,11 @@ pub fn runtime_fatal_log_lines(module_id: &str, lines: &[String]) -> Vec<String>
     let is_dst = module_id.eq_ignore_ascii_case("dontstarve");
     let is_enshrouded = module_id.eq_ignore_ascii_case("enshrouded");
     let is_vrising = module_id.eq_ignore_ascii_case("vrising");
+    let recovered_mono = if module_id.eq_ignore_ascii_case("corekeeper") && lines.len() > 1 {
+        CoreKeeperStartup::recovered_line(lines)
+    } else {
+        None
+    };
     let unreal = ["bellwright", "icarus", "starrupture"]
         .iter()
         .any(|id| module_id.eq_ignore_ascii_case(id));
@@ -11,7 +16,10 @@ pub fn runtime_fatal_log_lines(module_id: &str, lines: &[String]) -> Vec<String>
     let mut completed_retry = false;
     let mut steam_connected_later = false;
     let mut failures = Vec::new();
-    for line in lines.iter().rev() {
+    for (index, line) in lines.iter().enumerate().rev() {
+        if recovered_mono == Some(index) {
+            continue;
+        }
         if is_vrising && let Some(connected) = vrising_steam_connection(line) {
             if connected {
                 steam_connected_later = true;
@@ -78,6 +86,76 @@ pub fn runtime_fatal_log_lines(module_id: &str, lines: &[String]) -> Vec<String>
     }
     failures.reverse();
     failures
+}
+
+// Core Keeper 1.3.1.3 can print Mono's UNKNOWN report during ECS registration
+// and still reload the world. A listening socket alone does not prove recovery.
+#[derive(Default, Clone, Copy)]
+pub(crate) enum CoreKeeperStartup {
+    #[default]
+    Initial,
+    Banner,
+    Unknown,
+    Reported,
+    Initializing,
+    Converted,
+    Loaded,
+    Recovered,
+}
+
+pub(crate) enum MonoEvent {
+    Report,
+    Recovered,
+}
+
+impl CoreKeeperStartup {
+    pub(crate) fn observe(&mut self, line: &str) -> Option<MonoEvent> {
+        use CoreKeeperStartup::*;
+        let previous = *self;
+        *self = match (previous, line.trim()) {
+            (Initial, "Native Crash Reporting") => Banner,
+            (Banner, "Got a UNKNOWN while executing native code. This usually indicates") => {
+                Unknown
+            }
+            (Unknown, "a fatal error in the mono runtime or one of the native libraries") => {
+                Reported
+            }
+            (Banner | Unknown, "") => *self,
+            (Banner, separator) if separator.bytes().all(|b| b == b'=') => Banner,
+            (Banner | Unknown, _) => Initial,
+            (Reported, frame)
+                if frame.starts_with(
+                    "at Unity.Entities.AttachToEntityClonerInjection:Initialize <",
+                ) =>
+            {
+                Initializing
+            }
+            (Initializing, "ConvertAuthoringDataRoutine complete. Process was successful.") => {
+                Converted
+            }
+            (Converted, "successfully loaded world file into SerializeWorld") => Loaded,
+            (Loaded, "timescale = 0") => Recovered,
+            _ => *self,
+        };
+        match (previous, *self) {
+            (Unknown, Reported) => Some(MonoEvent::Report),
+            (Loaded, Recovered) => Some(MonoEvent::Recovered),
+            _ => None,
+        }
+    }
+
+    fn recovered_line(lines: &[String]) -> Option<usize> {
+        let mut state = Self::Initial;
+        let mut report = None;
+        for (index, line) in lines.iter().enumerate() {
+            match state.observe(line) {
+                Some(MonoEvent::Report) => report = Some(index),
+                Some(MonoEvent::Recovered) => return report,
+                None => {}
+            }
+        }
+        None
+    }
 }
 
 /// Unity logs the 30-second timeout as fatal even when Steam later accepts

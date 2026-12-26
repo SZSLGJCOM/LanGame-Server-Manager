@@ -20,6 +20,44 @@ fn classify(module_id: &str, lines: &[&str]) -> Vec<String> {
 }
 
 #[test]
+fn core_keeper_requires_a_reloaded_world_after_mono_reports_an_unknown_signal() {
+    let report = "a fatal error in the mono runtime or one of the native libraries";
+    let reload = [
+        "Native Crash Reporting",
+        "=================================================================",
+        "Got a UNKNOWN while executing native code. This usually indicates",
+        report,
+        "used by your application.",
+        "at Unity.Entities.AttachToEntityClonerInjection:Initialize <0x0001a>",
+        "ConvertAuthoringDataRoutine complete. Process was successful.",
+        "successfully loaded world file into SerializeWorld",
+        "timescale = 0",
+    ];
+    let mut readiness = crate::StartupLogReadiness::new("corekeeper").unwrap();
+    for (i, line) in reload.iter().enumerate() {
+        readiness.observe(line);
+        let failures = classify("corekeeper", &reload[..=i]);
+        assert_eq!(readiness.has_failed(), !failures.is_empty());
+        assert_eq!(readiness.is_ready(), i + 1 == reload.len());
+        if (3..reload.len() - 1).contains(&i) {
+            assert_eq!(failures, [report]);
+        }
+    }
+    assert_eq!(classify("vrising", &reload), [report]);
+    for issue in ["Got a SIGSEGV", "Unhandled exception", "fatal: disk full"] {
+        let mut failed = reload;
+        failed[if issue == "Got a SIGSEGV" { 2 } else { 4 }] = issue;
+        readiness.reset();
+        for line in failed {
+            readiness.observe(line);
+        }
+        assert!(readiness.has_failed());
+        assert!(!classify("corekeeper", &failed).is_empty());
+    }
+    assert_eq!(classify("corekeeper", &[report, "timescale = 0"]), [report]);
+}
+
+#[test]
 fn runtime_fatal_log_recognizes_completed_dst_world_generation_retry() {
     assert!(classify("dontstarve", &[MISSING_PREFAB, RETRY, COMPLETE, READY]).is_empty());
     assert!(
