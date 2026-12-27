@@ -9,7 +9,7 @@ rust-version.workspace = true
 app-core = { path = "../app-core" }
 app-modules = { path = "../app-modules" }
 regex.workspace = true
-quick-xml = "0.42.0"
+quick-xml = "0.43.0"
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
