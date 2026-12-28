@@ -6673,25 +6673,25 @@ Authors metadata / 作者元数据: Daniel Brotsky <dev@brotsky.com>
 Legal text / 法律文本: 157cc607717b1b372a69f6b4526f6ad18c1279af9f3267835cca2943f37bc07d — checksum-verified crate file zbus-secret-service-keyring-store-1.0.1/LICENSE-MIT
 Legal text / 法律文本: 78ebc2ea2a1cec9cbec2e1a6fc15e73474fe22bdad7575518e7f4628651d49c4 — checksum-verified crate file zbus-secret-service-keyring-store-1.0.1/LICENSE-APACHE
 --------------------------------------------------------------------------------
-Package / 软件包: zbus@5.19.0
+Package / 软件包: zbus@5.19.1
 Declared license / 声明许可证: MIT
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: 5db4be7c075cb421e4b7ee645541604239bd243ba7c357511f4ff3a74b555907
-Source archive / 源码归档: https://static.crates.io/crates/zbus/zbus-5.19.0.crate
+Archive SHA-256: 2da099b19fd41254aef284ef9072100ec53f8f456bad64bd819155c333253b0b
+Source archive / 源码归档: https://static.crates.io/crates/zbus/zbus-5.19.1.crate
 Repository / 仓库: https://github.com/z-galaxy/zbus/
-VCS commit / 版本提交: 7518d73db4dbf830ec1c9c43865bf8aeae9a8ffd
+VCS commit / 版本提交: b3af732dcebcdb42deac9574013059d6bfe3adff
 Authors metadata / 作者元数据: Zeeshan Ali Khan <zeeshanak@gnome.org>
-Legal text / 法律文本: 260e4ff3fc493695880c90774283eb1e3d018f898fabe655bbd52dd2cbd2fcad — checksum-verified crate file zbus-5.19.0/LICENSE
+Legal text / 法律文本: 260e4ff3fc493695880c90774283eb1e3d018f898fabe655bbd52dd2cbd2fcad — checksum-verified crate file zbus-5.19.1/LICENSE
 --------------------------------------------------------------------------------
-Package / 软件包: zbus_macros@5.19.0
+Package / 软件包: zbus_macros@5.19.1
 Declared license / 声明许可证: MIT
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: 2990635d09ade6df1868f72f8cac69a876a90981e8bd3c40b1be413f8dc88f40
-Source archive / 源码归档: https://static.crates.io/crates/zbus_macros/zbus_macros-5.19.0.crate
+Archive SHA-256: 6dc816465340e04d4ee24d162b2884cc783a034fa2ab235a7542a6cc6250abdb
+Source archive / 源码归档: https://static.crates.io/crates/zbus_macros/zbus_macros-5.19.1.crate
 Repository / 仓库: https://github.com/z-galaxy/zbus/
-VCS commit / 版本提交: 7518d73db4dbf830ec1c9c43865bf8aeae9a8ffd
+VCS commit / 版本提交: b3af732dcebcdb42deac9574013059d6bfe3adff
 Authors metadata / 作者元数据: Marc-André Lureau <marcandre.lureau@redhat.com>; Zeeshan Ali Khan <zeeshanak@gnome.org>
-Legal text / 法律文本: 260e4ff3fc493695880c90774283eb1e3d018f898fabe655bbd52dd2cbd2fcad — checksum-verified crate file zbus_macros-5.19.0/LICENSE
+Legal text / 法律文本: 260e4ff3fc493695880c90774283eb1e3d018f898fabe655bbd52dd2cbd2fcad — checksum-verified crate file zbus_macros-5.19.1/LICENSE
 --------------------------------------------------------------------------------
 Package / 软件包: zbus_names@4.3.4
 Declared license / 声明许可证: MIT
@@ -10947,8 +10947,8 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 260e4ff3fc493695880c90774283eb1e3d018f898fabe655bbd52dd2cbd2fcad
-Source / 来源: checksum-verified crate file zbus-5.19.0/LICENSE
-Source / 来源: checksum-verified crate file zbus_macros-5.19.0/LICENSE
+Source / 来源: checksum-verified crate file zbus-5.19.1/LICENSE
+Source / 来源: checksum-verified crate file zbus_macros-5.19.1/LICENSE
 Source / 来源: checksum-verified crate file zbus_names-4.3.4/LICENSE
 Source / 来源: checksum-verified crate file zvariant-5.15.0/LICENSE
 Source / 来源: checksum-verified crate file zvariant_derive-5.15.0/LICENSE
