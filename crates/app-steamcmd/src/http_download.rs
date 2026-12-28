@@ -13,6 +13,7 @@ const ARCHIVE_LIMIT: u64 = 2 * 1024 * 1024 * 1024;
 const READ_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 const REQUEST_BUDGET: Duration = Duration::from_secs(45);
 const MAX_BODY_RETRIES: usize = 16;
+const RESUME_PROGRESS_WINDOW: u64 = 256 * 1024;
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct DownloadIntegrity<'a> {
@@ -20,6 +21,7 @@ pub(super) struct DownloadIntegrity<'a> {
     pub sha256: Option<&'a str>,
     pub sha512: Option<&'a str>,
     pub size: Option<u64>,
+    pub resume_across_mirrors: bool,
 }
 
 impl DownloadIntegrity<'_> {
@@ -284,8 +286,8 @@ impl FileBudget {
     ) -> Self {
         let remaining = sources - index;
         let initial = candidate_deadline(owner, remaining);
-        // Switching sources discards all received bytes. A verified-size download
-        // past halfway can borrow one more share, keeping half the reserve for fallback.
+        // Past halfway a verified-size download can borrow one more share,
+        // keeping half the reserve for fallback.
         let after_half = integrity
             .size
             .filter(|_| remaining > 1 && integrity.has_digest())
@@ -441,6 +443,50 @@ struct DownloadRequest<'a> {
     header_budget: Duration,
 }
 
+#[derive(PartialEq)]
+struct ArchiveVersion {
+    etag: Option<header::HeaderValue>,
+    last_modified: Option<header::HeaderValue>,
+}
+
+// A prefix lives only as long as its staging file. Only exact, digest-pinned
+// archive mirrors may carry it across a failed source's time budget.
+#[derive(Default)]
+struct FileTransfer<'a> {
+    integrity: DownloadIntegrity<'a>,
+    mirrors: &'a [String],
+    size: u64,
+    sha1: Option<(&'a str, Sha1)>,
+    sha256: Option<(&'a str, Sha256)>,
+    sha512: Option<(&'a str, Sha512)>,
+    version: Option<ArchiveVersion>,
+    inherited: bool,
+}
+
+impl FileTransfer<'_> {
+    fn mirror_version(&self, response: &reqwest::Response) -> Option<ArchiveVersion> {
+        // A redirect to a release CDN can still deliver a complete, verified
+        // file. Only listed final URLs may contribute to a shared prefix.
+        self.mirrors
+            .iter()
+            .any(|url| url == response.url().as_str())
+            .then(|| ArchiveVersion {
+                etag: response.headers().get(header::ETAG).cloned(),
+                last_modified: response.headers().get(header::LAST_MODIFIED).cloned(),
+            })
+    }
+
+    fn prepare_alternate(&mut self, error: &SteamCmdError) {
+        self.inherited = self.version.is_some()
+            && source_unavailable(error)
+            && self.size > 0
+            && self.integrity.size.is_some_and(|total| self.size < total);
+        if !self.inherited {
+            self.size = 0;
+        }
+    }
+}
+
 async fn download_file_with_header_budget<F>(
     client: &reqwest::Client,
     url: &str,
@@ -544,18 +590,47 @@ where
     let mut file = tokio::fs::File::from_std(file);
     let result = async {
         let mut last_error = None;
+        let mut transfer = FileTransfer {
+            integrity,
+            mirrors: if integrity.resume_across_mirrors
+                && integrity.resumable_size().is_some()
+                && candidates.len() > 1
+            {
+                candidates
+            } else {
+                &[]
+            },
+            ..Default::default()
+        };
         for (index, candidate) in candidates.iter().enumerate() {
             deadline.check_cancelled()?;
-            let result = stream_file(
-                request,
-                candidate,
-                &mut file,
-                &downloaded.path,
-                integrity,
-                FileBudget::new(deadline, candidates.len(), index, integrity),
-                on_progress,
-            )
-            .await;
+            let budget = FileBudget::new(deadline, candidates.len(), index, integrity);
+            let result = loop {
+                let result = stream_file(
+                    request,
+                    candidate,
+                    &mut file,
+                    &downloaded.path,
+                    &mut transfer,
+                    budget,
+                    on_progress,
+                )
+                .await;
+                match result {
+                    // The previous mirror may have supplied a corrupt prefix.
+                    // Give this mirror its own full attempt within the same budget.
+                    Err(error)
+                        if transfer.inherited
+                            && permits_source_fallback(&error)
+                            && !source_unavailable(&error) =>
+                    {
+                        last_error = Some(prefer_source_failure(last_error.take(), error));
+                        transfer.size = 0;
+                        transfer.inherited = false;
+                    }
+                    other => break other,
+                }
+            };
             match finish_candidate(result, candidate, deadline) {
                 Ok(()) => {
                     file.flush()
@@ -576,6 +651,7 @@ where
                         return Err(prefer_source_failure(last_error.take(), error));
                     }
                     app_network::record_failure(candidate);
+                    transfer.prepare_alternate(&error);
                     last_error = Some(prefer_source_failure(last_error.take(), error));
                 }
             }
@@ -599,7 +675,7 @@ async fn stream_file<F>(
     url: &str,
     file: &mut tokio::fs::File,
     file_path: &Path,
-    integrity: DownloadIntegrity<'_>,
+    transfer: &mut FileTransfer<'_>,
     budget: FileBudget,
     on_progress: &mut F,
 ) -> Result<(), SteamCmdError>
@@ -607,6 +683,7 @@ where
     F: FnMut(u64, Option<u64>),
 {
     let mut deadline = budget.initial;
+    let integrity = transfer.integrity;
     let resumable = integrity.resumable_size();
     let limit = integrity.size.unwrap_or(ARCHIVE_LIMIT).min(ARCHIVE_LIMIT);
     let too_large = || download_error(url, "download exceeds the expected size or 2 GiB limit");
@@ -614,17 +691,14 @@ where
         path: file_path.to_owned(),
         source,
     };
-    let mut advertised_size = None;
-    let mut size = 0_u64;
-    let mut sha1 = None;
-    let mut sha256 = None;
-    let mut sha512 = None;
+    let mut advertised_size = resumable;
+    let mut checkpoint = transfer.size;
     let mut retries = 0;
     'download: loop {
         // Drain Tokio's pending write before reusing the offset or truncating the file.
         file.flush().await.map_err(write_error)?;
         deadline.check_cancelled()?;
-        let start = size;
+        let start = transfer.size;
         let mut response = response_with_budget(
             request.client,
             url,
@@ -639,15 +713,28 @@ where
             if advertised_size.is_some_and(|size| size > limit) {
                 return Err(too_large());
             }
+            if !transfer.mirrors.is_empty() && advertised_size != resumable {
+                return Err(download_error(url, "archive content length mismatch"));
+            }
             deadline.check_cancelled()?;
             file.set_len(0).await.map_err(write_error)?;
             file.rewind().await.map_err(write_error)?;
-            size = 0;
-            sha1 = integrity.sha1.map(|expected| (expected, Sha1::new()));
-            sha256 = integrity.sha256.map(|expected| (expected, Sha256::new()));
-            sha512 = integrity.sha512.map(|expected| (expected, Sha512::new()));
+            transfer.inherited = false;
+            transfer.size = 0;
+            transfer.version = transfer.mirror_version(&response);
+            transfer.sha1 = integrity.sha1.map(|expected| (expected, Sha1::new()));
+            transfer.sha256 = integrity.sha256.map(|expected| (expected, Sha256::new()));
+            transfer.sha512 = integrity.sha512.map(|expected| (expected, Sha512::new()));
+        } else if !transfer.mirrors.is_empty()
+            && (transfer.version.is_none()
+                || transfer.mirror_version(&response) != transfer.version)
+        {
+            return Err(download_error(
+                url,
+                "archive source or version changed during resume",
+            ));
         }
-        on_progress(size, advertised_size);
+        on_progress(transfer.size, advertised_size);
         let mut last_progress = tokio::time::Instant::now();
         let error = loop {
             let chunk = match next_chunk(&mut response, url, deadline).await {
@@ -655,21 +742,22 @@ where
                 Ok(None) => break 'download,
                 Err(error) => break error,
             };
-            size = size.saturating_add(chunk.len() as u64);
+            let size = transfer.size.saturating_add(chunk.len() as u64);
             if size > limit {
                 return Err(too_large());
             }
-            if let Some((_, hasher)) = &mut sha1 {
-                hasher.update(&*chunk);
-            }
-            if let Some((_, hasher)) = &mut sha256 {
-                hasher.update(&*chunk);
-            }
-            if let Some((_, hasher)) = &mut sha512 {
-                hasher.update(&*chunk);
-            }
             deadline.check_cancelled()?;
             file.write_all(&chunk).await.map_err(write_error)?;
+            transfer.size = size;
+            if let Some((_, hasher)) = &mut transfer.sha1 {
+                hasher.update(&*chunk);
+            }
+            if let Some((_, hasher)) = &mut transfer.sha256 {
+                hasher.update(&*chunk);
+            }
+            if let Some((_, hasher)) = &mut transfer.sha512 {
+                hasher.update(&*chunk);
+            }
             deadline.check_cancelled()?;
             if let Some((half, extended)) = budget.after_half
                 && size > half
@@ -681,19 +769,30 @@ where
                 last_progress = tokio::time::Instant::now();
             }
         };
-        if !is_interrupted(&error) || retries == MAX_BODY_RETRIES {
+        let size = transfer.size;
+        // Bound repeated disconnects per window of new bytes. Replaying a
+        // prefix after an ignored Range cannot replenish the retry budget.
+        if transfer.version.is_some() && size >= checkpoint + RESUME_PROGRESS_WINDOW {
+            retries = 0;
+            checkpoint = size;
+        }
+        if !is_interrupted(&error)
+            || retries == MAX_BODY_RETRIES
+            || (!transfer.mirrors.is_empty() && transfer.version.is_none())
+        {
             return Err(error);
         }
         // Keep the original one-shot restart for a lone source, but never
         // restart an exhausted range transfer or retry a stalled offset.
         if budget.single_source && retries == 0 && (resumable.is_none() || size == 0) {
             app_network::record_failure(url);
-            size = 0;
+            transfer.size = 0;
         } else if size <= start || resumable.is_none_or(|total| size >= total) {
             return Err(error);
         }
         retries += 1;
     }
+    let size = transfer.size;
     if size == 0
         || integrity
             .size
@@ -708,9 +807,9 @@ where
             ),
         ));
     }
-    verify_digest(url, "SHA-1", sha1)?;
-    verify_digest(url, "SHA-256", sha256)?;
-    verify_digest(url, "SHA-512", sha512)?;
+    verify_digest(url, "SHA-1", transfer.sha1.take())?;
+    verify_digest(url, "SHA-256", transfer.sha256.take())?;
+    verify_digest(url, "SHA-512", transfer.sha512.take())?;
     on_progress(size, advertised_size);
     Ok(())
 }

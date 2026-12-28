@@ -136,6 +136,7 @@ where
             .map(|integrity| DownloadIntegrity {
                 sha256: Some(&integrity.sha256),
                 size: Some(integrity.size),
+                resume_across_mirrors: true,
                 ..Default::default()
             })
             .unwrap_or_default(),

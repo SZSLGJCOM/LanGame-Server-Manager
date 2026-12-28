@@ -131,3 +131,149 @@ async fn stalled_download_leaves_time_for_verified_alternate_without_mixing_byte
     );
     assert_eq!(alternate.requests.load(Ordering::Relaxed), 1);
 }
+
+async fn mirrored_archive(
+    primary: &Fixture,
+    alternate: &Fixture,
+    integrity: DownloadIntegrity<'_>,
+) -> Result<Vec<u8>, SteamCmdError> {
+    let path = destination();
+    std::fs::write(&path, b"retained").unwrap();
+    let result = download_file_from_candidates(
+        &fixture_client(),
+        &[primary.url.clone(), alternate.url.clone()],
+        &path,
+        DownloadIntegrity {
+            resume_across_mirrors: true,
+            ..integrity
+        },
+        deadline(),
+    )
+    .await;
+    let actual = result.map(|file| std::fs::read(file.path()).unwrap());
+    let retained = std::fs::read(&path).unwrap();
+    let entries = std::fs::read_dir(path.parent().unwrap()).unwrap().count();
+    std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    assert_eq!(retained, b"retained");
+    assert_eq!(entries, 1);
+    actual
+}
+
+#[tokio::test]
+async fn pinned_archive_keeps_committed_bytes_when_the_primary_budget_expires() {
+    let primary = partial_body(b"verified", None).await;
+    let (alternate, mut requests) =
+        fixture_with_requests(vec![archive_reply(Some("bytes 8-15/16"), 8, " archive")]).await;
+    let actual = mirrored_archive(
+        &primary,
+        &alternate,
+        DownloadIntegrity {
+            sha256: Some("040a1170825ade3ff37b189dd280153ecfafb99ee929d1cbebb40fe135afdf26"),
+            size: Some(16),
+            ..Default::default()
+        },
+    )
+    .await;
+    assert_eq!(actual.unwrap(), b"verified archive");
+    assert!(
+        requests
+            .try_recv()
+            .unwrap()
+            .contains("\r\nrange: bytes=8-\r\n")
+    );
+    assert_eq!(alternate.requests.load(Ordering::Relaxed), 1);
+}
+
+#[tokio::test]
+async fn pinned_archive_can_outlast_sixteen_disconnects_while_making_progress() {
+    let chunk = "x".repeat(16 * 1024);
+    let total = 18 * chunk.len();
+    let responses = (0..total)
+        .step_by(chunk.len())
+        .map(|start| {
+            let range = format!("bytes {start}-{}/{total}", total - 1);
+            archive_reply((start > 0).then_some(range.as_str()), total - start, &chunk)
+        })
+        .collect();
+    let primary = fixture(responses).await;
+    let alternate = fixture(vec![reply(403, b"unused")]).await;
+    let actual = mirrored_archive(
+        &primary,
+        &alternate,
+        DownloadIntegrity {
+            sha256: Some("970337b9f80439ddc2a1582205867c5c05593aa2c43bbff8be91fc5415187ad0"),
+            size: Some(total as u64),
+            ..Default::default()
+        },
+    )
+    .await;
+    assert_eq!(actual.unwrap(), chunk.repeat(18).as_bytes());
+    assert_eq!(primary.requests.load(Ordering::Relaxed), 18);
+    assert_eq!(alternate.requests.load(Ordering::Relaxed), 0);
+}
+
+#[tokio::test]
+async fn a_bad_prefix_or_changed_validator_gives_the_mirror_one_clean_attempt() {
+    for (prefix, range, replacement) in [
+        ("bad", "bytes 3-6/7", "payload"),
+        ("pay", "bytes 3-6/7\r\nETag: \"changed\"", "payload"),
+        ("bad", "bytes 3-6/7", "corrupt"),
+    ] {
+        let primary = fixture(vec![
+            archive_reply(None, 7, prefix),
+            archive_reply(Some("bytes 3-6/7"), 4, ""),
+        ])
+        .await;
+        let (alternate, mut requests) = fixture_with_requests(vec![
+            archive_reply(Some(range), 4, "load"),
+            reply(200, replacement.as_bytes()),
+        ])
+        .await;
+        let actual = mirrored_archive(&primary, &alternate, pinned_payload()).await;
+        if replacement == "payload" {
+            assert_eq!(actual.unwrap(), b"payload");
+        } else {
+            assert!(matches!(
+                actual,
+                Err(SteamCmdError::HttpDownload {
+                    source_unavailable: false,
+                    ..
+                })
+            ));
+        }
+        assert!(
+            requests
+                .try_recv()
+                .unwrap()
+                .contains("\r\nrange: bytes=3-\r\n")
+        );
+        assert!(!requests.try_recv().unwrap().contains("\r\nrange:"));
+        assert_eq!(alternate.requests.load(Ordering::Relaxed), 2);
+    }
+}
+
+#[tokio::test]
+async fn unlisted_release_redirects_can_deliver_a_full_archive_but_cannot_share_a_prefix() {
+    for complete in [true, false] {
+        let cdn = fixture(vec![archive_reply(
+            None,
+            7,
+            if complete { "payload" } else { "pay" },
+        )])
+        .await;
+        let redirect = format!(
+            "HTTP/1.1 302 Found\r\nLocation: {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            cdn.url
+        );
+        let primary = fixture(vec![redirect.into_bytes()]).await;
+        let (alternate, mut requests) = fixture_with_requests(vec![reply(200, b"payload")]).await;
+        let actual = mirrored_archive(&primary, &alternate, pinned_payload()).await;
+        assert_eq!(actual.unwrap(), b"payload");
+        assert_eq!(cdn.requests.load(Ordering::Relaxed), 1);
+        if complete {
+            assert_eq!(alternate.requests.load(Ordering::Relaxed), 0);
+        } else {
+            assert!(!requests.try_recv().unwrap().contains("\r\nrange:"));
+        }
+    }
+}
