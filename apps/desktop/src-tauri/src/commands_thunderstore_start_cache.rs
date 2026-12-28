@@ -224,16 +224,7 @@ pub(in crate::commands) fn inspect_thunderstore_startup_with_cache(
                 current.insert(name.clone(), hash);
             }
         }
-        management::validate_exclusive_files(package, &current)?;
-        management::verify_package_hashes(package, &current)?;
-        for (relative, hash) in &package.files {
-            if (!protected_operator_mod_file(relative)
-                || relative.eq_ignore_ascii_case("ModManifest.json"))
-                && current.get(relative) != Some(hash)
-            {
-                return Err("A managed Thunderstore package has missing or changed payload/identity metadata; its bytes were preserved".into());
-            }
-        }
+        management::verify_thunderstore_payload(package, &current)?;
         if target.module_id == "corekeeper" {
             crate::commands::commands_mods::mod_online::validate_corekeeper_native_payload(&path)?;
         }
@@ -255,7 +246,7 @@ pub(in crate::commands) fn inspect_thunderstore_startup_with_cache(
         });
         match &package.thunderstore_intent {
             Some(ThunderstoreInstallIntent::Root { version }) => {
-                roots.push((*key).clone());
+                roots.push(*key);
                 let (namespace, name) = project
                     .split_once('-')
                     .ok_or("Invalid Thunderstore identity")?;
@@ -287,19 +278,22 @@ pub(in crate::commands) fn inspect_thunderstore_startup_with_cache(
         },
         |_| Ok(()),
     )?;
-    let mut reached = HashSet::new();
+    let mut reached = roots.iter().copied().collect::<HashSet<_>>();
     let mut pending = roots;
     while let Some(key) = pending.pop() {
-        if !reached.insert(key.clone()) {
-            continue;
-        }
-        if reached.len() > MAX_START_PACKAGES {
-            return Err("Thunderstore dependency graph exceeds its bound".into());
-        }
-        if let Some(package) = manifest.packages.get(&key) {
+        if let Some(package) = manifest.packages.get(key) {
             for dependency in package.dependencies.iter().flatten() {
                 let (project, _) = dependencies::parse_thunderstore_dependency(dependency)?;
-                pending.push(format!("thunderstore-{project}"));
+                // Only enabled packages count toward the inventory. The verified
+                // runtime loader is supplied separately from managed Mods.
+                if let Some((name, item)) = manifest
+                    .packages
+                    .get_key_value(&format!("thunderstore-{project}"))
+                    && item.enabled
+                    && reached.insert(name)
+                {
+                    pending.push(name);
+                }
             }
         }
     }

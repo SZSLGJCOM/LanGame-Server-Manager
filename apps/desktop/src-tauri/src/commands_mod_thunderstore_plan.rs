@@ -315,7 +315,9 @@ async fn prepare_thunderstore_install_inner(
                     &package.package,
                 )
                 .await?;
-                if let Some(version) = package.version.as_deref() {
+                if let Some(version) = package.version.as_deref()
+                    && version != metadata.latest.version_number
+                {
                     metadata.latest = fetch_thunderstore_version(client, &package, version).await?;
                 }
                 Ok(metadata)
@@ -344,14 +346,8 @@ async fn prepare_thunderstore_install_inner(
             max_bytes: Some(loader.archive_bytes),
             download_root: &download_root,
         };
-        prepared.loader_archive = Some(match cancellation {
-            Some(cancellation)=>crate::commands::commands_mods::mod_download::download_mod_site_file_with_limit_and_cancellation(&client,request,cancellation).await,
-            None=>download_mod_site_file_with_limit(
-                &client,
-                request,
-            )
-            .await.map_err(crate::commands::commands_mods::mod_download::ModDownloadFailure::Terminal),
-        }.map_err(download_failure)?);
+        prepared.loader_archive =
+            Some(download_selected_package(&client, request, cancellation).await?);
     }
     for metadata in packages {
         if cancellation.is_some_and(|cancellation| cancellation.is_cancelled()) {
@@ -409,7 +405,12 @@ async fn prepare_thunderstore_install_inner(
                 icon_url: crate::commands::mod_presentations::verified_icon_url(
                     metadata.latest.icon.as_deref(),
                 ),
-                thunderstore_intent:Some(intents.get(&format!("thunderstore-{}",metadata.full_name)).cloned().unwrap_or(crate::commands::commands_mod_staging::ThunderstoreInstallIntent::Dependency)),
+                thunderstore_intent: Some(
+                    intents
+                        .get(&format!("thunderstore-{}", metadata.full_name))
+                        .cloned()
+                        .unwrap_or(crate::commands::commands_mod_staging::ThunderstoreInstallIntent::Dependency),
+                ),
                 provider: "thunderstore".into(),
                 project: metadata.full_name.clone(),
                 historical_names: vec![metadata.full_name],
@@ -426,10 +427,18 @@ async fn download_selected_package(
     request: ModDownloadRequest<'_>,
     cancellation: Option<&app_steamcmd::InstallCancellation>,
 ) -> Result<PathBuf, ThunderstorePreparationFailure> {
+    use crate::commands::commands_mods::mod_download::{
+        ModDownloadFailure, download_mod_site_file_with_limit_and_cancellation,
+    };
     match cancellation {
-        Some(cancellation)=>crate::commands::commands_mods::mod_download::download_mod_site_file_with_limit_and_cancellation(client,request,cancellation).await,
-        None=>download_mod_site_file_with_limit(client,request).await.map_err(crate::commands::commands_mods::mod_download::ModDownloadFailure::Terminal),
-    }.map_err(download_failure)
+        Some(cancellation) => {
+            download_mod_site_file_with_limit_and_cancellation(client, request, cancellation).await
+        }
+        None => download_mod_site_file_with_limit(client, request)
+            .await
+            .map_err(ModDownloadFailure::Terminal),
+    }
+    .map_err(download_failure)
 }
 
 fn package_needs_download(
@@ -491,6 +500,7 @@ where
         ));
     }
     let mut selected = HashMap::<String, String>::new();
+    let mut dependencies = HashSet::new();
     let mut packages = Vec::new();
     while let Some((package, depth)) = pending.pop_front() {
         if depth > 16 || pending.len() > 128 {
@@ -553,7 +563,12 @@ where
         }
         selected.insert(project, metadata.latest.version_number.clone());
         for dependency in &metadata.latest.dependencies {
-            if pending.len() >= 128 {
+            // Shared dependencies consume one slot. Different versions still
+            // reach the conflict and loader compatibility checks above.
+            if !dependencies.insert(dependency.clone()) {
+                continue;
+            }
+            if dependencies.len() > 128 || pending.len() >= 128 {
                 return Err(
                     "Thunderstore dependency graph exceeds its 128-package or 16-level limit"
                         .into(),

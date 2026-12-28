@@ -125,6 +125,33 @@ async fn valheim_plan_fetches_transitive_exact_dependencies_but_provides_loader_
 }
 
 #[tokio::test]
+async fn shared_thunderstore_dependencies_are_resolved_once_per_exact_version() {
+    let roots = (0..12)
+        .map(|i| format!("https://thunderstore.io/package/Fixture/Plugin{i}/"))
+        .collect::<Vec<_>>();
+    let libraries = (0..12)
+        .map(|i| format!("Fixture-Library{i}-1.0.0"))
+        .collect::<Vec<_>>();
+    let mut requests = HashSet::new();
+    let selected = resolve_packages(
+        thunderstore_game_profile("valheim").unwrap(),
+        &roots,
+        |package| {
+            let name = format!("Fixture-{}", package.package);
+            assert!(requests.insert(name.clone()));
+            let mut response = metadata(&name, "1.0.0", &[]);
+            if package.package.starts_with("Plugin") {
+                response.latest.dependencies.clone_from(&libraries);
+            }
+            std::future::ready(Ok(response))
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(selected.len(), roots.len() + libraries.len());
+}
+
+#[tokio::test]
 async fn valheim_plan_deduplicates_cycles_and_rejects_conflicting_versions() {
     let link = "https://thunderstore.io/c/valheim/p/Fixture/Plugin/".to_string();
     let mut calls = 0;

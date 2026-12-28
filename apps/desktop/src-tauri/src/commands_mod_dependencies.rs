@@ -1,7 +1,46 @@
 use super::*;
+use std::collections::VecDeque;
 
-const MAX_DEPENDENCIES: usize = 128;
 const MAX_DEPENDENCY_DEPTH: usize = 16;
+
+/// Walk breadth-first so a shared dependency enters at its shortest depth.
+/// Keep exact versions distinct until the installed or incoming package is checked.
+#[derive(Default)]
+pub(super) struct DependencyQueue<'a> {
+    seen: HashSet<&'a str>,
+    pending: VecDeque<(&'a str, usize)>,
+}
+
+impl<'a> DependencyQueue<'a> {
+    fn insert(&mut self, key: &'a str, depth: usize) -> Result<bool, String> {
+        if !self.seen.insert(key) {
+            return Ok(false);
+        }
+        if self.seen.len() > MAX_START_PACKAGES || depth > MAX_DEPENDENCY_DEPTH {
+            return Err(graph_limit());
+        }
+        self.pending.push_back((key, depth));
+        Ok(true)
+    }
+
+    pub(super) fn extend(
+        &mut self,
+        dependencies: &'a [String],
+        depth: usize,
+    ) -> Result<(), String> {
+        if dependencies.len() > MAX_START_PACKAGES {
+            return Err(graph_limit());
+        }
+        for dependency in dependencies {
+            self.insert(dependency, depth)?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn pop(&mut self) -> Option<(&'a str, usize)> {
+        self.pending.pop_front()
+    }
+}
 
 pub(super) fn verify_dependencies(
     target: &Path,
@@ -15,22 +54,15 @@ pub(super) fn verify_dependencies(
         .map(|identity| (identity.project.as_str(), identity))
         .collect::<BTreeMap<_, _>>();
     let mut deadline = Instant::now() + Duration::from_secs(15);
-    let mut pending = Vec::new();
+    let mut pending = DependencyQueue::default();
     for identity in incoming.values() {
-        queue_dependencies(&mut pending, &identity.dependencies, 0)?;
+        pending.extend(&identity.dependencies, 0)?;
     }
     queue_affected_consumers(manifest, &incoming, &mut pending, deadline)?;
-    let mut visited = HashSet::new();
     let mut missing = std::collections::BTreeSet::new();
     while let Some((dependency, depth)) = pending.pop() {
         check_deadline(deadline)?;
-        if !visited.insert(dependency.clone()) {
-            continue;
-        }
-        if visited.len() > MAX_DEPENDENCIES || depth > MAX_DEPENDENCY_DEPTH {
-            return Err(graph_limit());
-        }
-        let (name, version) = parse_thunderstore_dependency(&dependency)?;
+        let (name, version) = parse_thunderstore_dependency(dependency)?;
         let dependencies = if runtime_dependencies.iter().any(|identity| {
             crate::commands::commands_mod_staging::reviewed_loader_satisfies(
                 identity, name, version,
@@ -56,12 +88,8 @@ pub(super) fn verify_dependencies(
                 deadline = deadline
                     .checked_add(reading.elapsed())
                     .ok_or("Thunderstore dependency verification clock overflowed")?;
-                if (!package.files.is_empty() || !package.routed_files.is_empty())
-                    && patchers_valid
-                    && package
-                        .files
-                        .iter()
-                        .all(|(path, hash)| current.get(path) == Some(hash))
+                if patchers_valid
+                    && management::verify_thunderstore_payload(package, &current).is_ok()
                 {
                     package.dependencies.as_deref()
                 } else {
@@ -72,7 +100,7 @@ pub(super) fn verify_dependencies(
             None
         };
         match dependencies {
-            Some(dependencies) => queue_dependencies(&mut pending, dependencies, depth + 1)?,
+            Some(dependencies) => pending.extend(dependencies, depth + 1)?,
             None => {
                 missing.insert(dependency);
             }
@@ -93,10 +121,10 @@ pub(super) fn verify_dependencies(
 
 /// Validate existing consumers in the replacement's reverse dependency closure.
 /// Unrelated old records without version/dependency evidence do not gate installs.
-fn queue_affected_consumers(
-    manifest: &InstalledPackages,
+fn queue_affected_consumers<'a>(
+    manifest: &'a InstalledPackages,
     incoming: &BTreeMap<&str, &OnlineModIdentity>,
-    pending: &mut Vec<(String, usize)>,
+    pending: &mut DependencyQueue<'a>,
     deadline: Instant,
 ) -> Result<(), String> {
     if incoming.is_empty() {
@@ -121,53 +149,18 @@ fn queue_affected_consumers(
             }
         }
     }
-    let mut affected = incoming
-        .keys()
-        .copied()
-        .map(|name| (name, 0usize))
-        .collect::<Vec<_>>();
-    let mut visited = HashSet::new();
+    let mut affected = DependencyQueue::default();
+    for &name in incoming.keys() {
+        affected.insert(name, 0)?;
+    }
     while let Some((name, depth)) = affected.pop() {
         check_deadline(deadline)?;
-        if !visited.insert(name) {
-            continue;
-        }
-        if visited.len() > MAX_DEPENDENCIES || depth > MAX_DEPENDENCY_DEPTH {
-            return Err(graph_limit());
-        }
-        for (consumer, package) in reverse.get(name).into_iter().flatten() {
-            if visited.contains(consumer) {
-                continue;
-            }
-            // Known reverse edges imply a present dependency list. Queuing the
-            // complete list also validates transitive requirements of this consumer.
-            if let Some(dependencies) = &package.dependencies {
-                queue_dependencies(pending, dependencies, 0)?;
-            }
-            affected.push((consumer, depth + 1));
-            if affected.len() > MAX_DEPENDENCIES {
-                return Err(graph_limit());
+        for &(consumer, package) in reverse.get(name).into_iter().flatten() {
+            if affected.insert(consumer, depth + 1)? {
+                pending.extend(package.dependencies.as_deref().unwrap_or_default(), 0)?;
             }
         }
     }
-    Ok(())
-}
-
-fn queue_dependencies(
-    pending: &mut Vec<(String, usize)>,
-    dependencies: &[String],
-    depth: usize,
-) -> Result<(), String> {
-    if dependencies.len() > MAX_DEPENDENCIES
-        || pending.len() + dependencies.len() > MAX_DEPENDENCIES
-    {
-        return Err(graph_limit());
-    }
-    pending.extend(
-        dependencies
-            .iter()
-            .map(|dependency| (dependency.clone(), depth)),
-    );
     Ok(())
 }
 

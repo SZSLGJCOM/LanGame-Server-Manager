@@ -264,7 +264,7 @@ pub(super) fn validate_management_manifest(manifest: &InstalledPackages) -> Resu
         if package
             .dependencies
             .as_ref()
-            .is_some_and(|dependencies| dependencies.len() > 128)
+            .is_some_and(|dependencies| dependencies.len() > MAX_START_PACKAGES)
         {
             return Err("Mod dependency declaration exceeds its limit".into());
         }
@@ -532,7 +532,7 @@ pub(super) fn verify_recorded_dependencies(
             let dependency_path = staged
                 .filter(|path| path.exists())
                 .unwrap_or_else(|| target.target_path.join(&package.target_name));
-            verify_package_files(package, &dependency_path)?;
+            verify_thunderstore_payload(package, &fingerprint_tree(&dependency_path)?)?;
             routed::verify_patchers(package, &target.target_path, None)
         },
     )
@@ -544,60 +544,52 @@ pub(super) fn check_dependency_graph(
     loader_satisfies: impl Fn(&str, &str) -> Result<bool, String>,
     verify_dependency: impl Fn(&InstalledPackage) -> Result<(), String>,
 ) -> Result<(), String> {
-    let mut pending = Vec::new();
+    let mut pending = dependencies::DependencyQueue::default();
     for key in keys {
         let package = manifest
             .packages
             .get(key)
             .ok_or("Managed Mod does not exist")?;
-        pending.extend(
-            package
-                .dependencies
-                .iter()
-                .flatten()
-                .map(|dependency| (dependency.clone(), 0)),
-        );
-        if pending.len() > 128 {
-            return Err("Mod dependency graph exceeds its limit".into());
-        }
+        pending.extend(package.dependencies.as_deref().unwrap_or_default(), 0)?;
     }
-    let mut visited = HashSet::new();
     while let Some((dependency, depth)) = pending.pop() {
-        if !visited.insert(dependency.clone()) {
-            continue;
-        }
-        if visited.len() > 128 || depth > 16 {
-            return Err("Mod dependency graph exceeds its limit".into());
-        }
-        let (name, version) = dependencies::parse_thunderstore_dependency(&dependency)?;
+        let (name, version) = dependencies::parse_thunderstore_dependency(dependency)?;
         if loader_satisfies(name, version)? {
             continue;
         }
-        let dependency_package = manifest.packages.get(&format!("thunderstore-{name}"))
-            .filter(|package| package.enabled && package.version.as_deref() == Some(version) && package.dependencies.is_some())
+        let (package, requirements) = manifest.packages.get(&format!("thunderstore-{name}"))
+            .filter(|package| package.enabled && package.version.as_deref() == Some(version))
+            .and_then(|package| Some((package, package.dependencies.as_deref()?)))
             .ok_or_else(|| format!("Required dependency {dependency} is missing, disabled, or has an unverified version"))?;
-        verify_dependency(dependency_package)?;
-        pending.extend(
-            dependency_package
-                .dependencies
-                .iter()
-                .flatten()
-                .map(|dependency| (dependency.clone(), depth + 1)),
-        );
-        if pending.len() > 128 {
-            return Err("Mod dependency graph exceeds its limit".into());
-        }
+        verify_dependency(package)?;
+        pending.extend(requirements, depth + 1)?;
     }
     Ok(())
 }
 
 pub(super) fn verify_package_files(package: &InstalledPackage, path: &Path) -> Result<(), String> {
-    verify_package_hashes(package, &fingerprint_tree(path)?)
+    verify_package_hashes(package, &fingerprint_tree(path)?, |relative| {
+        protected_file(relative) && !relative.eq_ignore_ascii_case("ModInfo.xml")
+    })
 }
 
-pub(super) fn verify_package_hashes(
+/// Startup and dependency checks must agree on which files an operator can edit.
+pub(super) fn verify_thunderstore_payload(
     package: &InstalledPackage,
     current: &BTreeMap<String, String>,
+) -> Result<(), String> {
+    validate_exclusive_files(package, current)?;
+    verify_package_hashes(package, current, |relative| {
+        protected_operator_mod_file(relative)
+            && !relative.eq_ignore_ascii_case("ModManifest.json")
+            && !loadable_file(relative)
+    })
+}
+
+fn verify_package_hashes(
+    package: &InstalledPackage,
+    current: &BTreeMap<String, String>,
+    mutable: impl Fn(&str) -> bool,
 ) -> Result<(), String> {
     if (package.files.is_empty() && package.routed_files.is_empty())
         || !package
@@ -609,7 +601,7 @@ pub(super) fn verify_package_hashes(
                 } else {
                     path.as_str()
                 };
-                !protected_file(relative) || relative.eq_ignore_ascii_case("ModInfo.xml")
+                !mutable(relative)
             })
             .all(|(path, hash)| current.get(path) == Some(hash))
         || (current.is_empty() && !package.files.is_empty())

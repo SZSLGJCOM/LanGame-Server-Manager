@@ -278,30 +278,47 @@ fn orphan_dependency_needs_source_confirmation_and_new_unowned_payload_blocks() 
 #[test]
 fn startup_package_transaction_preserves_user_config_and_publishes_root_intent_together() {
     let fixture = Fixture::new();
-    fixture.install(&[fixture.source(
-        "Author-Plugin",
-        "1.0.0",
-        Some(ThunderstoreInstallIntent::Root { version: None }),
-        &[],
-    )]);
+    let plugin = |version| {
+        fixture.source(
+            "Author-Plugin",
+            version,
+            Some(ThunderstoreInstallIntent::Root { version: None }),
+            &["Author-Library-1.0.0"],
+        )
+    };
+    fixture.install(&[
+        plugin("1.0.0"),
+        fixture.source(
+            "Author-Library",
+            "1.0.0",
+            Some(ThunderstoreInstallIntent::Dependency),
+            &[],
+        ),
+    ]);
+    let library = fixture
+        .target()
+        .target_path
+        .join("thunderstore-Author-Library");
+    fs::write(library.join("Config/user.ini"), b"library settings").unwrap();
     fs::write(fixture.plugin().join("Config/user.ini"), b"operator").unwrap();
     fs::write(fixture.plugin().join("user-note.txt"), b"note").unwrap();
     let proof = inspect_thunderstore_startup(&fixture.target()).unwrap();
-    let next = fixture.source(
-        "Author-Plugin",
-        "2.0.0",
-        Some(ThunderstoreInstallIntent::Root { version: None }),
-        &[],
-    );
+    // Only the root changed upstream. The installed dependency keeps its settings.
     crate::commands::commands_mod_staging::stage_thunderstore_online_mod_sources_for_startup(
         fixture.target(),
-        &[next],
+        &[plugin("2.0.0")],
         &proof,
         &app_steamcmd::InstallCancellation::new(),
     )
     .unwrap();
     let after = inspect_thunderstore_startup(&fixture.target()).unwrap();
-    assert_eq!(after.packages[0].version, "2.0.0");
+    assert_eq!(after.packages.len(), 2);
+    assert_eq!(after.packages[0].version, "1.0.0");
+    assert_eq!(after.packages[1].version, "2.0.0");
+    assert_eq!(
+        fs::read(library.join("Config/user.ini")).unwrap(),
+        b"library settings"
+    );
     let identity: serde_json::Value =
         serde_json::from_slice(&fs::read(fixture.plugin().join("ModManifest.json")).unwrap())
             .unwrap();
@@ -321,6 +338,78 @@ fn startup_package_transaction_preserves_user_config_and_publishes_root_intent_t
         fs::read(fixture.plugin().join("user-note.txt")).unwrap(),
         b"note"
     );
+}
+
+#[test]
+fn shared_libraries_fit_the_package_limit_during_install_start_and_repair() {
+    let fixture = Fixture::new();
+    let library = |i| {
+        fixture.source(
+            &format!("Author-Library{i}"),
+            "1.0.0",
+            Some(ThunderstoreInstallIntent::Dependency),
+            &[],
+        )
+    };
+    let libraries = (0..12)
+        .map(|i| format!("Author-Library{i}-1.0.0"))
+        .collect::<Vec<_>>();
+    let dependencies = libraries.iter().map(String::as_str).collect::<Vec<_>>();
+    let mut packages = (0..12).map(library).collect::<Vec<_>>();
+    packages.extend((0..12).map(|i| {
+        fixture.source(
+            &format!("Author-Plugin{i}"),
+            "1.0.0",
+            Some(ThunderstoreInstallIntent::Root { version: None }),
+            &dependencies,
+        )
+    }));
+    fixture.install(&packages);
+    let proof = inspect_thunderstore_startup(&fixture.target()).unwrap();
+    assert_eq!(proof.references.len(), 12);
+    assert_eq!(proof.packages.len(), 24);
+    assert!(proof.source_required.is_empty());
+    // Replacing one library also verifies the other requirements of all 12 consumers.
+    fixture.install(&[library(0)]);
+    assert!(
+        inspect_thunderstore_startup(&fixture.target())
+            .unwrap()
+            .source_required
+            .is_empty()
+    );
+}
+
+#[test]
+fn dependency_settings_are_mutable_but_identity_and_payload_changes_block_updates() {
+    let fixture = Fixture::new();
+    let library = fixture.source(
+        "Author-Library",
+        "1.0.0",
+        Some(ThunderstoreInstallIntent::Dependency),
+        &[],
+    );
+    fs::write(library.path.join("Config/Helper.dll"), b"helper").unwrap();
+    fixture.install(&[library]);
+    let target = fixture.target();
+    let library = target.target_path.join("thunderstore-Author-Library");
+    let consumer = fixture.source(
+        "Author-Plugin",
+        "1.0.0",
+        Some(ThunderstoreInstallIntent::Root { version: None }),
+        &["Author-Library-1.0.0"],
+    );
+    for relative in ["Plugin.dll", "Config/Helper.dll", "ModManifest.json"] {
+        let path = library.join(relative);
+        let before = fs::read(&path).unwrap();
+        fs::write(&path, b"changed").unwrap();
+        assert!(inspect_thunderstore_startup(&target).is_err());
+        let failure = stage_online_mod_sources(fixture.target(), std::slice::from_ref(&consumer))
+            .unwrap_err();
+        assert!(failure.contains("Author-Library-1.0.0"), "{failure}");
+        assert!(!fixture.plugin().exists());
+        assert_eq!(fs::read(&path).unwrap(), b"changed");
+        fs::write(path, before).unwrap();
+    }
 }
 
 #[test]
