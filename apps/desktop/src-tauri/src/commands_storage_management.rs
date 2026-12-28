@@ -1,3 +1,4 @@
+use super::commands_instance_retirement::cancel_retired_starts;
 use super::*;
 use app_storage::{
     InstanceArchiveDetails, InstanceArchiveList, InstanceArchivePurgeResult,
@@ -106,15 +107,37 @@ where
         &ids,
     )
     .await?;
+    // A pending restore starts with an absent ID. A pending archive may remove
+    // one. A failed recovery can leave an existing instance untouched.
+    cancel_absent_instance_starts(state, storage, &ids).await?;
     let paths = storage.paths.clone();
-    spawn_storage_context_task(operation, async move {
-        let _guards = (lease, locks, install);
+    let _guards = spawn_storage_context_task(operation, async move {
+        let guards = (lease, locks, install);
         app_storage::recover_instance_archives(&paths)
             .await
+            .map(|()| guards)
             .map_err(|error| error.to_string())
     })
     .await
-    .map_err(|error| format!("Archive recovery task failed: {error}"))?
+    .map_err(|error| format!("Archive recovery task failed: {error}"))??;
+    cancel_absent_instance_starts(state, storage, &ids).await
+}
+
+async fn cancel_absent_instance_starts(
+    state: &DesktopState,
+    storage: &StorageBootstrap,
+    ids: &[String],
+) -> Result<(), String> {
+    let instances = list_instances(&storage.paths)
+        .await
+        .map_err(|error| error.to_string())?;
+    let active: HashSet<_> = instances.into_iter().map(|instance| instance.id).collect();
+    for id in ids {
+        if !active.contains(id) {
+            cancel_retired_starts(state, id)?;
+        }
+    }
+    Ok(())
 }
 
 fn ensure_not_running(state: &DesktopState, id: &str) -> Result<(), String> {
@@ -242,6 +265,9 @@ where
             .await
             .map_err(|error| error.to_string())?;
         let state = worker_app.state::<DesktopState>();
+        // A disconnected recovery may have committed the archive without
+        // notifying the desktop. Never transfer its restart ticket to this ID.
+        let cancelled = cancel_retired_starts(&state, &result.instance_id);
         state
             .live_player_registry
             .invalidate_instance(&result.instance_id);
@@ -255,8 +281,12 @@ where
             "instance.archive.restored",
             "Instance archive restored",
             json!({ "archive_id": result.archive_id, "instance_id": result.instance_id,
+                "cancellation_error": cancelled.as_ref().err(),
                 "refresh_error": refreshed.as_ref().err() }),
         );
+        cancelled.map_err(|error| {
+            format!("Instance archive restored, but cancelling automatic starts failed: {error}")
+        })?;
         refreshed.map_err(|error| {
             format!("Instance archive restored, but refreshing the server list failed: {error}")
         })?;

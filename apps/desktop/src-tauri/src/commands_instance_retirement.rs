@@ -185,7 +185,7 @@ where
     .map_err(|error| format!("Instance {} task failed: {error}", action.name()))?
 }
 
-fn cancel_retired_starts(state: &DesktopState, instance_id: &str) -> Result<(), String> {
+pub(super) fn cancel_retired_starts(state: &DesktopState, instance_id: &str) -> Result<(), String> {
     state
         .runtime_restart_scheduler
         .lock()
