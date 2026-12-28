@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LOG_PROGRESS_INTERVAL_SECONDS = 10
 LOG_PROGRESS_MAX_BYTES = 64 * 1024
 QUICK_STORAGE_FILTERS = ("backups", "migration", "instance_creation", "instance_file_patch",
-                         "instance_details_tests", "combined_runtime_read")
+                         "instance_details_tests", "combined_runtime_read", "enshrouded_save_tests")
 BASELINE_PACKAGES = (*PARALLEL_PACKAGES, "app-storage")
 
 

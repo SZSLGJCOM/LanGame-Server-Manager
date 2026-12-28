@@ -5,7 +5,7 @@ use serde::Serialize;
 use sqlx::SqliteConnection;
 
 use crate::instances::validate_managed_instance_root;
-use crate::save_paths::effective_instance_saves_dir;
+use crate::save_paths::{effective_instance_saves_dir, effective_saves_from_settings};
 use crate::storage_db::{connect_pool, load_instance_isolation_records};
 use crate::{StorageError, StoragePaths, StoredInstanceRecord};
 
@@ -224,11 +224,20 @@ fn project_layout(
             ("damaged", root.join("runtime"))
         }
     };
-    let saves = match effective_instance_saves_dir(descriptor, &runtime, &record) {
-        Ok(path) => path,
-        Err(error) => {
-            issues.push(error.to_string());
-            record.saves_dir.clone()
+    // A peer's settings cannot change its claim if the current template resolves
+    // without them and agrees with the fallback for an unreadable configuration.
+    let saves = if !inspect_paths
+        && let Ok(path) = effective_saves_from_settings(descriptor, &runtime, &record, None)
+        && path == record.saves_dir
+    {
+        path
+    } else {
+        match effective_instance_saves_dir(descriptor, &runtime, &record) {
+            Ok(path) => path,
+            Err(error) => {
+                issues.push(error.to_string());
+                record.saves_dir.clone()
+            }
         }
     };
     let native_config =

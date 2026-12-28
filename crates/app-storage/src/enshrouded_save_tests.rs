@@ -124,6 +124,13 @@ impl Drop for EnshroudedSaveFixture {
 async fn enshrouded_1_0_settings_validate_before_writes_and_render_native_values() {
     let fixture = EnshroudedSaveFixture::new().await;
     let before = fixture.file_snapshot();
+    let mut non_object = fixture.update_input();
+    non_object.settings_json = "[]".into();
+    assert!(matches!(
+        update_instance(&fixture.paths, non_object).await,
+        Err(StorageError::InvalidSettingsRoot)
+    ));
+    fixture.assert_unchanged(&before).await;
     for invalid in [
         serde_json::json!(-1),
         serde_json::json!(0),
@@ -151,7 +158,10 @@ async fn enshrouded_1_0_settings_validate_before_writes_and_render_native_values
         .unwrap()
         .remove("flame_level_fog_removal");
     omitted.settings_json = previous.to_string();
-    update_instance(&fixture.paths, omitted).await.unwrap();
+    let saved = update_instance(&fixture.paths, omitted).await.unwrap();
+    let persisted: Value = serde_json::from_str(&saved.settings_json).unwrap();
+    assert_eq!(persisted["bind_ip"], "192.0.2.10");
+    assert_eq!(persisted["flame_level_fog_removal"], 11);
     materialize_instance_configuration_for_start(&fixture.paths, &fixture.original.summary.id)
         .await
         .unwrap();

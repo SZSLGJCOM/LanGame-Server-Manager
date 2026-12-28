@@ -24,8 +24,9 @@ use crate::program_adoption::{ADOPTION_JOURNAL, ProgramAdoption};
 use crate::program_runtime::{InstanceProgramMode, prepare_shared_program_reference};
 use crate::runtime::load_active_instance_run;
 use crate::save_paths::{
-    InstanceSavePathContext, effective_instance_saves_dir, load_module_descriptor,
-    materialized_instance_saves_dir, module_declares_saves_path, plan_instance_saves_dir,
+    InstanceSavePathContext, effective_instance_saves_dir, effective_saves_from_settings,
+    load_module_descriptor, materialized_instance_saves_dir, module_declares_saves_path,
+    plan_instance_saves_dir,
 };
 use crate::settings_validation::{
     SettingsValidationPhase, normalize_dontstarve_operational_settings,
@@ -183,10 +184,16 @@ pub(crate) fn project_instance_details(
 ) -> Result<InstanceDetails, StorageError> {
     let config_file_path = record.config_dir.join("instance.json");
     let descriptor = load_module_descriptor(paths, &record.summary.module_id)?;
-    let mut settings = parse_settings_object(&read_instance_settings_json(&config_file_path)?)?;
+    let mut settings = read_instance_settings(&config_file_path)?;
+    let install_root = effective_instance_install_root(&record)?;
+    let saves_path = effective_saves_from_settings(
+        descriptor.as_ref(),
+        &install_root,
+        &record,
+        Some(&settings),
+    )?;
     normalize_module_player_access_settings_strict(&record.summary.module_id, &mut settings)?;
     crate::templates::dst_world_settings::project(descriptor.as_ref(), &mut settings)?;
-    let install_root = effective_instance_install_root(&record)?;
     if let Some(snapshot) =
         MoriaPermissionsSnapshot::read(&record.summary.module_id, &install_root)?
     {
@@ -205,7 +212,6 @@ pub(crate) fn project_instance_details(
     }
     let settings_json = serde_json::to_string_pretty(&Value::Object(settings))?;
     let backup_uses_declared_saves_path = module_declares_saves_path(descriptor.as_ref());
-    let saves_path = effective_instance_saves_dir(descriptor.as_ref(), &install_root, &record)?;
 
     Ok(InstanceDetails {
         summary: record.summary,
@@ -1288,17 +1294,18 @@ async fn update_instance_transaction(
                 })
                 .unwrap_or_else(|| paths.games_root.join(&record.summary.module_id));
         let template_install_root = effective_instance_install_root(&record)?;
-        let current_saves =
-            effective_instance_saves_dir(descriptor.as_ref(), &template_install_root, &record)?;
-        crate::backups::ensure_backup_record_ready(&record, &current_saves)?;
+        let persisted_settings = read_settings_for_configuration_write(
+            &config_file_path,
+            descriptor.as_ref(),
+            &template_install_root,
+            &record,
+        )?;
         let instance_root = record
             .config_dir
             .parent()
             .unwrap_or(record.config_dir.as_path())
             .to_path_buf();
-        let mut incoming_settings = parse_settings_object(&input.settings_json)?;
-        let persisted_settings =
-            parse_settings_object(&read_instance_settings_json(&config_file_path)?)?;
+        let mut incoming_settings = settings_object(serde_json::from_str(&input.settings_json)?)?;
         crate::ark_maps::normalize_mod_overrides(
             &record.summary.module_id,
             &mut incoming_settings,
@@ -1752,9 +1759,7 @@ pub async fn update_instance_ports_with_probe(
         return Ok(current_ports);
     }
     let descriptor = load_module_descriptor(paths, &record.summary.module_id)?;
-    let settings = parse_settings_object(&read_instance_settings_json(
-        &record.config_dir.join("instance.json"),
-    )?)?;
+    let settings = read_instance_settings(&record.config_dir.join("instance.json"))?;
     let port_groups = crate::ark_maps::port_groups(descriptor.as_ref(), &settings)?;
     let requested_ports =
         crate::ark_maps::requested_ports(descriptor.as_ref(), &settings, ports, &current_ports)?;
@@ -1857,16 +1862,17 @@ async fn materialize_instance_configuration_transaction(
                 })
                 .unwrap_or_else(|| paths.games_root.join(&record.summary.module_id));
         let template_install_root = effective_instance_install_root(&record)?;
-        let current_saves =
-            effective_instance_saves_dir(descriptor.as_ref(), &template_install_root, &record)?;
-        crate::backups::ensure_backup_record_ready(&record, &current_saves)?;
+        let mut persisted_settings = read_settings_for_configuration_write(
+            &config_file_path,
+            descriptor.as_ref(),
+            &template_install_root,
+            &record,
+        )?;
         let instance_root = record
             .config_dir
             .parent()
             .unwrap_or(record.config_dir.as_path())
             .to_path_buf();
-        let mut persisted_settings =
-            parse_settings_object(&read_instance_settings_json(&config_file_path)?)?;
         let native_permissions =
             MoriaPermissionsSnapshot::read(&record.summary.module_id, &template_install_root)?;
         if let Some(snapshot) = &native_permissions {
@@ -2058,12 +2064,11 @@ pub(crate) async fn commit_instance_transaction(
     }
 }
 
-fn parse_settings_object(settings_json: &str) -> Result<Map<String, Value>, StorageError> {
-    let value: Value = serde_json::from_str(settings_json)?;
-    value
-        .as_object()
-        .cloned()
-        .ok_or(StorageError::InvalidSettingsRoot)
+fn settings_object(value: Value) -> Result<Map<String, Value>, StorageError> {
+    match value {
+        Value::Object(settings) => Ok(settings),
+        _ => Err(StorageError::InvalidSettingsRoot),
+    }
 }
 
 pub(crate) fn merge_schema_defaults_with_settings(
@@ -2165,6 +2170,23 @@ fn preserve_generated_secrets(
 }
 
 pub(crate) fn read_instance_settings_json(config_file_path: &Path) -> Result<String, StorageError> {
+    let settings = read_instance_settings(config_file_path)?;
+    Ok(serde_json::to_string_pretty(&settings)?)
+}
+
+fn read_settings_for_configuration_write(
+    config_file_path: &Path,
+    descriptor: Option<&ModuleDescriptor>,
+    install_root: &Path,
+    record: &StoredInstanceRecord,
+) -> Result<Map<String, Value>, StorageError> {
+    let settings = read_instance_settings(config_file_path)?;
+    let saves = effective_saves_from_settings(descriptor, install_root, record, Some(&settings))?;
+    crate::backups::ensure_backup_record_ready(record, &saves)?;
+    Ok(settings)
+}
+
+fn read_instance_settings(config_file_path: &Path) -> Result<Map<String, Value>, StorageError> {
     let Some(content) = read_optional_file_to_string(config_file_path).map_err(|source| {
         StorageError::ReadConfig {
             path: config_file_path.to_path_buf(),
@@ -2172,16 +2194,14 @@ pub(crate) fn read_instance_settings_json(config_file_path: &Path) -> Result<Str
         }
     })?
     else {
-        return Ok(String::from("{}"));
+        return Ok(Map::new());
     };
     let document: Value =
         serde_json::from_str(&content).map_err(|source| StorageError::InvalidConfigJson {
             path: config_file_path.to_path_buf(),
             source,
         })?;
-    let settings = crate::ark_maps::decode_document_settings(&document)?;
-
-    Ok(serde_json::to_string_pretty(&settings)?)
+    settings_object(crate::ark_maps::decode_document_settings(&document)?)
 }
 
 fn slugify(value: &str) -> String {

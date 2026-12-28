@@ -2413,55 +2413,7 @@ def validate_frontend_coverage() -> list[str]:
             failures.append(
                 f"backend: instance lifecycle/player-access serialization marker is missing {marker!r}"
             )
-    update_instance_start = storage_instances_source.find("pub async fn update_instance(")
-    update_instance_end = storage_instances_source.find(
-        "pub async fn materialize_instance_configuration(",
-        update_instance_start if update_instance_start >= 0 else 0,
-    )
-    update_instance_source = (
-        storage_instances_source[update_instance_start:update_instance_end]
-        if update_instance_start >= 0 and update_instance_end > update_instance_start
-        else ""
-    )
-    storage_update_markers = (
-        "let settings = normalize_complete_instance_settings(",
-        "parse_settings_object(&input.settings_json)?",
-        "write_pending_instance_configuration_in_worker(",
-        "settings: &settings,",
-        "commit_instance_transaction(tx, config_mutation, settings_lock).await?;",
-    )
-    for marker in storage_update_markers:
-        if marker not in update_instance_source:
-            failures.append(
-                f"backend: app-storage update_instance no longer materializes saved settings marker {marker!r}"
-            )
-    ordered_storage_markers = (
-        "let settings = normalize_complete_instance_settings(",
-        "write_pending_instance_configuration_in_worker(",
-        "commit_instance_transaction(tx, config_mutation, settings_lock).await?;",
-    )
-    last_index = -1
-    for marker in ordered_storage_markers:
-        current_index = update_instance_source.find(marker)
-        if current_index < 0:
-            continue
-        if current_index < last_index:
-            failures.append(
-                "backend: app-storage update_instance must normalize settings, coordinate native/config writes in its worker, then commit in that order"
-            )
-            break
-        last_index = current_index
-    normalization_markers = (
-        "pub fn normalize_complete_instance_settings(",
-        "let mut settings = merge_schema_defaults_with_settings(",
-        'String::from("bind_ip")',
-        "validate_settings_against_schema(descriptor, &settings, SettingsValidationPhase::Complete)?",
-    )
-    for marker in normalization_markers:
-        if marker not in storage_instances_source:
-            failures.append(
-                f"backend: complete settings normalization no longer preserves marker {marker!r}"
-            )
+    # Storage tests exercise normalization, native writes and rollback through update_instance.
     types_player_management_markers = (
         "export interface ModulePlayerActionDetails {",
         "label_zh_cn?: string | null;",

@@ -274,6 +274,47 @@ async fn create_checks_cross_module_save_ownership_before_creating_world_files()
 }
 
 #[tokio::test]
+async fn edited_world_settings_change_both_details_and_peer_save_claims() {
+    let fixture = Fixture::new().await;
+    let worlds = fixture
+        .root
+        .join("worlds")
+        .to_string_lossy()
+        .replace('\\', "/");
+    let dynamic = fixture
+        .module("dynamic", &format!("{worlds}/{{{{ settings.world }}}}"))
+        .await;
+    let fixed = fixture.module("fixed", &format!("{worlds}/next")).await;
+    let peer = fixture.create(&dynamic, "Peer").await;
+    let target = fixture.create(&fixed, "Target").await;
+    let target_config = fs::read(&target.config_file_path).unwrap();
+    let mut document: Value =
+        serde_json::from_slice(&fs::read(&peer.config_file_path).unwrap()).unwrap();
+    document["settings"]["world"] = json!("next");
+    fs::write(&peer.config_file_path, document.to_string()).unwrap();
+
+    let details = read_instance_details(&fixture.storage, &peer.summary.id)
+        .await
+        .unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&details.settings_json).unwrap()["world"],
+        "next"
+    );
+    assert_eq!(
+        Path::new(&details.saves_path),
+        fixture.root.join("worlds/next")
+    );
+    let result =
+        materialize_instance_configuration_for_start(&fixture.storage, &target.summary.id).await;
+    assert!(matches!(
+        result,
+        Err(StorageError::InstancePathConflict { other_instance_id, kind, .. })
+            if other_instance_id == peer.summary.id && kind == "saves"
+    ));
+    assert_eq!(fs::read(&target.config_file_path).unwrap(), target_config);
+}
+
+#[tokio::test]
 async fn incoming_traversal_is_rejected_without_overwriting_saved_settings() {
     let fixture = Fixture::new().await;
     let descriptor = fixture

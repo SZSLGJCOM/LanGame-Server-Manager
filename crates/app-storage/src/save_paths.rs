@@ -54,12 +54,20 @@ pub(crate) fn effective_instance_saves_dir(
     install_root: &Path,
     record: &StoredInstanceRecord,
 ) -> Result<PathBuf, StorageError> {
+    let settings = load_instance_settings_map(&record.config_dir.join("instance.json"))?;
+    effective_saves_from_settings(descriptor, install_root, record, Some(&settings))
+}
+
+pub(crate) fn effective_saves_from_settings(
+    descriptor: Option<&ModuleDescriptor>,
+    install_root: &Path,
+    record: &StoredInstanceRecord,
+    settings: Option<&Map<String, Value>>,
+) -> Result<PathBuf, StorageError> {
     let instance_root = record
         .config_dir
         .parent()
         .unwrap_or(record.config_dir.as_path());
-
-    let settings = load_instance_settings_map(&record.config_dir.join("instance.json"))?;
 
     let context = InstanceSavePathContext {
         install_root,
@@ -68,7 +76,7 @@ pub(crate) fn effective_instance_saves_dir(
         instance_id: &record.summary.id,
         instance_name: &record.summary.name,
         module_id: &record.summary.module_id,
-        settings: Some(&settings),
+        settings,
     };
     if let Some(resolved) = resolve_declared_instance_saves_dir(descriptor, &context)? {
         return Ok(resolved);
