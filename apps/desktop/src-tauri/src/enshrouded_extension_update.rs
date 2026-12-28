@@ -8,7 +8,8 @@ use std::{
 use super::*;
 
 const RELEASES: &str = "https://github.com/SZSLGJCOM/LanGame-Server-Manager/releases/download/";
-const FEED: &str = "https://github.com/SZSLGJCOM/LanGame-Server-Manager/releases/download/enshrouded-control/manifest.json";
+const REPOSITORY_API: &str = "https://api.github.com/repos/SZSLGJCOM/LanGame-Server-Manager";
+const FEED_TAG: &str = "enshrouded-control";
 static UPDATE_LOCK: LazyLock<Arc<tokio::sync::Mutex<()>>> =
     LazyLock::new(|| Arc::new(tokio::sync::Mutex::new(())));
 type UpdateLease = Arc<tokio::sync::OwnedMutexGuard<()>>;
@@ -84,12 +85,9 @@ async fn refresh(
         blocking(lease, move || cached(&directory, &executable, &key()?)).await?
     };
     let client = github_client(Duration::from_secs(8))?;
-    let proof_url = format!("{FEED}.minisig");
-    let (bytes, proof) = tokio::try_join!(
-        download_if_published(&client, FEED, MAX_MANIFEST),
-        download_if_published(&client, &proof_url, MAX_SIGNATURE)
-    )?;
-    let Some((bytes, proof)) = published_manifest(bytes, proof, minimum_revision)? else {
+    let Some((bytes, proof)) =
+        published_manifest(&client, minimum_revision, REPOSITORY_API, RELEASES).await?
+    else {
         return Ok(RefreshResult::Unsupported);
     };
     let (bytes, proof, manifest) = {
@@ -117,7 +115,7 @@ async fn refresh(
         });
     }
     let url = format!(
-        "{RELEASES}enshrouded-control-v{}/{}",
+        "{RELEASES}{FEED_TAG}-v{}/{}",
         manifest.version, manifest.dll.asset_name
     );
     let proof_url = format!("{url}.minisig");
@@ -135,17 +133,47 @@ async fn refresh(
     .await
 }
 
-// A revision is recorded only after signature verification. Once observed,
-// disappearance of the feed must remain visible to the operator.
-fn published_manifest<T>(
-    bytes: Option<T>,
-    proof: Option<T>,
+async fn published_manifest(
+    client: &ReleaseClient,
     minimum_revision: u64,
-) -> Result<Option<(T, T)>, String> {
+    repository_api: &str,
+    releases: &str,
+) -> Result<Option<(Vec<u8>, Vec<u8>)>, String> {
+    // A signed revision establishes that the feed exists. Discovery must
+    // never hide its disappearance, even if the cached DLL was removed.
+    if minimum_revision == 0 {
+        #[derive(Deserialize)]
+        struct Tag {
+            #[serde(rename = "ref")]
+            name: String,
+        }
+        let url = format!("{repository_api}/git/matching-refs/tags/{FEED_TAG}");
+        let response = client
+            .response(client.http.get(&url), 256 * 1024)
+            .await
+            .map_err(|error| format!("GitHub extension tag lookup failed: {error}"))?;
+        if response.status != reqwest::StatusCode::OK || response.url.as_str() != url {
+            return Err("Unexpected GitHub extension tag response.".into());
+        }
+        let tags: Vec<Tag> = serde_json::from_slice(&response.bytes)
+            .map_err(|_| "GitHub returned invalid extension tags.")?;
+        let pointer = format!("refs/tags/{FEED_TAG}");
+        if tags.iter().any(|tag| !tag.name.starts_with(&pointer)) {
+            return Err("GitHub returned unrelated extension tags.".into());
+        }
+        if !tags.iter().any(|tag| tag.name == pointer) {
+            return Ok(None);
+        }
+    }
+    let feed = format!("{releases}{FEED_TAG}/manifest.json");
+    let proof_url = format!("{feed}.minisig");
+    let (bytes, proof) = tokio::try_join!(
+        download_if_published(client, &feed, MAX_MANIFEST),
+        download_if_published(client, &proof_url, MAX_SIGNATURE)
+    )?;
     match (bytes, proof) {
         (Some(bytes), Some(proof)) => Ok(Some((bytes, proof))),
-        (None, None) if minimum_revision == 0 => Ok(None),
-        (None, None) => {
+        (None, None) if minimum_revision > 0 => {
             Err("The previously verified extension feed is no longer available.".into())
         }
         _ => Err("The extension release is missing its manifest or signature.".into()),
@@ -188,23 +216,25 @@ pub(super) fn github_client(request_timeout: Duration) -> Result<ReleaseClient, 
 }
 
 impl ReleaseClient {
+    async fn response(
+        &self,
+        request: reqwest::RequestBuilder,
+        limit: usize,
+    ) -> Result<app_network::PublicBytes, app_network::NetworkError> {
+        let request = request
+            .build()
+            .map_err(|_| app_network::NetworkError::InvalidSource("GitHub release".into()))?;
+        app_network::read_public_bytes_from_source(&self.http, request, self.request_timeout, limit)
+            .await
+    }
+
     async fn read(
         &self,
         request: reqwest::RequestBuilder,
         limit: usize,
     ) -> Result<Option<Vec<u8>>, app_network::NetworkError> {
         use app_network::NetworkError;
-        let request = request
-            .build()
-            .map_err(|_| NetworkError::InvalidSource("GitHub release".into()))?;
-        match app_network::read_public_bytes_from_source(
-            &self.http,
-            request,
-            self.request_timeout,
-            limit,
-        )
-        .await
-        {
+        match self.response(request, limit).await {
             Ok(response) => Ok(Some(response.bytes)),
             Err(NetworkError::Status { status, .. }) if matches!(status.as_u16(), 404 | 410) => {
                 Ok(None)
@@ -302,34 +332,52 @@ fn release_asset_id(bytes: &[u8], name: &str) -> Result<Option<u64>, String> {
 mod tests {
     use super::*;
 
-    #[tokio::test]
-    async fn release_download_retries_transient_errors_but_respects_missing_and_oversized_assets() {
+    async fn release_server(
+        responses: Vec<(&'static str, &'static str)>,
+    ) -> (ReleaseClient, String, tokio::task::JoinHandle<Vec<String>>) {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}/asset", listener.local_addr().unwrap());
+        let url = format!("http://{}", listener.local_addr().unwrap());
         let server = tokio::spawn(async move {
-            for status in [
-                "503 Unavailable",
-                "200 OK",
-                "404 Not Found",
-                "429 Too Many Requests",
-                "200 OK",
-            ] {
-                let (mut stream, _) = listener.accept().await.unwrap();
+            let mut paths = Vec::new();
+            for (status, body) in responses {
+                let (mut stream, _) =
+                    tokio::time::timeout(Duration::from_secs(5), listener.accept())
+                        .await
+                        .unwrap()
+                        .unwrap();
                 let mut request = Vec::new();
                 while !request.ends_with(b"\r\n\r\n") {
                     request.push(stream.read_u8().await.unwrap());
                 }
+                let request = std::str::from_utf8(&request).unwrap();
+                paths.push(request.split_whitespace().nth(1).unwrap().to_owned());
                 let response = format!(
-                    "HTTP/1.1 {status}\r\nConnection: close\r\nContent-Length: 2\r\n\r\nok"
+                    "HTTP/1.1 {status}\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
+                    body.len()
                 );
                 stream.write_all(response.as_bytes()).await.unwrap();
             }
+            paths
         });
         let client = ReleaseClient {
             http: reqwest::Client::builder().no_proxy().build().unwrap(),
             request_timeout: Duration::from_secs(4),
         };
+        (client, url, server)
+    }
+
+    #[tokio::test]
+    async fn release_download_retries_transient_errors_but_respects_missing_and_oversized_assets() {
+        let (client, root, server) = release_server(vec![
+            ("503 Unavailable", "ok"),
+            ("200 OK", "ok"),
+            ("404 Not Found", "ok"),
+            ("429 Too Many Requests", "ok"),
+            ("200 OK", "ok"),
+        ])
+        .await;
+        let url = format!("{root}/asset");
         assert_eq!(download(&client, &url, 2).await.unwrap(), b"ok");
         assert_eq!(download_if_published(&client, &url, 2).await.unwrap(), None);
         assert!(
@@ -342,7 +390,7 @@ mod tests {
             client.read(client.http.get(&url), 1).await,
             Err(app_network::NetworkError::BodyTooLarge { max_bytes: 1, .. })
         ));
-        server.await.unwrap();
+        assert_eq!(server.await.unwrap(), ["/asset"; 5]);
     }
 
     #[test]
@@ -353,17 +401,78 @@ mod tests {
         assert!(release_asset_id(br#"{"message":"rate limited"}"#, "new.zip").is_err());
     }
 
-    #[test]
-    fn only_an_unpublished_first_release_is_optional() {
-        assert_eq!(published_manifest::<u8>(None, None, 0), Ok(None));
-        assert!(published_manifest::<u8>(None, None, 1).is_err());
-        for revision in [0, 1] {
-            assert!(published_manifest(Some(1), None, revision).is_err());
-            assert!(published_manifest(None, Some(2), revision).is_err());
+    #[tokio::test]
+    async fn an_unpublished_pointer_skips_assets_only_after_a_valid_lookup() {
+        for (status, body, unpublished) in [
+            ("200 OK", "[]", true),
+            (
+                "200 OK",
+                r#"[{"ref":"refs/tags/enshrouded-control-v1.0.0"}]"#,
+                true,
+            ),
+            (
+                "200 OK",
+                r#"[{"ref":"refs/heads/enshrouded-control"}]"#,
+                false,
+            ),
+            ("200 OK", "[{}]", false),
+            ("206 Partial Content", "[]", false),
+            ("404 Not Found", "[]", false),
+        ] {
+            let (client, root, server) = release_server(vec![(status, body)]).await;
+            let result = published_manifest(&client, 0, &root, &root).await;
+            if unpublished {
+                assert_eq!(result, Ok(None));
+            } else {
+                assert!(result.is_err());
+            }
             assert_eq!(
-                published_manifest(Some(1), Some(2), revision),
-                Ok(Some((1, 2)))
+                server.await.unwrap(),
+                ["/git/matching-refs/tags/enshrouded-control"]
             );
+        }
+    }
+
+    #[tokio::test]
+    async fn discovered_and_previously_verified_feeds_require_both_assets() {
+        let missing = ("404 Not Found", "");
+        let found = ("200 OK", "data");
+        for revision in [0, 1] {
+            for assets in [
+                [missing, missing],
+                [found, missing],
+                [missing, found],
+                [found, found],
+            ] {
+                let mut replies = Vec::new();
+                if revision == 0 {
+                    replies.push(("200 OK", r#"[{"ref":"refs/tags/enshrouded-control"}]"#));
+                }
+                replies.extend(assets);
+                let (client, root, server) = release_server(replies).await;
+                let result =
+                    published_manifest(&client, revision, &root, &format!("{root}/")).await;
+                let mut paths = server.await.unwrap();
+                if revision == 0 {
+                    assert_eq!(
+                        paths.remove(0),
+                        "/git/matching-refs/tags/enshrouded-control"
+                    );
+                }
+                paths.sort();
+                assert_eq!(
+                    paths,
+                    [
+                        "/enshrouded-control/manifest.json",
+                        "/enshrouded-control/manifest.json.minisig"
+                    ]
+                );
+                if assets == [found, found] {
+                    assert_eq!(result, Ok(Some((b"data".to_vec(), b"data".to_vec()))));
+                } else {
+                    assert!(result.is_err());
+                }
+            }
         }
     }
 

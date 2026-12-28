@@ -9,6 +9,7 @@ use crate::{SourcePreference, official_url_candidates, record_failure};
 #[derive(Debug)]
 pub struct PublicBytes {
     pub url: Url,
+    pub status: reqwest::StatusCode,
     pub bytes: Vec<u8>,
 }
 
@@ -107,7 +108,11 @@ pub(super) async fn read_from_sources(
                     origin: origin.clone(),
                 });
             }
-            Ok(PublicBytes { url, bytes })
+            Ok(PublicBytes {
+                url,
+                status: response.status(),
+                bytes,
+            })
         })
         .await
         .unwrap_or_else(|_| {

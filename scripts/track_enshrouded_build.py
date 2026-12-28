@@ -18,7 +18,9 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "SZSLGJCOM/LanGame-Server-Manager"
 APP_ID = "2278520"
-FEED = f"https://github.com/{REPO}/releases/download/enshrouded-control/manifest.json"
+FEED_TAG = "enshrouded-control"
+FEED = f"https://github.com/{REPO}/releases/download/{FEED_TAG}/manifest.json"
+MATCHING_REFS = f"https://api.github.com/repos/{REPO}/git/matching-refs/tags/{FEED_TAG}"
 MAX_RESPONSE = 4 * 1024 * 1024
 
 
@@ -99,6 +101,8 @@ def request_bytes(url: str, *, limit: int = MAX_RESPONSE, method: str = "GET", d
         headers["Content-Type"] = "application/json"
     try:
         with urllib.request.urlopen(urllib.request.Request(url, data=encoded, headers=headers, method=method), timeout=45) as response:
+            if url == MATCHING_REFS:
+                require(response.status == 200 and response.geturl() == url, "Unexpected GitHub extension tag response")
             length = response.headers.get("Content-Length")
             require(length is None or int(length) <= limit, "Response exceeds read budget")
             result = response.read(limit + 1)
@@ -110,13 +114,24 @@ def request_bytes(url: str, *, limit: int = MAX_RESPONSE, method: str = "GET", d
         raise RuntimeError("GitHub request failed; check network connectivity") from None
 
 
-def published_manifest(node: str) -> dict:
+def published_manifest(node: str) -> dict | None:
+    refs = json.loads(request_bytes(MATCHING_REFS, limit=256 * 1024))
+    pointer = f"refs/tags/{FEED_TAG}"
+    require(isinstance(refs, list) and all(
+        isinstance(entry, dict) and isinstance(entry.get("ref"), str) and entry["ref"].startswith(pointer)
+        for entry in refs
+    ), "Invalid GitHub extension tags")
+    if not any(entry["ref"] == pointer for entry in refs):
+        return None
+
+    manifest_bytes = request_bytes(FEED, limit=65536)
+    proof = request_bytes(FEED + ".minisig", limit=8192)
     with tempfile.TemporaryDirectory(prefix="langame-enshrouded-feed-") as temporary:
         directory = Path(temporary)
         manifest = directory / "manifest.json"
         signature = directory / "manifest.json.minisig"
-        manifest.write_bytes(request_bytes(FEED, limit=65536))
-        signature.write_bytes(request_bytes(FEED + ".minisig", limit=8192))
+        manifest.write_bytes(manifest_bytes)
+        signature.write_bytes(proof)
         result = subprocess.run([node, str(ROOT / "scripts/enshrouded_control_package.cjs"), "verify-manifest",
                                  "--manifest", str(manifest), "--signature", str(signature)],
                                 capture_output=True, text=True, timeout=30, check=False)
@@ -183,16 +198,21 @@ def main() -> None:
         manifest = json.loads(result.stdout)
     else:
         manifest = published_manifest(args.node)
-    supported = any(profile["game_build_id"] == build["game_build_id"] for profile in manifest["profiles"])
-    report = {**build, "supported": supported, "extension_version": manifest["version"], "extension_revision": manifest["revision"]}
-    if not supported and args.issue:
-        report["issue"] = ensure_issue(build, manifest, os.environ.get("GITHUB_TOKEN", ""))
+    if manifest is None:
+        report = {**build, "feed_status": "unpublished", "supported": None}
+    else:
+        supported = any(profile["game_build_id"] == build["game_build_id"] for profile in manifest["profiles"])
+        report = {**build, "feed_status": "staged" if args.manifest_directory else "published",
+                  "supported": supported, "extension_version": manifest["version"], "extension_revision": manifest["revision"]}
+        if not supported and args.issue:
+            report["issue"] = ensure_issue(build, manifest, os.environ.get("GITHUB_TOKEN", ""))
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if args.github_output:
         with args.github_output.open("a", encoding="utf-8") as destination:
-            destination.write(f"build_id={build['game_build_id']}\nsupported={str(supported).lower()}\n")
+            support = "unknown" if report["supported"] is None else str(report["supported"]).lower()
+            destination.write(f"build_id={build['game_build_id']}\nfeed_status={report['feed_status']}\nsupported={support}\n")
     print(json.dumps(report))
 
 

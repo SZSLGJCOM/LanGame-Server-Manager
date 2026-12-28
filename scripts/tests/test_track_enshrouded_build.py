@@ -2,9 +2,9 @@ import json
 from pathlib import Path
 import subprocess
 import unittest
-from unittest.mock import patch
+from unittest.mock import mock_open, patch
 
-from scripts.track_enshrouded_build import ensure_issue, main, steam_public_build
+from scripts.track_enshrouded_build import FEED, MATCHING_REFS, ensure_issue, main, published_manifest, steam_public_build
 
 
 def metadata(build="25988414"):
@@ -23,6 +23,48 @@ Unloading Steam API...OK
 
 
 class SteamMetadataTests(unittest.TestCase):
+    def test_unpublished_feed_skips_assets_and_issues_and_reports_unknown_support(self):
+        for tags in [b"[]", b'[{"ref":"refs/tags/enshrouded-control-v1.0.0"}]']:
+            with self.subTest(tags=tags), \
+                    patch("sys.argv", ["tracker", "--steamcmd", "steamcmd.exe", "--issue", "--github-output", "output"]), \
+                    patch("scripts.track_enshrouded_build.subprocess.run",
+                          return_value=subprocess.CompletedProcess([], 0, metadata(), "")) as run, \
+                    patch("scripts.track_enshrouded_build.request_bytes", return_value=tags) as request, \
+                    patch("scripts.track_enshrouded_build.ensure_issue") as issue, \
+                    patch.object(Path, "open", mock_open()) as output, patch("builtins.print") as printed:
+                main()
+                request.assert_called_once_with(MATCHING_REFS, limit=256 * 1024)
+                run.assert_called_once()
+                issue.assert_not_called()
+                report = json.loads(printed.call_args.args[0])
+                self.assertEqual(report["feed_status"], "unpublished")
+                self.assertIsNone(report["supported"])
+                self.assertNotIn("extension_revision", report)
+                output().write.assert_called_once_with("build_id=25988414\nfeed_status=unpublished\nsupported=unknown\n")
+
+    def test_invalid_tag_lookup_cannot_report_an_unpublished_feed(self):
+        for status, body in [(206, b"[]"), (200, b"{}"), (200, b"[{}]"),
+                             (200, b'[{"ref":"refs/heads/enshrouded-control"}]')]:
+            with self.subTest(status=status, body=body), patch("urllib.request.urlopen") as fetch:
+                response = fetch.return_value.__enter__.return_value
+                response.status = status
+                response.geturl.return_value = MATCHING_REFS
+                response.headers = {}
+                response.read.return_value = body
+                with self.assertRaises(ValueError):
+                    published_manifest("node")
+                fetch.assert_called_once()
+
+    def test_published_pointer_requires_both_manifest_and_signature(self):
+        tags = b'[{"ref":"refs/tags/enshrouded-control-v1.0.0"},{"ref":"refs/tags/enshrouded-control"}]'
+        for prior, missing in [([tags], FEED), ([tags, b"{}"], FEED + ".minisig")]:
+            with self.subTest(missing=missing), patch(
+                "scripts.track_enshrouded_build.request_bytes", side_effect=[*prior, RuntimeError("HTTP 404")]
+            ) as request:
+                with self.assertRaisesRegex(RuntimeError, "HTTP 404"):
+                    published_manifest("node")
+                self.assertEqual(request.call_args.args[0], missing)
+
     def test_live_query_selects_cm_appinfo_before_anonymous_login(self):
         manifest = {"version": "1.0.0", "revision": 1,
                     "profiles": [{"game_build_id": "25988414"}]}

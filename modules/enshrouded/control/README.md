@@ -96,7 +96,14 @@ failures also block startup; they are not treated as an unavailable update.
 Hashing, signature checks and file work run off the async executor.
 
 Each normal start may also launch one bounded background check of the published
-signed feed. Startup never waits for the network or maintenance work. Concurrent
+signed feed. Until a signed revision has been verified, the manager uses
+[GitHub's matching references](https://docs.github.com/en/rest/git/refs#list-matching-references)
+to look for the exact `refs/tags/enshrouded-control` tag. Without it, the manager
+skips the manifest and signature downloads. A versioned DLL tag alone does not
+publish the feed. After verifying a revision, the manager checks the feed directly
+and reports missing assets even if the cached DLL has been removed.
+
+Startup never waits for the network or maintenance work. Concurrent
 starts do not queue extra checks; after an attempt ends, a later normal start may
 check again. Downloads only update the application cache. They cannot replace a
 live runtime DLL, restart a server, change game configuration or update the game.
@@ -167,8 +174,10 @@ DLL limit is 1 MiB. The exact signed comments are
 [track-enshrouded-build.yml](../../../.github/workflows/track-enshrouded-build.yml)
 is a manual maintainer diagnostic (`workflow_dispatch`). It has no schedule,
 client event submission or automatic publication. Run it when investigating a
-reported failure. An unpublished feed is not evidence of compatibility: the
-diagnostic requires a valid signed feed and reports an error if it is missing.
+reported failure. If the exact feed tag is absent, the report records
+`feed_status: unpublished` and `supported: null`. The workflow emits
+`supported=unknown` and skips issue creation. A failed tag lookup, malformed
+response, missing asset for a published tag or invalid signature fails the check.
 The workflow downloads Valve's
 [official SteamCMD](https://developer.valvesoftware.com/wiki/SteamCMD), refreshes
 anonymous app metadata for app `2278520`, reads `depots/branches/public/buildid`,
