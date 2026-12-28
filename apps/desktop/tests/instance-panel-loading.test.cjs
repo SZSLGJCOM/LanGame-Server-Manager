@@ -127,6 +127,38 @@ test("a post-retirement inventory observation cannot reuse the pre-removal insta
   assert.equal(calls, 2);
 });
 
+test("post-save observers skip a timed-out detail read and inventory without changing another instance", async () => {
+  const oldDetails = deferred(), oldList = deferred(), otherDetails = deferred();
+  let detailReads = 0, listReads = 0;
+  const saved = { summary: { id: "a", autostart: true } };
+  const state = harness({
+    readInstanceDetails: id => id === "b" ? otherDetails.promise : ++detailReads === 1 ? oldDetails.promise : Promise.resolve(saved),
+    listInstancesFromStorage: () => ++listReads === 1 ? oldList.promise : Promise.resolve([saved.summary])
+  });
+  const first = state.observe();
+  await flush();
+  for (const timer of [...state.timers.values()]) timer();
+  assert.match((await first.result).errors.details, /timed out/);
+  const other = state.observe("b");
+  const signal = new AbortController().signal;
+  const inventory = state.reader.readInstances(signal);
+  await flush();
+  state.reader.recordAutostart("a", true);
+  const next = state.observe();
+  const nextInventory = state.reader.readInstances(signal);
+  await flush();
+  assert.equal(detailReads, 1);
+  assert.equal(listReads, 1);
+  oldDetails.resolve({ summary: { id: "a", autostart: false } });
+  oldList.resolve([]);
+  otherDetails.resolve({ summary: { id: "b", autostart: false } });
+  await Promise.all([inventory, next.result, other.result]);
+  assert.deepEqual(await nextInventory, [saved.summary]);
+  assert.equal(next.updates.find(patch => patch.details).details, saved);
+  assert.equal(other.updates.find(patch => patch.details).details.summary.autostart, false);
+  assert.equal(state.timers.size, 0);
+});
+
 test("a slow backup list cannot withhold available instance details or runtime", async () => {
   const backups = deferred();
   const state = harness({ listInstanceBackups: () => backups.promise });

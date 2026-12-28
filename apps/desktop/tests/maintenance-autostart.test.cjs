@@ -1,4 +1,4 @@
-const ts = require("@typescript/typescript6");
+const { deferred, flush, instanceActionFixture } = require("./helpers/instance-action-fixture.cjs");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const Module = require("node:module");
@@ -12,12 +12,6 @@ require.extensions[".tsx"] = require.extensions[".ts"] = (module, filename) => {
   module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
 };
 const settle = () => new Promise((resolve) => setImmediate(resolve));
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
-  return { promise, resolve, reject };
-}
 function details(id = "server-a", overrides = {}) {
   return {
     summary: { id, bind_ip: "127.0.0.1", autostart: true },
@@ -216,41 +210,59 @@ test("autosave payload and signatures never include a stale autostart flag", () 
   assert.equal(Object.hasOwn(input, "autostart"), false);
   assert.equal(Object.hasOwn(JSON.parse(instanceSettingsInputSignature(input)), "autostart"), false);
 });
-const vm = require('node:vm');
-const { parseSource, sourceText, visitSyntax } = require('../scripts/typescript_source_tools.cjs');
-test('autostart action patches current selection, cached details and list without rolling back concurrent fields', async () => {
-  const filename = path.resolve(__dirname, '../src/hooks/useDesktopActions.ts');
-  const source = fs.readFileSync(filename, 'utf8');
-  let declaration;
-  visitSyntax(parseSource(source, filename), node => {
-    if (ts.isFunctionDeclaration(node) && node.name?.text === 'handleSaveAutostart') { declaration = node; return false; }
-  });
-  assert.ok(declaration);
+
+test("autostart saves preserve newer configuration and cannot restore a removed instance", async () => {
   const gate = deferred();
-  const saved = details('server-a', { settings_json: '{"name":"Old"}' });
-  const latest = details('server-a', { settings_json: '{"name":"Changed meanwhile"}', backup_retention_count: 12 });
-  const model = { selected: latest, cache: { 'server-a': latest }, bootstrap: { state: { instances: [latest.summary] } } };
-  const options = {
-    setSelectedInstanceDetails: update => model.selected = update(model.selected),
-    setInstanceDetailsById: update => model.cache = update(model.cache),
-    setBootstrap: update => model.bootstrap = update(model.bootstrap)
-  };
-  const run = vm.runInNewContext(transpileTypeScript(sourceText(source, declaration), filename) + '; handleSaveAutostart', {
-    options, updateInstanceAutostart: () => gate.promise
-  });
-  const pending = run('server-a', false);
-  gate.resolve({ ...saved, summary: { ...saved.summary, autostart: false } });
+  const saved = details("a");
+  saved.summary.autostart = false;
+  const latest = details("a", { settings_json: '{"name":"Changed meanwhile"}', backup_retention_count: 12 });
+  const { actions, state } = instanceActionFixture({ api: { updateInstanceAutostart: () => gate.promise } });
+  state.selected = { details: latest };
+  state.detailsById.a = latest;
+  const pending = actions.handleSaveAutostart("a", false);
+  gate.resolve(saved);
   await pending;
-  for (const current of [model.selected, model.cache['server-a']]) {
+  for (const current of [state.selected.details, state.detailsById.a]) {
     assert.equal(current.summary.autostart, false);
     assert.equal(current.settings_json, latest.settings_json);
     assert.equal(current.backup_retention_count, 12);
   }
-  assert.equal(model.bootstrap.state.instances[0].autostart, false);
-  model.selected = details('server-b');
-  const previousSelected = model.selected;
-  await run('server-a', false);
-  assert.ok(Object.is(model.selected, previousSelected));
+  assert.equal(state.instances[0].autostart, false);
+
+  const lateSave = actions.handleSaveAutostart("a", false);
+  const other = { details: details("b") };
+  state.selectedId = "b";
+  state.selected = other;
+  state.instances = [other.details.summary];
+  state.detailsById = { b: other.details };
+  await lateSave;
+  assert.equal(state.selected, other);
+  assert.equal(Object.hasOwn(state.detailsById, "a"), false);
+  assert.deepEqual(state.instances, [other.details.summary]);
+});
+
+test("a slow panel read keeps its new configuration without reverting the saved autostart flag", async () => {
+  const before = details("a");
+  const poll = deferred();
+  const saved = { ...before, summary: { ...before.summary, autostart: false } };
+  const h = instanceActionFixture({ api: {
+    readInstanceDetails: () => poll.promise,
+    updateInstanceAutostart: async () => saved
+  } });
+  h.onPanelLoaded("a", { details: before });
+  const reading = h.reader().load("a", {
+    signal: new AbortController().signal, onProgress() {}, onUpdate: patch => h.onPanelLoaded("a", patch)
+  });
+  await flush();
+  await h.actions.handleSaveAutostart("a", false);
+  assert.equal(h.state.selected.details.summary.autostart, false);
+  poll.resolve({ ...before, backup_retention_count: 12 });
+  await reading;
+  for (const current of [h.state.selected.details, h.state.detailsById.a]) {
+    assert.equal(current.summary.autostart, false);
+    assert.equal(current.backup_retention_count, 12);
+  }
+  assert.equal(h.state.calls.filter(call => call.name === "readInstanceDetails").length, 1);
 });
 
 test("archived autostart uses the same control and refuses writes even when called directly", async () => {

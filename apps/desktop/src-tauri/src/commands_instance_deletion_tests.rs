@@ -107,6 +107,20 @@ async fn instance_retirement_commands_block_active_run_then_archive_restore_and_
             }],
         );
     }
+    let state = app.state::<DesktopState>();
+    let restart = RuntimeRestartScheduleRequest {
+        instance_id: created.summary.id.clone(),
+        instance_name: created.summary.name.clone(),
+        backoff: Duration::from_secs(60),
+        recent_crash_count: 1,
+        exit_code: Some(1),
+    };
+    state
+        .runtime_restart_scheduler
+        .lock()
+        .unwrap()
+        .schedule(restart.clone())
+        .unwrap();
     let error = delete_instance_record(app.handle().clone(), created.summary.id.clone())
         .await
         .expect_err("tracked running instance must not be deleted");
@@ -120,6 +134,14 @@ async fn instance_retirement_commands_block_active_run_then_archive_restore_and_
     assert!(
         archive_error.contains("Stop the server before archiving the instance."),
         "{archive_error}"
+    );
+    assert!(
+        state
+            .runtime_restart_scheduler
+            .lock()
+            .unwrap()
+            .pending_restart_for(&created.summary.id)
+            .is_some()
     );
     assert_eq!(
         app.state::<DesktopState>()
@@ -163,7 +185,24 @@ async fn instance_retirement_commands_block_active_run_then_archive_restore_and_
         false,
     )
     .await?;
+    let mut queued = [created.summary.clone(), kept.summary.clone()];
+    for instance in &mut queued {
+        instance.autostart = true;
+    }
+    state.autostart.mark_modules_ready()?;
+    state.autostart.capture(&storage, &queued)?;
+    assert!(state.autostart.is_eligible(&created.summary.id)?);
     let result = archive_instance_record(app.handle().clone(), created.summary.id.clone()).await?;
+    assert!(!state.autostart.is_eligible(&created.summary.id)?);
+    assert!(state.autostart.is_eligible(&kept.summary.id)?);
+    assert_eq!(
+        state
+            .runtime_restart_scheduler
+            .lock()
+            .unwrap()
+            .pending_count(),
+        0
+    );
     let archive = PathBuf::from(result.archived_instance_root.unwrap());
     assert_eq!(
         fs::read(archive.join("config/instance.json"))?,
@@ -245,7 +284,21 @@ async fn instance_retirement_commands_block_active_run_then_archive_restore_and_
         .map(|entry| entry.archive_id.clone())
         .collect::<Vec<_>>();
     assert!(before_delete.pending_deletions.is_empty());
+    let claimed = {
+        let mut scheduler = state.runtime_restart_scheduler.lock().unwrap();
+        let scheduled = scheduler.schedule(restart).unwrap();
+        let ticket = scheduler.take_due_at(scheduled.due_at).pop().unwrap();
+        assert!(scheduler.entry_is_current(&ticket));
+        ticket
+    };
     let deleted = delete_instance_record(app.handle().clone(), created.summary.id.clone()).await?;
+    assert!(
+        !state
+            .runtime_restart_scheduler
+            .lock()
+            .unwrap()
+            .entry_is_current(&claimed)
+    );
     assert_eq!(deleted.instance_id, created.summary.id);
     assert_eq!(PathBuf::from(deleted.deleted_instance_root), instance_root);
     assert_eq!(deleted.preserved_external_saves_path, None);

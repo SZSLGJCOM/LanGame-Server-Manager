@@ -119,7 +119,7 @@ impl RuntimeRestartScheduler {
         self.invalidate(instance_id);
     }
 
-    fn invalidate(&mut self, instance_id: &str) {
+    pub(crate) fn invalidate(&mut self, instance_id: &str) {
         self.pending.remove(instance_id);
         // Retain the old flight until its owner leaves. A replacement ticket must
         // not authorize the old task between releasing and reacquiring the lock.

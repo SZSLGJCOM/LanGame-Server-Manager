@@ -31,7 +31,7 @@ import { isInstallationCancelled } from "../installation-cancellation";
 import { runSteamInstallationWithAccount, type SteamInstallationAccountContext } from "../steam-installation-account";
 import { useI18n } from "../i18n";
 import { formatInstallState } from "../install-state-presentation";
-import { formatInstancePanelError, instancePanelReader, type InstancePanelLoadState, type InstancePanelPatch } from "../instance-panel-loader";
+import { formatInstancePanelError, instancePanelReader, withAutostart, type InstancePanelLoadState, type InstancePanelPatch } from "../instance-panel-loader";
 import type { InstallationSnapshot } from "../library-installation-refresh";
 import { isRuntimeStartCancelled, readModuleNotReadyError, serverStartFailureMessage, serverStartSuccessMessage } from "../server-start-error";
 import { finalizedStopErrorMessage } from "../server-stop-error";
@@ -421,20 +421,17 @@ export function useInstanceActions(options: InstanceActionOptions) {
 
 
   async function handleSaveAutostart(instanceId: string, autostart: boolean) {
-    const savedDetails = await updateInstanceAutostart(instanceId, autostart);
-    // Merge only the owned field so an overlapping configuration refresh cannot be rolled back.
-    options.setSelectedInstanceDetails((current) => current?.summary.id === instanceId
-      ? { ...current, summary: { ...current.summary, autostart: savedDetails.summary.autostart } }
-      : current);
+    const saved = (await updateInstanceAutostart(instanceId, autostart)).summary.autostart;
+    if (options.retirement.isPending(instanceId)) return;
+    instancePanelReader.recordAutostart(instanceId, saved);
+    options.setSelectedInstanceDetails((current) => current?.summary.id === instanceId ? withAutostart(current, saved) : current);
     options.setInstanceDetailsById((current) => {
       const details = current[instanceId];
-      return { ...current, [instanceId]: details
-        ? { ...details, summary: { ...details.summary, autostart: savedDetails.summary.autostart } }
-        : savedDetails };
+      return details ? { ...current, [instanceId]: withAutostart(details, saved) } : current;
     });
     options.setBootstrap((current) => ({ ...current, state: { ...current.state,
       instances: current.state.instances.map((instance) => instance.id === instanceId
-        ? { ...instance, autostart: savedDetails.summary.autostart } : instance)
+        ? { ...instance, autostart: saved } : instance)
     } }));
   }
 

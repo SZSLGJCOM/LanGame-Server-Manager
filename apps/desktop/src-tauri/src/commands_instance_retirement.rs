@@ -131,7 +131,19 @@ where
         // Filesystem cleanup can fail after the active record is removed. Reflect
         // that committed state, so the UI can show its pending deletion for retry.
         state.live_player_registry.invalidate_instance(&instance_id);
-        let refreshed = match list_instances(&storage.paths).await {
+        let instances = list_instances(&storage.paths).await;
+        // Restoration reuses the ID. Revoke work owned by the old instance
+        // before releasing its mutation lock, including an already claimed retry.
+        let cancelled = if result.is_ok()
+            || instances
+                .as_ref()
+                .is_ok_and(|rows| !rows.iter().any(|row| row.id == instance_id))
+        {
+            cancel_retired_starts(&state, &instance_id)
+        } else {
+            Ok(())
+        };
+        let refreshed = match instances {
             Ok(instances) => update_state_instances(&state, instances),
             Err(error) => Err(error.to_string()),
         };
@@ -142,7 +154,8 @@ where
                 "error",
                 &format!("{event}.failed"),
                 &message,
-                json!({ "instance_id": instance_id, "refresh_error": refreshed.as_ref().err() }),
+                json!({ "instance_id": instance_id, "refresh_error": refreshed.as_ref().err(),
+                    "cancellation_error": cancelled.as_ref().err() }),
             );
             logged_error_message(&storage, message)
         })?;
@@ -151,8 +164,15 @@ where
             "info",
             &format!("{event}.success"),
             "Instance retirement completed",
-            json!({ "instance_id": instance_id, "result": result }),
+            json!({ "instance_id": instance_id, "result": result,
+                "cancellation_error": cancelled.as_ref().err() }),
         );
+        cancelled.map_err(|error| {
+            format!(
+                "Instance {} completed, but cancelling automatic starts failed: {error}",
+                action.name()
+            )
+        })?;
         refreshed.map_err(|error| {
             format!(
                 "Instance {} completed, but refreshing the server list failed: {error}",
@@ -163,4 +183,13 @@ where
     })
     .await
     .map_err(|error| format!("Instance {} task failed: {error}", action.name()))?
+}
+
+fn cancel_retired_starts(state: &DesktopState, instance_id: &str) -> Result<(), String> {
+    state
+        .runtime_restart_scheduler
+        .lock()
+        .map_err(|_| "runtime restart scheduler lock poisoned")?
+        .invalidate(instance_id);
+    state.autostart.cancel(instance_id)
 }

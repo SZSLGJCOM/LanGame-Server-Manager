@@ -89,14 +89,23 @@ function instanceActionFixture(overrides = {}) {
     retirement: { isPending: (id) => state.retiring.has(id) },
     getCurrentBootstrap: () => ({ state: { instances: state.instances } }),
     selectedInstanceCursor: { current: () => state.selectedId },
-    cacheInstancePanel: (id, patch) => { state.cache[id] = { ...state.cache[id], ...patch }; },
+    cacheInstancePanel: (id, patch) => {
+      state.cache[id] = { ...state.cache[id], ...patch };
+      if (patch.details) state.detailsById[id] = patch.details;
+    },
     applySelectedInstancePanel: (patch) => { state.selected = { ...state.selected, ...patch }; }
   });
   const options = {
     getCurrentInstanceId: () => state.selectedId,
-    retirement: { isPending: () => false },
+    retirement: { isPending: (id) => state.retiring.has(id) },
     instanceDetailsById: state.detailsById,
     setInstanceDetailsById: (update) => { state.detailsById = update(state.detailsById); },
+    setSelectedInstanceDetails: (update) => {
+      const current = state.selected?.details ?? null;
+      const next = update(current);
+      if (next !== current) state.selected = { ...state.selected, details: next };
+    },
+    setBootstrap: (update) => { state.instances = update({ state: { instances: state.instances } }).state.instances; },
     instances: state.instances,
     setSelectedInstanceId: (value) => { state.selectedId = value; },
     markRuntimeRefreshed: () => { state.runtimeRefreshes++; },
@@ -112,7 +121,7 @@ function instanceActionFixture(overrides = {}) {
   };
   const actions = load("hooks/useDesktopActions.ts").useInstanceActions(options);
   return {
-    actions, state, details, receipt, reader: () => load("instance-panel-loader.ts").instancePanelReader,
+    actions, state, details, receipt, onPanelLoaded, reader: () => load("instance-panel-loader.ts").instancePanelReader,
     expireReads: () => { for (const callback of [...timers.values()]) callback(); }
   };
 }

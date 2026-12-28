@@ -3,7 +3,7 @@ import {
   readInstanceLogDocument, readInstanceRuntime, readInstanceRuntimeWindowSnapshot, readInstanceIsolation
 } from "./api";
 import { describeError, resolveLogDocument, type SelectedInstancePanelData } from "./app-state";
-import type { InstanceRuntimeOverview, LogTailSnapshot } from "./types";
+import type { InstanceDetails, InstanceRuntimeOverview, LogTailSnapshot } from "./types";
 import type { TranslateFn } from "./i18n";
 
 export const INSTANCE_PANEL_PARTS = ["details", "backups", "runtime", "runtimeWindows", "logDocument", "launchPlan"] as const;
@@ -32,6 +32,11 @@ interface PanelLoadObserver {
   onProgress: (state: InstancePanelLoadState) => void;
 }
 
+interface DetailObservation {
+  instanceId: string;
+  autostart?: boolean;
+}
+
 const READ_DEADLINE_MS = 15_000;
 const MAX_PENDING_READS = 48;
 const TIMEOUT_MESSAGE = "Instance data request timed out.";
@@ -58,15 +63,32 @@ function observeRead<T>(flight: Promise<T>, signal: AbortSignal, deadlineMs: num
   });
 }
 
+export function withAutostart(details: InstanceDetails, autostart: boolean): InstanceDetails {
+  return details.summary.autostart === autostart ? details : { ...details, summary: { ...details.summary, autostart } };
+}
+
 /** Owns only in-flight reads: timed-out native IPC remains shared until it really settles. */
 export class InstancePanelReader {
   private readonly pendingReads = new Map<string, { flight: Promise<unknown>; invalidated: boolean; observers: Set<{ signal: AbortSignal }> }>();
+  private readonly detailObservers = new Set<DetailObservation>();
 
   constructor(private readonly ports: InstancePanelPorts, private readonly deadlineMs = READ_DEADLINE_MS) {}
 
   invalidate(instanceId: string) {
     for (const [key, pending] of this.pendingReads) {
       if (key === "instances" || key.startsWith(`${instanceId}:`)) pending.invalidated = true;
+    }
+  }
+
+  recordAutostart(instanceId: string, autostart: boolean) {
+    // A detail read can carry a newer configuration alongside the old flag.
+    for (const observer of this.detailObservers) {
+      if (observer.instanceId === instanceId) observer.autostart = autostart;
+    }
+    // New subscribers must not join a pre-save IPC, even after an observer timed out.
+    for (const key of ["instances", `${instanceId}:details`]) {
+      const pending = this.pendingReads.get(key);
+      if (pending) pending.invalidated = true;
     }
   }
 
@@ -133,8 +155,12 @@ export class InstancePanelReader {
         }
       }
     };
+    const detail: DetailObservation = { instanceId };
+    this.detailObservers.add(detail);
     await Promise.all([
-      collect("details", () => this.ports.readInstanceDetails(instanceId), details => ({ details })),
+      collect("details", () => this.ports.readInstanceDetails(instanceId), details => ({
+        details: detail.autostart === undefined ? details : withAutostart(details, detail.autostart)
+      })).finally(() => this.detailObservers.delete(detail)),
       collect("backups", () => this.ports.listInstanceBackups(instanceId), backups => ({ backups })),
       collect("runtime", () => this.ports.readInstanceRuntime(instanceId), value => {
         runtime = value;
