@@ -157,6 +157,45 @@ pub(super) async fn read(
     Ok(Some(document))
 }
 
+#[tauri::command]
+pub async fn record_startup_session_diagnostic(
+    state: tauri::State<'_, DesktopState>,
+    instance_id: String,
+    attempt_id: String,
+    diagnostic_id: String,
+    message: String,
+) -> Result<(), String> {
+    let _operation = state.begin_storage_context_operation("startup diagnostic")?;
+    let storage = state.bootstrap_storage()?;
+    let root = startup_sessions::instance_root(&storage.paths, &instance_id)
+        .await
+        .map_err(|error| error.to_string())?;
+    let write_id = instance_id.clone();
+    let path = tokio::task::spawn_blocking(move || -> Result<_, String> {
+        startup_sessions::record_diagnostic(
+            &root,
+            &write_id,
+            &attempt_id,
+            &diagnostic_id,
+            &message,
+        )
+        .map_err(|error| error.to_string())?;
+        startup_sessions::read_latest(&root, &write_id)
+            .map_err(|error| error.to_string())
+            .map(|receipt| receipt.map(|receipt| receipt.source_path))
+    })
+    .await
+    .map_err(|error| format!("Startup diagnostic writer failed: {error}"))??;
+    if let Some(path) = path {
+        state
+            .runtime_log_streams
+            .lock()
+            .map_err(|_| "Runtime log stream registry lock poisoned")?
+            .invalidate_completed_console_path(&instance_id, &path);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -319,43 +358,4 @@ mod tests {
         assert_eq!(payload["error"], "original startup failure");
         assert_eq!(payload["before_cursor"], "4096");
     }
-}
-
-#[tauri::command]
-pub async fn record_startup_session_diagnostic(
-    state: tauri::State<'_, DesktopState>,
-    instance_id: String,
-    attempt_id: String,
-    diagnostic_id: String,
-    message: String,
-) -> Result<(), String> {
-    let _operation = state.begin_storage_context_operation("startup diagnostic")?;
-    let storage = state.bootstrap_storage()?;
-    let root = startup_sessions::instance_root(&storage.paths, &instance_id)
-        .await
-        .map_err(|error| error.to_string())?;
-    let write_id = instance_id.clone();
-    let path = tokio::task::spawn_blocking(move || -> Result<_, String> {
-        startup_sessions::record_diagnostic(
-            &root,
-            &write_id,
-            &attempt_id,
-            &diagnostic_id,
-            &message,
-        )
-        .map_err(|error| error.to_string())?;
-        startup_sessions::read_latest(&root, &write_id)
-            .map_err(|error| error.to_string())
-            .map(|receipt| receipt.map(|receipt| receipt.source_path))
-    })
-    .await
-    .map_err(|error| format!("Startup diagnostic writer failed: {error}"))??;
-    if let Some(path) = path {
-        state
-            .runtime_log_streams
-            .lock()
-            .map_err(|_| "Runtime log stream registry lock poisoned")?
-            .invalidate_completed_console_path(&instance_id, &path);
-    }
-    Ok(())
 }

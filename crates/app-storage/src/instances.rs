@@ -1205,27 +1205,6 @@ fn settings_json_matches(current: &str, expected: &str) -> bool {
     }
 }
 
-#[cfg(test)]
-mod settings_precondition_tests {
-    use super::settings_json_matches;
-
-    #[test]
-    fn compares_json_semantically() {
-        assert!(settings_json_matches(
-            r#"{"name":"server","players":["one"],"enabled":true}"#,
-            r#"{ "enabled": true, "players": ["one"], "name": "server" }"#,
-        ));
-    }
-
-    #[test]
-    fn detects_changed_nested_values() {
-        assert!(!settings_json_matches(
-            r#"{"access":{"banned":["76561198000000001"]}}"#,
-            r#"{"access":{"banned":[]}}"#,
-        ));
-    }
-}
-
 pub(crate) async fn update_instance_locked(
     paths: &StoragePaths,
     input: UpdateInstanceInput,
@@ -2246,6 +2225,164 @@ fn new_instance_id(name: &str) -> String {
     format!("{bounded_slug}-{random:016x}")
 }
 
+pub(crate) fn effective_instance_install_root(
+    record: &StoredInstanceRecord,
+) -> Result<PathBuf, StorageError> {
+    let instance_root = record
+        .config_dir
+        .parent()
+        .unwrap_or(record.config_dir.as_path());
+    crate::workshop_collection_removal::ensure_no_pending(instance_root)?;
+    let expected_mode = match record.runtime_mode.as_str() {
+        "shared" => InstanceProgramMode::Shared,
+        "independent" => InstanceProgramMode::Independent,
+        _ => {
+            return Err(crate::program_runtime::invalid(
+                instance_root,
+                "unknown registered program mode",
+            ));
+        }
+    };
+    let (mode, root) = crate::program_runtime::resolve_instance_program(instance_root)?;
+    if mode != expected_mode {
+        return Err(crate::program_runtime::invalid(
+            instance_root,
+            "program files and registered ownership disagree; recover the installation before use",
+        ));
+    }
+    let registered = record.program_install_root.as_ref().ok_or_else(|| {
+        crate::program_runtime::invalid(
+            instance_root,
+            "instance program ownership is missing or inconsistent",
+        )
+    })?;
+    if crate::instance_isolation::paths::normalize_path(registered)?
+        != crate::instance_isolation::paths::normalize_path(&root)?
+    {
+        return Err(crate::program_runtime::invalid(
+            &root,
+            "program path does not match its registered installation",
+        ));
+    }
+    Ok(root)
+}
+
+/// DST stores downloaded Workshop payloads beside packaged files in `mods`.
+/// The numeric directories belong to an existing server, while other files
+/// in that directory can be part of the game package.
+fn dst_workshop_mod_paths(shared_root: &Path) -> Result<Vec<PathBuf>, StorageError> {
+    let mods_root = shared_root.join("mods");
+    let metadata = match fs::symlink_metadata(&mods_root) {
+        Ok(metadata) => metadata,
+        Err(source) if source.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(source) => {
+            return Err(StorageError::ReadPath {
+                path: mods_root,
+                source,
+            });
+        }
+    };
+    if metadata.file_type().is_symlink() || is_reparse_point(&mods_root)? {
+        return Err(StorageError::UnsafeManagedPath {
+            path: mods_root,
+            root: shared_root.to_path_buf(),
+        });
+    }
+    let mut excluded = Vec::new();
+    for entry in fs::read_dir(&mods_root).map_err(|source| StorageError::ReadDirectory {
+        path: mods_root.clone(),
+        source,
+    })? {
+        let entry = entry.map_err(|source| StorageError::ReadDirectory {
+            path: mods_root.clone(),
+            source,
+        })?;
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name
+            .get(.."workshop-".len())
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("workshop-"))
+            && name
+                .get("workshop-".len()..)
+                .is_some_and(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit()))
+        {
+            excluded.push(entry.path());
+        }
+    }
+    Ok(excluded)
+}
+#[path = "instance_program_copy.rs"]
+mod program_copy;
+pub(crate) use program_copy::prepare_private_runtime_root;
+#[cfg(all(test, windows))]
+use program_copy::{RuntimeCopyContext, copy_runtime_directory};
+
+pub(crate) fn validate_managed_instance_root(
+    instance_root: &Path,
+    instances_root: &Path,
+) -> Result<(), StorageError> {
+    let relative = instance_root.strip_prefix(instances_root).map_err(|_| {
+        StorageError::UnsafeManagedPath {
+            path: instance_root.to_path_buf(),
+            root: instances_root.to_path_buf(),
+        }
+    })?;
+    let mut components = relative.components();
+    let Some(first_component) = components.next() else {
+        return Err(StorageError::UnsafeManagedPath {
+            path: instance_root.to_path_buf(),
+            root: instances_root.to_path_buf(),
+        });
+    };
+
+    if components.next().is_some()
+        || matches!(
+            first_component,
+            std::path::Component::CurDir
+                | std::path::Component::ParentDir
+                | std::path::Component::Prefix(_)
+                | std::path::Component::RootDir
+        )
+        || first_component.as_os_str() == std::ffi::OsStr::new(".trash")
+    {
+        return Err(StorageError::UnsafeManagedPath {
+            path: instance_root.to_path_buf(),
+            root: instances_root.to_path_buf(),
+        });
+    }
+
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "instance_creation_copy_tests.rs"]
+mod creation_copy_tests;
+
+#[cfg(test)]
+#[path = "instance_creation_source_tests.rs"]
+mod creation_source_tests;
+
+#[cfg(test)]
+mod settings_precondition_tests {
+    use super::settings_json_matches;
+
+    #[test]
+    fn compares_json_semantically() {
+        assert!(settings_json_matches(
+            r#"{"name":"server","players":["one"],"enabled":true}"#,
+            r#"{ "enabled": true, "players": ["one"], "name": "server" }"#,
+        ));
+    }
+
+    #[test]
+    fn detects_changed_nested_values() {
+        assert!(!settings_json_matches(
+            r#"{"access":{"banned":["76561198000000001"]}}"#,
+            r#"{"access":{"banned":[]}}"#,
+        ));
+    }
+}
+
 #[cfg(test)]
 mod instance_identifier_tests {
     use super::{
@@ -2399,140 +2536,3 @@ mod runtime_copy_tests {
 #[cfg(test)]
 #[path = "program_adoption_tests.rs"]
 mod program_adoption_tests;
-
-pub(crate) fn effective_instance_install_root(
-    record: &StoredInstanceRecord,
-) -> Result<PathBuf, StorageError> {
-    let instance_root = record
-        .config_dir
-        .parent()
-        .unwrap_or(record.config_dir.as_path());
-    crate::workshop_collection_removal::ensure_no_pending(instance_root)?;
-    let expected_mode = match record.runtime_mode.as_str() {
-        "shared" => InstanceProgramMode::Shared,
-        "independent" => InstanceProgramMode::Independent,
-        _ => {
-            return Err(crate::program_runtime::invalid(
-                instance_root,
-                "unknown registered program mode",
-            ));
-        }
-    };
-    let (mode, root) = crate::program_runtime::resolve_instance_program(instance_root)?;
-    if mode != expected_mode {
-        return Err(crate::program_runtime::invalid(
-            instance_root,
-            "program files and registered ownership disagree; recover the installation before use",
-        ));
-    }
-    let registered = record.program_install_root.as_ref().ok_or_else(|| {
-        crate::program_runtime::invalid(
-            instance_root,
-            "instance program ownership is missing or inconsistent",
-        )
-    })?;
-    if crate::instance_isolation::paths::normalize_path(registered)?
-        != crate::instance_isolation::paths::normalize_path(&root)?
-    {
-        return Err(crate::program_runtime::invalid(
-            &root,
-            "program path does not match its registered installation",
-        ));
-    }
-    Ok(root)
-}
-
-/// DST stores downloaded Workshop payloads beside packaged files in `mods`.
-/// The numeric directories belong to an existing server, while other files
-/// in that directory can be part of the game package.
-fn dst_workshop_mod_paths(shared_root: &Path) -> Result<Vec<PathBuf>, StorageError> {
-    let mods_root = shared_root.join("mods");
-    let metadata = match fs::symlink_metadata(&mods_root) {
-        Ok(metadata) => metadata,
-        Err(source) if source.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(source) => {
-            return Err(StorageError::ReadPath {
-                path: mods_root,
-                source,
-            });
-        }
-    };
-    if metadata.file_type().is_symlink() || is_reparse_point(&mods_root)? {
-        return Err(StorageError::UnsafeManagedPath {
-            path: mods_root,
-            root: shared_root.to_path_buf(),
-        });
-    }
-    let mut excluded = Vec::new();
-    for entry in fs::read_dir(&mods_root).map_err(|source| StorageError::ReadDirectory {
-        path: mods_root.clone(),
-        source,
-    })? {
-        let entry = entry.map_err(|source| StorageError::ReadDirectory {
-            path: mods_root.clone(),
-            source,
-        })?;
-        let name = entry.file_name();
-        let name = name.to_string_lossy();
-        if name
-            .get(.."workshop-".len())
-            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("workshop-"))
-            && name
-                .get("workshop-".len()..)
-                .is_some_and(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit()))
-        {
-            excluded.push(entry.path());
-        }
-    }
-    Ok(excluded)
-}
-#[path = "instance_program_copy.rs"]
-mod program_copy;
-pub(crate) use program_copy::prepare_private_runtime_root;
-#[cfg(all(test, windows))]
-use program_copy::{RuntimeCopyContext, copy_runtime_directory};
-
-pub(crate) fn validate_managed_instance_root(
-    instance_root: &Path,
-    instances_root: &Path,
-) -> Result<(), StorageError> {
-    let relative = instance_root.strip_prefix(instances_root).map_err(|_| {
-        StorageError::UnsafeManagedPath {
-            path: instance_root.to_path_buf(),
-            root: instances_root.to_path_buf(),
-        }
-    })?;
-    let mut components = relative.components();
-    let Some(first_component) = components.next() else {
-        return Err(StorageError::UnsafeManagedPath {
-            path: instance_root.to_path_buf(),
-            root: instances_root.to_path_buf(),
-        });
-    };
-
-    if components.next().is_some()
-        || matches!(
-            first_component,
-            std::path::Component::CurDir
-                | std::path::Component::ParentDir
-                | std::path::Component::Prefix(_)
-                | std::path::Component::RootDir
-        )
-        || first_component.as_os_str() == std::ffi::OsStr::new(".trash")
-    {
-        return Err(StorageError::UnsafeManagedPath {
-            path: instance_root.to_path_buf(),
-            root: instances_root.to_path_buf(),
-        });
-    }
-
-    Ok(())
-}
-
-#[cfg(test)]
-#[path = "instance_creation_copy_tests.rs"]
-mod creation_copy_tests;
-
-#[cfg(test)]
-#[path = "instance_creation_source_tests.rs"]
-mod creation_source_tests;

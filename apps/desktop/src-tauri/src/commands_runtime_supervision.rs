@@ -356,48 +356,6 @@ fn restored_process_identity_matches(
     process_identities_match(recorded, observed)
 }
 
-#[cfg(test)]
-#[path = "commands_dst_sandbox_launch_tests.rs"]
-mod dst_sandbox_launch_tests;
-
-#[cfg(test)]
-mod process_identity_tests {
-    use super::*;
-
-    #[test]
-    fn dst_shards_use_their_own_native_name_ugc_directory_and_game_port() {
-        for shard in &app_core::dst_shards::DST_SHARDS {
-            assert_eq!(rewrite_dst_shard_arg("Master", shard), shard.directory);
-            assert_eq!(
-                rewrite_dst_shard_arg("{{paths.data_dir}}/ugc/Master", shard),
-                format!("{{{{paths.data_dir}}}}/ugc/{}", shard.directory)
-            );
-            assert_eq!(
-                rewrite_dst_shard_arg("{{ports.master.port}}", shard),
-                format!("{{{{ports.{}.port}}}}", shard.game_port)
-            );
-            assert_eq!(rewrite_dst_shard_arg("-console", shard), "-console");
-        }
-    }
-
-    #[test]
-    fn reused_pid_with_different_identity_is_classified_as_stale() {
-        let recorded = ProcessIdentity {
-            creation_time: 10,
-            image_path: String::from(r"c:\servers\game.exe"),
-        };
-        let observed_for_same_pid = ProcessIdentity {
-            creation_time: 11,
-            image_path: recorded.image_path.clone(),
-        };
-
-        assert!(!restored_process_identity_matches(
-            &recorded,
-            &observed_for_same_pid
-        ));
-    }
-}
-
 pub(super) fn log_runtime_performance_refreshes(
     storage: &StorageBootstrap,
     refreshes: &[app_runtime::RuntimePerformanceRefresh],
@@ -1933,68 +1891,6 @@ pub(super) fn is_wildcard_bind_address(value: &str) -> bool {
     matches!(value.trim(), "0.0.0.0" | "::")
 }
 
-#[cfg(test)]
-mod strict_bind_verification_tests {
-    use super::*;
-
-    fn game_port() -> PortBinding {
-        PortBinding {
-            name: String::from("game"),
-            protocol: String::from("udp"),
-            port: 14159,
-        }
-    }
-
-    fn endpoint(address: &str) -> ProcessNetworkEndpoint {
-        ProcessNetworkEndpoint {
-            protocol: String::from("udp"),
-            local_address: String::from(address),
-            local_port: 14159,
-            owning_pid: 33996,
-            process_key: String::from("main"),
-            relation: String::from("tracked_process"),
-        }
-    }
-
-    #[test]
-    fn strict_bind_accepts_only_the_selected_address() {
-        assert_eq!(
-            evaluate_strict_bind_endpoints(
-                "192.168.1.150",
-                &[game_port()],
-                &[endpoint("192.168.1.150")],
-            ),
-            StrictBindEvaluation::Ready
-        );
-    }
-
-    #[test]
-    fn strict_bind_rejects_wildcard_listener() {
-        let evaluation =
-            evaluate_strict_bind_endpoints("192.168.1.150", &[game_port()], &[endpoint("0.0.0.0")]);
-
-        assert!(matches!(evaluation, StrictBindEvaluation::Failed { .. }));
-    }
-
-    #[test]
-    fn strict_bind_waits_until_required_listener_appears() {
-        assert_eq!(
-            evaluate_strict_bind_endpoints("192.168.1.150", &[game_port()], &[]),
-            StrictBindEvaluation::Pending {
-                missing_port_names: vec![String::from("game")],
-            }
-        );
-    }
-
-    #[test]
-    fn strict_bind_normalizes_ipv4_mapped_ipv6_address() {
-        assert_eq!(
-            normalize_strict_bind_address("::ffff:192.168.1.150").unwrap(),
-            "192.168.1.150"
-        );
-    }
-}
-
 pub(super) async fn detect_startup_exit(
     spawned_processes: &mut [(ProcessLaunchPlan, app_runtime::SpawnedProcess)],
     grace_period: Duration,
@@ -2396,4 +2292,108 @@ pub(super) fn show_directory_picker(current_path: Option<&str>) -> Result<Option
         .rev()
         .find(|line| !line.is_empty())
         .map(String::from))
+}
+
+#[cfg(test)]
+#[path = "commands_dst_sandbox_launch_tests.rs"]
+mod dst_sandbox_launch_tests;
+
+#[cfg(test)]
+mod process_identity_tests {
+    use super::*;
+
+    #[test]
+    fn dst_shards_use_their_own_native_name_ugc_directory_and_game_port() {
+        for shard in &app_core::dst_shards::DST_SHARDS {
+            assert_eq!(rewrite_dst_shard_arg("Master", shard), shard.directory);
+            assert_eq!(
+                rewrite_dst_shard_arg("{{paths.data_dir}}/ugc/Master", shard),
+                format!("{{{{paths.data_dir}}}}/ugc/{}", shard.directory)
+            );
+            assert_eq!(
+                rewrite_dst_shard_arg("{{ports.master.port}}", shard),
+                format!("{{{{ports.{}.port}}}}", shard.game_port)
+            );
+            assert_eq!(rewrite_dst_shard_arg("-console", shard), "-console");
+        }
+    }
+
+    #[test]
+    fn reused_pid_with_different_identity_is_classified_as_stale() {
+        let recorded = ProcessIdentity {
+            creation_time: 10,
+            image_path: String::from(r"c:\servers\game.exe"),
+        };
+        let observed_for_same_pid = ProcessIdentity {
+            creation_time: 11,
+            image_path: recorded.image_path.clone(),
+        };
+
+        assert!(!restored_process_identity_matches(
+            &recorded,
+            &observed_for_same_pid
+        ));
+    }
+}
+
+#[cfg(test)]
+mod strict_bind_verification_tests {
+    use super::*;
+
+    fn game_port() -> PortBinding {
+        PortBinding {
+            name: String::from("game"),
+            protocol: String::from("udp"),
+            port: 14159,
+        }
+    }
+
+    fn endpoint(address: &str) -> ProcessNetworkEndpoint {
+        ProcessNetworkEndpoint {
+            protocol: String::from("udp"),
+            local_address: String::from(address),
+            local_port: 14159,
+            owning_pid: 33996,
+            process_key: String::from("main"),
+            relation: String::from("tracked_process"),
+        }
+    }
+
+    #[test]
+    fn strict_bind_accepts_only_the_selected_address() {
+        assert_eq!(
+            evaluate_strict_bind_endpoints(
+                "192.168.1.150",
+                &[game_port()],
+                &[endpoint("192.168.1.150")],
+            ),
+            StrictBindEvaluation::Ready
+        );
+    }
+
+    #[test]
+    fn strict_bind_rejects_wildcard_listener() {
+        let evaluation =
+            evaluate_strict_bind_endpoints("192.168.1.150", &[game_port()], &[endpoint("0.0.0.0")]);
+
+        assert!(matches!(evaluation, StrictBindEvaluation::Failed { .. }));
+    }
+
+    #[test]
+    fn strict_bind_waits_until_required_listener_appears() {
+        assert_eq!(
+            evaluate_strict_bind_endpoints("192.168.1.150", &[game_port()], &[]),
+            StrictBindEvaluation::Pending {
+                missing_port_names: vec![String::from("game")],
+            }
+        );
+    }
+
+    #[test]
+    fn strict_bind_normalizes_ipv4_mapped_ipv6_address() {
+        assert_eq!(
+            normalize_strict_bind_address("::ffff:192.168.1.150").unwrap(),
+            "192.168.1.150"
+        );
+    }
 }

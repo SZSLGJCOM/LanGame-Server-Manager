@@ -95,50 +95,6 @@ impl Default for AppSettings {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn create_instance_input_serializes_only_instance_identity() {
-        let input: CreateInstanceInput = serde_json::from_value(serde_json::json!({
-            "name": "Managed Palworld",
-            "module_id": "palworld"
-        }))
-        .expect("identity-only create input should deserialize");
-
-        assert_eq!(
-            serde_json::to_value(input).unwrap(),
-            serde_json::json!({
-                "name": "Managed Palworld",
-                "module_id": "palworld"
-            })
-        );
-    }
-
-    #[test]
-    fn create_instance_input_rejects_retired_runtime_fields() {
-        let error = serde_json::from_value::<CreateInstanceInput>(serde_json::json!({
-            "name": "Legacy Palworld",
-            "module_id": "palworld",
-            "bind_ip": "192.168.1.8",
-            "autostart": true
-        }))
-        .expect_err("retired runtime fields must not be accepted by create");
-
-        assert!(error.to_string().contains("unknown field"));
-    }
-
-    #[test]
-    fn default_settings_use_langame_runtime_layout() {
-        let settings = AppSettings::default();
-
-        assert_eq!(settings.servers_root, DEFAULT_LANGAME_INSTANCES_ROOT);
-        assert_eq!(settings.games_root, DEFAULT_LANGAME_SERVER_FILES_ROOT);
-        assert_eq!(settings.steamcmd_root, DEFAULT_LANGAME_STEAMCMD_ROOT);
-    }
-}
-
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct StorageStatus {
     pub database_path: String,
@@ -1407,5 +1363,49 @@ pub struct AppState {
 impl AppState {
     pub fn bootstrap_default() -> Self {
         Self::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn create_instance_input_serializes_only_instance_identity() {
+        let input: CreateInstanceInput = serde_json::from_value(serde_json::json!({
+            "name": "Managed Palworld",
+            "module_id": "palworld"
+        }))
+        .expect("identity-only create input should deserialize");
+
+        assert_eq!(
+            serde_json::to_value(input).unwrap(),
+            serde_json::json!({
+                "name": "Managed Palworld",
+                "module_id": "palworld"
+            })
+        );
+    }
+
+    #[test]
+    fn create_instance_input_rejects_retired_runtime_fields() {
+        let error = serde_json::from_value::<CreateInstanceInput>(serde_json::json!({
+            "name": "Legacy Palworld",
+            "module_id": "palworld",
+            "bind_ip": "192.168.1.8",
+            "autostart": true
+        }))
+        .expect_err("retired runtime fields must not be accepted by create");
+
+        assert!(error.to_string().contains("unknown field"));
+    }
+
+    #[test]
+    fn default_settings_use_langame_runtime_layout() {
+        let settings = AppSettings::default();
+
+        assert_eq!(settings.servers_root, DEFAULT_LANGAME_INSTANCES_ROOT);
+        assert_eq!(settings.games_root, DEFAULT_LANGAME_SERVER_FILES_ROOT);
+        assert_eq!(settings.steamcmd_root, DEFAULT_LANGAME_STEAMCMD_ROOT);
     }
 }

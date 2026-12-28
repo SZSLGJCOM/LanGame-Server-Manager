@@ -20,31 +20,6 @@ pub(super) fn render_vrising_optional_host_settings_members(
     .collect()
 }
 
-#[cfg(test)]
-mod optional_host_settings_tests {
-    use super::*;
-
-    #[test]
-    fn omitted_values_keep_native_defaults_and_explicit_false_zero_are_written() {
-        assert!(render_vrising_optional_host_settings_members(&Map::new()).is_empty());
-        let settings = serde_json::json!({
-            "lower_fps_when_empty": false,
-            "safe_reconnect_time": 0,
-            "lan_mode": null,
-            "unrelated_setting": true
-        });
-        let members = render_vrising_optional_host_settings_members(settings.as_object().unwrap());
-        let document: Value = serde_json::from_str(&format!("{{\"Name\":\"Test\"{members}}}"))
-            .expect("optional members produce valid host JSON");
-        assert_eq!(document["LowerFPSWhenEmpty"], false);
-        assert_eq!(document["SafeReconnectTime"], 0);
-        assert!(document.get("LanMode").is_none());
-        assert!(document.get("LowerFPSWhenEmptyValue").is_none());
-        assert!(document.get("SafeReconnectSlots").is_none());
-        assert!(document.get("unrelated_setting").is_none());
-    }
-}
-
 pub(super) fn render_vrising_steam64_lines(settings: &Map<String, Value>, key: &str) -> String {
     let Some(raw) = lookup_setting_text(settings, key) else {
         return String::new();
@@ -416,4 +391,29 @@ pub(super) fn vrising_setting_text(
         .cloned()
         .filter(|value| !matches!(value, Value::Null))
         .map(|value| stringify_template_value(&value))
+}
+
+#[cfg(test)]
+mod optional_host_settings_tests {
+    use super::*;
+
+    #[test]
+    fn omitted_values_keep_native_defaults_and_explicit_false_zero_are_written() {
+        assert!(render_vrising_optional_host_settings_members(&Map::new()).is_empty());
+        let settings = serde_json::json!({
+            "lower_fps_when_empty": false,
+            "safe_reconnect_time": 0,
+            "lan_mode": null,
+            "unrelated_setting": true
+        });
+        let members = render_vrising_optional_host_settings_members(settings.as_object().unwrap());
+        let document: Value = serde_json::from_str(&format!("{{\"Name\":\"Test\"{members}}}"))
+            .expect("optional members produce valid host JSON");
+        assert_eq!(document["LowerFPSWhenEmpty"], false);
+        assert_eq!(document["SafeReconnectTime"], 0);
+        assert!(document.get("LanMode").is_none());
+        assert!(document.get("LowerFPSWhenEmptyValue").is_none());
+        assert!(document.get("SafeReconnectSlots").is_none());
+        assert!(document.get("unrelated_setting").is_none());
+    }
 }
