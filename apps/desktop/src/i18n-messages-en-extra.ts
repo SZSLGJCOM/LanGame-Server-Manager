@@ -215,6 +215,8 @@ export const EN_US_EXTRA_MESSAGES = {
   "errors.creationLocalLibraryMissing": "There is no local library program directory to import. Restore the archived instance first, or create an instance using a verified program.",
   "errors.creationRetainedProgramUnverified": "The program retained by an instance or archive has no complete verification manifest, or its files were modified. Existing files were preserved, and no download was started. Restore the original instance, or install or verify the server program in the library first.",
   "errors.creationSharingUnsupported": "This game does not support shared server programs. Use an independent installation.",
+  "errors.conanShutdownRequiresStop": "Use Stop for Conan Exiles so LanGame can verify the exit and handle backups.",
+  "errors.conanAutostartReviewRequired": "Autostart paused after Conan Exiles exited abnormally. Check the world and backups, then start the server manually.",
   "servers.isolation.mode.shared": "Shared program",
   "servers.program.update": "Update program files",
   "servers.program.validate": "Verify program files",

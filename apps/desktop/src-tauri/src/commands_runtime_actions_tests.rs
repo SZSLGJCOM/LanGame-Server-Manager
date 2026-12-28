@@ -349,6 +349,28 @@ fn targetless_read_action_resolves_without_user_parameters() {
 }
 
 #[test]
+fn manual_shutdown_matches_the_command_verb_only() {
+    for (command, shutdown) in [
+        ("  ShUtDoWn  ", true),
+        ("shutdown 15", true),
+        ("help shutdown", false),
+        ("broadcast shutdown in five minutes", false),
+        ("shutdownstatus", false),
+    ] {
+        let resolved = resolve_runtime_command(
+            None,
+            RuntimeCommandResolutionInput {
+                command,
+                transport: Some("source_rcon"),
+                ..resolution_input(None, None, None)
+            },
+        )
+        .unwrap();
+        assert_eq!(resolved.is_manual_shutdown(), shutdown, "{command}");
+    }
+}
+
+#[test]
 fn missing_action_fields_preserve_the_manual_console_channel() {
     let resolved = resolve_runtime_command(
         None,

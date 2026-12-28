@@ -70,6 +70,8 @@ const fixtures = [
   ["assistant_request_interpretation_failed", {}, /暂时没能理解这条请求，请重试。尚未执行任何操作。/, /could not understand this request\. Please try again\. No operation was performed\./],
   ["instance_already_running", { instance_id: "server-1", reason: "active_run_record" }, /已在运行/, /already running/],
   ["instance_not_running", { instance_id: "server-1" }, /未在运行/, /not running/],
+  ["conan_shutdown_requires_stop", {}, /使用“停止”.*备份/, /Use Stop.*backups/],
+  ["conan_autostart_review_required", { exit_code: 777003 }, /暂停随应用启动.*手动启动/, /Autostart paused.*manually/],
   ["module_in_use", { module_name: "Palworld", instances: ["Server A", "Server B"] }, /仍在运行/, /servers are running/],
   ["install_data_protected", { module_name: "Palworld", install_root: "D:/server", protected: [{ source: "saved game", path: "D:/server/save" }] }, /受保护数据/, /protected data/],
   ["install_replacement_not_empty", { module_name: "Palworld", install_root: "D:/server" }, /非空/, /not empty/],

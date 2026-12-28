@@ -45,6 +45,10 @@ export function formatDesktopError(t: TranslateFn, error: unknown): string {
   const installError = formatSteamCmdError(t, value);
   if (installError !== null) return installError;
   switch (value.code) {
+    case "conan_shutdown_requires_stop":
+      return t("errors.conanShutdownRequiresStop");
+    case "conan_autostart_review_required":
+      return t("errors.conanAutostartReviewRequired");
     case "astroneer_network_preflight_failed":
       return formatAstroneerNetworkError(t, value) ?? original;
     case "curseforge_reference_failed":

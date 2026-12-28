@@ -3,6 +3,7 @@ use super::*;
 use crate::commands::{
     commands_ark_tools, commands_autostart, commands_program_storage,
     commands_runtime_prestart_update, commands_save_startup, commands_terraria_world,
+    runtime_exit::conan_recovery_exit,
 };
 
 pub(super) struct CheckedStart {
@@ -70,6 +71,24 @@ impl RuntimeStart<'_> {
         let instance = read_instance_details(&storage.paths, instance_id)
             .await
             .map_err(|error| error.to_string())?;
+        // A new desktop session has no in-memory stop request. Check only the
+        // latest run, before an unattended start can update the program or world.
+        if source == commands_autostart::AUTOSTART_SOURCE
+            && instance.summary.autostart
+            && instance.summary.module_id == "conanexiles"
+            && let Some(last) = app_storage::read_latest_instance_run(&storage.paths, instance_id)
+                .await
+                .map_err(|error| error.to_string())?
+            && last.crash_flag
+            && conan_recovery_exit(last.exit_code)
+        {
+            return Err(json!({
+                "code": "conan_autostart_review_required",
+                "instance_id": instance_id,
+                "exit_code": last.exit_code,
+                "message": "Conan Exiles exited abnormally. Check the world and backups, then start the server manually."
+            }).to_string());
+        }
         begin_owned_startup_session(app_handle, state, &instance, reservation).await?;
         let root = commands_program_storage::instance_root(&instance)?;
         let program_root =

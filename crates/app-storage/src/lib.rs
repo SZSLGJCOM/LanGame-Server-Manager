@@ -282,10 +282,10 @@ pub use runtime::{
     read_active_instance_run, read_game_log_snapshot, read_game_log_snapshot_after_startup,
     read_instance_details_and_runtime_health, read_instance_details_and_runtime_overview,
     read_instance_game_log_document, read_instance_log_document,
-    read_instance_restart_failure_count, read_instance_runtime_overview, read_log_path_snapshot,
-    record_valheim_native_log, resolve_player_query_target, startup_log_line_is_current,
-    steam_player_query_visibility_restriction, supports_live_player_query_protocol,
-    windrose_native_stage,
+    read_instance_restart_failure_count, read_instance_runtime_overview, read_latest_instance_run,
+    read_log_path_snapshot, record_valheim_native_log, resolve_player_query_target,
+    startup_log_line_is_current, steam_player_query_visibility_restriction,
+    supports_live_player_query_protocol, windrose_native_stage,
 };
 pub use runtime_log_diagnostics::{native_dst_log_body, runtime_fatal_log_lines};
 pub use save_paths::{InstanceSavePathContext, plan_instance_saves_dir};

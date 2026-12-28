@@ -379,14 +379,12 @@ async fn autostart_in_progress_is_not_cancelled_by_a_conflicting_manual_start() 
     );
 }
 
-#[tokio::test]
-async fn autostart_rechecks_disabled_preference_under_the_runtime_mutation_lock() {
-    let fixture = Fixture::new();
+async fn enabled_instance(fixture: &Fixture, module_id: &str) -> InstanceDetails {
     initialize_database(&fixture.storage.paths).await.unwrap();
     let descriptors = discover_modules(&fixture.storage.paths.modules_root).unwrap();
     let descriptor = descriptors
         .iter()
-        .find(|module| module.summary.id == "minecraft")
+        .find(|module| module.summary.id == module_id)
         .unwrap();
     sync_modules(&fixture.storage.paths, std::slice::from_ref(descriptor))
         .await
@@ -398,34 +396,40 @@ async fn autostart_rechecks_disabled_preference_under_the_runtime_mutation_lock(
         &fixture.storage.paths,
         descriptor,
         CreateInstanceInput {
-            name: String::from("Autostart disabled fixture"),
-            module_id: String::from("minecraft"),
+            name: format!("Autostart {module_id}"),
+            module_id: module_id.into(),
         },
     )
     .await
     .unwrap();
-    let enabled =
-        app_storage::update_instance_autostart(&fixture.storage.paths, &created.summary.id, true)
-            .await
-            .unwrap();
+    app_storage::update_instance_autostart(&fixture.storage.paths, &created.summary.id, true)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn autostart_rechecks_disabled_preference_under_the_runtime_mutation_lock() {
+    let fixture = Fixture::new();
+    let enabled = enabled_instance(&fixture, "minecraft").await;
+    let id = enabled.summary.id.clone();
     let app = fixture.app();
     let state = app.state::<DesktopState>();
     let _batch = capture(&state.autostart, &fixture.storage, &[enabled.summary]);
-    app_storage::update_instance_autostart(&fixture.storage.paths, &created.summary.id, false)
+    app_storage::update_instance_autostart(&fixture.storage.paths, &id, false)
         .await
         .unwrap();
     let result = start_instance_process_after_reconcile(
         None,
         &state,
         &fixture.storage,
-        created.summary.id.clone(),
+        id.clone(),
         AUTOSTART_SOURCE,
         None,
     )
     .await;
     assert_eq!(result.unwrap_err(), AUTOSTART_CANCELLED);
     assert!(
-        read_active_instance_run(&fixture.storage.paths, &created.summary.id)
+        read_active_instance_run(&fixture.storage.paths, &id)
             .await
             .unwrap()
             .is_none()
@@ -438,6 +442,73 @@ async fn autostart_rechecks_disabled_preference_under_the_runtime_mutation_lock(
             .pending_instance_ids()
             .is_empty()
     );
+}
+
+#[tokio::test]
+async fn conan_autostart_checks_only_the_newest_run_after_reopening()
+-> Result<(), Box<dyn std::error::Error>> {
+    use commands_runtime_lifecycle::{
+        RuntimeStartPreconditions, start_instance_process_with_preconditions,
+    };
+    let fixture = Fixture::new();
+    let mut preview = enabled_instance(&fixture, "conanexiles").await;
+    let paths = &fixture.storage.paths;
+    let id = &preview.summary.id;
+    // A stale preview stops allowed starts before any download or launch.
+    preview.summary.name.push_str(" (stale)");
+    for (code, source, review) in [
+        (Some(777_003), AUTOSTART_SOURCE, true),
+        (Some(0), AUTOSTART_SOURCE, false),
+        (Some(0xC000_0005_u32 as i32), AUTOSTART_SOURCE, true),
+        (None, AUTOSTART_SOURCE, false),
+        (Some(1), AUTOSTART_SOURCE, false),
+        (Some(777_003), "manual", false),
+    ] {
+        let run = mark_instance_process_started_with_identity(
+            paths,
+            &StartedInstanceProcess {
+                instance_id: id,
+                session_id: None,
+                process_key: "main",
+                display_name: "Conan",
+                pid: std::process::id(),
+                log_path: "conan-fixture.log",
+                is_primary: true,
+            },
+            None,
+        )
+        .await?;
+        let summary =
+            mark_instance_process_stopped(paths, id, run.run_id, code, code != Some(0)).await?;
+        assert!(summary.autostart);
+        let app = fixture.app();
+        let state = app.state::<DesktopState>();
+        capture(&state.autostart, &fixture.storage, &[summary]);
+        let error = start_instance_process_with_preconditions(
+            None,
+            &state,
+            &fixture.storage,
+            id.clone(),
+            source,
+            RuntimeStartPreconditions {
+                instance: Some(preview.clone()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap_err();
+        if review {
+            let rejection: Value = serde_json::from_str(&error)?;
+            assert_eq!(rejection["code"], "conan_autostart_review_required");
+            assert_eq!(rejection["exit_code"], json!(code));
+        } else {
+            assert!(
+                error.contains("server changed after the start operation"),
+                "{error}"
+            );
+        }
+    }
+    Ok(())
 }
 
 #[tokio::test]

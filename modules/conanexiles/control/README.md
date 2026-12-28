@@ -96,8 +96,10 @@ On Windows build **27317456**, a server could log receipt of `shutdown`
 and drop the connection before the game thread requested an exit. LanGame
 keeps the authenticated RCON connection open for the first reply within
 the existing transport deadline. It sends no follow-up query or second
-shutdown command. Only the final process status determines whether the
-server stopped cleanly.
+shutdown command. Use **Stop** in LanGame. The interactive console rejects
+a direct `shutdown` command because it would bypass exit checks and backup
+handling. A clean stop requires a confirmed exit code of zero. A missing
+or nonzero exit code prevents a normal stop backup.
 
 If the server returns **777003** (Unreal crash reporter failure) or
 **0xC0000005** (Windows access violation) during a requested shutdown,
@@ -110,6 +112,13 @@ verified copy can replace the previous recovery copy. This leaves normal
 backups and their retention limit unchanged. The stop still fails and
 scheduled maintenance cannot restart the server. Check player progress
 before reopening. SQLite cannot confirm which changes the game saved.
+
+If the most recent run recorded either of these failures, reopening
+LanGame pauses automatic startup for this instance. Check the world and
+backups, then start the server manually. LanGame keeps your startup
+preference and checks the newest run next time. This check also covers
+the same failures during play. It leaves the running manager's crash
+restart policy unchanged.
 
 On 2026-12-14, the unmodified **27317456** server reproduced the fault
 without a manager or mods. After the game closed its log, the Windows

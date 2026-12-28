@@ -117,6 +117,9 @@ impl StopRunError {
 
 pub(super) fn stop_exit_issue(module_id: &str, exit_code: Option<i32>) -> Option<&'static str> {
     native_crash_exit_reason(module_id, exit_code).or(match (module_id, exit_code) {
+        // Conan can close its log before a teardown fault reaches Windows.
+        ("conanexiles", None) => Some("Conan server exit code unavailable"),
+        ("conanexiles", Some(code)) if code != 0 => Some("Conan server did not exit normally"),
         // Each DST shard must confirm its save and then exit successfully.
         ("dontstarve", None) => Some("DST shard exit code unavailable after saving"),
         ("dontstarve", Some(code)) if code != 0 => {
@@ -182,7 +185,17 @@ pub(super) fn native_crash_exit_reason(
 
 #[cfg(test)]
 mod tests {
-    use super::{conan_recovery_exit, native_crash_exit_reason};
+    use super::{conan_recovery_exit, native_crash_exit_reason, stop_exit_issue};
+
+    #[test]
+    fn conan_stop_requires_an_observed_zero_exit() {
+        assert_eq!(stop_exit_issue("conanexiles", Some(0)), None);
+        for code in [None, Some(1), Some(0xC000_013A_u32 as i32)] {
+            assert!(stop_exit_issue("conanexiles", code).is_some());
+            assert!(!conan_recovery_exit(code));
+            assert_eq!(stop_exit_issue("fixture", code), None);
+        }
+    }
 
     #[test]
     fn crash_reporter_exit_is_scoped_to_confirmed_unreal_servers() {

@@ -280,6 +280,8 @@ export const ZH_CN_EXTRA_MESSAGES: MessageCatalog = {
   "errors.creationLocalLibraryMissing": "没有可导入的本地程序库目录；归档中的实例请先恢复，或使用已验证程序创建。",
   "errors.creationRetainedProgramUnverified": "现有实例或归档中的程序缺少完整校验清单，或程序文件已修改；已有文件已保留，本次没有启动下载。可恢复原实例，或先在游戏库安装或校验服务器程序。",
   "errors.creationSharingUnsupported": "此游戏尚不支持共享服务器程序，请使用独立安装。",
+  "errors.conanShutdownRequiresStop": "请使用“停止”关闭《流放者柯南》服务器，以便管理器确认退出结果并按设置处理备份。",
+  "errors.conanAutostartReviewRequired": "《流放者柯南》上次异常退出，已暂停随应用启动。请检查世界存档和备份，再手动启动服务器。",
   "servers.isolation.mode.shared": "共享程序",
   "servers.program.update": "更新程序文件",
   "servers.program.validate": "验证程序文件",

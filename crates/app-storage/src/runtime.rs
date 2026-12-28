@@ -75,6 +75,17 @@ pub async fn read_active_instance_run(
     Ok(run)
 }
 
+/// Return the newest session, even when its exit status is unavailable.
+pub async fn read_latest_instance_run(
+    paths: &StoragePaths,
+    instance_id: &str,
+) -> Result<Option<InstanceRunRecord>, StorageError> {
+    let pool = connect_pool(paths).await?;
+    let result = load_instance_runs(&pool, instance_id, 1).await;
+    pool.close().await;
+    result.map(|(_, runs)| runs.into_iter().next())
+}
+
 pub async fn list_active_instance_runs(
     paths: &StoragePaths,
 ) -> Result<Vec<ActiveInstanceRunEntry>, StorageError> {

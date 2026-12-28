@@ -875,6 +875,21 @@ async fn send_instance_runtime_command_inner(
     } else {
         resolve_runtime_command(None, resolution_input)?
     };
+    // A raw shutdown bypasses the stop request, so the crash supervisor could
+    // restart Conan before its recovery copy is made.
+    if resolved.is_manual_shutdown()
+        && runtime_command_instance_details(&storage, &instance_id, &mut instance_details)
+            .await?
+            .summary
+            .module_id
+            == "conanexiles"
+    {
+        return Err(json!({
+            "code": "conan_shutdown_requires_stop",
+            "instance_id": instance_id,
+            "message": "Use Stop for Conan Exiles so LanGame can verify the exit and handle backups."
+        }).to_string());
+    }
     let ResolvedRuntimeCommand {
         command: normalized_command,
         process_key,

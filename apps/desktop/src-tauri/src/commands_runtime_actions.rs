@@ -25,6 +25,17 @@ pub(super) struct ResolvedRuntimeCommand {
     pub runtime_action_id: Option<String>,
 }
 
+impl ResolvedRuntimeCommand {
+    pub(super) fn is_manual_shutdown(&self) -> bool {
+        self.runtime_action_id.is_none()
+            && self
+                .command
+                .split_whitespace()
+                .next()
+                .is_some_and(|verb| verb.eq_ignore_ascii_case("shutdown"))
+    }
+}
+
 pub(super) fn runtime_action_fields_present(input: &RuntimeCommandResolutionInput<'_>) -> bool {
     input.runtime_action_id.is_some()
         || input.runtime_action_target.is_some()
