@@ -93,6 +93,25 @@ jobs:
         run: npm audit --prefix apps/desktop --audit-level=high
       - name: Run shared frontend contracts and build
         run: python -B scripts/verify_project.py --component frontend-build
+      - name: Restore pinned UE4SS and fmt sources
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/proxy/sources
+          key: proxy-sources-${{ hashFiles('modules/runescapedragonwilds/extensions/proxy-sources.json') }}
+      - name: Verify native inputs once before starting Windows builds
+        shell: pwsh
+        run: |
+          . ./scripts/build_control_output.ps1
+          . ./scripts/build_unreal_proxy.ps1
+          $output = Join-Path $env:RUNNER_TEMP 'proxy'
+          $inputs = Get-UnrealProxyInputs $output 'modules/runescapedragonwilds/extensions'
+          Get-UnrealProxySources $output $inputs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proxy-sources
+          path: ${{ runner.temp }}/proxy/sources
+          if-no-files-found: error
+          retention-days: 1
       - name: Share the exact frontend used by the Rust build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -184,6 +203,7 @@ jobs:
           path: apps/desktop/dist
       - uses: ./.github/actions/setup-rust
         with:
+          desktop: ${{ matrix.group == 'desktop' }}
           save-cache: ${{ matrix.cache_writer }}
       - name: Run the selected isolated Rust group
         env:
