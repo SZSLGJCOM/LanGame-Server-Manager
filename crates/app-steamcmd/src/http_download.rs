@@ -8,6 +8,9 @@ use tokio::io::{AsyncSeekExt, AsyncWriteExt};
 
 use super::{InstallDeadline, SteamCmdError, create_minecraft_staging_file, operation_timeout};
 
+#[path = "http_archive_ranges.rs"]
+mod ranges;
+
 const METADATA_LIMIT: usize = 4 * 1024 * 1024;
 const ARCHIVE_LIMIT: u64 = 2 * 1024 * 1024 * 1024;
 const READ_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
@@ -158,18 +161,29 @@ async fn response(
     response_with_budget(client, url, deadline, REQUEST_BUDGET, None).await
 }
 
+struct ArchiveRange {
+    start: u64,
+    end: u64,
+    total: u64,
+}
+
 async fn response_with_budget(
     client: &reqwest::Client,
     url: &str,
     deadline: InstallDeadline,
     header_budget: Duration,
-    remaining: Option<std::ops::Range<u64>>,
+    remaining: Option<ArchiveRange>,
 ) -> Result<reqwest::Response, SteamCmdError> {
     let mut request = client.get(url);
     if let Some(bytes) = &remaining {
         request = request.header(header::ACCEPT_ENCODING, "identity");
         if bytes.start > 0 {
-            request = request.header(header::RANGE, format!("bytes={}-", bytes.start));
+            let range = if bytes.end == bytes.total {
+                format!("bytes={}-", bytes.start)
+            } else {
+                format!("bytes={}-{}", bytes.start, bytes.end - 1)
+            };
+            request = request.header(header::RANGE, range);
         }
     }
     let request = request
@@ -226,7 +240,7 @@ async fn response_with_budget(
         }
         let mut ranges = headers.get_all(header::CONTENT_RANGE).iter();
         if bytes.start > 0 && response.status() == StatusCode::PARTIAL_CONTENT {
-            let expected = format!("bytes {}-{}/{}", bytes.start, bytes.end - 1, bytes.end);
+            let expected = format!("bytes {}-{}/{}", bytes.start, bytes.end - 1, bytes.total);
             if ranges
                 .next()
                 .is_some_and(|value| value == expected.as_str())
@@ -441,12 +455,27 @@ where
 struct DownloadRequest<'a> {
     client: &'a reqwest::Client,
     header_budget: Duration,
+    slow_window: Duration,
 }
 
-#[derive(PartialEq)]
+#[derive(Clone, PartialEq)]
 struct ArchiveVersion {
     etag: Option<header::HeaderValue>,
     last_modified: Option<header::HeaderValue>,
+}
+
+impl ArchiveVersion {
+    fn from_mirror(mirrors: &[String], response: &reqwest::Response) -> Option<Self> {
+        // A release CDN redirect may still deliver a full, verified file.
+        // Only listed final URLs may contribute to a shared prefix.
+        mirrors
+            .iter()
+            .any(|url| url == response.url().as_str())
+            .then(|| Self {
+                etag: response.headers().get(header::ETAG).cloned(),
+                last_modified: response.headers().get(header::LAST_MODIFIED).cloned(),
+            })
+    }
 }
 
 // A prefix lives only as long as its staging file. Only exact, digest-pinned
@@ -461,19 +490,43 @@ struct FileTransfer<'a> {
     sha512: Option<(&'a str, Sha512)>,
     version: Option<ArchiveVersion>,
     inherited: bool,
+    accepts_ranges: bool,
+    tried_ranges: bool,
 }
 
 impl FileTransfer<'_> {
-    fn mirror_version(&self, response: &reqwest::Response) -> Option<ArchiveVersion> {
-        // A redirect to a release CDN can still deliver a complete, verified
-        // file. Only listed final URLs may contribute to a shared prefix.
-        self.mirrors
-            .iter()
-            .any(|url| url == response.url().as_str())
-            .then(|| ArchiveVersion {
-                etag: response.headers().get(header::ETAG).cloned(),
-                last_modified: response.headers().get(header::LAST_MODIFIED).cloned(),
-            })
+    async fn append(
+        &mut self,
+        file: &mut tokio::fs::File,
+        path: &Path,
+        bytes: &[u8],
+        budget: FileBudget,
+        deadline: &mut InstallDeadline,
+    ) -> Result<(), SteamCmdError> {
+        deadline.check_cancelled()?;
+        file.write_all(bytes)
+            .await
+            .map_err(|source| SteamCmdError::WriteMinecraftServerFile {
+                path: path.to_owned(),
+                source,
+            })?;
+        self.size += bytes.len() as u64;
+        if let Some((_, hasher)) = &mut self.sha1 {
+            hasher.update(bytes);
+        }
+        if let Some((_, hasher)) = &mut self.sha256 {
+            hasher.update(bytes);
+        }
+        if let Some((_, hasher)) = &mut self.sha512 {
+            hasher.update(bytes);
+        }
+        deadline.check_cancelled()?;
+        if let Some((half, extended)) = budget.after_half
+            && self.size > half
+        {
+            *deadline = extended;
+        }
+        Ok(())
     }
 
     fn prepare_alternate(&mut self, error: &SteamCmdError) {
@@ -506,6 +559,7 @@ where
         DownloadRequest {
             client,
             header_budget,
+            slow_window: ranges::SLOW_WINDOW,
         },
         &candidates,
         destination,
@@ -550,6 +604,7 @@ where
         DownloadRequest {
             client,
             header_budget: REQUEST_BUDGET,
+            slow_window: ranges::SLOW_WINDOW,
         },
         candidates,
         destination,
@@ -704,7 +759,11 @@ where
             url,
             deadline,
             request.header_budget,
-            resumable.map(|total| start..total),
+            resumable.map(|total| ArchiveRange {
+                start,
+                end: total,
+                total,
+            }),
         )
         .await?;
         // The server may ignore Range and send a fresh representation.
@@ -721,13 +780,18 @@ where
             file.rewind().await.map_err(write_error)?;
             transfer.inherited = false;
             transfer.size = 0;
-            transfer.version = transfer.mirror_version(&response);
+            transfer.version = ArchiveVersion::from_mirror(transfer.mirrors, &response);
+            // A resumed 206 need not repeat the initial 200's Accept-Ranges.
+            transfer.accepts_ranges = response
+                .headers()
+                .get(header::ACCEPT_RANGES)
+                .is_some_and(|value| value.as_bytes().eq_ignore_ascii_case(b"bytes"));
             transfer.sha1 = integrity.sha1.map(|expected| (expected, Sha1::new()));
             transfer.sha256 = integrity.sha256.map(|expected| (expected, Sha256::new()));
             transfer.sha512 = integrity.sha512.map(|expected| (expected, Sha512::new()));
         } else if !transfer.mirrors.is_empty()
             && (transfer.version.is_none()
-                || transfer.mirror_version(&response) != transfer.version)
+                || ArchiveVersion::from_mirror(transfer.mirrors, &response) != transfer.version)
         {
             return Err(download_error(
                 url,
@@ -735,7 +799,9 @@ where
             ));
         }
         on_progress(transfer.size, advertised_size);
-        let mut last_progress = tokio::time::Instant::now();
+        let started = tokio::time::Instant::now();
+        let initial_size = transfer.size;
+        let mut last_progress = started;
         let error = loop {
             let chunk = match next_chunk(&mut response, url, deadline).await {
                 Ok(Some(chunk)) => chunk,
@@ -746,23 +812,34 @@ where
             if size > limit {
                 return Err(too_large());
             }
-            deadline.check_cancelled()?;
-            file.write_all(&chunk).await.map_err(write_error)?;
-            transfer.size = size;
-            if let Some((_, hasher)) = &mut transfer.sha1 {
-                hasher.update(&*chunk);
-            }
-            if let Some((_, hasher)) = &mut transfer.sha256 {
-                hasher.update(&*chunk);
-            }
-            if let Some((_, hasher)) = &mut transfer.sha512 {
-                hasher.update(&*chunk);
-            }
-            deadline.check_cancelled()?;
-            if let Some((half, extended)) = budget.after_half
-                && size > half
-            {
-                deadline = extended;
+            transfer
+                .append(file, file_path, &chunk, budget, &mut deadline)
+                .await?;
+            drop(chunk);
+            if let Some(plan) = ranges::Plan::for_slow_stream(
+                request,
+                url,
+                transfer,
+                started.elapsed(),
+                size - initial_size,
+                budget,
+            ) {
+                drop(response);
+                transfer.tried_ranges = true;
+                plan.download(
+                    transfer,
+                    file,
+                    file_path,
+                    budget,
+                    &mut deadline,
+                    on_progress,
+                )
+                .await?;
+                if transfer.size == limit {
+                    break 'download;
+                }
+                // The origin stopped serving ranges. Keep only committed bytes.
+                continue 'download;
             }
             if last_progress.elapsed() >= Duration::from_millis(200) {
                 on_progress(size, advertised_size);
@@ -808,7 +885,11 @@ where
         ));
     }
     verify_digest(url, "SHA-1", transfer.sha1.take())?;
-    verify_digest(url, "SHA-256", transfer.sha256.take())?;
+    if let Err(error) = verify_digest(url, "SHA-256", transfer.sha256.take()) {
+        // A subsequent mirror must not import ranges from a known bad source.
+        transfer.tried_ranges = true;
+        return Err(error);
+    }
     verify_digest(url, "SHA-512", transfer.sha512.take())?;
     on_progress(size, advertised_size);
     Ok(())

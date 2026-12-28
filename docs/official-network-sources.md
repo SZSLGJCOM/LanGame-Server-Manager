@@ -109,7 +109,9 @@ curl.exe --noproxy "*" --connect-timeout 8 --max-time 20 --silent --show-error -
 
 Image candidates have bounded load time and end at the existing placeholder if all fail. Video loaders own cancellation and never combine partial responses from different sources. HLS uses the actual successful URL as the base for relative child resources. Public HTTP reads have a total time budget, response-size limits and finite retries. HTTP 401, 403, 429 and deferred retry windows do not trigger another source attempt. Signed URLs, credential headers, unknown public parameters and unrelated paths are not transferred to an alternate origin.
 
-Installer metadata reads share a 45-second budget across headers, bodies, validation and source fallback. Metadata and file downloads reserve a share of the remaining deadline for each pending official candidate, so a stalled primary cannot consume every alternate's opportunity. Source timeouts may advance to another candidate; cancellation and the overall operation deadline stop the operation. File writes finish before staging cleanup, and a new candidate starts at byte zero.
+Installer metadata reads share a 45-second budget across headers, bodies, validation and source fallback. Metadata and file downloads reserve time for each remaining candidate. A source timeout can trigger a switch. Cancellation or expiry of the overall deadline ends the operation. Pending writes finish before cleanup.
+
+For archives such as Terraria with a pinned size and SHA-256, approved mirrors can resume an interrupted download in the same installation. If a slow server supports byte ranges and supplies a version identifier, the manager can fetch up to eight ranges at once. It checks each range and version, writes contiguous data in order and verifies the entire archive before extraction. Incompatible responses fall back to a single stream. A failed digest invalidates the combined data.
 
 Install downloads use unique temporary files, bounded streaming, and the existing verification and publication/rollback transactions. A restart truncates the temporary file before receiving a fresh complete response. A failed or cancelled download cannot publish a partial package. Archive contents still must pass the module's executable check. A source's presence in the policy does not promise that every resource or region is available or faster.
 
@@ -258,9 +260,11 @@ Java 元数据备用入口只读取公开的 [Adoptium Temurin 官方仓库](htt
 
 图片和视频有有限的候选源与超时，全部失败后显示既有占位内容。视频取消时会清理请求，不混合不同来源的残缺分片。HTTP 请求预算覆盖响应头与正文；遇到权限错误、限流或服务器要求延后重试时停止当前逻辑请求。签名 URL、认证头、未获准的参数和无关路径不会转移到备用来源。
 
-安装元数据的响应头、正文、校验与来源回退共用 45 秒预算。元数据与文件下载会为尚未尝试的官方候选分配剩余时间，避免慢速主源耗尽所有备用源的机会。单个来源超时可进入下一候选；取消或整个操作超时则终止。文件写入完成后才清理暂存文件，换源从零重新写入。
+安装元数据的响应头、正文、校验与来源回退共用 45 秒。元数据与文件下载会为各个备用源预留时间。单个来源超时可换源，取消或整个操作超时则终止。文件写入完成后才清理暂存文件。
 
-安装包以流式方式写入独立临时文件，中断重试从头重新写入；保留校验、原子替换和回滚流程。下载失败或取消不会发布半成品，解压后仍检查模块声明的服务器文件。清单中的来源经过公开官方配置与同资源样本核对，不能据此保证所有地区、所有资源始终可用或更快。来源依据和维护要求见英文部分；这些探测不会在程序启动时自动运行。
+《泰拉瑞亚》等已固定大小和 SHA-256 的归档，在同一次安装中可以从认可的等价来源续传。下载慢且服务器支持字节范围、提供版本标识时，管理器最多并行下载八段。每段都要核对范围和版本，连续的数据按顺序写入，解压前再校验整包。分段响应不兼容时退回单路下载，整包摘要不符时弃用拼接数据。
+
+每次安装使用独立临时文件，保留原子替换和回滚流程。下载失败或取消不会发布半成品，解压后仍检查模块声明的服务器文件。各地区的可用性与速度取决于实际网络。来源依据和维护要求见英文部分，程序启动时不会自动运行这些探测。
 
 归档模块可通过 `[install.download_integrity_windows]` 声明 64 位十六进制 `sha256` 与正整数的字节数 `size`；声明此表时两个字段均必需。Terraria 与 RimWorld Together 已固定官方发行包的摘要与大小，更新发行 URL 时同步更新这两个值。校验失败会在解压前拒绝下载，保留已有安装数据。Thunderstore 等未提供摘要的来源仍采用既有有界下载与安装检查，不宣称具备摘要验证。
 

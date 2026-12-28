@@ -177,6 +177,9 @@ mod text;
 #[path = "http_download_budget_tests.rs"]
 mod budget;
 
+#[path = "http_archive_range_tests.rs"]
+mod archive_ranges;
+
 #[path = "http_download_error_tests.rs"]
 mod errors;
 
