@@ -285,6 +285,74 @@ class ReleaseSyncTests(unittest.TestCase):
         with self.assertRaisesRegex(sync.SyncError, "redirected"):
             sync.NoRedirect().redirect_request(None, None, 302, "", {}, "https://other.test")
 
+    def test_get_recovers_from_disconnect_and_service_error_within_one_budget(self):
+        reply = MagicMock()
+        reply.__enter__.return_value.read.return_value = b'{"ok":true}'
+        opener = MagicMock()
+        opener.open.side_effect = [sync.urllib.error.URLError(ssl.SSLEOFError()),
+                                   sync.urllib.error.HTTPError("fixture", 503, "", {}, None), reply]
+        clock = 0
+
+        def sleep(seconds):
+            nonlocal clock
+            clock += seconds
+
+        with (patch.object(sync, "provider_opener", return_value=opener),
+              patch.object(sync.time, "monotonic", side_effect=lambda: clock),
+              patch.object(sync.time, "sleep", side_effect=sleep)):
+            self.assertEqual(sync.Transport().api("gitcode", "GET", "/releases/latest", timeout=8), {"ok": True})
+        self.assertEqual([call.kwargs["timeout"] for call in opener.open.call_args_list], [8, 7, 4])
+
+    def test_truncated_metadata_can_retry_but_cannot_extend_the_poll_deadline(self):
+        with patch.object(sync, "provider_opener") as build, patch.object(sync.time, "sleep") as sleep:
+            reply = build.return_value.open.return_value.__enter__.return_value
+            reply.headers = {"Content-Length": "2"}
+            reply.read.side_effect = [b"{", b"{}", b"{"]
+            client = sync.Transport()
+            self.assertEqual(client.api("github", "GET", "/releases/latest"), {})
+            with self.assertRaises(sync.SyncError):
+                client.api("github", "GET", "/releases/latest", timeout=0.5)
+            reply.headers = {"Content-Length": "2097153"}
+            with self.assertRaisesRegex(sync.SyncError, "response size"):
+                client.api("github", "GET", "/releases/latest")
+            self.assertEqual(reply.read.call_count, 3)
+            sleep.assert_called_once_with(1)
+
+    def test_read_failures_are_bounded_and_mutations_are_never_replayed(self):
+        for method, failure, attempts in [
+            ("GET", TimeoutError(), 3),
+            ("GET", sync.urllib.error.URLError(ssl.SSLCertVerificationError()), 1),
+            ("GET", sync.urllib.error.HTTPError("fixture", 403, "", {}, None), 1),
+            ("GET", sync.urllib.error.HTTPError("fixture", 503, "", {"Retry-After": "30"}, None), 1),
+            ("POST", ConnectionResetError(), 1),
+            ("PUT", TimeoutError(), 1),
+            ("PATCH", sync.urllib.error.HTTPError("fixture", 502, "", {}, None), 1),
+        ]:
+            with (self.subTest(method=method, failure=failure), patch.object(sync.time, "sleep"),
+                  patch.object(sync, "provider_opener") as build):
+                build.return_value.open.side_effect = failure
+                with self.assertRaises(sync.SyncError):
+                    sync.Transport().api("gitcode", method, "/releases", None if method == "GET" else {})
+                self.assertEqual(build.return_value.open.call_count, attempts)
+
+    def test_download_restarts_partial_bytes_but_rejects_bad_digest(self):
+        target = self.root / "installer"
+        opener = MagicMock()
+        reply = opener.open.return_value.__enter__.return_value
+        reply.status = 200
+        reply.read.side_effect = [b"part", ConnectionResetError(), b"short", b"", b"fixture", b""]
+        client = sync.Transport()
+        with patch.object(sync, "provider_opener", return_value=opener), patch.object(sync.time, "sleep"):
+            client.download("https://github.com/fixture", target, 7, digest(b"fixture"), "github")
+            self.assertEqual(target.read_bytes(), b"fixture")
+            self.assertEqual(opener.open.call_count, 3)
+            reply.read.side_effect = [b"corrupt", b""]
+            with self.assertRaisesRegex(sync.SyncError, "SHA-256"):
+                client.download("https://github.com/fixture", self.root / "other", 7, digest(b"fixture"), "github")
+            self.assertEqual(opener.open.call_count, 4)
+            self.assertFalse((self.root / "other").exists())
+            self.assertFalse((self.root / "other.partial").exists())
+
     def test_token_is_only_in_header_not_query(self):
         response = MagicMock()
         response.__enter__.return_value.read.return_value = b'{"ok":true}'

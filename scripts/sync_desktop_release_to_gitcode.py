@@ -14,11 +14,13 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
+import http.client
 import json
 import math
 import os
 from pathlib import Path
 import re
+import socket
 import ssl
 import subprocess
 import sys
@@ -211,6 +213,34 @@ def provider_opener(provider, redirect, tls_max=None, proxy=None):
     return urllib.request.build_opener(*handlers, redirect)
 
 
+def _transient_read_error(error):
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code in (408, 500, 502, 503, 504) and not (error.headers or {}).get("Retry-After")
+    if isinstance(error, urllib.error.URLError):
+        error = error.reason
+    if isinstance(error, socket.gaierror):
+        return error.errno == socket.EAI_AGAIN
+    return isinstance(error, (TimeoutError, ConnectionError, ssl.SSLEOFError, http.client.IncompleteRead))
+
+
+def _retry_read(read, deadline):
+    """Retry a transport interruption within the original GET budget."""
+    delays = iter((1, 3))
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("Read deadline expired")
+        try:
+            return read(remaining)
+        except (OSError, http.client.IncompleteRead) as error:
+            delay = next(delays, None)
+            if not _transient_read_error(error) or delay is None or time.monotonic() + delay >= deadline:
+                raise
+            if isinstance(error, urllib.error.HTTPError):
+                error.close()
+            time.sleep(delay)
+
+
 class Transport:
     def __init__(self, github_token="", gitcode_token=""):
         self.tokens = {"github": github_token, "gitcode": gitcode_token}
@@ -236,17 +266,35 @@ class Transport:
         data = None if payload is None else json.dumps(payload).encode()
         if data is not None:
             headers["Content-Type"] = "application/json"
-        req = urllib.request.Request(base + suffix, data=data, headers=headers, method=method)
+
+        def request_once(seconds):
+            req = urllib.request.Request(base + suffix, data=data, headers=headers, method=method)
+            opener = provider_opener(provider, NoRedirect(), self.gitcode_tls_max, self.gitcode_proxy)
+            with opener.open(req, timeout=seconds) as response:
+                limit = 2 * 1024 * 1024
+                length = response.headers.get("Content-Length")
+                expected = int(length) if isinstance(length, str) else None
+                require(expected is None or 0 <= expected <= limit, "Invalid API response size")
+                raw = response.read(limit + 1)
+                require(len(raw) <= limit, "API response exceeds limit")
+                if expected is not None and len(raw) < expected:
+                    raise http.client.IncompleteRead(b"", expected - len(raw))
+                return raw
+
         try:
-            with provider_opener(provider, NoRedirect(), self.gitcode_tls_max, self.gitcode_proxy).open(req, timeout=timeout) as response:
-                raw = response.read(2 * 1024 * 1024 + 1)
-                require(len(raw) <= 2 * 1024 * 1024, "API response exceeds limit")
-                return parse_json(raw)
+            if method == "GET":
+                raw = _retry_read(request_once, time.monotonic() + timeout)
+            else:
+                raw = request_once(timeout)
+            return parse_json(raw)
         except urllib.error.HTTPError as error:
+            error.close()
             if missing_ok and error.code == 404:
                 return None
             raise SyncError(f"{provider} {method} API returned HTTP {error.code}; inspect before repeating writes") from None
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        except (OSError, http.client.IncompleteRead, ValueError):
+            if method == "GET":
+                raise SyncError(f"{provider} GET API failed") from None
             raise SyncError(f"{provider} {method} API failed; write outcome may be unknown") from None
 
     def download(self, url, destination, size, digest, provider):
@@ -259,23 +307,30 @@ class Transport:
         partial = destination.with_name(destination.name + ".partial")
         require(not partial.exists(), "Unfinished local download exists; inspect it first")
         deadline = time.monotonic() + 1800
-        created_partial = False
-        try:
+
+        def fetch(seconds):
+            output.seek(0)
+            output.truncate()
             req = urllib.request.Request(url, headers={"User-Agent": "LGSM-release-mirror"})
-            with partial.open("xb") as output:
-                created_partial = True
-                with provider_opener(provider, PublicRedirect(provider), self.gitcode_tls_max, self.gitcode_proxy).open(req, timeout=60) as response:
-                    require(response.status == 200, "Expected complete public artifact response")
-                    received = 0
-                    while chunk := response.read(1024 * 1024):
-                        received += len(chunk)
-                        require(received <= size and time.monotonic() < deadline, "Download exceeded size or time budget")
-                        output.write(chunk)
-            require(received == size and file_hash(partial) == digest, "Public artifact size or SHA-256 mismatch")
+            opener = provider_opener(provider, PublicRedirect(provider), self.gitcode_tls_max, self.gitcode_proxy)
+            with opener.open(req, timeout=min(60, seconds)) as response:
+                require(response.status == 200, "Expected complete public artifact response")
+                received = 0
+                while chunk := response.read(1024 * 1024):
+                    received += len(chunk)
+                    require(received <= size and time.monotonic() < deadline, "Download exceeded size or time budget")
+                    output.write(chunk)
+                if received < size:
+                    raise http.client.IncompleteRead(b"", size - received)
+
+        output = partial.open("xb")
+        try:
+            with output:
+                _retry_read(fetch, deadline)
+            require(file_hash(partial) == digest, "Public artifact SHA-256 mismatch")
             partial.rename(destination)
         except BaseException:
-            if created_partial:
-                partial.unlink(missing_ok=True)
+            partial.unlink(missing_ok=True)
             raise
 
     def upload(self, ticket, source):
@@ -533,7 +588,7 @@ if __name__ == "__main__":
     except SyncError as error:
         print("Release sync failed: " + str(error), file=sys.stderr)
         raise SystemExit(1) from None
-    except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError):
+    except (ValueError, TypeError, KeyError, OSError, http.client.IncompleteRead, subprocess.SubprocessError):
         # URLs can include signed OBS queries; never print arbitrary exceptions.
         print("Release sync failed; inspect the last completed stage and remote state before a new run.", file=sys.stderr)
         raise SystemExit(1) from None
