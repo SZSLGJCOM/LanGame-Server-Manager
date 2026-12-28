@@ -5,12 +5,12 @@ import { createRoot } from "react-dom/client";
 import { bootstrapApp } from "../../src/api";
 import { I18nProvider, useI18n } from "../../src/i18n";
 import { createDefaultAiSettings } from "../../src/ai-settings";
-import { applyAppUpdateCheckResult, createInitialAppUpdateState } from "../../src/app-update-model";
+import { appUpdateStateFromCheck, createInitialAppUpdateState, reduceAppUpdateInstallEvent } from "../../src/app-update-model";
 import { fallbackBootstrap } from "../../src/app-state";
 import { AppShell } from "../../src/components/AppShell";
 import { AppUpdatePrompt } from "../../src/components/AppUpdatePrompt";
 import { SystemView } from "../../src/views/SystemView";
-import type { AppUpdateState } from "../../src/types";
+import type { AppUpdateInstallEvent, AppUpdateState } from "../../src/types";
 import "../../src/app.css";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -69,7 +69,11 @@ const props: Omit<ComponentProps<typeof AppShell>, "children"> = {
   onAssistantSendMessage: noop, onClearAiSecret: async (next) => next, onSaveAiSettings: async (next) => next,
   onSelectView: noop, onThemeChange: noop,
   onCheckAppUpdate: () => { checks++; props.appUpdateState = { ...props.appUpdateState, status: "checking" }; render(); },
-  onInstallAppUpdate: () => { installs++; props.appUpdateState = { ...props.appUpdateState, status: "downloading", downloadPercent: 0 }; render(); }
+  onInstallAppUpdate: () => {
+    installs++;
+    props.appUpdateState = reduceAppUpdateInstallEvent(props.appUpdateState, { event: "started", data: { content_length: null } });
+    render();
+  }
 };
 function Harness() {
   localeChange = useI18n().setLocale;
@@ -115,6 +119,9 @@ async function key(value: string) {
 async function update(next: Partial<AppUpdateState>) {
   await act(async () => { props.appUpdateState = { ...props.appUpdateState, ...next }; render(); });
 }
+async function transfer(...events: AppUpdateInstallEvent[]) {
+  await update(events.reduce(reduceAppUpdateInstallEvent, props.appUpdateState));
+}
 function panelBounds() {
   const panel = element<HTMLDialogElement>(".app-update-panel");
   const bounds = panel.getBoundingClientRect();
@@ -135,7 +142,7 @@ async function openUpdates() {
 }
 async function current() {
   await act(async () => {
-    props.appUpdateState = applyAppUpdateCheckResult(props.appUpdateState, { status: "current", currentVersion: "0.1.0" }); render();
+    props.appUpdateState = appUpdateStateFromCheck({ status: "current", current_version: "0.1.0" }); render();
   });
 }
 
@@ -241,11 +248,15 @@ async function run() {
   check(!document.querySelector(".app-update-confirmation"), "Online update added a second confirmation");
   cases.push("online-update-once");
   check(!element<HTMLProgressElement>(".app-update-panel progress").hasAttribute("value"), "Unknown download size is not indeterminate");
-  await update({ contentLength: 1000, downloadedBytes: 420, downloadPercent: 42 });
+  await transfer({ event: "started", data: { content_length: 1000 } }, { event: "progress", data: { chunk_length: 420 } });
   check(element<HTMLProgressElement>(".app-update-panel progress").value === 42, "Download progress incorrect");
   check(element(".app-update-trigger").title === "正在下载更新 · 0.5.0 · 42%", "Header download progress is stale");
   cases.push("download-progress");
-  await update({ status: "installing", downloadPercent: 100 });
+  await transfer({ event: "started", data: { content_length: null } });
+  check(!element<HTMLProgressElement>(".app-update-panel progress").hasAttribute("value"), "Fallback source retained previous progress");
+  await transfer({ event: "progress", data: { chunk_length: 1024 } }, { event: "finished" });
+  check(element<HTMLProgressElement>(".app-update-panel progress").value === 100, "Completed download did not reach 100%");
+  await transfer({ event: "installing" });
   check(!element<HTMLProgressElement>(".app-update-panel progress").hasAttribute("value"), "Installation pretends to have download progress");
   await update({ status: "failed", error: "安装失败。\n" + "diagnostic-".repeat(180) });
   check(element(".app-update-error").textContent === props.appUpdateState.error, "Failure details lost"); panelBounds();
@@ -258,17 +269,19 @@ async function run() {
   await click(element(".shell-activity-notice-actions .app-update-action"));
   check(checks === 1 && installs === 1 && props.appUpdateState.status === "checking", "Activity retry bypassed checking");
   panelBounds();
-  await update({ status: "available", error: null });
+  await update(appUpdateStateFromCheck({ status: "available", update: { version: "0.5.0", currentVersion: "0.1.0" } }));
+  check(props.appUpdateState.contentLength === null && props.appUpdateState.downloadPercent === 0, "Retry retained failed transfer progress");
   check(button("在线更新"), "Explicit retry failed to reopen the dismissed version");
   await click(button("在线更新")); check(installs === 2, "Rechecked update did not install");
   cases.push("activity-retry");
-  await update({ contentLength: 1000, downloadedBytes: 420, downloadPercent: 42 });
+  await transfer({ event: "started", data: { content_length: 1000 } },
+    { event: "progress", data: { chunk_length: 120 } }, { event: "progress", data: { chunk_length: 300 } });
   await close();
   check(element<HTMLProgressElement>(".shell-update-progress progress").value === 42, "Closing the prompt lost activity progress");
   await openUpdates();
   check(element<HTMLProgressElement>(".app-update-panel progress").value === 42, "Header entry lost an active download");
   await close();
-  await update({ status: "installing", downloadPercent: 100 }); noPrompt("installation after dismissal");
+  await transfer({ event: "finished" }, { event: "installing" }); noPrompt("installation after dismissal");
   check(element(".shell-activity-bar").textContent?.includes("正在安装更新"), "Closed prompt lost installation feedback");
   await openUpdates(); check(!element<HTMLProgressElement>(".app-update-panel progress").hasAttribute("value"), "Reopened installation shows download progress");
   await close();

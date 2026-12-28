@@ -12,7 +12,7 @@ import { formatDesktopError } from "./desktop-error-message";
 import type { AssistantActionId, AssistantBuildInput, AssistantPromptCard } from "./assistant-types";
 import { AiSettingsWriteQueue, formatAiProviderLabel, getAiProviderPreset, getAiSettingsStatus, loadAiSettings, normalizeAiSettings, persistAiSettings, type AiSettings } from "./ai-settings";
 import { bootstrapApp, checkAppUpdate, clearAssistantSecret, getAssistantConversationState, resumeAssistantConversation, createAssistantConversation, cancelAssistantTurn, deleteAssistantConversation, confirmAssistantOperation, executeAssistantOperation, fetchBindAddressCandidates, fetchOverlayFamilies, generateInstanceBroadcast, installAppUpdate, listInstanceBroadcastEvents, listOllamaModels, logFrontendEvent, pickDirectoryPath, probeSteamCmdStatus, readAssistantSecretStatus, readInstanceBroadcastPolicy, sendInstanceBroadcast, storeAssistantSecret } from "./api";
-import { applyAppUpdateCheckResult, createInitialAppUpdateState, failAppUpdateState, reduceAppUpdateInstallEvent } from "./app-update-model";
+import { appUpdateStateFromCheck, createInitialAppUpdateState, failAppUpdateState, reduceAppUpdateInstallEvent } from "./app-update-model";
 import {
   describeError,
   fallbackBootstrap,
@@ -204,8 +204,7 @@ function DesktopApp({ theme, onThemeChange }: DesktopAppProps) {
   const steamCmdProbeTokenRef = useRef(0);
   const steamCmdOperationBusyRef = useRef(false);
   const hasAutoSteamCmdProbeRef = useRef(false);
-  const appUpdateCheckPendingRef = useRef(false);
-  const appUpdateInstallPendingRef = useRef(false);
+  const appUpdatePendingRef = useRef(false);
 
   useEffect(() => {
     if (!isTauri()) {
@@ -910,15 +909,14 @@ function DesktopApp({ theme, onThemeChange }: DesktopAppProps) {
   }
 
   async function handleCheckAppUpdate(options: { silent?: boolean } = {}) {
-    if (!DESKTOP_UPDATES_ENABLED || appUpdateCheckPendingRef.current || appUpdateInstallPendingRef.current) {
+    if (!DESKTOP_UPDATES_ENABLED || appUpdatePendingRef.current) {
       return;
     }
 
-    appUpdateCheckPendingRef.current = true;
+    appUpdatePendingRef.current = true;
     setAppUpdateState((current) => ({ ...current, status: "checking", error: null }));
     try {
-      const result = await checkAppUpdate();
-      setAppUpdateState((current) => applyAppUpdateCheckResult(current, result));
+      setAppUpdateState(appUpdateStateFromCheck(await checkAppUpdate()));
     } catch (error) {
       if (options.silent) {
         void logFrontendEvent("warn", "app.update.auto_check_failed", describeError(error)).catch(() => undefined);
@@ -926,23 +924,17 @@ function DesktopApp({ theme, onThemeChange }: DesktopAppProps) {
 
       setAppUpdateState((current) => failAppUpdateState(current, error));
     } finally {
-      appUpdateCheckPendingRef.current = false;
+      appUpdatePendingRef.current = false;
     }
   }
 
   async function handleInstallAppUpdate() {
-    if (appUpdateInstallPendingRef.current || appUpdateState.status !== "available") {
+    if (appUpdatePendingRef.current || appUpdateState.status !== "available") {
       return;
     }
 
-    appUpdateInstallPendingRef.current = true;
-    setAppUpdateState((current) => ({
-      ...current,
-      status: "downloading",
-      downloadedBytes: 0,
-      downloadPercent: 0,
-      error: null
-    }));
+    appUpdatePendingRef.current = true;
+    setAppUpdateState((current) => reduceAppUpdateInstallEvent(current, { event: "started", data: { content_length: null } }));
 
     try {
       await installAppUpdate((event) => {
@@ -951,7 +943,7 @@ function DesktopApp({ theme, onThemeChange }: DesktopAppProps) {
     } catch (error) {
       setAppUpdateState((current) => failAppUpdateState(current, error));
     } finally {
-      appUpdateInstallPendingRef.current = false;
+      appUpdatePendingRef.current = false;
     }
   }
 

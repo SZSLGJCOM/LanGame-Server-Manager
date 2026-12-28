@@ -1832,12 +1832,12 @@ export interface AppUpdateMetadata {
 }
 
 export type AppUpdateCheckResult =
-  | { status: "current"; current_version?: string; currentVersion?: string }
+  | { status: "current"; current_version: string }
   | { status: "available"; update: AppUpdateMetadata };
 
 export type AppUpdateInstallEvent =
-  | { event: "started"; data: { content_length?: number | null; contentLength?: number | null } }
-  | { event: "progress"; data: { chunk_length?: number; chunkLength?: number } }
+  | { event: "started"; data: { content_length: number | null } }
+  | { event: "progress"; data: { chunk_length: number } }
   | { event: "finished" }
   | { event: "installing" };
 

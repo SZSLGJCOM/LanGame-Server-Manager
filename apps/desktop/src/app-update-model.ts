@@ -11,43 +11,32 @@ export function createInitialAppUpdateState(currentVersion: string): AppUpdateSt
   return {
     status: "idle",
     currentVersion,
+    contentLength: null,
+    error: null,
     downloadedBytes: 0,
     downloadPercent: 0
   };
 }
 
-export function applyAppUpdateCheckResult(state: AppUpdateState, result: AppUpdateCheckResult): AppUpdateState {
-  if (result.status === "available") {
-    return {
-      ...state,
-      status: "available",
-      availableVersion: result.update.version,
-      releaseNotes: result.update.body ?? null,
-      publishedAt: result.update.date ?? null,
-      error: null
-    };
-  }
-
+export function appUpdateStateFromCheck(result: AppUpdateCheckResult): AppUpdateState {
+  const update = result.status === "available" ? result.update : null;
+  const currentVersion = result.status === "available" ? result.update.currentVersion : result.current_version;
   return {
-    ...state,
-    status: "current",
-    currentVersion: result.currentVersion ?? result.current_version ?? state.currentVersion,
-    availableVersion: null,
-    releaseNotes: null,
-    publishedAt: null,
-    error: null
+    ...createInitialAppUpdateState(currentVersion),
+    status: result.status,
+    availableVersion: update?.version ?? null,
+    releaseNotes: update?.body ?? null,
+    publishedAt: update?.date ?? null
   };
 }
 
 export function reduceAppUpdateInstallEvent(state: AppUpdateState, event: AppUpdateInstallEvent): AppUpdateState {
   if (event.event === "started") {
-    const contentLength = event.data.contentLength ?? event.data.content_length ?? null;
-    return { ...state, status: "downloading", contentLength, downloadedBytes: 0, downloadPercent: 0 };
+    return { ...state, status: "downloading", contentLength: event.data.content_length, downloadedBytes: 0, downloadPercent: 0, error: null };
   }
 
   if (event.event === "progress") {
-    const chunkLength = event.data.chunkLength ?? event.data.chunk_length ?? 0;
-    const downloadedBytes = state.downloadedBytes + Math.max(0, chunkLength);
+    const downloadedBytes = state.downloadedBytes + event.data.chunk_length;
     const downloadPercent = state.contentLength && state.contentLength > 0
       ? Math.min(100, Math.round((downloadedBytes / state.contentLength) * 100))
       : state.downloadPercent;
