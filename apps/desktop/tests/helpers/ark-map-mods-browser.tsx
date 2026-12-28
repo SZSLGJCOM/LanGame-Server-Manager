@@ -348,6 +348,8 @@ async function configureEdition(template: InstanceDetails, edition: string, cust
   if (sharedIds().length) await settle(() => !mapTrigger("membership").disabled, "Current Mod map controls did not settle");
 }
 async function reorderShared(source: string, destination: string) {
+  check(row(source).classList.contains("mw-entry-row--sortable") && row(destination).classList.contains("mw-entry-row--sortable"),
+    "Shared Mods support load-order changes");
   const from = element<HTMLButtonElement>(".mw-entry-row-select", row(source));
   const to = element<HTMLButtonElement>(".mw-entry-row-select", row(destination));
   const before = saves;
@@ -514,6 +516,7 @@ async function run() {
   await configureEdition(template, "arksurvivalascended", { ...seeded, ark_mod_map_overrides: seededOverrides });
   await selectMod(LOCAL);
   check(!active(LOCAL, "main") && active(LOCAL, "map-island") && !active(LOCAL, "map-desert"), "A map-only Mod appears in the union list without becoming shared");
+  check(!row(LOCAL).classList.contains("mw-entry-row--sortable"), "Map-only Mods cannot reorder shared defaults");
   verifySummary("membership", 1);
   await setMapEnabled(LOCAL, "map-island", false);
   check(allMaps(LOCAL, false) && !sharedIds().includes(LOCAL), "Disabling a map-only Mod's final target never enables it in shared settings");

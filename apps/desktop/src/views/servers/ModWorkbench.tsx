@@ -318,7 +318,13 @@ function InstanceModWorkbench(props: ModWorkbenchProps) {
   const workshopControlStates = useMemo<ReadonlyMap<string, WorkshopControlState>>(() => moduleId === "palworld" ? palworldWorkshopStates(settings, instanceInventory)
     : readWorkshopControlStates(moduleId, settings, pzSnapshot, instanceInventory?.items), [moduleId, settings, instanceInventory, pzSnapshot]);
   const asaMembership = useMemo(() => readAsaModMembership(moduleId === "arksurvivalascended" ? arkProjection.settings : {}), [moduleId, arkProjection.settings]);
-  const sharedAsaMembership = useMemo(() => readAsaModMembership(moduleId === "arksurvivalascended" ? settings : {}), [moduleId, settings]);
+  const sharedAsaMembership = useMemo(() => {
+    if (moduleId !== "arksurvivalascended") return null;
+    const { active, passive, enabled, owned } = readAsaModMembership(settings);
+    return { active, enabled, owned, byField: new Map([
+      ["mod_ids_csv", new Set(active)], ["passive_mod_ids_csv", new Set(passive)]
+    ]) };
+  }, [moduleId, settings]);
   const [manualReferenceInput, setManualReferenceInput] = useState("");
   const [thunderstoreVersionPolicy, setThunderstoreVersionPolicy] = useState<ThunderstoreVersionPolicy>("follow_latest");
   const [manualReferenceState, setManualReferenceState] = useState<"idle" | "running" | "success" | "error">("idle");
@@ -1682,7 +1688,11 @@ function InstanceModWorkbench(props: ModWorkbenchProps) {
     return row.id || row.value;
   }
   function canSortWorkbenchRow(row: ModEnabledRow): boolean {
-    return canReorderEnabledRow(row) && (!isArk || entryValueParser(row.entry)(settings[row.entry.fieldLabel]).includes(row.value));
+    if (!canReorderEnabledRow(row)) return false;
+    if (!isArk) return true;
+    // Map-only entries are visible in the list but have no shared loading order.
+    return sharedAsaMembership ? sharedAsaMembership.byField.get(row.entry.fieldLabel)?.has(row.value) === true
+      : workshopControlStates.get(row.value)?.enabled === true;
   }
 
   function handleReorderEnabledRow(sourceRow: ModEnabledRow | null, targetRow: ModEnabledRow) {
@@ -1782,9 +1792,8 @@ function InstanceModWorkbench(props: ModWorkbenchProps) {
           const isActive = activeDetailSource === "enabled" && row.key === selectedEnabledRow?.key;
           const controlState = supportsWorkshopModEnablement(moduleId) && row.entry.kind === "steam-item"
             ? workshopControlStates.get(row.id) ?? null : null;
-          const sharedArkMember = !isArk || (moduleId === "arksurvivalascended" ? sharedAsaMembership.owned.has(row.id)
-            : uniqueEntries([...parseEvolvedModIds(settings.active_mod_ids), ...parseEvolvedModIds(settings.auto_managed_mod_ids)]).includes(row.id));
-          const isDisabled = moduleId === "arksurvivalascended" ? !sharedAsaMembership.enabled.has(row.id)
+          const sharedArkMember = !isArk || (sharedAsaMembership ? sharedAsaMembership.owned.has(row.id) : workshopControlStates.has(row.id));
+          const isDisabled = isArk && sharedAsaMembership ? !sharedAsaMembership.enabled.has(row.id)
             : controlState ? !controlState.enabled : row.entry.key === "dst-disabled";
           const id = formatEnabledRowDisplayId(row);
           const lookup = official || row.entry.key === "terraria-unmapped-names" ? undefined : lookupMap[row.id];
@@ -2226,7 +2235,7 @@ function InstanceModWorkbench(props: ModWorkbenchProps) {
               </div> : null}
             </div>}
             <div className="mw-detail-panel">
-            {manifestMode && moduleId === "arksurvivalascended" ? <AsaModManifestPanel
+            {manifestMode && sharedAsaMembership ? <AsaModManifestPanel
               instanceId={props.details.summary.id}
               currentIds={sharedAsaMembership.active} initialText={manifestDraft} onDraftChange={setManifestDraft}
               readOnly={readOnly}
