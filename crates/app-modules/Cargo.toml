@@ -8,7 +8,7 @@ rust-version.workspace = true
 [dependencies]
 app-core = { path = "../app-core" }
 image = { version = "0.25.10", default-features = false, features = ["dds", "png"] }
-quick-xml = "0.42.0"
+quick-xml.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

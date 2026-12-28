@@ -114,7 +114,6 @@ python -B scripts/verify_module_setting_coverage.py
 python -B scripts/verify_game_config_acceptance.py --require-all --check
 python -B scripts/verify_library_media.py
 npm --prefix apps/desktop run verify:configuration-workspace
-npm --prefix apps/desktop run verify:configuration-regressions
 ~~~
 
 Before submitting module or backend behavior changes, run the shared complete gate:
@@ -247,7 +246,6 @@ python -B scripts/verify_module_setting_coverage.py
 python -B scripts/verify_game_config_acceptance.py --require-all --check
 python -B scripts/verify_library_media.py
 npm --prefix apps/desktop run verify:configuration-workspace
-npm --prefix apps/desktop run verify:configuration-regressions
 ~~~
 
 提交模块或后端行为变更前，执行共享完整门禁：

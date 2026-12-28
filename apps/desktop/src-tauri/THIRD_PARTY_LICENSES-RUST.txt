@@ -38,9 +38,9 @@ Archive SHA-256 后按 gzip tar 归档解压，即可取得上游源码及其声
 LanGame 项目许可不限制接收者依 MPL 获得的源码权利。
 条款见 Mozilla Public License 2.0 第 3.1-3.3 节：https://www.mozilla.org/MPL/2.0/
 
-Locked external crates / 锁定外部 crate: 644
+Locked external crates / 锁定外部 crate: 645
 Reviewed missing-file rules / 缺失文件审计规则: 48
-Unique legal texts / 唯一法律文本: 393
+Unique legal texts / 唯一法律文本: 394
 
 PACKAGE INVENTORY / 软件包清单
 ================================================================================
@@ -1423,15 +1423,15 @@ VCS commit / 版本提交: cc80e4a0a90d499b677fdf7743699b4b3a43a989
 Authors metadata / 作者元数据: Szymon Wieloch <szymon.wieloch@gmail.com>; OpenByte <development.openbyte@gmail.com>
 Legal text / 法律文本: 39fa265207450e77c62e90c5594a06c085b655d8374c7ced4bf7894b6bd95dd2 — reviewed upstream source https://github.com/OpenByteDev/dlopen2/blob/cc80e4a0a90d499b677fdf7743699b4b3a43a989/LICENSE
 --------------------------------------------------------------------------------
-Package / 软件包: dom_query@0.30.0
+Package / 软件包: dom_query@0.30.1
 Declared license / 声明许可证: MIT
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: b35b4f772a1a8b88e5545a67c2d3a62a93d4edccc5a68f2145fe52e39c96d275
-Source archive / 源码归档: https://static.crates.io/crates/dom_query/dom_query-0.30.0.crate
+Archive SHA-256: 8e6286eca0cd183d236fad42b846e59e925d6cba6e948173d0b2335531346c94
+Source archive / 源码归档: https://static.crates.io/crates/dom_query/dom_query-0.30.1.crate
 Repository / 仓库: https://github.com/niklak/dom_query
-VCS commit / 版本提交: 52d4bd310e70f6117850fa6ccc6ee2458615f889
+VCS commit / 版本提交: c3bd9eba577919bda5e936f360a6f6c0525d80bc
 Authors metadata / 作者元数据: niklak <morgenpurple@gmail.com>; importcjj <importcjj@gmail.com>
-Legal text / 法律文本: 7554701d1e74fc434f68c522b1dd743c8c16d816a4b761b5213f367b898884c8 — checksum-verified crate file dom_query-0.30.0/LICENSE
+Legal text / 法律文本: 7554701d1e74fc434f68c522b1dd743c8c16d816a4b761b5213f367b898884c8 — checksum-verified crate file dom_query-0.30.1/LICENSE
 --------------------------------------------------------------------------------
 Package / 软件包: dotenvy@0.15.7
 Declared license / 声明许可证: MIT
@@ -1699,16 +1699,16 @@ Authors metadata / 作者元数据: The image-rs Developers
 Legal text / 法律文本: 0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594 — checksum-verified crate file fdeflate-0.3.7/LICENSE-APACHE
 Legal text / 法律文本: c77a4cf9da729987d0fe7ccd811e3bd27393914ddf3d23467c18cc22954513b3 — checksum-verified crate file fdeflate-0.3.7/LICENSE-MIT
 --------------------------------------------------------------------------------
-Package / 软件包: field-offset@0.3.6
+Package / 软件包: field-offset@0.3.8
 Declared license / 声明许可证: MIT OR Apache-2.0
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: 38e2275cc4e4fc009b0669731a1e5ab7ebf11f469eaede2bab9309a5b4d6057f
-Source archive / 源码归档: https://static.crates.io/crates/field-offset/field-offset-0.3.6.crate
+Archive SHA-256: ad8997c5852f91b33ca373ba3682ce7bb3f17e42f92b801a138cd9ecec0b596c
+Source archive / 源码归档: https://static.crates.io/crates/field-offset/field-offset-0.3.8.crate
 Repository / 仓库: https://github.com/Diggsey/rust-field-offset
-VCS commit / 版本提交: 95b242e2bd69b7dec41cdd82b780232fcbba15ca
+VCS commit / 版本提交: b9e952d12be13b18dd07997cabdeca0ec5e0c685
 Authors metadata / 作者元数据: Diggory Blake <diggsey@googlemail.com>
-Legal text / 法律文本: 9dd44491b4cf95dcfa2963943b3ae91bff9a78d13049a9e0b53e0d0b0a9c8f4e — checksum-verified crate file field-offset-0.3.6/LICENSE-MIT
-Legal text / 法律文本: a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9 — checksum-verified crate file field-offset-0.3.6/LICENSE-APACHE
+Legal text / 法律文本: 9dd44491b4cf95dcfa2963943b3ae91bff9a78d13049a9e0b53e0d0b0a9c8f4e — checksum-verified crate file field-offset-0.3.8/LICENSE-MIT
+Legal text / 法律文本: a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9 — checksum-verified crate file field-offset-0.3.8/LICENSE-APACHE
 --------------------------------------------------------------------------------
 Package / 软件包: filetime@0.2.30
 Declared license / 声明许可证: MIT/Apache-2.0
@@ -3994,6 +3994,15 @@ Repository / 仓库: https://github.com/tafia/quick-xml
 VCS commit / 版本提交: 36a2c52a4f6c90878c3f60c3c3b5c62efaef28a9
 Legal text / 法律文本: f0cf9b1c62bbe3bd3a69f5f79c7158f513f612b4940a0a812d1db39d605318bc — checksum-verified crate file quick-xml-0.42.0/LICENSE-MIT.md
 --------------------------------------------------------------------------------
+Package / 软件包: quick-xml@0.43.0
+Declared license / 声明许可证: MIT
+Selected reviewed terms / 选用审计条款: packaged upstream texts
+Archive SHA-256: d2163a4eb88ec81db00536d33b0a98bc395555c95c6df9da1e5e12b9733b40d7
+Source archive / 源码归档: https://static.crates.io/crates/quick-xml/quick-xml-0.43.0.crate
+Repository / 仓库: https://github.com/tafia/quick-xml
+VCS commit / 版本提交: c454ec19de406fa4e880828a43af8d864131f400
+Legal text / 法律文本: 5b2c207dcf571267ebe0bbdd5bf321f561ddc22ff597e7b363e96f4539507a29 — checksum-verified crate file quick-xml-0.43.0/LICENSE-MIT.md
+--------------------------------------------------------------------------------
 Package / 软件包: quinn-proto@0.11.19
 Declared license / 声明许可证: MIT OR Apache-2.0
 Selected reviewed terms / 选用审计条款: packaged upstream texts
@@ -4803,16 +4812,16 @@ Authors metadata / 作者元数据: The Servo Project Developers
 Legal text / 法律文本: 0b28172679e0009b655da42797c03fd163a3379d5cfa67ba1f1655e974a2a1a9 — checksum-verified crate file smallvec-1.16.3/LICENSE-MIT
 Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file smallvec-1.16.3/LICENSE-APACHE
 --------------------------------------------------------------------------------
-Package / 软件包: socket2@0.6.5
+Package / 软件包: socket2@0.6.7
 Declared license / 声明许可证: MIT OR Apache-2.0
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4
-Source archive / 源码归档: https://static.crates.io/crates/socket2/socket2-0.6.5.crate
+Archive SHA-256: 6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b
+Source archive / 源码归档: https://static.crates.io/crates/socket2/socket2-0.6.7.crate
 Repository / 仓库: https://github.com/rust-lang/socket2
-VCS commit / 版本提交: 239dd83a4ced08e514d2c38942aab99791119f0d
+VCS commit / 版本提交: 4104b6ab46442f9de31bb8452b2d78143b0cb3ee
 Authors metadata / 作者元数据: Alex Crichton <alex@alexcrichton.com>; Thomas de Zeeuw <thomasdezeeuw@gmail.com>
-Legal text / 法律文本: 378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397 — checksum-verified crate file socket2-0.6.5/LICENSE-MIT
-Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file socket2-0.6.5/LICENSE-APACHE
+Legal text / 法律文本: 378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397 — checksum-verified crate file socket2-0.6.7/LICENSE-MIT
+Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file socket2-0.6.7/LICENSE-APACHE
 --------------------------------------------------------------------------------
 Package / 软件包: soup3-sys@0.9.0
 Declared license / 声明许可证: MIT
@@ -5323,16 +5332,16 @@ Authors metadata / 作者元数据: David Tolnay <dtolnay@gmail.com>
 Legal text / 法律文本: 23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3 — checksum-verified crate file thiserror-impl-1.0.69/LICENSE-MIT
 Legal text / 法律文本: 62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a — checksum-verified crate file thiserror-impl-1.0.69/LICENSE-APACHE
 --------------------------------------------------------------------------------
-Package / 软件包: thiserror-impl@2.0.21
+Package / 软件包: thiserror-impl@2.0.24
 Declared license / 声明许可证: MIT OR Apache-2.0
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524
-Source archive / 源码归档: https://static.crates.io/crates/thiserror-impl/thiserror-impl-2.0.21.crate
+Archive SHA-256: a34eeede7ab47a68da2c8682932c532f95f05d48040854615b1abea0beb3f2a1
+Source archive / 源码归档: https://static.crates.io/crates/thiserror-impl/thiserror-impl-2.0.24.crate
 Repository / 仓库: https://github.com/dtolnay/thiserror
-VCS commit / 版本提交: b1827ee06f81a7d7f954e676771e19a97f9f8e3b
+VCS commit / 版本提交: 6e9c3187672d4500180e58ccf1944c0a40ca7d3e
 Authors metadata / 作者元数据: David Tolnay <dtolnay@gmail.com>
-Legal text / 法律文本: 23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3 — checksum-verified crate file thiserror-impl-2.0.21/LICENSE-MIT
-Legal text / 法律文本: 62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a — checksum-verified crate file thiserror-impl-2.0.21/LICENSE-APACHE
+Legal text / 法律文本: 23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3 — checksum-verified crate file thiserror-impl-2.0.24/LICENSE-MIT
+Legal text / 法律文本: 62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a — checksum-verified crate file thiserror-impl-2.0.24/LICENSE-APACHE
 --------------------------------------------------------------------------------
 Package / 软件包: thiserror@1.0.69
 Declared license / 声明许可证: MIT OR Apache-2.0
@@ -5345,16 +5354,16 @@ Authors metadata / 作者元数据: David Tolnay <dtolnay@gmail.com>
 Legal text / 法律文本: 23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3 — checksum-verified crate file thiserror-1.0.69/LICENSE-MIT
 Legal text / 法律文本: 62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a — checksum-verified crate file thiserror-1.0.69/LICENSE-APACHE
 --------------------------------------------------------------------------------
-Package / 软件包: thiserror@2.0.21
+Package / 软件包: thiserror@2.0.24
 Declared license / 声明许可证: MIT OR Apache-2.0
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: 09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e
-Source archive / 源码归档: https://static.crates.io/crates/thiserror/thiserror-2.0.21.crate
+Archive SHA-256: c21300cb2a837045128c2d4c73955e9e85128ad08d789c1b41c24ee1b116d8d6
+Source archive / 源码归档: https://static.crates.io/crates/thiserror/thiserror-2.0.24.crate
 Repository / 仓库: https://github.com/dtolnay/thiserror
-VCS commit / 版本提交: b1827ee06f81a7d7f954e676771e19a97f9f8e3b
+VCS commit / 版本提交: 6e9c3187672d4500180e58ccf1944c0a40ca7d3e
 Authors metadata / 作者元数据: David Tolnay <dtolnay@gmail.com>
-Legal text / 法律文本: 23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3 — checksum-verified crate file thiserror-2.0.21/LICENSE-MIT
-Legal text / 法律文本: 62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a — checksum-verified crate file thiserror-2.0.21/LICENSE-APACHE
+Legal text / 法律文本: 23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3 — checksum-verified crate file thiserror-2.0.24/LICENSE-MIT
+Legal text / 法律文本: 62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a — checksum-verified crate file thiserror-2.0.24/LICENSE-APACHE
 --------------------------------------------------------------------------------
 Package / 软件包: time-core@0.1.9
 Declared license / 声明许可证: MIT OR Apache-2.0
@@ -5823,15 +5832,15 @@ Legal text / 法律文本: 3fa4ca83dcc9237839b1bdeb2e6d16bdfb5ec0c5ce42b24694d8b
 Legal text / 法律文本: c30152c94a6d75e021adbc52b3a52470366a46edb917e17deae3259251af244c — checksum-verified crate file utf8_iter-1.0.4/COPYRIGHT
 Legal text / 法律文本: cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30 — checksum-verified crate file utf8_iter-1.0.4/LICENSE-APACHE
 --------------------------------------------------------------------------------
-Package / 软件包: uuid@1.29.3
+Package / 软件包: uuid@1.30.0
 Declared license / 声明许可证: Apache-2.0 OR MIT
 Selected reviewed terms / 选用审计条款: packaged upstream texts
-Archive SHA-256: 3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64
-Source archive / 源码归档: https://static.crates.io/crates/uuid/uuid-1.29.3.crate
+Archive SHA-256: 22fba122fa19a06b197404c06a270ca3f71336b6be37e3caacbb1f8060bd844b
+Source archive / 源码归档: https://static.crates.io/crates/uuid/uuid-1.30.0.crate
 Repository / 仓库: https://github.com/uuid-rs/uuid
-VCS commit / 版本提交: 266c044a9cd9845de011251525f45a6bee341774
-Legal text / 法律文本: 436bc5a105d8e57dcd8778730f3754f7bf39c14d2f530e4cde4bd2d17a83ec3d — checksum-verified crate file uuid-1.29.3/LICENSE-MIT
-Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file uuid-1.29.3/LICENSE-APACHE
+VCS commit / 版本提交: 168eb39ed1e20b7d5c45c2e1ee4570015d6e11ca
+Legal text / 法律文本: 436bc5a105d8e57dcd8778730f3754f7bf39c14d2f530e4cde4bd2d17a83ec3d — checksum-verified crate file uuid-1.30.0/LICENSE-MIT
+Legal text / 法律文本: a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 — checksum-verified crate file uuid-1.30.0/LICENSE-APACHE
 --------------------------------------------------------------------------------
 Package / 软件包: vcpkg@0.2.15
 Declared license / 声明许可证: MIT/Apache-2.0
@@ -10526,9 +10535,9 @@ Source / 来源: checksum-verified crate file syn-3.0.8/LICENSE-MIT
 Source / 来源: checksum-verified crate file system-deps-7.0.8/LICENSE-MIT
 Source / 来源: checksum-verified crate file system-deps-9.0.1/LICENSE-MIT
 Source / 来源: checksum-verified crate file thiserror-1.0.69/LICENSE-MIT
-Source / 来源: checksum-verified crate file thiserror-2.0.21/LICENSE-MIT
+Source / 来源: checksum-verified crate file thiserror-2.0.24/LICENSE-MIT
 Source / 来源: checksum-verified crate file thiserror-impl-1.0.69/LICENSE-MIT
-Source / 来源: checksum-verified crate file thiserror-impl-2.0.21/LICENSE-MIT
+Source / 来源: checksum-verified crate file thiserror-impl-2.0.24/LICENSE-MIT
 Source / 来源: checksum-verified crate file typed-path-0.13.0/LICENSE-MIT
 Source / 来源: checksum-verified crate file typeid-1.0.3/LICENSE-MIT
 Source / 来源: checksum-verified crate file unicode-ident-1.0.27/LICENSE-MIT
@@ -12705,7 +12714,7 @@ Source / 来源: checksum-verified crate file jobserver-0.1.35/LICENSE-MIT
 Source / 来源: checksum-verified crate file js-sys-0.3.106/LICENSE-MIT
 Source / 来源: checksum-verified crate file openssl-probe-0.2.1/LICENSE-MIT
 Source / 来源: checksum-verified crate file pkg-config-0.3.34/LICENSE-MIT
-Source / 来源: checksum-verified crate file socket2-0.6.5/LICENSE-MIT
+Source / 来源: checksum-verified crate file socket2-0.6.7/LICENSE-MIT
 Source / 来源: checksum-verified crate file wasm-bindgen-0.2.129/LICENSE-MIT
 Source / 来源: checksum-verified crate file wasm-bindgen-futures-0.4.79/LICENSE-MIT
 Source / 来源: checksum-verified crate file wasm-bindgen-macro-0.2.129/LICENSE-MIT
@@ -13554,7 +13563,7 @@ Source / 来源: checksum-verified crate file sevenz-rust2-0.30.0/LICENSE
    limitations under the License.
 
 Text SHA-256 / 文本 SHA-256: 436bc5a105d8e57dcd8778730f3754f7bf39c14d2f530e4cde4bd2d17a83ec3d
-Source / 来源: checksum-verified crate file uuid-1.29.3/LICENSE-MIT
+Source / 来源: checksum-verified crate file uuid-1.30.0/LICENSE-MIT
 --------------------------------------------------------------------------------
 Copyright (c) 2014 The Rust Project Developers
 Copyright (c) 2018 Ashley Mannix, Christopher Armstrong, Dylan DPC, Hunar Roop Kahlon
@@ -15828,6 +15837,33 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+Text SHA-256 / 文本 SHA-256: 5b2c207dcf571267ebe0bbdd5bf321f561ddc22ff597e7b363e96f4539507a29
+Source / 来源: checksum-verified crate file quick-xml-0.43.0/LICENSE-MIT.md
+--------------------------------------------------------------------------------
+The MIT License (MIT)
+
+Copyright (c) 2016 Johann Tuffe
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
 Text SHA-256 / 文本 SHA-256: 5b698ca13897be3afdb7174256fa1574f8c6892b8bea1a66dd6469d3fe27885a
 Source / 来源: checksum-verified crate file rustls-webpki-0.103.16/LICENSE
 --------------------------------------------------------------------------------
@@ -16842,9 +16878,9 @@ Source / 来源: checksum-verified crate file serde_urlencoded-0.7.1/LICENSE-APA
 Source / 来源: checksum-verified crate file syn-2.0.119/LICENSE-APACHE
 Source / 来源: checksum-verified crate file syn-3.0.8/LICENSE-APACHE
 Source / 来源: checksum-verified crate file thiserror-1.0.69/LICENSE-APACHE
-Source / 来源: checksum-verified crate file thiserror-2.0.21/LICENSE-APACHE
+Source / 来源: checksum-verified crate file thiserror-2.0.24/LICENSE-APACHE
 Source / 来源: checksum-verified crate file thiserror-impl-1.0.69/LICENSE-APACHE
-Source / 来源: checksum-verified crate file thiserror-impl-2.0.21/LICENSE-APACHE
+Source / 来源: checksum-verified crate file thiserror-impl-2.0.24/LICENSE-APACHE
 Source / 来源: checksum-verified crate file typed-path-0.13.0/LICENSE-APACHE
 Source / 来源: checksum-verified crate file typeid-1.0.3/LICENSE-APACHE
 Source / 来源: checksum-verified crate file unicode-ident-1.0.27/LICENSE-APACHE
@@ -19105,7 +19141,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 Text SHA-256 / 文本 SHA-256: 7554701d1e74fc434f68c522b1dd743c8c16d816a4b761b5213f367b898884c8
-Source / 来源: checksum-verified crate file dom_query-0.30.0/LICENSE
+Source / 来源: checksum-verified crate file dom_query-0.30.1/LICENSE
 --------------------------------------------------------------------------------
 MIT License
 
@@ -23296,7 +23332,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: 9dd44491b4cf95dcfa2963943b3ae91bff9a78d13049a9e0b53e0d0b0a9c8f4e
-Source / 来源: checksum-verified crate file field-offset-0.3.6/LICENSE-MIT
+Source / 来源: checksum-verified crate file field-offset-0.3.8/LICENSE-MIT
 --------------------------------------------------------------------------------
 MIT License
 
@@ -23756,7 +23792,7 @@ Source / 来源: checksum-verified crate file servo_arc-0.5.0/LICENSE-APACHE
 Source / 来源: checksum-verified crate file signal-hook-registry-1.4.8/LICENSE-APACHE
 Source / 来源: checksum-verified crate file simd_cesu8-1.2.0/LICENSE-APACHE
 Source / 来源: checksum-verified crate file smallvec-1.16.3/LICENSE-APACHE
-Source / 来源: checksum-verified crate file socket2-0.6.5/LICENSE-APACHE
+Source / 来源: checksum-verified crate file socket2-0.6.7/LICENSE-APACHE
 Source / 来源: checksum-verified crate file stable_deref_trait-1.2.1/LICENSE-APACHE
 Source / 来源: checksum-verified crate file string_cache-0.11.0/LICENSE-APACHE
 Source / 来源: checksum-verified crate file string_cache_codegen-0.11.2/LICENSE-APACHE
@@ -23776,7 +23812,7 @@ Source / 来源: checksum-verified crate file unicode-normalization-alignments-0
 Source / 来源: checksum-verified crate file unicode-properties-0.1.4/LICENSE-APACHE
 Source / 来源: checksum-verified crate file unicode-segmentation-1.13.3/LICENSE-APACHE
 Source / 来源: checksum-verified crate file url-2.5.9/LICENSE-APACHE
-Source / 来源: checksum-verified crate file uuid-1.29.3/LICENSE-APACHE
+Source / 来源: checksum-verified crate file uuid-1.30.0/LICENSE-APACHE
 Source / 来源: checksum-verified crate file version_check-0.9.5/LICENSE-APACHE
 Source / 来源: checksum-verified crate file wasi-0.11.1+wasi-snapshot-preview1/LICENSE-APACHE
 Source / 来源: checksum-verified crate file wasip2-1.0.4+wasi-0.2.12/LICENSE-APACHE
@@ -24019,7 +24055,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 Text SHA-256 / 文本 SHA-256: a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9
-Source / 来源: checksum-verified crate file field-offset-0.3.6/LICENSE-APACHE
+Source / 来源: checksum-verified crate file field-offset-0.3.8/LICENSE-APACHE
 --------------------------------------------------------------------------------
                                  Apache License
                            Version 2.0, January 2004

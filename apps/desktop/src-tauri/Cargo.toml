@@ -21,7 +21,7 @@ app-storage = { path = "../../../crates/app-storage" }
 app-steamcmd = { path = "../../../crates/app-steamcmd" }
 base64 = "0.23.1"
 dunce = "=1.0.5"
-dom_query = "=0.30.0"
+dom_query.workspace = true
 encoding_rs = "0.8.44"
 if-addrs = "0.16.0"
 keyring = "4.2.0"
@@ -33,7 +33,7 @@ serde_json.workspace = true
 sevenz-rust2 = { version = "=0.30.0", default-features = false, features = ["bzip2", "ppmd", "deflate", "lz4", "brotli", "zstd"] }
 sha1 = "0.11.0"
 sha2.workspace = true
-socket2 = "0.6.5"
+socket2 = "0.6.7"
 subtle = "2.6.1"
 tauri = { workspace = true, features = ["image-png", "tray-icon", "unstable"] }
 tauri-plugin-single-instance = "=2.5.5"

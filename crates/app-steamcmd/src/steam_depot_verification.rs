@@ -145,10 +145,12 @@ pub fn verify_installed_steam_package_with_progress(
             let Some(size) = optional_file_size(&path)? else {
                 continue;
             };
-            let matches = expected.overlapping_files.get(relative).map_or_else(
-                || entry.size == size,
-                |items| items.iter().any(|item| item.entry.size == size),
-            );
+            let matches = expected
+                .overlapping_files
+                .get(relative)
+                .map_or(entry.size == size, |items| {
+                    items.iter().any(|item| item.entry.size == size)
+                });
             if !matches {
                 continue;
             }

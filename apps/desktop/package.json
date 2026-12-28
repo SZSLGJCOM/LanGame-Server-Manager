@@ -1,7 +1,7 @@
 {
   "name": "langame-desktop-ui",
   "private": true,
-  "version": "0.3.2",
+  "version": "0.3.3",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "engines": {
@@ -31,8 +31,7 @@
     "smoke:ai-secret": "cargo test --manifest-path src-tauri/Cargo.toml assistant::tests::secret_roundtrip_file_backend_smoke -- --exact --nocapture",
     "audit:i18n": "node scripts/audit_i18n_surface.cjs",
     "verify:i18n": "node scripts/verify_i18n_catalogs.cjs",
-    "verify:configuration-workspace": "node --test tests/ark-settings-benchmark.test.cjs tests/configuration-field.test.cjs tests/configuration-module-acceptance.test.cjs tests/configuration-native-mod-parameters.test.cjs tests/configuration-presentation.test.cjs tests/configuration-section-navigation.test.cjs tests/configuration-semantics.test.cjs tests/configuration-workspace.test.cjs tests/configuration-workspace-model.test.cjs tests/instance-network-settings.test.cjs tests/instance-settings-save-queue.test.cjs tests/maintenance-save-policy.test.cjs tests/maintenance-backup-policy.test.cjs tests/maintenance-autostart.test.cjs tests/save-settings-refresh.test.cjs",
-    "verify:configuration-regressions": "node --test tests/mod-settings-patch.test.cjs tests/module-version-settings.test.cjs tests/settings-page-routing.test.cjs",
+    "verify:configuration-workspace": "node --test tests/ark-settings-benchmark.test.cjs tests/configuration-field.test.cjs tests/configuration-module-acceptance.test.cjs tests/configuration-native-mod-parameters.test.cjs tests/configuration-presentation.test.cjs tests/configuration-section-navigation.test.cjs tests/configuration-semantics.test.cjs tests/configuration-workspace.test.cjs tests/configuration-workspace-model.test.cjs tests/instance-network-settings.test.cjs tests/instance-settings-save-queue.test.cjs tests/maintenance-save-policy.test.cjs tests/maintenance-backup-policy.test.cjs tests/maintenance-autostart.test.cjs tests/save-settings-refresh.test.cjs tests/mod-settings-patch.test.cjs tests/module-version-settings.test.cjs tests/settings-page-routing.test.cjs",
     "verify:dedicated-settings": "python -B ../../scripts/audit_dedicated_settings_pages.py --strict",
     "verify:config-provenance": "python -B ../../scripts/verify_game_config_provenance.py --check",
     "verify:game-knowledge": "python -B ../../scripts/verify_game_knowledge.py --check",
@@ -54,16 +53,16 @@
     "motion": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "three": "0.187.0"
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.13.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@types/three": "0.187.0",
+    "@types/three": "0.188.0",
     "@typescript/typescript6": "6.0.2",
-    "@vitejs/plugin-react": "^6.3.1",
-    "typescript": "^7.0.2",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
     "vite": "^8.4.6"
   },
   "allowScripts": {

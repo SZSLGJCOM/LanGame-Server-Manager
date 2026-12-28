@@ -802,9 +802,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-Package / 软件包: three@0.187.0
+Package / 软件包: three@0.188.0
 Declared license / 声明许可证: MIT
-Locked source / 锁定来源: https://registry.npmjs.org/three/-/three-0.187.0.tgz
+Locked source / 锁定来源: https://registry.npmjs.org/three/-/three-0.188.0.tgz
 License source / 许可证来源: npm package file: LICENSE
 SHA-256: 8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc
 --------------------------------------------------------------------------------
