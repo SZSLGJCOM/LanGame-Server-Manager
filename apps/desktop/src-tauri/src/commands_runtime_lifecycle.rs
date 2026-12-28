@@ -1456,6 +1456,26 @@ pub(super) async fn request_instance_graceful_shutdown<L: StorageContextTaskLeas
     )
     .await?
     {
+        // With no fallback, a failed Conan RCON exchange returns above unless
+        // the entire owned tree has already exited. Only a reply can reach this timeout.
+        if details.summary.module_id == "conanexiles"
+            && details.auto_backup_on_stop
+            && let [command] = shutdown.commands.as_slice()
+            && command.transport.eq_ignore_ascii_case("source_rcon")
+            && command.fallback_transport.is_none()
+            && let Some(run) = &details.active_run
+        {
+            match state.runtime_restart_scheduler.lock() {
+                Ok(mut scheduler) => scheduler.record_stop_timeout(&details.summary.id, run.run_id),
+                Err(_) => append_desktop_app_log(
+                    storage,
+                    "error",
+                    "instance.stop.recovery_tracking_failed",
+                    "Could not track a late Conan exit because the runtime restart scheduler lock is poisoned.",
+                    json!({"instance_id": details.summary.id, "run_id": run.run_id}),
+                ),
+            }
+        }
         return Err("The complete managed process tree did not exit after the shutdown commands; managed process ownership is retained and no forced stop was attempted.".into());
     }
     Ok(())

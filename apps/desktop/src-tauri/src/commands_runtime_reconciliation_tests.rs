@@ -23,6 +23,10 @@ struct Fixture {
 
 impl Fixture {
     async fn new() -> Self {
+        Self::for_module("dontstarve").await
+    }
+
+    async fn for_module(module_id: &str) -> Self {
         let root = std::env::temp_dir().join(format!("lg-exit-reconcile-{}", uuid::Uuid::new_v4()));
         let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let paths = StoragePaths {
@@ -42,7 +46,7 @@ impl Fixture {
         let descriptors = discover_modules(&paths.modules_root).unwrap();
         let descriptor = descriptors
             .iter()
-            .find(|module| module.summary.id == "dontstarve")
+            .find(|module| module.summary.id == module_id)
             .unwrap();
         sync_modules(&paths, std::slice::from_ref(descriptor))
             .await
@@ -55,7 +59,7 @@ impl Fixture {
             descriptor,
             CreateInstanceInput {
                 name: String::from("Exit reconciliation fixture"),
-                module_id: String::from("dontstarve"),
+                module_id: module_id.to_owned(),
             },
         )
         .await
@@ -77,7 +81,7 @@ impl Fixture {
                 display_name: key,
                 pid: 1234,
                 log_path: "isolated-exit-fixture.log",
-                is_primary: key == "master",
+                is_primary: matches!(key, "master" | "main"),
             },
             None,
         )
@@ -91,7 +95,7 @@ impl Fixture {
             display_name: key.into(),
             pid: 1234,
             log_path: "isolated-exit-fixture.log".into(),
-            is_primary: key == "master",
+            is_primary: matches!(key, "master" | "main"),
             exit_code: Some(7),
         }
     }
@@ -103,17 +107,10 @@ impl Drop for Fixture {
     }
 }
 
-async fn app_with_collected_exit() -> (Fixture, tauri::App<tauri::test::MockRuntime>) {
-    let fixture = Fixture::new().await;
-    let exited = fixture.process(Some("current"), "master").await;
-    let app = tauri::test::mock_builder()
-        .manage(DesktopState::from_storage(&fixture.storage))
-        .build(tauri::test::mock_context(tauri::test::noop_assets()))
-        .unwrap();
-    let state = app.state::<DesktopState>();
+async fn collect_exit(state: &DesktopState, exited: ExitedManagedProcess) {
     let queue = &state.runtime_reconciliation;
-    let id = &fixture.summary.id;
-    let mutation = state.acquire_instance_mutation(id).await;
+    let id = exited.summary.id.clone();
+    let mutation = state.acquire_instance_mutation(&id).await;
     // A cancelled status request left the reaped process awaiting persistence.
     queue
         .collect(
@@ -126,8 +123,99 @@ async fn app_with_collected_exit() -> (Fixture, tauri::App<tauri::test::MockRunt
         )
         .await
         .unwrap();
-    assert!(state.try_acquire_instance_mutation(id).await.is_none());
+    assert!(state.try_acquire_instance_mutation(&id).await.is_none());
+}
+
+async fn app_with_collected_exit() -> (Fixture, tauri::App<tauri::test::MockRuntime>) {
+    let fixture = Fixture::new().await;
+    let exited = fixture.process(Some("current"), "master").await;
+    let app = tauri::test::mock_builder()
+        .manage(DesktopState::from_storage(&fixture.storage))
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        .unwrap();
+    collect_exit(&app.state::<DesktopState>(), exited).await;
     (fixture, app)
+}
+
+#[tokio::test]
+async fn runtime_reconciliation_backs_up_only_the_timed_out_conan_run_once()
+-> Result<(), Box<dyn std::error::Error>> {
+    use super::super::reconcile_runtime_state;
+    use sqlx::{Connection, SqliteConnection, sqlite::SqliteConnectOptions};
+
+    let fixture = Fixture::for_module("conanexiles").await;
+    let paths = &fixture.storage.paths;
+    let id = &fixture.summary.id;
+    let mut db =
+        SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(&paths.database_path))
+            .await?;
+    sqlx::query("UPDATE instances SET auto_backup_on_stop=1 WHERE id=?1")
+        .bind(id)
+        .execute(&mut db)
+        .await?;
+    db.close().await?;
+    let saves = PathBuf::from(read_instance_details(paths, id).await?.saves_path);
+    fs::create_dir_all(&saves)?;
+    let mut world = SqliteConnection::connect_with(
+        &SqliteConnectOptions::new()
+            .filename(saves.join("game_0.db"))
+            .create_if_missing(true),
+    )
+    .await?;
+    sqlx::query("CREATE TABLE actor_position (id INTEGER PRIMARY KEY)")
+        .execute(&mut world)
+        .await?;
+    world.close().await?;
+
+    let app = tauri::test::mock_builder()
+        .manage(DesktopState::from_storage(&fixture.storage))
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))?;
+    let state = app.state::<DesktopState>();
+    state
+        .runtime_restart_scheduler
+        .lock()
+        .unwrap()
+        .request_stop(id);
+    let mut unsent = fixture.process(Some("unsent"), "main").await;
+    unsent.exit_code = Some(777_003);
+    collect_exit(&state, unsent).await;
+    reconcile_runtime_state(&state).await?;
+    assert!(
+        app_storage::list_instance_backups(paths, id)
+            .await?
+            .is_empty()
+    );
+
+    let mut late = fixture.process(Some("late"), "main").await;
+    late.exit_code = Some(777_003);
+    state
+        .runtime_restart_scheduler
+        .lock()
+        .unwrap()
+        .record_stop_timeout(id, late.run_id);
+    collect_exit(&state, late.clone()).await;
+    reconcile_runtime_state(&state).await?;
+    // Recovery holds this instance until the checked copy is published.
+    drop(state.acquire_instance_mutation(id).await);
+    let last = app_storage::read_latest_instance_run(paths, id)
+        .await?
+        .unwrap();
+    assert!(last.crash_flag);
+    assert_eq!(last.exit_code, Some(777_003));
+    let backups = app_storage::list_instance_backups(paths, id).await?;
+    assert_eq!(backups.len(), 1);
+    assert!(backups[0].crash_recovery);
+
+    collect_exit(&state, late).await;
+    reconcile_runtime_state(&state).await?;
+    let mut replacement = fixture.process(Some("replacement"), "main").await;
+    replacement.exit_code = Some(777_003);
+    collect_exit(&state, replacement).await;
+    reconcile_runtime_state(&state).await?;
+    let after = app_storage::list_instance_backups(paths, id).await?;
+    assert_eq!(after.len(), 1);
+    assert_eq!(after[0].backup_id, backups[0].backup_id);
+    Ok(())
 }
 
 #[tokio::test]

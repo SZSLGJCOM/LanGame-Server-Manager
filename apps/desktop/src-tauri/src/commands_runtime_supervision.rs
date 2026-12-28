@@ -187,14 +187,22 @@ async fn settle_pending_runtime_exits(
     while let Some(pending) = reconciliation.next()? {
         let exited = pending.exited;
         let mutation = pending.mutation;
-        let expected_exit = state
-            .runtime_restart_scheduler
-            .lock()
-            .map_err(|_| String::from("runtime restart scheduler lock poisoned"))?
-            .exit_is_expected(&exited.summary.id, exited.run_id);
+        let (expected_exit, late_conan_crash) = {
+            let scheduler = state
+                .runtime_restart_scheduler
+                .lock()
+                .map_err(|_| String::from("runtime restart scheduler lock poisoned"))?;
+            (
+                scheduler.exit_is_expected(&exited.summary.id, exited.run_id),
+                exited.summary.module_id == "conanexiles"
+                    && super::runtime_exit::conan_recovery_exit(exited.exit_code)
+                    && scheduler.stop_timed_out(&exited.summary.id, exited.run_id),
+            )
+        };
         if !pending.persisted {
             let worker_storage = storage.clone();
             let worker_exit = exited.clone();
+            let recovery = late_conan_crash.then(|| (lease.clone(), Arc::clone(&mutation)));
             let persisted = reconciliation
                 .persist(
                     Arc::clone(admission),
@@ -214,12 +222,24 @@ async fn settle_pending_runtime_exits(
                             worker_exit.exit_code,
                             &policy,
                         );
-                        runtime_reconciliation::persist_current_exit(
+                        let current = runtime_reconciliation::persist_current_exit(
                             &worker_storage,
                             &worker_exit,
                             crash_flag,
                         )
-                        .await
+                        .await?;
+                        if current && let Some((lease, guard)) = recovery {
+                            // Keep this instance and storage pinned, but let other
+                            // exits settle while the world is copied and checked.
+                            drop(crate::state::spawn_storage_context_task(
+                                &lease,
+                                async move {
+                                    let _guard = guard;
+                                    recover_late_conan_exit(&worker_storage, &worker_exit).await;
+                                },
+                            ));
+                        }
+                        Ok(current)
                     },
                 )
                 .await?;
@@ -265,6 +285,29 @@ async fn settle_pending_runtime_exits(
         reconciliation.acknowledge(&exited)?;
     }
     Ok(())
+}
+
+async fn recover_late_conan_exit(
+    storage: &StorageBootstrap,
+    exited: &app_runtime::ExitedManagedProcess,
+) {
+    let id = &exited.summary.id;
+    match app_storage::read_latest_instance_run(&storage.paths, id).await {
+        Ok(Some(last))
+            if last.run_id == exited.run_id && last.crash_flag && last.process_count == 1 =>
+        {
+            // Storage rechecks the backup policy, failed status and zero running processes.
+            super::commands_instance_stop::backup_after_crash(storage, id).await;
+        }
+        Ok(_) => {}
+        Err(error) => append_desktop_app_log(
+            storage,
+            "error",
+            "instance.stop.recovery_backup_failed",
+            &error.to_string(),
+            json!({"instance_id": id, "run_id": exited.run_id}),
+        ),
+    }
 }
 
 async fn untracked_runs(

@@ -134,18 +134,16 @@ pub(super) async fn stop_run<L: StorageContextTaskLease>(
         && conan_recovery_exit(issue.exit_code)
     {
         *recovery = Some(match source {
-            InstanceShutdownSource::Manual => backup_after_crash(storage, details).await,
+            InstanceShutdownSource::Manual => {
+                backup_after_crash(storage, &details.summary.id).await
+            }
             InstanceShutdownSource::AppExit => RecoveryBackup::Deferred(Box::new(details.clone())),
         });
     }
     result
 }
 
-pub(super) async fn backup_after_crash(
-    storage: &StorageBootstrap,
-    details: &InstanceDetails,
-) -> RecoveryBackup {
-    let id = &details.summary.id;
+pub(super) async fn backup_after_crash(storage: &StorageBootstrap, id: &str) -> RecoveryBackup {
     match app_storage::create_conan_recovery_backup(&storage.paths, id).await {
         Ok(backup) => {
             append_desktop_app_log(

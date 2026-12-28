@@ -91,7 +91,11 @@ pub(super) async fn run<L: StorageContextTaskLease>(
                 let state = app.state::<DesktopState>();
                 let _instance_lock = state.acquire_instance_mutation(&details.summary.id).await;
                 if recovery {
-                    super::commands_instance_stop::backup_after_crash(&storage, &details).await;
+                    super::commands_instance_stop::backup_after_crash(
+                        &storage,
+                        &details.summary.id,
+                    )
+                    .await;
                     return;
                 }
                 // Backup failures are logged without changing the confirmed stop outcome.

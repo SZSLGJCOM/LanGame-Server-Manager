@@ -720,16 +720,23 @@ async fn normal_stop_waits_for_prior_command_when_the_next_one_cannot_be_sent() 
     fixture.wait_for_log_line("received:release").await;
 }
 
+enum RconReply {
+    RejectAuth,
+    Disconnect,
+    Acknowledge,
+}
+
 // The local peer substitutes only the wire protocol. The process, its owned
 // tree, stdin fallback, and shutdown lifecycle remain the production paths.
-fn rcon_disconnect_peer(
+fn rcon_peer(
     fixture: &mut Fixture,
-    reject_auth: bool,
+    reply: RconReply,
 ) -> (
     std::thread::JoinHandle<Result<(), String>>,
     tokio::sync::oneshot::Receiver<()>,
 ) {
     use crate::runtime_transport::{source_rcon_read_packet, source_rcon_write_packet};
+    let conan = fixture.details.summary.module_id == "conanexiles";
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     fixture.details.ports = vec![app_core::PortBinding {
@@ -764,11 +771,22 @@ fn rcon_disconnect_peer(
             .set_write_timeout(Some(Duration::from_secs(3)))
             .map_err(|error| error.to_string())?;
         let auth = source_rcon_read_packet(&mut stream)?;
-        source_rcon_write_packet(&mut stream, if reject_auth { -1 } else { auth.id }, 2, "")?;
-        if !reject_auth {
+        if matches!(reply, RconReply::RejectAuth) {
+            source_rcon_write_packet(&mut stream, -1, 2, "")?;
+        } else {
+            source_rcon_write_packet(
+                &mut stream,
+                auth.id,
+                2,
+                if conan { "Authenticated." } else { "" },
+            )?;
             let command = source_rcon_read_packet(&mut stream)?;
-            if command.body != b"release" {
+            let expected = if conan { "shutdown" } else { "release" };
+            if command.body != expected.as_bytes() {
                 return Err("unexpected fixture command".into());
+            }
+            if matches!(reply, RconReply::Acknowledge) {
+                source_rcon_write_packet(&mut stream, auth.id, 2, "Shutdown requested")?;
             }
         }
         drop(stream);
@@ -788,7 +806,7 @@ fn rcon_disconnect_shutdown(grace_period_ms: u64) -> ModuleShutdownSpec {
 #[tokio::test]
 async fn normal_stop_rcon_auth_failure_preserves_declared_fallback() {
     let mut fixture = Fixture::new().await;
-    let (peer, _) = rcon_disconnect_peer(&mut fixture, true);
+    let (peer, _) = rcon_peer(&mut fixture, RconReply::RejectAuth);
     let shutdown = rcon_disconnect_shutdown(1000);
     let storage_lease = fixture
         .state
@@ -813,7 +831,7 @@ async fn normal_stop_rcon_auth_failure_preserves_declared_fallback() {
 #[tokio::test]
 async fn normal_stop_rcon_response_failure_retains_live_tree_without_replaying() {
     let mut fixture = Fixture::new().await;
-    let (peer, _) = rcon_disconnect_peer(&mut fixture, false);
+    let (peer, _) = rcon_peer(&mut fixture, RconReply::Disconnect);
     let shutdown = rcon_disconnect_shutdown(50);
     let storage_lease = fixture
         .state
@@ -845,7 +863,7 @@ async fn normal_stop_rcon_response_failure_retains_live_tree_without_replaying()
 #[tokio::test]
 async fn normal_stop_rcon_response_failure_waits_full_grace_for_cooperative_exit() {
     let mut fixture = Fixture::new().await;
-    let (peer, closed) = rcon_disconnect_peer(&mut fixture, false);
+    let (peer, closed) = rcon_peer(&mut fixture, RconReply::Disconnect);
     let shutdown = rcon_disconnect_shutdown(2000);
     let storage_lease = fixture
         .state
@@ -882,6 +900,49 @@ async fn normal_stop_rcon_response_failure_waits_full_grace_for_cooperative_exit
     stop.await
         .expect("tree exit during grace confirms shutdown despite the missing response");
     peer.join().unwrap().unwrap();
+}
+
+#[tokio::test]
+async fn normal_stop_conan_tracks_only_acknowledged_shutdown_timeouts() {
+    let mut fixture = Fixture::for_module("conanexiles").await;
+    let lease = fixture
+        .state
+        .begin_storage_context_operation("Conan stop")
+        .unwrap();
+    let shutdown = serde_json::from_value(json!({
+        "grace_period_ms": 10, "commands": [{"transport": "source_rcon",
+            "command": "shutdown", "enabled_setting_key": "rcon_enabled", "wait_after_ms": 0}]
+    }))
+    .unwrap();
+    for (reply, enabled, tracked) in [
+        (RconReply::Disconnect, true, false),
+        (RconReply::Acknowledge, false, false),
+        (RconReply::Acknowledge, true, true),
+    ] {
+        fixture.details.auto_backup_on_stop = enabled;
+        let (peer, _) = rcon_peer(&mut fixture, reply);
+        let error = request_instance_graceful_shutdown(
+            &fixture.state,
+            &fixture.storage,
+            &lease,
+            &fixture.details,
+            Some(&shutdown),
+            InstanceShutdownSource::Manual,
+        )
+        .await
+        .unwrap_err();
+        peer.join().unwrap().unwrap();
+        assert!(
+            error.contains("no forced stop") || error.contains("no fallback or forced stop"),
+            "{error}"
+        );
+        fixture.assert_retained();
+        let scheduler = fixture.state.runtime_restart_scheduler.lock().unwrap();
+        assert_eq!(
+            scheduler.stop_timed_out(&fixture.details.summary.id, fixture.active.run_id),
+            tracked
+        );
+    }
 }
 
 #[tokio::test]

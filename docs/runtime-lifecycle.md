@@ -62,6 +62,8 @@ Valheim 自定义 `-logFile` 的健康观察接续本次启动的最终日志来
 
 停服时若游戏进程异常退出，管理器保留崩溃记录和退出码。只有确认整棵进程树已退出、运行记录已写入且剩余进程数为零，手动停服才会提示“已停止，游戏进程异常退出”并刷新实例状态。此时跳过停服自动备份，计划维护也不会继续重启。存档是否可用需要另行核实。
 
+《流放者柯南》开启停服自动备份后，若专服在停服时以 `777003` 或 `0xC0000005` 退出，管理器会尝试另存恢复备份。若已收到 RCON 回复但等待退出超时，后台服务会继续跟踪这次运行。确认同一次运行异常结束后，管理器在副本上检查世界数据库，通过后才保留恢复备份。恢复备份不会挤掉正常备份，也不会将异常退出标为成功。后台服务在进程退出前关闭时，超时跟踪会中断。
+
 《饥荒联机版》要求每个运行中的分片确认本次保存并以 0 退出。缺少保存回执时，即使重试时进程已退出，也不能确认保存成功。若分片退出码未知，界面用 `?` 标出该分片，同时列出其他异常退出码。以上情况都会阻止自动备份和计划重启。
 
 稳定性统计和自动重启的连续失败次数使用已记录的运行结果。游戏正常停服时返回的非零退出码仍保留在历史中，不额外计为故障。
@@ -135,6 +137,8 @@ Saving requires the current run, a loaded world and valid capability and transpo
 Normal shutdown waits for the entire owned process tree. Command acceptance or the primary process exiting is insufficient. The manager retains process handles after a timeout or a failed tree or exit status query. After a script hands off control, its exit code cannot establish the game's exit status. Forced termination remains a separate operation.
 
 If a game crashes during shutdown, the manager retains the crash record and exit code. A manual stop reports that the server stopped abnormally and refreshes the instance only after the entire tree has exited and the committed run records show zero active processes. The manager skips automatic stop backups and aborts scheduled restarts after a crash. Save integrity requires separate verification.
+
+With automatic stop backups enabled, Conan Exiles can get a separate recovery backup after a shutdown crash with exit code `777003` or `0xC0000005`. If RCON replied but the exit deadline passed, the running service keeps watching that specific run. After confirming its abnormal exit, the manager checks a copy of the world database before keeping the backup. Recovery backups preserve both the normal backup history and the crash record. Closing the service before the process exits ends this tracking.
 
 In Don't Starve Together, every running shard must acknowledge the current save and exit with code 0. Retrying after a shard exits cannot replace a missing save acknowledgement. The interface marks a missing shard exit code with `?` alongside any known abnormal exit codes. Missing acknowledgements and missing or abnormal shard exit codes block automatic backups and scheduled restarts.
 

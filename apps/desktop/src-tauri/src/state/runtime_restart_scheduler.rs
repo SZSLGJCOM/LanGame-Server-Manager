@@ -34,7 +34,8 @@ struct RuntimeRestartFlight {
 pub struct RuntimeRestartScheduler {
     pending: HashMap<String, RuntimeRestartScheduleEntry>,
     in_flight: HashMap<String, RuntimeRestartFlight>,
-    stop_requested: HashSet<String>,
+    // A run ID binds a shutdown that missed its exit deadline to its eventual exit.
+    stop_requested: HashMap<String, Option<i64>>,
     generation: u64,
 }
 
@@ -110,8 +111,20 @@ impl RuntimeRestartScheduler {
     }
 
     pub fn request_stop(&mut self, instance_id: &str) {
-        self.stop_requested.insert(instance_id.to_owned());
+        self.stop_requested
+            .entry(instance_id.to_owned())
+            .or_default();
         self.invalidate(instance_id);
+    }
+
+    pub(crate) fn record_stop_timeout(&mut self, instance_id: &str, run_id: i64) {
+        self.stop_requested
+            .insert(instance_id.to_owned(), Some(run_id));
+        self.invalidate(instance_id);
+    }
+
+    pub(crate) fn stop_timed_out(&self, instance_id: &str, run_id: i64) -> bool {
+        self.stop_requested.get(instance_id) == Some(&Some(run_id))
     }
 
     pub fn reset_for_manual_start(&mut self, instance_id: &str) {
@@ -129,11 +142,11 @@ impl RuntimeRestartScheduler {
     }
 
     pub fn accepts_exit(&self, instance_id: &str) -> bool {
-        !self.stop_requested.contains(instance_id)
+        !self.stop_requested.contains_key(instance_id)
     }
 
     pub fn exit_is_expected(&self, instance_id: &str, run_id: i64) -> bool {
-        self.stop_requested.contains(instance_id)
+        self.stop_requested.contains_key(instance_id)
             || self
                 .in_flight
                 .get(instance_id)
@@ -155,7 +168,7 @@ impl RuntimeRestartScheduler {
     }
 
     pub fn restart_allowed(&self, instance_id: &str) -> bool {
-        !self.stop_requested.contains(instance_id)
+        !self.stop_requested.contains_key(instance_id)
             && self
                 .in_flight
                 .get(instance_id)
