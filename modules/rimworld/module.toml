@@ -39,6 +39,11 @@ label = "Steam Workshop"
 url = "https://steamcommunity.com/sharedfiles/filedetails/?id=3005289691"
 install_note = "Install Together 26.12.24.1 with its matching client mod (Workshop 3005289691) and Harmony (2009463077) for RimWorld 1.7. For RimWorld 1.6, use Together 26.10.15.1."
 
+[runtime.bind_address]
+mode = "strict"
+port_names = ["game"]
+startup_timeout_ms = 60000
+
 [runtime.player_query]
 protocol = "none"
 
