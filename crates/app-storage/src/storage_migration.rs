@@ -59,6 +59,10 @@ pub fn initial_status(id: String, input: AppPathSettingsInput) -> StorageMigrati
     }
 }
 
+fn same_directory(left: &Path, right: &Path) -> bool {
+    contains(left, right) && contains(right, left)
+}
+
 pub fn path_moves(
     current: &StoragePaths,
     next: &AppSettings,
@@ -73,7 +77,7 @@ pub fn path_moves(
     )?;
     for ((source, target), right) in mappings.into_iter().zip(targets) {
         let left = normalize_path(&source)?;
-        if !contains(&left, &right) || !contains(&right, &left) {
+        if !same_directory(&left, &right) {
             result.push((source, target));
         }
     }
@@ -104,10 +108,8 @@ pub fn path_mappings(
     {
         let normalized_source = normalize_path(source)?;
         for (known_source, known_target) in &normalized {
-            if contains(known_source, &normalized_source)
-                && contains(&normalized_source, known_source)
-                && (!contains(known_target, &normalized_target)
-                    || !contains(&normalized_target, known_target))
+            if same_directory(known_source, &normalized_source)
+                && !same_directory(known_target, &normalized_target)
             {
                 return Err(invalid(
                     source,
@@ -476,20 +478,50 @@ fn report_files(base: &StorageMigrationStatus, update: FileProgress, progress: &
 }
 
 fn validate_protected_roots(paths: &StoragePaths, roots: &[RootMove]) -> Result<(), StorageError> {
+    use crate::instance_archive_roots::normalize_bundled_directory;
+    let data = normalize_bundled_directory(&paths.app_data_root)?;
+    let bundled = [
+        normalize_bundled_directory(&paths.modules_root)?,
+        normalize_bundled_directory(&paths.migrations_root)?,
+    ];
+    // Older local installations keep the four movable roots below the user
+    // profile. Recovery must still recognize them after settings have changed.
+    let legacy = StoragePaths::from_data_roots(data.clone(), data.join("runtime"));
+    let revisions = legacy.instances_root.join(".langame/install-revisions");
+    let old_roots = [
+        legacy.games_root,
+        legacy.instances_root,
+        legacy.archives_root,
+        legacy.steamcmd_root,
+    ];
+    let is_revision = |path: &Path| {
+        path.parent()
+            .is_some_and(|parent| same_directory(parent, &revisions))
+            && path
+                .file_name()
+                .and_then(|key| key.to_str())
+                .is_some_and(|key| {
+                    key.len() == 64 && key.bytes().all(|byte| byte.is_ascii_hexdigit())
+                })
+    };
     for root in roots {
-        for protected in [
-            &paths.app_data_root,
-            &paths.modules_root,
-            &paths.migrations_root,
+        // A game-only move rekeys an install receipt inside the unchanged
+        // instances directory. Other destinations may never take over user data.
+        let receipt = is_revision(&root.source);
+        let legacy_source = receipt
+            || old_roots
+                .iter()
+                .any(|path| same_directory(path, &root.source));
+        for (candidate, allowed) in [
+            (&root.source, legacy_source),
+            (&root.target, receipt && is_revision(&root.target)),
         ] {
-            let protected = crate::instance_archive_roots::normalize_bundled_directory(protected)?;
-            for candidate in [&root.source, &root.target] {
-                if contains(candidate, &protected) || contains(&protected, candidate) {
-                    return Err(invalid(
-                        candidate,
-                        "Storage migration must stay separate from application data and bundled resources.",
-                    ));
-                }
+            let overlaps = |path: &Path| contains(candidate, path) || contains(path, candidate);
+            if (!allowed && overlaps(&data)) || bundled.iter().any(|path| overlaps(path)) {
+                return Err(invalid(
+                    candidate,
+                    "Storage migration must stay separate from application data and bundled resources.",
+                ));
             }
         }
     }

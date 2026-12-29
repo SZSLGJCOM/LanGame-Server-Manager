@@ -77,6 +77,104 @@ impl Drop for Fixture {
 }
 
 #[tokio::test]
+async fn legacy_local_runtime_can_move_out_without_moving_the_user_database() {
+    let fixture = Fixture::new();
+    let user = &fixture.paths.app_data_root;
+    let legacy = StoragePaths::from_data_roots(user.clone(), user.join("runtime"));
+    crate::save_app_settings_with_paths(legacy.settings(), &legacy).unwrap();
+    let marker = user.join("keep-user-state");
+    fs::write(&marker, b"private").unwrap();
+    let next = fixture.paths.settings();
+    // Only registered archives may occupy .trash.
+    fs::create_dir_all(&legacy.archives_root).unwrap();
+    for path in [
+        &legacy.instances_root,
+        &legacy.games_root,
+        &legacy.steamcmd_root,
+    ] {
+        fs::create_dir_all(path).unwrap();
+        fs::write(path.join("retained"), path.to_string_lossy().as_bytes()).unwrap();
+    }
+    let prepared = preview(
+        &legacy,
+        next.clone(),
+        uuid::Uuid::new_v4().to_string(),
+        vec![],
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(|_| {}),
+    )
+    .await
+    .unwrap();
+    let completed = execute(
+        &legacy,
+        prepared,
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(|_| {}),
+    )
+    .await
+    .unwrap();
+    assert_eq!(completed.phase, Phase::Completed);
+    assert!(completed.cleanup_warnings.is_empty());
+    let reboot = crate::bootstrap_storage_at_user_root(user).unwrap();
+    assert_eq!(reboot.settings, next);
+    assert_eq!(reboot.paths.database_path, legacy.database_path);
+    assert_eq!(fs::read(marker).unwrap(), b"private");
+    for (old, new) in path_mappings(&legacy, &next).unwrap() {
+        assert!(!old.exists());
+        if old == legacy.archives_root {
+            assert!(new.is_dir());
+            continue;
+        }
+        assert_eq!(
+            fs::read(new.join("retained")).unwrap(),
+            old.to_string_lossy().as_bytes()
+        );
+    }
+}
+
+#[test]
+fn legacy_migration_excludes_private_state_and_does_not_admit_new_targets_under_it() {
+    let fixture = Fixture::new();
+    let paths = &fixture.paths;
+    let state = normalize_path(&paths.app_data_root).unwrap();
+    let outside = normalize_path(&paths.games_root).unwrap();
+    let check = |source: &Path, target: &Path| {
+        validate_protected_roots(
+            paths,
+            &[RootMove {
+                source: source.into(),
+                target: target.into(),
+            }],
+        )
+    };
+    for dir in [
+        "",
+        "db",
+        "logs",
+        "runtime",
+        "runtime/cmd",
+        "runtime/private",
+        "runtime/instances-unrelated",
+    ] {
+        assert!(check(&state.join(dir), &outside).is_err(), "{dir}");
+    }
+    for dir in [
+        "db",
+        "runtime/instances",
+        "runtime/server-files",
+        "runtime/cmd/steamcmd",
+    ] {
+        assert!(check(&outside, &state.join(dir)).is_err(), "{dir}");
+    }
+    let revisions = state.join("runtime/instances/.langame/install-revisions");
+    let old = revisions.join("a".repeat(64));
+    let new = revisions.join("b".repeat(64));
+    check(&old, &new).expect("moving only game files rekeys the existing install revision");
+    assert!(check(&outside, &new).is_err());
+    assert!(check(&old, &revisions.join("other")).is_err());
+}
+
+#[tokio::test]
 async fn migration_replaces_the_whole_target_and_removes_the_old_root() {
     let fixture = Fixture::new();
     fixture.write("alpha/saves/world.bin", b"world");
