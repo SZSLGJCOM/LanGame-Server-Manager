@@ -26,8 +26,7 @@ async fn cancelled_uninstall_finishes_with(
     release_lock: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("uninst-cancel");
-    let _env_guard = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_env_guard, root) = ProgramDataEnvGuard::temporary("uninst-cancel");
     let (storage, descriptor) = installed_astroneer_fixture(&root).await?;
     let instance = create_instance(
         &storage.paths,
@@ -169,8 +168,7 @@ async fn cancelled_uninstall_request_reports_permanent_lock_without_losing_data(
 async fn uninstall_uncertain_database_commit_preserves_recovery_until_command_retry()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("uninst-db");
-    let _env_guard = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_env_guard, root) = ProgramDataEnvGuard::temporary("uninst-db");
     let (storage, descriptor) = installed_astroneer_fixture(&root).await?;
     let install_root = storage.paths.games_root.join("astroneer");
     let program = install_root.join("AstroServer.exe");

@@ -14,8 +14,7 @@ pub(in crate::commands) async fn retirement_fixture(
     ),
     Box<dyn std::error::Error>,
 > {
-    let root = temp_test_dir("retirement");
-    let environment = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (environment, root) = ProgramDataEnvGuard::temporary("retirement");
     let module_root = root.join("modules/retirementfixture");
     fs::create_dir_all(&module_root)?;
     let save_template = if external_saves {

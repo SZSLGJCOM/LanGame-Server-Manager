@@ -1,11 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
-require.extensions[".ts"] = (module, filename) => {
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-};
+registerTypeScript();
 const { createAppPathSettingsDraft, createAppPathSelection, createAppPathMigration, updateAppPathDraft, appPathSettingsEqual } = require("../src/views/system/app-path-settings-draft.ts");
 
 const configured = Object.freeze({

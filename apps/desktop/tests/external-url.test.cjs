@@ -4,11 +4,10 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 const { loadStorageManagementRequests } = require("./helpers/storage-management-requests.cjs");
 
-require.extensions[".ts"] = (module, filename) => {
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-};
+registerTypeScript();
 
 function loadApi(tauri) {
   const filename = path.join(__dirname, "..", "src", "api.ts");

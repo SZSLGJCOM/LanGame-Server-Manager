@@ -2,26 +2,16 @@
 
 use super::*;
 
-struct FixtureRoot(PathBuf);
-
-impl Drop for FixtureRoot {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
 #[tokio::test(flavor = "current_thread")]
 async fn romestead_second_private_instance_resolves_configured_portable_runtime()
 -> Result<(), Box<dyn std::error::Error>> {
     let _serial = command_smoke_lock().lock().await;
-    let root = FixtureRoot(temp_test_dir("romestead-tools"));
-    let _environment = ProgramDataEnvGuard::set(&root.0.join("programdata"));
-    let tools = root.0.join("configured tools");
+    let (_environment, root) = ProgramDataEnvGuard::temporary("romestead-tools");
+    let tools = root.join("configured tools");
     save_app_settings(AppSettings {
         archives_root: String::new(),
-        servers_root: root.0.join("instances").to_string_lossy().into_owned(),
+        servers_root: root.join("instances").to_string_lossy().into_owned(),
         games_root: root
-            .0
             .join("unused-default-games")
             .to_string_lossy()
             .into_owned(),
@@ -36,7 +26,7 @@ async fn romestead_second_private_instance_resolves_configured_portable_runtime(
     let descriptors = discover_modules(&storage.paths.modules_root)?;
     sync_modules(&storage.paths, &descriptors).await?;
     let descriptor = find_descriptor(&descriptors, "romestead")?;
-    let install_root = root.0.join("relocated-package");
+    let install_root = root.join("relocated-package");
     fs::create_dir_all(&install_root)?;
     fs::write(install_root.join("Server.exe"), b"synthetic apphost")?;
     fs::write(install_root.join("Server.runtimeconfig.json"), serde_json::json!({

@@ -1,10 +1,7 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-const compile = (module, filename) => module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-require.extensions[".ts"] = compile;
-require.extensions[".tsx"] = compile;
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript({ jsx: true });
 const { formatDesktopError } = require("../src/desktop-error-message.ts");
 const { translate } = require("../src/i18n.tsx");
 const catalogs = {

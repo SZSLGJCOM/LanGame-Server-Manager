@@ -15,8 +15,7 @@ fn write_mod_evidence_fixture(root: &Path, metadata: &str) -> std::io::Result<()
 async fn assistant_installed_mod_evidence_requires_the_marked_private_runtime()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-mod-private");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) = ProgramDataEnvGuard::temporary("assistant-mod-private");
     let settings = isolated_smoke_app_settings(&run_root)?;
     prepare_fake_dontstarve_install(&settings)?;
     let app = tauri::test::mock_builder()
@@ -147,8 +146,7 @@ async fn assistant_installed_mod_evidence_requires_the_marked_private_runtime()
 async fn assistant_installed_mod_evidence_binds_ugc_to_the_selected_instance()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-mod-ugc");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) = ProgramDataEnvGuard::temporary("assistant-mod-ugc");
     let settings = isolated_smoke_app_settings(&run_root)?;
     prepare_fake_dontstarve_install(&settings)?;
     let app = tauri::test::mock_builder()
@@ -233,8 +231,7 @@ async fn assistant_installed_mod_evidence_binds_ugc_to_the_selected_instance()
 async fn assistant_installed_mod_evidence_rejects_unsupported_game_before_storage_access()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-mod-unsupported");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) = ProgramDataEnvGuard::temporary("assistant-mod-unsupported");
     let settings = isolated_smoke_app_settings(&run_root)?;
     prepare_fake_minecraft_install(&settings)?;
     let app = tauri::test::mock_builder()

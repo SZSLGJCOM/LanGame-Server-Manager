@@ -4,11 +4,10 @@ const path = require("node:path");
 const vm = require("node:vm");
 const test = require("node:test");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 const { loadStorageManagementRequests } = require("./helpers/storage-management-requests.cjs");
 
-require.extensions[".ts"] = (module, filename) => {
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-};
+registerTypeScript();
 
 test("archive and delete use distinct commands; archiving is host-only", async () => {
   const filename = path.join(__dirname, "../src/api.ts");

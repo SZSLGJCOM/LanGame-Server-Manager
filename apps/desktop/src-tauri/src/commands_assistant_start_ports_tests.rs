@@ -19,8 +19,7 @@ fn reserve_loopback_port_with_remap_room() -> std::io::Result<std::net::TcpListe
 async fn assistant_start_rejects_occupied_confirmed_port_before_materializing_configuration()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("assistant-confirmed-port");
-    let _environment = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_environment, root) = ProgramDataEnvGuard::temporary("assistant-confirmed-port");
     let settings = isolated_smoke_app_settings(&root)?;
     prepare_fake_minecraft_install(&settings)?;
     let app = tauri::test::mock_builder()

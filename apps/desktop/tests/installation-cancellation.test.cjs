@@ -4,7 +4,8 @@ const path = require("node:path");
 const vm = require("node:vm");
 const test = require("node:test");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-require.extensions[".ts"] = (module, filename) => module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript();
 const { queuedSteamCmdProgress } = require("../src/steamcmd-prepare-operation.ts");
 const { isInstallationCancelled } = require("../src/installation-cancellation.ts");
 

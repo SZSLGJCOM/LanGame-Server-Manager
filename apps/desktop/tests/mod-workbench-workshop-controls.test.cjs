@@ -1,11 +1,7 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) =>
-    module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-}
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript({ jsx: true });
 const { buildConfiguredEntries, buildEnabledRows, canReorderEnabledRow, canToggleModEnabledRow } = require("../src/views/servers/mod-workbench-model.ts");
 const { buildModSettingsApplyPlan, buildModSettingsRemovePlan } = require("../src/views/servers/mod-workbench-plans.ts");
 const { WorkshopControlError, readWorkshopControlState, readWorkshopControlStates, readOwnedWorkshopModIds, supportsWorkshopModEnablement,

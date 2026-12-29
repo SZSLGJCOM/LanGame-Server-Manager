@@ -5,9 +5,8 @@ const test = require("node:test");
 const vm = require("node:vm");
 const ts = require("@typescript/typescript6");
 const { parseSource, sourceText, transpileTypeScript, visitSyntax } = require("../scripts/typescript_source_tools.cjs");
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (loaded, filename) => loaded._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-}
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript({ jsx: true });
 const { createRuntimeActionStore } = require("../src/runtime-action-store.ts");
 const { isRuntimeStartCancelled } = require("../src/server-start-error.ts");
 const { finalizedStopErrorMessage } = require("../src/server-stop-error.ts");

@@ -4,8 +4,9 @@ const path = require("node:path");
 const vm = require("node:vm");
 const test = require("node:test");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
-require.extensions[".ts"] = (module, filename) => module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
+registerTypeScript();
 const { SingleFlightPoller } = require("../src/domain/single-flight-poller.ts");
 const migrationTypes = require("../src/storage-migration-types.ts");
 function load(file, dependencies, environment = {}) {

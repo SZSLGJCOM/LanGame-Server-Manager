@@ -1,8 +1,7 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-require.extensions[".ts"] = (module, filename) => module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript();
 const { readProgramUpdatePolicy, readStartupUpdatePolicies, mergeStartupUpdatePolicy, supportsProgramUpdates,
   supportsModUpdates } = require("../src/views/servers/program-update-policy.ts");
 

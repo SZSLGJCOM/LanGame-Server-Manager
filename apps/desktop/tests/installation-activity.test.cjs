@@ -3,12 +3,8 @@ const fs = require("node:fs");
 const test = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) => {
-    module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-  };
-}
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript({ jsx: true });
 const { selectActiveInstallationJob, installationJobPercent, completedInstallationJob, installationResultKey } = require("../src/installation-job.ts");
 const { InstallationActivity } = require("../src/components/InstallationActivity.tsx");
 const { ZH_CN_UI_MESSAGES } = require("../src/i18n-messages-zh-ui.ts");

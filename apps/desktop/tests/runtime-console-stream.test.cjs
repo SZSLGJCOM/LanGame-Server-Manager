@@ -1,8 +1,7 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-require.extensions[".ts"] = (loaded, filename) => loaded._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript();
 const { appendRuntimeLogStreamEvent } = require("../src/runtime-log-stream.ts");
 
 const options = { instanceId: "fixture", maxLines: 400 };

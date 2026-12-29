@@ -9,8 +9,7 @@ async fn assistant_start_rechecks_preview_after_waiting_for_the_instance_lock()
     use std::task::Poll;
 
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("assistant-start-race");
-    let _env = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_env, root) = ProgramDataEnvGuard::temporary("assistant-start-race");
     let settings = isolated_smoke_app_settings(&root)?;
     prepare_fake_project_zomboid_install(&settings)?;
     let app = tauri::test::mock_builder()
@@ -86,8 +85,7 @@ async fn assistant_start_rechecks_confirmed_file_hash_after_waiting_for_instance
     use std::task::Poll;
 
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("assistant-start-file-race");
-    let _env = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_env, root) = ProgramDataEnvGuard::temporary("assistant-start-file-race");
     let settings = isolated_smoke_app_settings(&root)?;
     prepare_fake_dontstarve_install(&settings)?;
     let app = tauri::test::mock_builder()
@@ -193,8 +191,7 @@ async fn assistant_start_rechecks_confirmed_file_hash_after_waiting_for_instance
 async fn assistant_investigation_mod_repair_preserves_ids_and_verifies_native_order()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("assistant-mod-repair");
-    let _env = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_env, root) = ProgramDataEnvGuard::temporary("assistant-mod-repair");
     let settings = isolated_smoke_app_settings(&root)?;
     prepare_fake_project_zomboid_install(&settings)?;
     let app = tauri::test::mock_builder()

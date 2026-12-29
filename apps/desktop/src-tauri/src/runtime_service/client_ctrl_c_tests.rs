@@ -42,16 +42,46 @@ fn wait_until(timeout: Duration, mut condition: impl FnMut() -> bool) {
     }
 }
 
-struct ServiceOwner(Arc<ProcessExitTarget>);
-impl Drop for ServiceOwner {
-    fn drop(&mut self) {
-        // Recovery is restricted to this test-created, identity-pinned service.
-        // Its game owns a kill-on-close Job and has an independent deadline.
-        if self.0.is_running().unwrap_or(false) {
-            let _ = self.0.terminate();
+struct FixtureOwner<'a> {
+    root: &'a Path,
+    nonce: &'a str,
+    service: Option<Arc<ProcessExitTarget>>,
+}
+
+impl FixtureOwner<'_> {
+    fn cleanup(&self) -> std::io::Result<()> {
+        // Close the controller's kill-on-close game job before removing its files.
+        if let Some(service) = &self.service
+            && service.is_running()?
+        {
+            service.terminate()?;
             let deadline = Instant::now() + Duration::from_secs(2);
-            while self.0.is_running().unwrap_or(false) && Instant::now() < deadline {
+            while service.is_running()? {
+                if Instant::now() >= deadline {
+                    return Err(std::io::ErrorKind::TimedOut.into());
+                }
                 std::thread::sleep(Duration::from_millis(10));
+            }
+        }
+        let canonical = fs::canonicalize(self.root)?;
+        let temp = fs::canonicalize(std::env::temp_dir())?;
+        if canonical.parent() != Some(temp.as_path())
+            || canonical.file_name() != self.root.file_name()
+            || fs::read_to_string(canonical.join(MARKER))? != self.nonce
+        {
+            return Err(std::io::Error::other("console fixture identity changed"));
+        }
+        fs::remove_dir_all(canonical)
+    }
+}
+
+impl Drop for FixtureOwner<'_> {
+    fn drop(&mut self) {
+        if let Err(error) = self.cleanup() {
+            if std::thread::panicking() {
+                eprintln!("Console fixture cleanup failed: {error}");
+            } else {
+                panic!("Console fixture cleanup failed: {error}");
             }
         }
     }
@@ -62,6 +92,11 @@ fn run_case(normalize_controller: bool) -> Value {
     let root = std::env::temp_dir().join(format!("lgsm-console-inheritance-{nonce}"));
     fs::create_dir(&root).unwrap();
     fs::write(root.join(MARKER), &nonce).unwrap();
+    let mut owner = FixtureOwner {
+        root: &root,
+        nonce: &nonce,
+        service: None,
+    };
     let log = root.join(if normalize_controller {
         "baseline.log"
     } else {
@@ -70,21 +105,25 @@ fn run_case(normalize_controller: bool) -> Value {
     let endpoint = security::Endpoint::isolated(&nonce).unwrap();
     // The production function supplies the service's creation flags. A fix to
     // those flags must change this test's observed child behavior.
-    let client = connect_or_start_with_arguments(endpoint, &fixture_arguments(&log)).unwrap();
-    let service = ServiceOwner(client.service_target().unwrap());
+    let client = startup::connect_owned(
+        endpoint,
+        &fixture_arguments(&log),
+        &AtomicBool::new(false),
+        startup::StartupBudgets::default(),
+    )
+    .unwrap_or_else(|failure| {
+        owner.service = failure
+            .cleanup_client
+            .and_then(|client| client.service_target());
+        panic!("{}", failure.message);
+    });
+    let service = owner.service.insert(client.service_target().unwrap());
     fs::write(root.join("connected"), b"connected").unwrap();
-    wait_until(Duration::from_secs(12), || !service.0.is_running().unwrap());
+    wait_until(Duration::from_secs(12), || !service.is_running().unwrap());
     let receipt: Value =
         serde_json::from_slice(&fs::read(root.join("result.json")).unwrap()).unwrap();
     assert_eq!(receipt["interrupt_sent"], true, "{receipt}");
     assert_eq!(receipt["game_exit_code"], 0, "{receipt}");
-    drop(client);
-    drop(service);
-    // Only the exact newly created direct child of the managed TEMP is removed.
-    let canonical = fs::canonicalize(&root).unwrap();
-    let canonical_temp = fs::canonicalize(std::env::temp_dir()).unwrap();
-    assert_eq!(canonical.parent(), Some(canonical_temp.as_path()));
-    fs::remove_dir_all(&canonical).unwrap();
     receipt
 }
 

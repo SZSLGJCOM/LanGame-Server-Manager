@@ -1755,6 +1755,28 @@ async fn verified_install_survives_rollback_cleanup_failure() {
     fs::remove_dir_all(temp_root).unwrap();
 }
 
+struct JreTestRoot(PathBuf);
+
+impl JreTestRoot {
+    fn new() -> Self {
+        let root = unique_test_root();
+        fs::create_dir(&root).unwrap();
+        Self(root)
+    }
+}
+
+impl Drop for JreTestRoot {
+    fn drop(&mut self) {
+        if let Err(error) = fs::remove_dir_all(&self.0) {
+            if std::thread::panicking() {
+                eprintln!("JRE fixture cleanup failed: {error}");
+            } else {
+                panic!("JRE fixture cleanup failed: {error}");
+            }
+        }
+    }
+}
+
 fn prepare_jre_publish_state(root: &Path) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
     let jre_root = root.join("jre");
     let rollback_root = root.join(".jre-rollback");
@@ -1770,10 +1792,9 @@ fn prepare_jre_publish_state(root: &Path) -> (PathBuf, PathBuf, PathBuf, PathBuf
 
 #[tokio::test]
 async fn jre_validation_timeout_restores_previous_runtime_and_original_error() {
-    let temp_root = unique_test_root();
-    fs::create_dir_all(&temp_root).unwrap();
+    let temp_root = JreTestRoot::new();
     let (jre_root, rollback_root, rejected_root, staging_root) =
-        prepare_jre_publish_state(&temp_root);
+        prepare_jre_publish_state(&temp_root.0);
 
     let result = finish_published_jre(
         Err(SteamCmdError::OperationTimedOut {
@@ -1797,16 +1818,14 @@ async fn jre_validation_timeout_restores_previous_runtime_and_original_error() {
     ));
     assert_eq!(fs::read(jre_root.join("old.txt")).unwrap(), b"old jre");
     assert!(!jre_root.join("new.txt").exists());
-    fs::remove_dir_all(temp_root).unwrap();
 }
 
 #[tokio::test]
 async fn jre_missing_or_wrong_version_restores_previous_runtime() {
+    let temp_root = JreTestRoot::new();
     for (case, validation) in [("missing", None), ("wrong", Some(17))] {
-        let temp_root = unique_test_root().join(case);
-        fs::create_dir_all(&temp_root).unwrap();
         let (jre_root, rollback_root, rejected_root, staging_root) =
-            prepare_jre_publish_state(&temp_root);
+            prepare_jre_publish_state(&temp_root.0.join(case));
 
         let result = finish_published_jre(
             Ok(validation),
@@ -1824,7 +1843,6 @@ async fn jre_missing_or_wrong_version_restores_previous_runtime() {
         ));
         assert_eq!(fs::read(jre_root.join("old.txt")).unwrap(), b"old jre");
         assert!(!jre_root.join("new.txt").exists());
-        fs::remove_dir_all(temp_root).unwrap();
     }
 }
 

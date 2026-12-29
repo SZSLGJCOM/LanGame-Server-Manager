@@ -6,12 +6,9 @@ const test = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (loaded, filename) => {
-    loaded._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-  };
-}
+registerTypeScript({ jsx: true });
 const filename = path.join(__dirname, "../src/views/servers/RuntimeSurfaceWorkbench.tsx");
 const originalRequire = Module.createRequire(filename);
 const loaded = new Module(filename, module);

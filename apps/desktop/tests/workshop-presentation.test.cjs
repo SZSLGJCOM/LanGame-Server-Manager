@@ -4,8 +4,9 @@ const path = require("node:path");
 const vm = require("node:vm");
 const test = require("node:test");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 const { loadStorageManagementRequests } = require("./helpers/storage-management-requests.cjs");
-require.extensions[".ts"] = (module, filename) => module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
+registerTypeScript();
 const { composeWorkshopLookups, rememberWorkshopPresentation } = require("../src/views/servers/workshop-presentation.ts");
 const item = (id = "111111") => ({ id, title: "Author title", description: "Author description", item_kind: "item", status: "resolved",
   consumer_app_id: 322330, detail_url: `https://steamcommunity.com/sharedfiles/filedetails/?id=${id}`, tags: [], child_count: 0, children: [] });

@@ -6,8 +6,7 @@ use super::*;
 async fn assistant_bind_ip_patch_rejects_invalid_values_without_saving_and_preserves_unrelated_edits()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("assistant-bind-ip");
-    let _environment = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_environment, root) = ProgramDataEnvGuard::temporary("assistant-bind-ip");
     let settings = isolated_smoke_app_settings(&root)?;
     prepare_fake_minecraft_install(&settings)?;
     let app = tauri::test::mock_builder()

@@ -1,10 +1,7 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-require.extensions[".ts"] = (module, filename) => {
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-};
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript();
 const { projectValheimModifier, valheimPresetKeys } = require("../src/views/settings/valheim-world-rules.ts");
 
 test("Valheim next-start projection preserves native keys not replaced by a modifier", () => {

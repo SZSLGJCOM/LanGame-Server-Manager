@@ -17,10 +17,9 @@ function readSource(...segments) {
   return fs.readFileSync(path.join(repositoryRoot, ...segments), "utf8");
 }
 
-test("CreateInstanceInput accepts manager identity without runtime configuration", () => {
-  const tempParent = path.join(os.tmpdir(), "langame-create-input-contracts");
-  fs.mkdirSync(tempParent, { recursive: true });
-  const tempRoot = fs.mkdtempSync(path.join(tempParent, "create-input-"));
+test("CreateInstanceInput accepts manager identity without runtime configuration", (t) => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "langame-create-input-"));
+  t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
   const fixturePath = path.join(tempRoot, "create-input-contract.ts");
   const typesPath = path.join(desktopRoot, "src", "types.ts");
   let relativeTypesPath = path.relative(tempRoot, typesPath).replaceAll("\\", "/").replace(/\.ts$/, "");
@@ -39,32 +38,23 @@ test("CreateInstanceInput accepts manager identity without runtime configuration
     ].join("\n")
   );
 
-  try {
-    const result = runTypeScriptCli({
-      cwd: desktopRoot,
-      arguments: [
-        "--noEmit",
-        "--strict",
-        "--target",
-        "ES2020",
-        "--module",
-        "ESNext",
-        "--moduleResolution",
-        "Bundler",
-        "--skipLibCheck",
-        "--ignoreConfig",
-        fixturePath
-      ]
-    });
-    assert.equal(result.status, 0, result.output);
-  } finally {
-    fs.rmSync(tempRoot, { recursive: true, force: true });
-    try {
-      fs.rmdirSync(tempParent);
-    } catch {
-      // Another test may still own a sibling fixture directory.
-    }
-  }
+  const result = runTypeScriptCli({
+    cwd: desktopRoot,
+    arguments: [
+      "--noEmit",
+      "--strict",
+      "--target",
+      "ES2020",
+      "--module",
+      "ESNext",
+      "--moduleResolution",
+      "Bundler",
+      "--skipLibCheck",
+      "--ignoreConfig",
+      fixturePath
+    ]
+  });
+  assert.equal(result.status, 0, result.output);
 });
 
 test("mock creation applies backend-equivalent runtime defaults", async () => {

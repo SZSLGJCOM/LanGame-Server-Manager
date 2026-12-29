@@ -5,10 +5,9 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 const { parseSource, sourceText, transpileTypeScript, visitSyntax } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) => module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-}
+registerTypeScript({ jsx: true });
 const { inspectWorkshopManifest, parseWorkshopManifest } = require("../src/views/servers/workshop-manifest.ts");
 const filename = path.resolve(__dirname, "../src/views/servers/WorkshopManifestPanel.tsx");
 const source = fs.readFileSync(filename, "utf8");

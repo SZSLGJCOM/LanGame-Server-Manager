@@ -1,9 +1,7 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-require.extensions[".tsx"] = require.extensions[".ts"] = (module, filename) =>
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript({ jsx: true });
 const warnings = require("../src/runtime-start-warning.ts");
 const { serverStartSuccessMessage } = require("../src/server-start-error.ts");
 const { formatInstanceAutostartJobDetail } = require("../src/instance-autostart-job.ts");

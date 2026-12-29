@@ -5,7 +5,8 @@ const test = require("node:test");
 const vm = require("node:vm");
 const { createRequire } = require("node:module");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-require.extensions[".ts"] = (module, filename) => module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript();
 const { InstanceSettingsSaveCoordinator } = require("../src/views/settings/instance-settings-save-coordinator.ts");
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 function deferred() {

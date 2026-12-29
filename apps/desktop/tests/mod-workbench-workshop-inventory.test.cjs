@@ -1,10 +1,7 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) => module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-}
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript({ jsx: true });
 const { inventoryWorkshopIds, palworldWorkshopState, palworldWorkshopStates, buildPalworldWorkshopPlan,
   isRemovedWorkshopInventoryItem, restoreRemovedWorkshopIds } = require("../src/views/servers/mod-workbench-workshop-inventory.ts");
 const X = "111111", Y = "222222";

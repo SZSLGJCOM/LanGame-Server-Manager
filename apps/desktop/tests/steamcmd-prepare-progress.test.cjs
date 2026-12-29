@@ -1,15 +1,10 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) => {
-    module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-  };
-}
+registerTypeScript({ jsx: true });
 const { startSteamCmdPreparation, queuedSteamCmdProgress } = require("../src/steamcmd-prepare-operation.ts");
 const { SteamCmdActivity, steamCmdDownloadPercent } = require("../src/components/SteamCmdActivity.tsx");
 const { ZH_CN_UI_MESSAGES } = require("../src/i18n-messages-zh-ui.ts");

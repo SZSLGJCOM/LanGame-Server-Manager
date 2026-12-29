@@ -7,11 +7,9 @@ const vm = require("node:vm");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { parseSource, sourceText, transpileTypeScript, visitSyntax } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) =>
-    module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-}
+registerTypeScript({ jsx: true });
 const modModel = require("../src/views/servers/mod-workbench-model.ts");
 const { buildEnabledRows, canReorderEnabledRow, canToggleModEnabledRow } = modModel;
 const workshopControls = require("../src/views/servers/mod-workbench-workshop-controls.ts");

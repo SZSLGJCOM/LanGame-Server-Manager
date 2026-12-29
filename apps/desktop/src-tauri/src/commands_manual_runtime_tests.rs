@@ -326,9 +326,20 @@ pub(super) fn active_runtime_summary_counts_instances_and_process_rows_separatel
 pub(in crate::commands) struct ProgramDataEnvGuard {
     previous_program_data: Option<OsString>,
     previous_local_app_data: Option<OsString>,
+    _directory: Option<TestDirectory>,
 }
 
 impl ProgramDataEnvGuard {
+    /// Keep ownership with the environment even when the fixture returns its
+    /// paths to another test helper. Fields drop after the environment resets.
+    pub(super) fn temporary(label: &str) -> (Self, PathBuf) {
+        let directory = TestDirectory::new(label);
+        let root = directory.0.clone();
+        let mut guard = Self::set(&root.join("programdata"));
+        guard._directory = Some(directory);
+        (guard, root)
+    }
+
     pub(in crate::commands) fn set(path: &Path) -> Self {
         let previous_program_data = env::var_os("PROGRAMDATA");
         let previous_local_app_data = env::var_os("LOCALAPPDATA");
@@ -377,6 +388,7 @@ impl ProgramDataEnvGuard {
         Self {
             previous_program_data,
             previous_local_app_data,
+            _directory: None,
         }
     }
 }
@@ -585,9 +597,7 @@ pub(super) fn read_desktop_log_actions(
 pub(super) async fn uninstall_module_game_removes_managed_server_files_only()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = real_smoke_support::allocate_smoke_run_root("module-uninstall-command-tests")
-        .expect("uninstall command run root");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) = ProgramDataEnvGuard::temporary("module-uninstall");
     let workspace_root = workspace_root();
     let settings = AppSettings {
         archives_root: String::new(),

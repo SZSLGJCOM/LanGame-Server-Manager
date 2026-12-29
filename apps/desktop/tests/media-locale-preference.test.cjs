@@ -5,7 +5,8 @@ const Module = require("node:module");
 const vm = require("node:vm");
 const test = require("node:test");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-require.extensions[".ts"] = (module, filename) => module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript();
 const media = require("../src/official-media-sources.ts");
 
 function loadSource(relative, overrides = {}, globals = {}) {

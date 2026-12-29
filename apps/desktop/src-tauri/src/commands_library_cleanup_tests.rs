@@ -12,17 +12,16 @@ mod recovery_retention;
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 struct Fixture {
-    _environment: ProgramDataEnvGuard,
     storage: StorageBootstrap,
     descriptor: ModuleDescriptor,
     base: PathBuf,
     app: tauri::App<tauri::test::MockRuntime>,
+    _environment: ProgramDataEnvGuard,
 }
 
 impl Fixture {
     async fn new(module: &str) -> TestResult<Self> {
-        let root = temp_test_dir("library-cleanup");
-        let environment = ProgramDataEnvGuard::set(&root.join("programdata"));
+        let (environment, root) = ProgramDataEnvGuard::temporary("library-cleanup");
         let (storage, mut descriptor) = installed_astroneer_fixture(&root).await?;
         if module != "astroneer" {
             let descriptors = discover_modules(&storage.paths.modules_root)?;
@@ -38,11 +37,11 @@ impl Fixture {
             .manage(DesktopState::from_storage(&storage))
             .build(tauri::test::mock_context(tauri::test::noop_assets()))?;
         Ok(Self {
-            _environment: environment,
             storage,
             descriptor,
             base,
             app,
+            _environment: environment,
         })
     }
 

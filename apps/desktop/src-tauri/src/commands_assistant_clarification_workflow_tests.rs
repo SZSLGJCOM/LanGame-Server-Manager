@@ -29,8 +29,7 @@ async fn assistant_preparation_rechecks_missing_executable_before_reporting_comp
 
 async fn exercise_preparation(files: PreparationFiles) -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("assistant-clarification-context");
-    let _environment = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_environment, root) = ProgramDataEnvGuard::temporary("assistant-clarification-context");
     let settings = isolated_smoke_app_settings(&root)?;
     prepare_fake_dontstarve_install(&settings)?;
     let app = tauri::test::mock_builder()

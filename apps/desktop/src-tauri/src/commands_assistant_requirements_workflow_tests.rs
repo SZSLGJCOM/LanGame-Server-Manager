@@ -55,8 +55,7 @@ fn confirmation(
 async fn assistant_requirements_workflow_rejects_premature_start_and_removed_requirement()
 -> RequirementTestResult {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("requirements-workflow");
-    let _environment = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_environment, root) = ProgramDataEnvGuard::temporary("requirements-workflow");
     let settings = isolated_smoke_app_settings(&root)?;
     prepare_fake_minecraft_install(&settings)?;
     let java = Path::new(&settings.games_root).join("minecraft/jre/bin/java.exe");

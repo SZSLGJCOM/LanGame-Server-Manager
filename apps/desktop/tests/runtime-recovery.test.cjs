@@ -5,11 +5,10 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 const { parseSource, sourceText, transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 // Browser coverage verifies styles; these Node tests exercise policy state and persistence.
 require.extensions[".css"] = () => {};
-require.extensions[".tsx"] = require.extensions[".ts"] = (module, filename) => {
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-};
+registerTypeScript({ jsx: true });
 const { readRecoveryPolicy, recoveryDraft, parseRecoveryDraft, mergeRecoveryPolicy } = require("../src/views/servers/runtime-recovery-model.ts");
 const defaults = { enabled: false, max_restarts: 3, backoff_ms: 5000, only_nonzero_exit: true };
 

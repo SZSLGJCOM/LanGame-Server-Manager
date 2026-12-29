@@ -1,15 +1,10 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) => {
-    module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-  };
-}
+registerTypeScript({ jsx: true });
 const { ConfigurationSaveStatus } = require("../src/views/settings/ConfigurationSaveStatus.tsx");
 const { ZH_CN_SETTINGS_MESSAGES } = require("../src/i18n-messages-zh-settings.ts");
 const t = (key, _params, fallback) => ZH_CN_SETTINGS_MESSAGES[key] ?? fallback;

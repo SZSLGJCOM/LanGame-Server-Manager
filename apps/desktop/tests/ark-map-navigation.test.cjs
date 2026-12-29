@@ -1,8 +1,7 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const test = require('node:test');
-const { transpileTypeScript } = require('../scripts/typescript_source_tools.cjs');
-require.extensions['.ts'] = (module, filename) => module._compile(transpileTypeScript(fs.readFileSync(filename, 'utf8'), filename), filename);
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript();
 const { clampArkMapView } = require('../src/ark-map-view.ts');
 
 test('ARK minimum zoom centers the full map in square, wide and tall viewports', () => {

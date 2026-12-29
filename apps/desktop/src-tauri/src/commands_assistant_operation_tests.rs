@@ -5,8 +5,8 @@ use super::*;
 #[tokio::test(flavor = "current_thread")]
 async fn assistant_execute_operation_inner_rejects_start_server_without_app_handle() {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-start-requires-handle");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-start-requires-handle");
     let settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_minecraft_install(&settings).expect("prepare fake install");
     let app = tauri::test::mock_builder()
@@ -47,8 +47,7 @@ async fn assistant_execute_operation_inner_rejects_start_server_without_app_hand
 #[tokio::test(flavor = "current_thread")]
 async fn assistant_execute_operation_inner_rejects_unbound_start_without_module_selection() {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-start-no-target");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) = ProgramDataEnvGuard::temporary("assistant-ai-start-no-target");
     let _settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     let app = tauri::test::mock_builder()
         .manage(DesktopState::from_storage(
@@ -92,8 +91,8 @@ async fn assistant_execute_operation_inner_rejects_unbound_start_without_module_
 #[tokio::test(flavor = "current_thread")]
 async fn assistant_execute_operation_inner_rejects_unbound_start_with_selected_minecraft_module() {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-start-no-handle-with-module");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-start-no-handle-with-module");
     let settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_minecraft_install(&settings).expect("prepare fake install");
     let app = tauri::test::mock_builder()
@@ -139,8 +138,8 @@ async fn assistant_execute_operation_inner_rejects_unbound_start_with_selected_m
 async fn assistant_execute_operation_inner_rejects_start_server_without_app_handle_for_selected_fake_instance()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-start-with-verified-install");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-start-with-verified-install");
     let settings = isolated_smoke_app_settings(&run_root)?;
     prepare_fake_enshrouded_install(&settings)?;
 
@@ -199,8 +198,8 @@ async fn assistant_execute_operation_inner_rejects_start_server_without_app_hand
 async fn assistant_execute_operation_inner_rejects_unbound_start_with_selected_enshrouded_module()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-start-create-instance-on-module");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-start-create-instance-on-module");
     let settings = isolated_smoke_app_settings(&run_root)?;
     prepare_fake_enshrouded_install(&settings)?;
 
@@ -256,8 +255,8 @@ async fn assistant_execute_operation_inner_rejects_unbound_start_with_selected_e
 async fn assistant_execute_operation_inner_rejects_mocked_startserver_without_app_handle_for_selected_instance()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-start-selected-with-app-handle");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-start-selected-with-app-handle");
     let settings = isolated_smoke_app_settings(&run_root)?;
     prepare_fake_enshrouded_install(&settings)?;
 
@@ -319,8 +318,8 @@ async fn assistant_execute_operation_inner_rejects_mocked_startserver_without_ap
 async fn assistant_execute_operation_inner_rejects_mocked_unbound_start_with_selected_module()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-start-created-with-app-handle");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-start-created-with-app-handle");
     let settings = isolated_smoke_app_settings(&run_root)?;
     prepare_fake_enshrouded_install(&settings)?;
 
@@ -377,8 +376,8 @@ async fn assistant_execute_operation_inner_rejects_mocked_unbound_start_with_sel
 #[tokio::test(flavor = "current_thread")]
 async fn assistant_execute_operation_inner_preserves_explicit_mock_none_for_restart_text() {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-restart-mock-action-noop");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-restart-mock-action-noop");
     let settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_minecraft_install(&settings).expect("prepare fake minecraft install");
     let app = tauri::test::mock_builder()
@@ -419,8 +418,8 @@ async fn assistant_execute_operation_inner_preserves_explicit_mock_none_for_rest
 #[tokio::test(flavor = "current_thread")]
 async fn assistant_execute_operation_inner_does_not_infer_restart_from_text_without_tool_plan() {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-restart-request-noop");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-restart-request-noop");
     let settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_minecraft_install(&settings).expect("prepare fake minecraft install");
     let app = tauri::test::mock_builder()
@@ -461,8 +460,8 @@ async fn assistant_execute_operation_inner_does_not_infer_restart_from_text_with
 #[tokio::test(flavor = "current_thread")]
 async fn assistant_execute_operation_inner_does_not_infer_stop_from_text_without_tool_plan() {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-shutdown-request-noop");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-shutdown-request-noop");
     let settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_minecraft_install(&settings).expect("prepare fake minecraft install");
     let app = tauri::test::mock_builder()
@@ -504,8 +503,8 @@ async fn assistant_execute_operation_inner_does_not_infer_stop_from_text_without
 async fn assistant_execute_operation_inner_executes_minecraft_gm_command_via_source_rcon()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-run-gm-command-source-rcon");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-run-gm-command-source-rcon");
     let settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_minecraft_install(&settings).expect("prepare fake Minecraft install");
 
@@ -601,8 +600,8 @@ async fn assistant_execute_operation_inner_executes_minecraft_gm_command_via_sou
 async fn assistant_execute_operation_inner_executes_dontstarve_gm_command_via_stdin()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-dst-gm-command-stdin");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-dst-gm-command-stdin");
     let settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_dontstarve_install(&settings).expect("prepare fake Don't Starve Together install");
     let app = tauri::test::mock_builder()
@@ -691,8 +690,8 @@ async fn assistant_execute_operation_inner_executes_dontstarve_gm_command_via_st
 async fn assistant_execute_operation_inner_executes_terraria_gm_command_via_stdin()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-terraria-gm-command-stdin");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-terraria-gm-command-stdin");
     let settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_terraria_install(&settings).expect("prepare fake Terraria install");
     let app = tauri::test::mock_builder()
@@ -779,8 +778,8 @@ async fn assistant_execute_operation_inner_executes_terraria_gm_command_via_stdi
 async fn assistant_execute_operation_inner_executes_sevendaystodie_gm_command_via_telnet()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-7d2-gm-command-telnet");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-7d2-gm-command-telnet");
     let settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_sevendaystodie_install(&settings).expect("prepare fake 7 Days to Die install");
     let app = tauri::test::mock_builder()
@@ -879,8 +878,8 @@ async fn assistant_execute_operation_inner_executes_sevendaystodie_gm_command_vi
 async fn assistant_execute_operation_inner_executes_rust_gm_command_via_websocket_rcon()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-rust-gm-command-websocket");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-rust-gm-command-websocket");
     let settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_rust_install(&settings).expect("prepare fake Rust install");
     let app = tauri::test::mock_builder()
@@ -975,8 +974,8 @@ async fn assistant_execute_operation_inner_executes_rust_gm_command_via_websocke
 #[tokio::test(flavor = "current_thread")]
 async fn assistant_execute_operation_inner_rejects_terraria_gm_transport_mismatch() {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-terraria-gm-transport");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-terraria-gm-transport");
     let settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_terraria_install(&settings).expect("prepare fake terraria install");
     let app = tauri::test::mock_builder()
@@ -1020,8 +1019,7 @@ async fn assistant_execute_operation_inner_rejects_terraria_gm_transport_mismatc
 #[tokio::test(flavor = "current_thread")]
 async fn assistant_execute_operation_inner_rejects_gm_command_not_in_allowlist() {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-gm-unsafe-command");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) = ProgramDataEnvGuard::temporary("assistant-ai-gm-unsafe-command");
     let settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_minecraft_install(&settings).expect("prepare fake minecraft install");
     let app = tauri::test::mock_builder()
@@ -1064,8 +1062,8 @@ async fn assistant_execute_operation_inner_rejects_gm_command_not_in_allowlist()
 #[tokio::test(flavor = "current_thread")]
 async fn assistant_execute_operation_inner_rejects_gm_command_with_unsupported_syntax() {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-gm-unsupported-syntax");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-gm-unsupported-syntax");
     let settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_minecraft_install(&settings).expect("prepare fake minecraft install");
     let app = tauri::test::mock_builder()
@@ -1106,8 +1104,8 @@ async fn assistant_execute_operation_inner_rejects_gm_command_with_unsupported_s
 #[tokio::test(flavor = "current_thread")]
 async fn assistant_execute_operation_inner_rejects_multiple_gm_commands() {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-multiple-gm-commands");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-multiple-gm-commands");
     let settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_minecraft_install(&settings).expect("prepare fake minecraft install");
     let app = tauri::test::mock_builder()
@@ -1150,8 +1148,7 @@ async fn assistant_execute_operation_inner_rejects_multiple_gm_commands() {
 #[tokio::test(flavor = "current_thread")]
 async fn assistant_execute_operation_inner_rejects_config_action_without_identifiable_instance() {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-config-no-target");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) = ProgramDataEnvGuard::temporary("assistant-ai-config-no-target");
     let settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_minecraft_install(&settings).expect("prepare fake install");
     let app = tauri::test::mock_builder()
@@ -1202,8 +1199,8 @@ async fn assistant_execute_operation_inner_rejects_config_action_without_identif
 #[tokio::test(flavor = "current_thread")]
 async fn assistant_execute_operation_inner_rejects_install_server_without_identifiable_module() {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-install-server-no-module");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-install-server-no-module");
     let _app_settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     let app = tauri::test::mock_builder()
         .manage(DesktopState::from_storage(
@@ -1239,8 +1236,8 @@ async fn assistant_execute_operation_inner_rejects_install_server_without_identi
 #[tokio::test(flavor = "current_thread")]
 async fn assistant_execute_operation_inner_rejects_install_fun_mod_without_explicit_workshop_ids() {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-install-fun-mod-no-default-ids");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-install-fun-mod-no-default-ids");
     let app_settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_terraria_install(&app_settings).expect("prepare fake terraria install");
     let app = tauri::test::mock_builder()
@@ -1293,8 +1290,8 @@ async fn assistant_execute_operation_inner_rejects_install_fun_mod_without_expli
 #[tokio::test(flavor = "current_thread")]
 async fn assistant_execute_operation_inner_rejects_install_fun_mod_without_identifiable_instance() {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-install-fun-mod-no-instance");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-install-fun-mod-no-instance");
     let settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_dontstarve_install(&settings).expect("prepare fake dontstarve install");
     let app = tauri::test::mock_builder()
@@ -1342,8 +1339,8 @@ async fn assistant_execute_operation_inner_rejects_install_fun_mod_without_ident
 #[tokio::test(flavor = "current_thread")]
 async fn assistant_execute_operation_inner_rejects_install_site_mod_without_workflow() {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-install-site-mod-no-workflow");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-install-site-mod-no-workflow");
     let app_settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_dontstarve_install(&app_settings).expect("prepare fake dontstarve install");
     let app = tauri::test::mock_builder()
@@ -1391,8 +1388,7 @@ async fn assistant_execute_operation_inner_rejects_install_site_mod_without_work
 #[tokio::test(flavor = "current_thread")]
 async fn assistant_execute_operation_inner_rejects_broadcast_without_identifiable_instance() {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-broadcast-no-target");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) = ProgramDataEnvGuard::temporary("assistant-ai-broadcast-no-target");
     let _app_settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     let app = tauri::test::mock_builder()
         .manage(DesktopState::from_storage(
@@ -1428,8 +1424,8 @@ async fn assistant_execute_operation_inner_rejects_broadcast_without_identifiabl
 #[tokio::test(flavor = "current_thread")]
 async fn assistant_execute_operation_inner_rejects_broadcast_when_instance_not_running() {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-broadcast-not-running");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-broadcast-not-running");
     let settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_minecraft_install(&settings).expect("prepare fake minecraft install");
     let app = tauri::test::mock_builder()
@@ -1475,8 +1471,8 @@ async fn assistant_execute_operation_inner_rejects_broadcast_when_instance_not_r
 async fn assistant_execute_operation_inner_rejects_gm_transport_mismatch_for_non_default_transport_game()
  {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-gm-transport-mismatch-generic");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-gm-transport-mismatch-generic");
     let app_settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_minecraft_install(&app_settings).expect("prepare fake install");
     let app = tauri::test::mock_builder()
@@ -1519,8 +1515,8 @@ async fn assistant_execute_operation_inner_rejects_gm_transport_mismatch_for_non
 #[tokio::test(flavor = "current_thread")]
 async fn assistant_execute_operation_inner_rejects_install_site_mod_without_references() {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-install-site-mod-no-reference");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-install-site-mod-no-reference");
     let app_settings = isolated_smoke_app_settings(&run_root).expect("isolate app settings");
     prepare_fake_minecraft_install(&app_settings).expect("prepare fake minecraft install");
     let app = tauri::test::mock_builder()
@@ -1587,8 +1583,8 @@ fn assistant_operation_settings_patch_rejects_unknown_only_keys() {
 async fn assistant_execute_operation_inner_installs_site_mod_with_local_source_path()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-ai-install-site-mod-local-copy");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) =
+        ProgramDataEnvGuard::temporary("assistant-ai-install-site-mod-local-copy");
     let settings = isolated_smoke_app_settings(&run_root)?;
     prepare_fake_minecraft_install(&settings)?;
     let local_mod_path = run_root.join("modpacks").join("site-mod-mock.jar");
@@ -1670,8 +1666,7 @@ async fn stored_openai_compatible_ai_generates_and_sends_broadcast_mock()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
     let ai_settings = stored_openai_compatible_ai_mock_settings();
-    let run_root = temp_test_dir("stored-ai-broadcast-mock-smoke");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) = ProgramDataEnvGuard::temporary("stored-ai-broadcast-mock-smoke");
     let settings = isolated_smoke_app_settings(&run_root)?;
     prepare_fake_minecraft_install(&settings)?;
 
@@ -2378,8 +2373,7 @@ fn assistant_operation_prompt_includes_selected_ports_and_repair_action() {
 async fn palworld_rest_dispatch_uses_declared_actions_and_requires_snapshot_moderation()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("palworld-rest-dispatch");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) = ProgramDataEnvGuard::temporary("palworld-rest-dispatch");
     let settings = isolated_smoke_app_settings(&run_root)?;
     prepare_fake_palworld_install(&settings)?;
     let app = tauri::test::mock_builder()

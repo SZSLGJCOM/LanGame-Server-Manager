@@ -3,15 +3,6 @@
 use super::*;
 use app_storage::{StoragePaths, bootstrap_storage_with_paths};
 
-struct ModuleDetailsFixtureRoot(PathBuf);
-
-impl Drop for ModuleDetailsFixtureRoot {
-    fn drop(&mut self) {
-        assert_eq!(self.0.parent(), Some(env::temp_dir().as_path()));
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
 #[test]
 fn installation_refresh_preserves_latest_task_state_and_unrequested_program_counts() {
     let requested = vec![ModuleSummary {
@@ -49,7 +40,7 @@ fn installation_refresh_preserves_latest_task_state_and_unrequested_program_coun
 #[tokio::test]
 async fn restored_configuration_details_do_not_require_archive_inventory()
 -> Result<(), Box<dyn std::error::Error>> {
-    let root = ModuleDetailsFixtureRoot(temp_test_dir("module-details"));
+    let root = TestDirectory::new("module-details");
     let storage = bootstrap_storage_with_paths(StoragePaths {
         app_data_root: root.0.join("app-data"),
         settings_path: root.0.join("app-data/settings.json"),

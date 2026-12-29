@@ -123,8 +123,7 @@ async fn serve_scripted_investigation(listener: TcpListener) -> TestResult {
 
 async fn exercise(conflict: bool) -> TestResult {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("generic-service-evaluation");
-    let _environment = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_environment, root) = ProgramDataEnvGuard::temporary("generic-service-evaluation");
     let settings = isolated_smoke_app_settings(&root)?;
     prepare_fake_minecraft_install(&settings)?;
     let app = tauri::test::mock_builder()

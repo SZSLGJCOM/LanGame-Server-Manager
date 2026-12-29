@@ -6,10 +6,9 @@ const test = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
-require.extensions[".tsx"] = require.extensions[".ts"] = (module, filename) => {
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-};
+registerTypeScript({ jsx: true });
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 const domainFile = path.resolve(__dirname, "../src/maintenance-schedule.ts");
 const domain = new Module(domainFile, module);

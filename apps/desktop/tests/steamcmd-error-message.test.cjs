@@ -1,12 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
-require.extensions[".ts"] = (module, filename) => {
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-};
-require.extensions[".tsx"] = require.extensions[".ts"];
+registerTypeScript({ jsx: true });
 const { formatSteamCmdError } = require("../src/steamcmd-error-message.ts");
 const { formatDesktopError } = require("../src/desktop-error-message.ts");
 const { requiresSteamWorkshopAccount } = require("../src/views/servers/steam-workshop-access-error.ts");

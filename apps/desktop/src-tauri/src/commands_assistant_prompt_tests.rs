@@ -51,8 +51,8 @@ pub(super) fn assistant_site_mod_merge_adds_ids_to_text_setting() {
 
 #[test]
 pub(super) fn assistant_operation_config_reader_collects_instance_config_files() {
-    let root = temp_test_dir("assistant-config-reader");
-    let config_dir = root.join("config");
+    let root = TestDirectory::new("assistant-config-reader");
+    let config_dir = root.0.join("config");
     fs::create_dir_all(&config_dir).unwrap();
     fs::write(
         config_dir.join("server.ini"),
@@ -671,9 +671,9 @@ pub(super) fn assistant_confirmed_target_binding_never_falls_back_to_a_different
 
 #[test]
 pub(super) fn assistant_site_mod_plan_only_accepts_paths_present_in_the_user_request() {
-    let root = temp_test_dir("assistant-site-mod-path-allowlist");
-    let allowed = root.join("allowed-mod.jar");
-    let injected = root.join("unrequested-private-folder");
+    let root = TestDirectory::new("assistant-site-mod-path-allowlist");
+    let allowed = root.0.join("allowed-mod.jar");
+    let injected = root.0.join("unrequested-private-folder");
     fs::write(&allowed, "fixture").expect("write allowed mod fixture");
     fs::create_dir_all(&injected).expect("create injected path fixture");
     let input = AssistantExecuteOperationInput {

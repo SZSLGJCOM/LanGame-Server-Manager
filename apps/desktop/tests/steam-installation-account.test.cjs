@@ -1,8 +1,7 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-require.extensions[".ts"] = (module, filename) => module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript();
 const { requiresSteamAppAccount, runSteamInstallationWithAccount } = require("../src/steam-installation-account.ts");
 const access = { code: "steam_app_account_required", message: "Access is required", app_id: 12345, output_excerpt: "No subscription" };
 const target = { kind: "module", id: "fixture-game" };

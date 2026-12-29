@@ -12,8 +12,8 @@ type ConversationTestResult = Result<(), Box<dyn std::error::Error>>;
 async fn assistant_request_rejects_storage_context_change_while_the_model_is_replying()
 -> ConversationTestResult {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("assistant-conversation-context-change");
-    let _environment = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_environment, root) =
+        ProgramDataEnvGuard::temporary("assistant-conversation-context-change");
     let _settings = isolated_smoke_app_settings(&root)?;
     let app = tauri::test::mock_builder()
         .manage(DesktopState::from_storage(
@@ -93,8 +93,7 @@ async fn assistant_request_rejects_storage_context_change_while_the_model_is_rep
 async fn assistant_conversation_host_tool_and_follow_up_need_no_server_or_storage_lease()
 -> ConversationTestResult {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("assistant-host-conversation");
-    let _environment = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_environment, root) = ProgramDataEnvGuard::temporary("assistant-host-conversation");
     let _settings = isolated_smoke_app_settings(&root)?;
     let app = tauri::test::mock_builder()
         .manage(DesktopState::from_storage(
@@ -343,8 +342,7 @@ async fn respond(
 
 async fn exercise_conversation(scenario: ConversationScenario) -> ConversationTestResult {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("assistant-conversation");
-    let _environment = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_environment, root) = ProgramDataEnvGuard::temporary("assistant-conversation");
     let settings = isolated_smoke_app_settings(&root)?;
     prepare_fake_dontstarve_install(&settings)?;
     let app = tauri::test::mock_builder()

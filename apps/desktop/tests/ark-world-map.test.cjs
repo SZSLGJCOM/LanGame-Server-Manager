@@ -1,8 +1,7 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const test = require('node:test');
-const { transpileTypeScript } = require('../scripts/typescript_source_tools.cjs');
-require.extensions['.ts'] = (module, filename) => module._compile(transpileTypeScript(fs.readFileSync(filename, 'utf8'), filename), filename);
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript();
 const { parseArkMap, acceptArkMapSnapshot, arkPlayerPoint, arkMapTargets } = require('../src/ark-world-map.ts');
 const scope = { instanceId: 'ark-a', processKey: 'main', runId: 7 };
 const response = () => ({ ...scope, mapName: 'TheIsland', sampledAtUnixMs: 1000,

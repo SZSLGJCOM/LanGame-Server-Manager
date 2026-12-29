@@ -57,8 +57,7 @@ async fn seed_astroneer_library(
 async fn uninstall_astroneer_without_save_data_removes_program_and_preserves_native_config()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("astro-uninst");
-    let _env_guard = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_env_guard, root) = ProgramDataEnvGuard::temporary("astro-uninst");
     let (storage, descriptor) = installed_astroneer_fixture(&root).await?;
     let install_root = storage.paths.games_root.join("astroneer");
     let native_config = install_root.join("Astro/Saved/Config/WindowsServer/Engine.ini");
@@ -104,8 +103,7 @@ async fn uninstall_astroneer_without_save_data_removes_program_and_preserves_nat
 async fn uninstall_astroneer_without_retained_data_removes_install_root()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("astro-no-data");
-    let _env_guard = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_env_guard, root) = ProgramDataEnvGuard::temporary("astro-no-data");
     let (storage, _) = installed_astroneer_fixture(&root).await?;
     let install_root = storage.paths.games_root.join("astroneer");
     let native_config = install_root.join("Astro/Saved/Config/WindowsServer/Engine.ini");
@@ -139,8 +137,7 @@ async fn uninstall_astroneer_without_retained_data_removes_install_root()
 async fn uninstall_astroneer_rejects_nested_instance_root_and_preserves_data()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("astro-nested");
-    let _env_guard = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_env_guard, root) = ProgramDataEnvGuard::temporary("astro-nested");
     let (storage, descriptor) = installed_astroneer_fixture(&root).await?;
     let replacement_games = root.join("replacement-games");
     let install_root = replacement_games.join("astroneer");
@@ -276,8 +273,7 @@ async fn uninstall_astroneer_rejects_nested_instance_root_and_preserves_data()
 async fn uninstall_astroneer_with_empty_first_instance_saves_keeps_private_world_and_backup()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("astro-kept");
-    let _env_guard = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_env_guard, root) = ProgramDataEnvGuard::temporary("astro-kept");
     let (storage, descriptor) = installed_astroneer_fixture(&root).await?;
     let first = create_instance(
         &storage.paths,
@@ -341,8 +337,7 @@ async fn uninstall_astroneer_with_empty_first_instance_saves_keeps_private_world
 async fn uninstall_astroneer_preserves_unregistered_world_at_original_path()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("astro-saves");
-    let _env_guard = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_env_guard, root) = ProgramDataEnvGuard::temporary("astro-saves");
     let (storage, _) = installed_astroneer_fixture(&root).await?;
     let install_root = storage.paths.games_root.join("astroneer");
     let save_root = install_root.join("Astro/Saved/SaveGames");

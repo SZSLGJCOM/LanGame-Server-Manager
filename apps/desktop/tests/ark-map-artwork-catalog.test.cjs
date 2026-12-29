@@ -1,8 +1,7 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const test = require('node:test');
-const { transpileTypeScript } = require('../scripts/typescript_source_tools.cjs');
-require.extensions['.ts'] = (module, filename) => module._compile(transpileTypeScript(fs.readFileSync(filename, 'utf8'), filename), filename);
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript();
 const { findArkMapArtwork, arkArtworkRect } = require('../src/ark-map-artwork-catalog.ts');
 const catalog = require('../src/data/ark-map-artwork.json');
 const { isOfficialMediaUrl, preferredMediaSources } = require('../src/official-media-sources.ts');

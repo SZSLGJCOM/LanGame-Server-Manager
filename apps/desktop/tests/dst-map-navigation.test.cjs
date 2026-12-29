@@ -1,8 +1,7 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-require.extensions[".ts"] = (module, filename) => module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript();
 const { DST_MAP_MAX_VIEW_ZOOM, clampDstMapCenter, dstMapZoomLimit, clampDstMapZoom, stepDstMapZoom, anchoredDstMapCenter } = require("../src/dst-map-view.ts");
 const { dstLandmarkIconSize, indexDstLandmarks, visibleDstLandmarks } = require("../src/dst-map-landmarks.ts");
 

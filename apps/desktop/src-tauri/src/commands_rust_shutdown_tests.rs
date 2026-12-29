@@ -16,8 +16,7 @@ async fn rust_shutdown_dispatches_save_then_quit_over_source_rcon()
 
 async fn assert_rust_shutdown_wire(web: bool) -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("rust-shutdown");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) = ProgramDataEnvGuard::temporary("rust-shutdown");
     let settings = isolated_smoke_app_settings(&run_root)?;
     prepare_fake_rust_install(&settings)?;
     let app = tauri::test::mock_builder()

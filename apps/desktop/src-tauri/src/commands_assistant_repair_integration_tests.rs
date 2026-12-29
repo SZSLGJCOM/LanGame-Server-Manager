@@ -70,8 +70,7 @@ async fn assistant_repair_integration_keeps_saved_settings_when_failed_preflight
 
 async fn assert_assistant_repair_after_saved_settings(launch_ready: bool) -> RepairTestResult {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("repair-model-failure");
-    let _env = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_env, root) = ProgramDataEnvGuard::temporary("repair-model-failure");
     let settings = isolated_smoke_app_settings(&root)?;
     prepare_fake_minecraft_install(&settings)?;
     let java = Path::new(&settings.games_root).join("minecraft/jre/bin/java.exe");
@@ -275,8 +274,7 @@ async fn assert_assistant_repair_after_saved_settings(launch_ready: bool) -> Rep
 async fn assistant_repair_integration_unbound_start_is_rejected_without_creating_an_instance()
 -> RepairTestResult {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("repair-new-start-failure");
-    let _env = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_env, root) = ProgramDataEnvGuard::temporary("repair-new-start-failure");
     let settings = isolated_smoke_app_settings(&root)?;
     prepare_fake_minecraft_install(&settings)?;
     let app = tauri::test::mock_builder()

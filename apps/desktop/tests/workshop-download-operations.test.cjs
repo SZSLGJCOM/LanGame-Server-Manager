@@ -4,11 +4,10 @@ const { createRequire } = require("node:module");
 const vm = require("node:vm");
 const test = require("node:test");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
 require.extensions[".css"] = () => {};
-require.extensions[".tsx"] = require.extensions[".ts"] = (module, filename) => {
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-};
+registerTypeScript({ jsx: true });
 const { WorkshopDownloadOperations, activeWorkshopDownloadJob } = require("../src/views/servers/workshop-download-operations.ts");
 const { InstanceSettingsSaveCoordinator } = require("../src/views/settings/instance-settings-save-coordinator.ts");
 const request = (...ids) => ({ ids, contentIds: [...ids], items: {}, locale: "zh-CN" });

@@ -37,8 +37,7 @@ async fn assistant_file_patch_restore_previews_start_and_rejects_overwritten_pat
 
 async fn exercise(scenario: Scenario) -> TestResult {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("assistant-file-patch");
-    let _environment = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_environment, root) = ProgramDataEnvGuard::temporary("assistant-file-patch");
     let settings = isolated_smoke_app_settings(&root)?;
     prepare_fake_dontstarve_install(&settings)?;
     let app = tauri::test::mock_builder()

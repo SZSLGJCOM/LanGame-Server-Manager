@@ -6,8 +6,7 @@ use super::*;
 async fn assistant_confirmed_dst_guided_edit_verifies_canonical_lua_and_preserves_custom_values()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let run_root = temp_test_dir("assistant-dst-guided-edit");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
+    let (_env_guard, run_root) = ProgramDataEnvGuard::temporary("assistant-dst-guided-edit");
     let settings = isolated_smoke_app_settings(&run_root)?;
     prepare_fake_dontstarve_install(&settings)?;
     let app = tauri::test::mock_builder()

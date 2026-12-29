@@ -1,14 +1,9 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) => {
-    module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-  };
-}
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript({ jsx: true });
 const { selectActiveDstRegenerationJob, selectFinishedDstRegenerationJob, dstRegenerationOutcomeKey } = require("../src/dst-regeneration-job.ts");
 const { DstRegenerationActivity, DstRegenerationOutcome } = require("../src/components/DstRegenerationActivity.tsx");
 const job = (changes = {}) => ({ id: "dst-world-regeneration:a", label: "Forest", kind: "RegenerateWorld", status: "Running",

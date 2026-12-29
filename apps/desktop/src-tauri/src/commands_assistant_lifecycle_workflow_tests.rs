@@ -32,8 +32,7 @@ struct Fixture {
 
 impl Fixture {
     async fn new() -> Result<Self, Box<dyn std::error::Error>> {
-        let root = temp_test_dir("assistant-lifecycle");
-        let environment = ProgramDataEnvGuard::set(&root.join("programdata"));
+        let (environment, root) = ProgramDataEnvGuard::temporary("assistant-lifecycle");
         let settings = isolated_smoke_app_settings(&root)?;
         let package = root.join("games/necesse");
         fs::create_dir_all(package.join("jre/bin"))?;

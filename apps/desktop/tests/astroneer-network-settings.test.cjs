@@ -1,8 +1,7 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-require.extensions[".ts"] = (module, filename) => module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript();
 const { parseAstroneerAdvertisedAddress, readAstroneerAdvertisedAddress, readAstroneerConnectionMode, resolveAstroneerConnectionMode,
   astroneerRadminCandidates, astroneerJoinAddressCandidates, buildAstroneerJoinAddressPatch, astroneerNetworkDraftMatchesPersisted,
   astroneerNetworkSettingsIssue } = require("../src/astroneer-network-settings.ts");
@@ -10,7 +9,7 @@ const { parseAstroneerAdvertisedAddress, readAstroneerAdvertisedAddress, readAst
 const radmin = (address) => ({ address, kind: "overlay", family_name: "Radmin VPN", adapter_name: "Renamed adapter" });
 
 test("ASTRONEER advertised IPv4 accepts LAN and overlay unicast addresses and rejects malformed records", () => {
-  for (const address of ["1.1.1.1", "26.56.79.75", "10.1.2.3", "100.64.0.0", "100.127.255.255", "172.16.0.0", "172.31.255.255", "192.168.1.2", "100.63.255.255", "100.128.0.0", "172.15.255.255", "172.32.0.0",
+  for (const address of ["1.1.1.1", "26.1.2.3", "10.1.2.3", "100.64.0.0", "100.127.255.255", "172.16.0.0", "172.31.255.255", "192.168.1.2", "100.63.255.255", "100.128.0.0", "172.15.255.255", "172.32.0.0",
     "192.0.0.9", "192.0.0.10", "192.0.1.1", "192.88.99.1", "192.88.99.3", "198.17.255.255", "198.20.0.0", "223.255.255.255"]) {
     assert.equal(parseAstroneerAdvertisedAddress(address), address);
     assert.equal(readAstroneerAdvertisedAddress(JSON.stringify({ public_ip: address })), address);

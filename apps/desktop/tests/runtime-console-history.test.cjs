@@ -1,8 +1,7 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-require.extensions[".ts"] = (loaded, filename) => loaded._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript();
 const { createRuntimeConsoleHistoryCache } = require("../src/runtime-console-history.ts");
 const scope = (extra = {}) => ({ instanceId: "one", moduleId: "arksurvivalascended", processKey: "main", runId: 1, source: "game", ...extra });
 const document = (lines = ["owned old line"]) => ({ source_path: "native/shared.log", lines, total_lines: lines.length, truncated: false, read_error: null });

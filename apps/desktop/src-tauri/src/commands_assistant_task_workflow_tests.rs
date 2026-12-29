@@ -24,8 +24,7 @@ async fn assistant_task_workflow_captures_model_selected_existing_target_before_
 
 async fn assert_task_workflow(select_instance: bool) -> TaskWorkflowResult {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("task-contract-http");
-    let _env = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_env, root) = ProgramDataEnvGuard::temporary("task-contract-http");
     let settings = isolated_smoke_app_settings(&root)?;
     prepare_fake_dontstarve_install(&settings)?;
     for (folder, metadata) in [

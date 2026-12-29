@@ -14,8 +14,7 @@ async fn assistant_repair_follow_up_keeps_b_when_a_is_explicitly_excluded() -> I
 
 async fn exercise_bound_target(restore: bool) -> IntentTestResult {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("assistant-bound-target-reference");
-    let _environment = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_environment, root) = ProgramDataEnvGuard::temporary("assistant-bound-target-reference");
     let settings = isolated_smoke_app_settings(&root)?;
     prepare_fake_dontstarve_install(&settings)?;
     let app = tauri::test::mock_builder()

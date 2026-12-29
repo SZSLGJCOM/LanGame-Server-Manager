@@ -8,8 +8,7 @@ use std::task::Poll;
 async fn assistant_runtime_dispatch_rechecks_preview_after_waiting_for_instance_lock()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("assistant-runtime-lock");
-    let _env = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_env, root) = ProgramDataEnvGuard::temporary("assistant-runtime-lock");
     let settings = isolated_smoke_app_settings(&root)?;
     prepare_fake_minecraft_install(&settings)?;
     let app = tauri::test::mock_builder()
@@ -72,8 +71,7 @@ async fn assistant_runtime_dispatch_rechecks_preview_after_waiting_for_instance_
 async fn assistant_runtime_dispatch_holds_instance_lock_after_validating_unchanged_state()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("assistant-runtime-unchanged");
-    let _env = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_env, root) = ProgramDataEnvGuard::temporary("assistant-runtime-unchanged");
     let settings = isolated_smoke_app_settings(&root)?;
     prepare_fake_minecraft_install(&settings)?;
     let app = tauri::test::mock_builder()

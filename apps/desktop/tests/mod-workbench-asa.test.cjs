@@ -4,8 +4,8 @@ const fs = require("node:fs");
 const test = require("node:test");
 const vm = require("node:vm");
 const { transpileTypeScript, parseSource, sourceText, visitSyntax } = require("../scripts/typescript_source_tools.cjs");
-for (const extension of [".ts", ".tsx"]) require.extensions[extension] = (module, filename) =>
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript({ jsx: true });
 const { canonicalAsaModId, parseAsaModIds, readAsaModMembership, buildAsaModPlan, hasAsaRawModFlags } = require("../src/views/servers/mod-workbench-asa.ts");
 const { buildConfiguredEntries, buildEnabledRows } = require("../src/views/servers/mod-workbench-model.ts");
 const X = "1346144", Y = "200", Z = "300";

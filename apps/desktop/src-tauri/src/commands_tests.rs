@@ -71,6 +71,34 @@ mod workshop_collection_removal_tests;
 static COMMAND_SMOKE_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
 static TEMP_TEST_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
+/// Own only directories allocated for synthetic command tests. Real package
+/// copies and retained evidence have their own cleanup contracts.
+struct TestDirectory(PathBuf);
+
+impl TestDirectory {
+    fn new(label: &str) -> Self {
+        Self(temp_test_dir(label))
+    }
+}
+
+impl Drop for TestDirectory {
+    fn drop(&mut self) {
+        let path = &self.0;
+        let result = if path.is_absolute() && path.parent() == Some(env::temp_dir().as_path()) {
+            fs::remove_dir_all(path)
+        } else {
+            Err(std::io::Error::other("unexpected test directory parent"))
+        };
+        if let Err(error) = result {
+            if std::thread::panicking() {
+                eprintln!("Failed to clean up {}: {error}", path.display());
+            } else {
+                panic!("Failed to clean up {}: {error}", path.display());
+            }
+        }
+    }
+}
+
 pub(in crate::commands) fn temp_test_dir(label: &str) -> PathBuf {
     const MAX_ATTEMPTS: usize = 256;
 
@@ -302,8 +330,7 @@ fn isolated_smoke_app_settings(run_root: &Path) -> Result<AppSettings, Box<dyn s
 async fn command_fixture_storage_stays_isolated_and_initializes_desktop_state()
 -> Result<(), Box<dyn std::error::Error>> {
     let _lock = command_smoke_lock().lock().await;
-    let root = temp_test_dir("state-storage");
-    let environment = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (environment, root) = ProgramDataEnvGuard::temporary("state-storage");
     let storage = bootstrap_storage()?;
     for path in [
         &storage.paths.app_data_root,
@@ -338,6 +365,7 @@ async fn command_fixture_storage_stays_isolated_and_initializes_desktop_state()
     let nested = ProgramDataEnvGuard::set(&root.join("programdata"));
     assert_eq!(fs::read(&storage.paths.settings_path)?, saved);
     drop(nested);
+    assert!(storage.paths.settings_path.is_file());
 
     let empty = DesktopState::default();
     assert!(!storage_context_snapshot_is_current(
@@ -355,7 +383,7 @@ async fn command_fixture_storage_stays_isolated_and_initializes_desktop_state()
         ensure_storage_context_snapshot_current(&state, &stale, "fixture stale snapshot").is_err()
     );
     drop(environment);
-    fs::remove_dir_all(root)?;
+    assert!(!root.try_exists()?);
     Ok(())
 }
 
@@ -366,8 +394,7 @@ pub(super) async fn assistant_assessment_fixture() -> (
     StorageBootstrap,
 ) {
     let lock = command_smoke_lock().lock().await;
-    let root = temp_test_dir("assessment");
-    let environment = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (environment, root) = ProgramDataEnvGuard::temporary("assessment");
     isolated_smoke_app_settings(&root).expect("isolated assessment settings");
     let app = tauri::test::mock_builder()
         .manage(DesktopState::from_storage(

@@ -6,9 +6,8 @@ const test = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-require.extensions[".tsx"] = require.extensions[".ts"] = (module, filename) => {
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-};
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript({ jsx: true });
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 const { translate } = require("../src/i18n.tsx");
 const catalogs = { "en-US": require("../src/i18n-messages.ts").EN_US_MESSAGES };

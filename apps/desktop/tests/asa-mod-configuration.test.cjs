@@ -1,9 +1,7 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-for (const extension of [".ts", ".tsx"]) require.extensions[extension] = (module, filename) =>
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript({ jsx: true });
 const model = require("../src/views/servers/asa-mod-configuration.ts");
 const { asaModConfigurationText } = require("../src/views/servers/asa-mod-configuration-messages.ts");
 const { parseAsaModIni: parse, decodeAsaModIniFile: decode, buildAsaModConfigurationSettings: build } = model;

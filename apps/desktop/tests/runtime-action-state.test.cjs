@@ -1,14 +1,9 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) => {
-    module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-  };
-}
+registerTypeScript({ jsx: true });
 
 const loadRuntimeActionState = () => require(path.join(__dirname, "../src/runtime-action-state.ts"));
 const { formatInstanceStatus } = require("../src/view-models.ts");

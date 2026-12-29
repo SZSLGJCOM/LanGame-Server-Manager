@@ -4,10 +4,9 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 const { loadStorageManagementRequests } = require("./helpers/storage-management-requests.cjs");
-const compile = (module, filename) => module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-require.extensions[".ts"] = compile;
-require.extensions[".tsx"] = compile;
+registerTypeScript({ jsx: true });
 const { formatDesktopError } = require("../src/desktop-error-message.ts");
 const { translate } = require("../src/i18n.tsx");
 const catalogs = {

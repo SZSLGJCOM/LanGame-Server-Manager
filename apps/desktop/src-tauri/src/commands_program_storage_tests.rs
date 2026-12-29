@@ -4,21 +4,13 @@ use super::*;
 use crate::commands::commands_program_storage::*;
 use app_storage::{StoragePaths, bootstrap_storage_with_paths};
 
-struct ProgramFixtureRoot(PathBuf);
-impl Drop for ProgramFixtureRoot {
-    fn drop(&mut self) {
-        assert_eq!(self.0.parent(), Some(env::temp_dir().as_path()));
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
 #[tokio::test]
 async fn exclusive_mod_mutation_blocks_archive_admission_and_rejects_frozen_source()
 -> Result<(), Box<dyn std::error::Error>> {
     use std::future::Future;
     use std::task::{Context, Poll, Waker};
 
-    let root = ProgramFixtureRoot(temp_test_dir("exclusive-mods"));
+    let root = TestDirectory::new("exclusive-mods");
     let storage = bootstrap_storage_with_paths(StoragePaths {
         app_data_root: root.0.join("app-data"),
         settings_path: root.0.join("app-data/settings.json"),
@@ -179,7 +171,7 @@ async fn exclusive_mod_mutation_blocks_archive_admission_and_rejects_frozen_sour
 #[tokio::test]
 async fn existing_program_is_verified_only_at_storage_admission_and_dirty_source_is_preserved()
 -> Result<(), Box<dyn std::error::Error>> {
-    let root = ProgramFixtureRoot(temp_test_dir("program-admission-verification"));
+    let root = TestDirectory::new("program-admission-verification");
     let storage = bootstrap_storage_with_paths(StoragePaths {
         app_data_root: root.0.join("app-data"),
         settings_path: root.0.join("app-data/settings.json"),
@@ -396,7 +388,7 @@ async fn existing_program_is_verified_only_at_storage_admission_and_dirty_source
 #[tokio::test]
 async fn creation_preparation_preserves_an_incomplete_local_program_for_repair()
 -> Result<(), Box<dyn std::error::Error>> {
-    let root = ProgramFixtureRoot(temp_test_dir("program-acquisition-retry"));
+    let root = TestDirectory::new("program-acquisition-retry");
     let storage = bootstrap_storage_with_paths(StoragePaths {
         app_data_root: root.0.join("app-data"),
         settings_path: root.0.join("app-data/settings.json"),
@@ -502,7 +494,7 @@ async fn creation_preparation_preserves_an_incomplete_local_program_for_repair()
 #[tokio::test]
 async fn shared_program_pending_start_blocks_update_but_detached_instance_does_not()
 -> Result<(), Box<dyn std::error::Error>> {
-    let root = ProgramFixtureRoot(temp_test_dir("programsharing"));
+    let root = TestDirectory::new("programsharing");
     let paths = StoragePaths {
         app_data_root: root.0.join("app-data"),
         settings_path: root.0.join("app-data/settings.json"),

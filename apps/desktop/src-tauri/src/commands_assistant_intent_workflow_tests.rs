@@ -120,8 +120,7 @@ async fn assistant_intent_unknown_target_is_rejected_before_investigation() -> I
 
 async fn exercise_existing(scenario: ExistingScenario) -> IntentTestResult {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("assistant-intent-existing");
-    let _environment = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_environment, root) = ProgramDataEnvGuard::temporary("assistant-intent-existing");
     let settings = isolated_smoke_app_settings(&root)?;
     prepare_fake_dontstarve_install(&settings)?;
     let app = tauri::test::mock_builder()
@@ -445,8 +444,7 @@ async fn exercise_existing(scenario: ExistingScenario) -> IntentTestResult {
 async fn assistant_intent_new_server_does_not_reuse_the_selected_existing_instance()
 -> IntentTestResult {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("assistant-intent-new");
-    let _environment = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_environment, root) = ProgramDataEnvGuard::temporary("assistant-intent-new");
     let settings = isolated_smoke_app_settings(&root)?;
     prepare_fake_dontstarve_install(&settings)?;
     let app = tauri::test::mock_builder()

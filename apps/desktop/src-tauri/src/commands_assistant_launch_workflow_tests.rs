@@ -63,8 +63,7 @@ fn launch_task_receipt(
 
 async fn exercise_new_server_launch(confirm_start: bool) -> LaunchTestResult {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("launch-workflow");
-    let _environment = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_environment, root) = ProgramDataEnvGuard::temporary("launch-workflow");
     let settings = isolated_smoke_app_settings(&root)?;
     prepare_fake_minecraft_install(&settings)?;
     let java = Path::new(&settings.games_root).join("minecraft/jre/bin/java.exe");
@@ -323,8 +322,7 @@ async fn exercise_new_server_launch(confirm_start: bool) -> LaunchTestResult {
 async fn assistant_launch_workflow_requires_explicit_module_selection_before_model_or_creation()
 -> LaunchTestResult {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("launch-selection");
-    let _environment = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_environment, root) = ProgramDataEnvGuard::temporary("launch-selection");
     isolated_smoke_app_settings(&root)?;
     let app = tauri::test::mock_builder()
         .manage(DesktopState::from_storage(
