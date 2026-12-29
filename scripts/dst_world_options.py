@@ -47,12 +47,14 @@ def validate_inventory(inventory: dict) -> None:
         raise ValueError("Invalid inventory options")
     keys: set[str] = set()
     for option in options:
-        if not isinstance(option, dict) or set(option) != {"key", "category", "group", "order", "locations", "masterControlled", "values"}:
+        if not isinstance(option, dict) or set(option) != {"key", "category", "group", "image", "order", "locations", "masterControlled", "values"}:
             raise ValueError("Invalid native option properties")
         key = option["key"]
         if not isinstance(key, str) or not re.fullmatch(r"[a-z_][a-z_0-9]*", key) or key in keys:
             raise ValueError(f"Invalid or duplicate option key: {key}")
         keys.add(key)
+        if not isinstance(option["image"], str) or not re.fullmatch(r"[A-Za-z0-9_]+\.tex", option["image"]):
+            raise ValueError(f"{key}: invalid field icon")
         if option["category"] not in group_ids or option["group"] not in group_ids[option["category"]]:
             raise ValueError(f"{key}: unknown inventory category/group")
         if option["order"] is not None and type(option["order"]) is not int:
@@ -121,7 +123,7 @@ def compare_inventory(tracked: dict, actual: dict) -> list[str]:
         if key not in before or key not in after:
             errors.append(f"options: {'new' if key in after else 'missing'} {key}")
             continue
-        for attribute in ("category", "group", "order", "locations", "masterControlled", "values"):
+        for attribute in ("category", "group", "image", "order", "locations", "masterControlled", "values"):
             if before[key][attribute] != after[key][attribute]:
                 errors.append(f"{key}.{attribute}: tracked {before[key][attribute]!r}; package {after[key][attribute]!r}")
     return errors

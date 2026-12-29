@@ -125,11 +125,15 @@ def _extract(bundle: zipfile.ZipFile) -> dict:
     options = []
     for category, table in tables.items():
         groups[category] = []
+        atlas = "worldgen_customization" if category == "worldgen" else "worldsettings_customization"
         for group_id, group in table.items():
             if not isinstance(group, dict) or set(group) != {"order", "text", "desc", "atlas", "items"}:
                 raise ValueError(f"Unsupported customization group: {category}.{group_id}")
             if not isinstance(group["text"], Reference):
                 raise ValueError(f"Unsupported group text reference: {group_id}")
+            # options_remap describes choice artwork. Field artwork uses the group atlas.
+            if group["atlas"] != f"images/{atlas}.xml":
+                raise ValueError(f"Unsupported field icon atlas: {category}.{group_id}")
             groups[category].append({"id": group_id, "order": group["order"], "textKey": group["text"].name})
             for key, item in group["items"].items():
                 allowed = {"value", "image", "world", "desc", "order", "options_remap", "master_controlled", "masteroption", "master_sync"}
@@ -145,7 +149,7 @@ def _extract(bundle: zipfile.ZipFile) -> dict:
                     raise ValueError(f"Unsupported option locations: {key}")
                 locations = [location for location in LOCATIONS if location in worlds]
                 values = {location: dynamic[location][desc.name] if desc.name in DYNAMIC else descriptions[desc.name] for location in locations}
-                options.append({"key": key, "category": category, "group": group_id, "order": item.get("order"),
+                options.append({"key": key, "category": category, "group": group_id, "image": item["image"], "order": item.get("order"),
                                 "locations": locations, "masterControlled": item.get("master_controlled", False), "values": values})
         groups[category].sort(key=lambda group: (group["order"], group["id"]))
     # Independent declaration scan catches items missed by a changed table layout.

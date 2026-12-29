@@ -25,10 +25,10 @@ def sample_inventory() -> dict:
             "settings": [{"id": "global", "order": 0, "textKey": "STRINGS.UI.GLOBAL"}],
         },
         "options": [
-            {"key": "trees", "category": "worldgen", "group": "misc", "order": None,
+            {"key": "trees", "category": "worldgen", "group": "misc", "image": "trees.tex", "order": None,
              "locations": ["forest", "cave"], "masterControlled": False,
              "values": {"forest": ["never", "default", "often"], "cave": ["never", "default", "often"]}},
-            {"key": "day", "category": "settings", "group": "global", "order": 1,
+            {"key": "day", "category": "settings", "group": "global", "image": "day.tex", "order": 1,
              "locations": ["forest", "cave"], "masterControlled": True,
              "values": {"forest": ["default", "long"], "cave": ["default", "long"]}},
         ],
@@ -72,7 +72,7 @@ for i, data in ipairs(worldgen_frequency_descriptions) do
  ocean_worldgen_frequency_descriptions[i] = {text=data.text,data="ocean_"..data.data}
 end
 local WORLDGEN_GROUP = {
- ["misc"] = {order=1,text=STRINGS.UI.MISC,desc=worldgen_frequency_descriptions,atlas="ui.xml",items={
+ ["misc"] = {order=1,text=STRINGS.UI.MISC,desc=worldgen_frequency_descriptions,atlas="images/worldgen_customization.xml",items={
   ["trees"] = {value="default",image="trees.tex",world={"forest","cave"}},
   ["walrus"] = {value="default",image="camp.tex",world={"forest"},desc=worldgen_frequency_nolittle_descriptions},
   ["task_set"] = {value="default",image="map.tex",desc=tasksets.GetGenTaskLists},
@@ -82,7 +82,7 @@ local WORLDGEN_GROUP = {
  }}
 }
 local WORLDSETTINGS_GROUP = {
- ["global"] = {order=0,text=STRINGS.UI.GLOBAL,desc=frequency_descriptions,atlas="ui.xml",items={
+ ["global"] = {order=0,text=STRINGS.UI.GLOBAL,desc=frequency_descriptions,atlas="images/worldsettings_customization.xml",items={
   ["day"] = {value="default",image="day.tex",master_controlled=true,order=1}
  }}
 }
@@ -163,9 +163,11 @@ class WorldOptionsTests(unittest.TestCase):
         tracked = sample_inventory()
         actual = copy.deepcopy(tracked)
         actual["options"][0]["group"] = "animals"
+        actual["options"][0]["image"] = "forest.tex"
         actual["options"][1]["values"]["forest"].append("short")
         errors = "\n".join(self.module.compare_inventory(tracked, actual))
         self.assertIn("trees.group", errors)
+        self.assertIn("trees.image", errors)
         self.assertIn("day.values", errors)
 
     def test_native_inventory_detects_new_and_removed_keys(self) -> None:

@@ -77,7 +77,20 @@ fn installed_icons_use_native_keys_and_preserve_shard_fields() {
 fn current_schema_has_a_source_mapping_for_every_native_world_option() {
     let schema = include_str!("../../../../modules/dontstarve/schema.json");
     let icons = requested_icons(schema).unwrap();
-    assert_eq!(icons.len(), 278);
+    assert_eq!(icons.len(), mapping::field_count());
+    for field in [
+        "master_ghosts",
+        "caves_ghosts",
+        "caves_vent_mite",
+        "master_lightninggoat_setting",
+    ] {
+        assert_eq!(icons[field].atlas, "worldsettings_customization");
+    }
+    assert_eq!(icons["caves_vent_mite"].element, "cave_vent_mite.tex");
+    assert_eq!(
+        icons["master_lightninggoat_setting"].element,
+        "lightning_goat.tex"
+    );
     assert_eq!(icons["master_task_set"].atlas, "worldgen_customization");
     assert_eq!(icons["master_task_set"].element, "world_map.tex");
     assert!(!icons.contains_key("master_settings_preset"));
@@ -90,8 +103,8 @@ fn current_schema_has_a_source_mapping_for_every_native_world_option() {
 }
 
 #[test]
-#[ignore = "requires an owned 759671 or newer official package in LANGAME_DST_SMOKE_PACKAGE"]
-fn installed_cave_boss_icons_load_with_the_complete_current_schema() {
+#[ignore = "requires the current official DST package in LANGAME_DST_SMOKE_PACKAGE"]
+fn installed_icons_load_for_all_current_world_options() {
     let package = PathBuf::from(
         std::env::var_os("LANGAME_DST_SMOKE_PACKAGE").expect("owned official DST package"),
     );
@@ -99,8 +112,13 @@ fn installed_cave_boss_icons_load_with_the_complete_current_schema() {
     let schema = include_str!("../../../../modules/dontstarve/schema.json");
     let result = load_dst_configuration_icons(&package, &cache.0, schema).unwrap();
     assert!(result.warnings.is_empty(), "{:?}", result.warnings);
-    for field in ["caves_bat_boss", "caves_rocky_boss", "master_weather"] {
-        let png = result.icons.get(field).expect("native configuration icon");
+    let expected = requested_icons(schema).unwrap();
+    assert_eq!(result.icons.len(), expected.len());
+    for field in expected.keys() {
+        let png = result
+            .icons
+            .get(field)
+            .unwrap_or_else(|| panic!("missing native icon for {field}"));
         let image = image::load_from_memory(png).unwrap().into_rgba8();
         assert!(image.width() > 0 && image.height() > 0);
         assert!(image.pixels().any(|pixel| pixel.0[3] != 0));
@@ -109,7 +127,7 @@ fn installed_cave_boss_icons_load_with_the_complete_current_schema() {
 
 #[test]
 fn world_presets_do_not_consume_the_native_icon_field_budget() {
-    let mut properties: serde_json::Map<_, _> = (0..MAX_ICON_FIELDS)
+    let mut properties: serde_json::Map<_, _> = (0..mapping::field_count())
         .map(|index| {
             (
                 format!("field_{index}"),
@@ -134,7 +152,10 @@ fn world_presets_do_not_consume_the_native_icon_field_budget() {
         );
     }
     let schema = serde_json::json!({"properties":&properties}).to_string();
-    assert_eq!(requested_icons(&schema).unwrap().len(), MAX_ICON_FIELDS);
+    assert_eq!(
+        requested_icons(&schema).unwrap().len(),
+        mapping::field_count()
+    );
     for source in ["overrides.weather", "overrides.unknown_native_option"] {
         properties.insert(
             "excess_native".into(),
@@ -209,7 +230,7 @@ fn repeated_schema_fields_cannot_amplify_png_output_past_the_budget() {
         "data/images/worldsettings_customization.tex",
         &texture::tests::texture_fixture(4, 72, 72, &pixels),
     );
-    let properties: serde_json::Map<_, _> = (0..MAX_ICON_FIELDS).map(|index| (format!("field_{index}"), serde_json::json!({"x-lsgm-section":"mastersettings", "x-lsgm-source-key":"overrides.weather"}))).collect();
+    let properties: serde_json::Map<_, _> = (0..mapping::field_count()).map(|index| (format!("field_{index}"), serde_json::json!({"x-lsgm-section":"mastersettings", "x-lsgm-source-key":"overrides.weather"}))).collect();
     let schema = serde_json::json!({"properties":properties}).to_string();
     assert!(
         load_dst_configuration_icons(&root.0, &root.0, &schema)

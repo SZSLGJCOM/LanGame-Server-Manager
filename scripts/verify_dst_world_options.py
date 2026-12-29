@@ -42,7 +42,7 @@ def main(argv: list[str] | None = None, *, root: Path | None = None) -> int:
     counts = [sum(option["category"] == category and location in option["locations"] and (master or not option["masterControlled"]) for option in tracked["options"]) for category, location, master in PAGES.values()]
     print(f"DST {tracked['gameVersion']}: {len(tracked['options'])} native options; Master gen/settings {counts[0]}/{counts[1]}, Caves gen/settings {counts[2]}/{counts[3]}; schema matches.")
     if actual is not None:
-        print("Native package inventory refreshed." if args.write else "Native package version, hash, groups, order, locations and enums match.")
+        print("Native package inventory refreshed." if args.write else "Native package version, hash, icons, groups, order, locations and enums match.")
     return 0
 
 
