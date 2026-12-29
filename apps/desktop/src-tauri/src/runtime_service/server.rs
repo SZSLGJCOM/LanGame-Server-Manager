@@ -229,7 +229,10 @@ async fn handle_request(
         // closing the pipe. A disconnected UI must never keep a stopped service alive.
         let _ = tokio::time::timeout(Duration::from_secs(15), wire::read_frame::<bool>(&mut pipe))
             .await;
-        app.exit(0);
+        // This process owns no windows or tray. Shutdown already stopped the games,
+        // sealed storage and drained logs. In a non-interactive Windows session
+        // the GUI event loop can leave an exit request pending after the ACK.
+        std::process::exit(0);
     }
 }
 

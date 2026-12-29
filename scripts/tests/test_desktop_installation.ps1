@@ -91,7 +91,14 @@ function Invoke-InstalledService($Process, [ValidateSet('ensure_storage_ready','
         if ($size -lt 1 -or $size -gt 65536) { throw 'Invalid service response size.' }
         $body = [byte[]]::new($size)
         $null = $pipe.ReadExactlyAsync($body, 0, $size, $timeout.Token).AsTask().GetAwaiter().GetResult()
-        ([Text.Encoding]::UTF8.GetString($body) | ConvertFrom-Json).result.Ok
+        $reply = ([Text.Encoding]::UTF8.GetString($body) | ConvertFrom-Json).result.Ok
+        if ($Command -eq 'runtime_service_shutdown' -and $reply.shutdown_completed -and $reply.pid -eq $Process.Id) {
+            $ack = [Text.Encoding]::UTF8.GetBytes('true')
+            $pipe.Write([BitConverter]::GetBytes($ack.Length), 0, 4)
+            $pipe.Write($ack, 0, $ack.Length)
+            $pipe.Flush()
+        }
+        $reply
     } finally {
         $pipe.Dispose()
         $timeout.Dispose()
