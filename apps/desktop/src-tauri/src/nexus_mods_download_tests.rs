@@ -543,14 +543,33 @@ fn nexus_website_content_identification_accepts_real_empty_zip_and_zip64() {
 }
 
 #[tokio::test]
-async fn nexus_website_display_names_do_not_turn_unrecognized_payloads_into_zip_files() {
+async fn nexus_website_rejects_a_login_page_returned_for_a_display_name() {
+    let (url, server) = serve_file(b"<!doctype html><body>sign in</body>", false);
+    let mut download = prepare_website_download(
+        "https://cf-files.nexusmods.com/5811/fixture".into(),
+        "Camera Tweaks".into(),
+        &["zip".into()],
+    )
+    .unwrap();
+    download.url = url;
+    let error = download_website_file_with_client(download, local_download_client())
+        .await
+        .err()
+        .expect("An HTML response must never become a Mod archive");
+    assert_eq!(
+        serde_json::from_str::<Value>(&error).unwrap()["code"],
+        "nexus_format_unsupported"
+    );
+    assert!(!error.contains("fixture-signature"));
+    assert!(!error.contains("secret"));
+    server.join().unwrap();
+}
+
+#[test]
+fn nexus_website_display_names_do_not_turn_unrecognized_payloads_into_zip_files() {
     for (body, expected_code) in [
         (b"".as_slice(), "nexus_format_unsupported"),
         (b"PK\x03\x04fake".as_slice(), "nexus_format_unsupported"),
-        (
-            b"<!doctype html><body>sign in</body>".as_slice(),
-            "nexus_format_unsupported",
-        ),
         (b"MZ executable".as_slice(), "nexus_format_unsupported"),
         (b"Rar!\x1a\x07\0".as_slice(), "nexus_installation_failed"),
         (
@@ -559,28 +578,12 @@ async fn nexus_website_display_names_do_not_turn_unrecognized_payloads_into_zip_
         ),
     ] {
         let directory = TemporaryDirectory::new().unwrap();
-        let root = directory.0.clone();
-        let (url, server) = serve_file(body, false);
-        let path = download_payload(
-            local_download_client(),
-            directory.clone(),
-            0,
-            url,
-            "Camera Tweaks".into(),
-            None,
-            None,
-        )
-        .await
-        .unwrap();
+        let path = directory.0.join("Camera Tweaks");
+        fs::write(&path, body).unwrap();
         let error = identify_website_archive(path.clone()).unwrap_err();
         assert!(error.contains(expected_code), "{error}");
-        assert!(!error.contains("fixture-signature"));
-        assert!(!error.contains("secret"));
-        assert!(path.exists());
+        assert_eq!(fs::read(&path).unwrap(), body);
         assert!(!path.with_file_name("payload.zip").exists());
-        server.join().unwrap();
-        drop(directory);
-        assert!(!root.exists());
     }
 }
 
@@ -680,30 +683,38 @@ async fn nexus_website_download_needs_no_api_metadata_or_exported_credentials() 
 }
 
 #[tokio::test]
-async fn nexus_website_oversized_response_is_rejected_without_publication_or_signed_url_echo() {
-    let directory = TemporaryDirectory::new().unwrap();
-    let root = directory.0.clone();
-    let (url, server) = serve_file_with_length(b"", MANUAL_MOD_SITE_DOWNLOAD_MAX_BYTES + 1, false);
-    let error = download_payload(
-        local_download_client(),
-        directory.clone(),
-        0,
-        url,
-        "TooLarge.zip".into(),
-        None,
-        None,
-    )
-    .await
-    .err()
-    .unwrap();
-    let parsed: serde_json::Value = serde_json::from_str(&error).unwrap();
-    assert_eq!(parsed["code"], "nexus_installation_failed");
-    assert!(parsed["message"].as_str().unwrap().contains("256 MiB"));
-    assert!(!error.contains("fixture-signature"));
-    assert!(!error.contains("secret"));
-    assert!(!root.join("0/TooLarge.zip").exists());
-    assert_eq!(fs::read_dir(root.join("0")).unwrap().count(), 0);
-    server.join().unwrap();
-    drop(directory);
-    assert!(!root.exists());
+async fn nexus_website_rejects_empty_and_oversized_responses_before_archive_identification() {
+    for (length, expected_code) in [
+        (0, "nexus_file_unavailable"),
+        (
+            MANUAL_MOD_SITE_DOWNLOAD_MAX_BYTES + 1,
+            "nexus_installation_failed",
+        ),
+    ] {
+        let directory = TemporaryDirectory::new().unwrap();
+        let root = directory.0.clone();
+        let (url, server) = serve_file_with_length(b"", length, false);
+        let error = download_payload(
+            local_download_client(),
+            directory.clone(),
+            0,
+            url,
+            "Camera Tweaks".into(),
+            None,
+            None,
+        )
+        .await
+        .unwrap_err();
+        let parsed: serde_json::Value = serde_json::from_str(&error).unwrap();
+        assert_eq!(parsed["code"], expected_code);
+        if length > MANUAL_MOD_SITE_DOWNLOAD_MAX_BYTES {
+            assert!(parsed["message"].as_str().unwrap().contains("256 MiB"));
+        }
+        assert!(!error.contains("fixture-signature"));
+        assert!(!error.contains("secret"));
+        assert_eq!(fs::read_dir(root.join("0")).unwrap().count(), 0);
+        server.join().unwrap();
+        drop(directory);
+        assert!(!root.exists());
+    }
 }
