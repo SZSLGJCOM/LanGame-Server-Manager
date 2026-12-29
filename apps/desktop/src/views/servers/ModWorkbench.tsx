@@ -1,7 +1,7 @@
 import { startTransition, type DragEvent, type PointerEvent, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   installManualModReferences,
-  lookupSteamWorkshopItems,
+  lookupSteamWorkshopBatches,
   readSteamWorkshopItemDetails,
   openExternalUrl,
   openLocalPath,
@@ -488,37 +488,28 @@ function InstanceModWorkbench(props: ModWorkbenchProps) {
 
     let cancelled = false;
     const version = beginLookup(ids);
+    setLookupError(null);
     setLookupLoading(true);
-    lookupSteamWorkshopItems(ids, locale)
-      .then((items) => {
-        if (cancelled) {
-          return;
-        }
-        startTransition(() => {
-          setResolvedLookupMap((current) => {
+    async function loadLibrary() {
+      try {
+        for await (const batch of lookupSteamWorkshopBatches(ids, locale)) {
+          if (cancelled) return;
+          startTransition(() => setResolvedLookupMap((current) => {
             const next = { ...current };
-            for (const item of items) {
+            for (const item of batch) {
               if (itemLookupVersions.current.get(`${locale}:${item.id}`) === version) next[item.id] = item;
             }
             return next;
-          });
-          setLookupError(null);
-          setLookupLoading(false);
-        });
-      })
-      .catch((error) => {
-        if (cancelled) {
-          return;
+          }));
         }
-        startTransition(() => {
-          setLookupError(describeError(error));
-          setLookupLoading(false);
-        });
-      });
-
-    return () => {
-      cancelled = true;
-    };
+      } catch (error) {
+        if (!cancelled) setLookupError(describeError(error));
+      } finally {
+        if (!cancelled) startTransition(() => setLookupLoading(false));
+      }
+    }
+    void loadLibrary();
+    return () => { cancelled = true; };
   }, [readOnly, deferredWorkshopLookupIdsKey, props.moduleDetails?.workshop?.provider, lookupRevision, locale, setResolvedLookupMap, beginLookup]);
 
   useEffect(() => {
@@ -2174,8 +2165,8 @@ function InstanceModWorkbench(props: ModWorkbenchProps) {
     />;
   }
 
+  const collectionsMode = activeWorkbenchView === "config" && !manifestMode && browseKind === "collection" && isSteamWorkshopModule;
   function renderConfigurationPane() {
-    const collectionsMode = !manifestMode && browseKind === "collection" && isSteamWorkshopModule;
     const selectedMemberId = selectedManagedCollection && selectedCollectionMember
       && selectedCollectionMember.collectionId === selectedManagedCollection.id
       && managedCollectionMemberIds(selectedManagedCollection, lookupMap[selectedManagedCollection.id]).includes(selectedCollectionMember.modId)
@@ -2380,6 +2371,11 @@ function InstanceModWorkbench(props: ModWorkbenchProps) {
         {downloads.busy ? <WorkshopDownloadActivity requests={downloadOperation.state.requests} /> : activeWorkshopJob ? <ActivityNotice>
           {(activeWorkshopJob?.detail || t("servers.mods.downloadPreparing", undefined, "Preparing Mod download…")) + (activeProgressPercent !== null ? ` ${activeProgressPercent}%` : "")}
         </ActivityNotice> : null}
+        {lookupError && !collectionsMode ? <ActivityNotice tone="error" action={
+          <button className="mw-ghost-btn" type="button" disabled={lookupLoading} onClick={() => setLookupRevision((value) => value + 1)}>
+            {t("common.retry", undefined, "Retry")}
+          </button>
+        }>{formatDesktopError(t, lookupError)}</ActivityNotice> : null}
         {activeWorkbenchView === "config" ? renderConfigurationPane() : (
           <div className={selectedBrowseWorkshopItem ? "mw-store-layout mw-store-layout--detail" : "mw-store-layout"}>
             <div className={catalogItems.length === 0 && browseResult && !browseLoading && !browseError ? "mw-browse-pane mw-browse-pane--empty" : "mw-browse-pane"} ref={browsePaneRef}>
@@ -2390,7 +2386,6 @@ function InstanceModWorkbench(props: ModWorkbenchProps) {
           {browseError ? <ActivityNotice tone="error" action={
             <button className="mw-ghost-btn" type="button" onClick={retryBrowse}>{t("common.retry", undefined, "Retry")}</button>
           }>{t("servers.mods.browseFailed", { error: formatDesktopError(t, browseError) }, "Could not load Workshop results: {error}")}</ActivityNotice> : null}
-          {lookupError ? <ActivityNotice tone="error">{formatDesktopError(t, lookupError)}</ActivityNotice> : null}
           {catalogItems.length > 0 ? (
             <div className={catalogItems.length === browseResult?.page_size ? "mw-mod-grid mw-mod-grid--full-page" : "mw-mod-grid"}
               aria-busy={browseLoading || lookupLoading || workshopInstallationLoading}>

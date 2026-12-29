@@ -318,13 +318,19 @@ export const applyInstancePlayerAccessMutation = (input: InstancePlayerAccessMut
   invokeOrMock<InstancePlayerAccessMutationResult>("apply_instance_player_access_mutation", { input });
 export const prepareValheimPlayerControl = (instanceId: string) =>
   invokeOrMock<InstanceDetails>("prepare_valheim_player_control", { instanceId });
-export const lookupSteamWorkshopItems = async (ids: string[], locale: string = readPreferredLocale()): Promise<SteamWorkshopLookupItem[]> => {
+export async function* lookupSteamWorkshopBatches(ids: string[], locale: string) {
   const uniqueIds = Array.from(new Set(ids.map((id) => id.trim()).filter(Boolean)));
-  const items: SteamWorkshopLookupItem[] = [];
-  // The public lookup command accepts at most 64 IDs. Keep large local libraries bounded.
-  for (let offset = 0; offset < uniqueIds.length; offset += 64) {
-    items.push(...await invokeOrMock<SteamWorkshopLookupItem[]>("lookup_steam_workshop_items", { ids: uniqueIds.slice(offset, offset + 64), locale }));
+  // Request the next chunk only while the caller is still consuming results.
+  const batchSize = 64;
+  for (let offset = 0; offset < uniqueIds.length; offset += batchSize) {
+    yield invokeOrMock<SteamWorkshopLookupItem[]>("lookup_steam_workshop_items", {
+      ids: uniqueIds.slice(offset, offset + batchSize), locale
+    });
   }
+}
+export const lookupSteamWorkshopItems = async (ids: string[], locale: string = readPreferredLocale()): Promise<SteamWorkshopLookupItem[]> => {
+  const items: SteamWorkshopLookupItem[] = [];
+  for await (const batch of lookupSteamWorkshopBatches(ids, locale)) items.push(...batch);
   return items;
 };
 export const readSteamWorkshopItemDetails = (id: string, locale: string = readPreferredLocale()) =>

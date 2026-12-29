@@ -101,6 +101,37 @@ async function releaseWhere(predicate: (request: typeof pending[number]) => bool
   const matched = pending.filter(predicate);
   await act(async () => { for (const request of matched) { pending.splice(pending.indexOf(request), 1); request.release(); } });
 }
+
+const libraryIds = [configuredId, ...Array.from({ length: 64 }, (_, i) => String(7800000 + i))];
+const lastLibraryId = libraryIds[libraryIds.length - 1];
+const batchFailure = "Workshop metadata batch unavailable";
+
+async function checkLibraryBatches() {
+  const original = details;
+  details = { ...original, summary: { ...original.summary, id: "fixture-workshop-large" },
+    settings_json: JSON.stringify({ shared_workshop_mod_ids: libraryIds.join("\n"), master_enabled_workshop_mod_ids: configuredId }) };
+  await act(async () => { draw(); });
+  await settle(() => pending.some(({ ids }) => ids.includes(lastLibraryId)), "The last library batch was not held");
+  await click(button("My Mods"));
+  const hasFirstBatch = () => [...fixture.querySelectorAll(".mw-entry-row-title")]
+    .some((node) => node.textContent === `Mod ${libraryIds[1]}`);
+  await settle(hasFirstBatch, "The first batch must render while the last batch is pending");
+  await releaseWhere(({ ids }) => ids.includes(lastLibraryId));
+  await settle(() => fixture.querySelector(".shell-activity-bar")?.textContent?.includes(batchFailure) === true,
+    "The failed batch must be visible in My Mods");
+  assert(hasFirstBatch(), "A later failure keeps earlier library results");
+
+  holdValidationBatch = true;
+  await click(button("Retry"));
+  await settle(() => pending.some(({ ids }) => ids.includes(configuredId)), "Retry did not start a new lookup");
+  holdValidationBatch = false;
+  details = original;
+  await act(async () => { draw(); });
+  await releaseWhere(({ ids }) => ids.includes(configuredId));
+  assert(requests.filter(({ ids }) => ids.includes(lastLibraryId)).length === 1,
+    "An instance switch prevents the old lookup from submitting its next batch");
+}
+
 async function run() {
   const template = await readInstanceDetails("srv-dst-terminal-error");
   details = { ...template, summary: { ...template.summary, id: "fixture-workshop-locale", status: "Stopped", active_process_count: 0 }, active_run: null,
@@ -118,6 +149,10 @@ async function run() {
     if (["lookup_steam_workshop_items", "read_steam_workshop_item_details", "search_steam_workshop_items"].includes(command)) {
       assert(locale === "en-US" || locale === "zh-CN", "Every Workshop browse and lookup dispatches an explicit supported locale");
       requests.push({ command, locale, ids: [...ids], query: String(args.query ?? "") });
+      if (command === "lookup_steam_workshop_items" && ids.includes(lastLibraryId)) {
+        await new Promise<void>((release) => pending.push({ command, locale, ids: [...ids], release }));
+        throw new Error(batchFailure);
+      }
       const heldLookup = ["lookup_steam_workshop_items", "read_steam_workshop_item_details"].includes(command) && ((holdEnglish && locale === "en-US" && ids.some((id) => [childId, configuredId].includes(id))) ||
         (holdChineseParent && locale === "zh-CN" && ids.includes(parentId)));
       const heldValidation = holdValidationBatch && command === "lookup_steam_workshop_items" && ids.includes(configuredId);
@@ -139,7 +174,8 @@ async function run() {
     return baseIpc(command, payload);
   }, { shouldMockEvents: true });
   Object.assign(window, { isTauri: true });
-  await act(async () => { await prepareBrowserLocaleCatalogs(); draw(); });
+  await act(prepareBrowserLocaleCatalogs);
+  await checkLibraryBatches();
   await settle(() => Boolean(fixture.querySelector(".mw-mod-card")), "Initial catalog did not load");
   // Warm both real message catalogs so changing language keeps this workspace mounted.
   await language("中文"); await settle(() => fixture.textContent?.includes("Locale 作者成员·中文") === true, "Chinese catalog did not load");
