@@ -202,7 +202,7 @@ saves_path_template = "{{paths.data_dir}}/saves"
 
 [mods.source]
 provider = "manual"
-label = "Necesse local mods"
+label = "Necesse Wiki"
 url = "https://necessewiki.com/Modding"
 install_note = "Necesse dedicated servers load local .jar mods from a mods folder in the server install directory. Download the server-compatible mod jar from the Workshop page or author link, then stage it here."
 

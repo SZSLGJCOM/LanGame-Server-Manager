@@ -70,7 +70,7 @@ retained_paths = ["R5/ServerDescription.json"]
 
 [mods.source]
 provider = "manual"
-label = "Nexus / CurseForge PAK mods"
+label = "HypeServ"
 url = "https://hypeserv.com/en/blog/how-to-install-mods-on-a-windrose-server"
 install_note = "Windrose has no Steam Workshop or built-in mod manager. LanGame imports .pak, .ucas and .utoc files or extracts ZIP packages into R5/Content/Paks/~mods. Extract .7z archives separately before importing their payload files; many mods also require the same files on every client."
 

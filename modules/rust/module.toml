@@ -297,7 +297,7 @@ saves_path_template = "{{paths.install_root}}/server/{{instance.id}}"
 
 [mods.source]
 provider = "manual"
-label = "uMod/Oxide plugins"
+label = "uMod / Oxide"
 url = "https://umod.org/documentation/plugins/installation"
 install_note = "Rust plugins require Oxide/uMod to be installed on the server first. LanGame only stages plugin source files into oxide/plugins; use the server console command oxide.version to confirm the loader before expecting plugins to load."
 

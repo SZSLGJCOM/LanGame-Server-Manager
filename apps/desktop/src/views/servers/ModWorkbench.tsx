@@ -2601,7 +2601,7 @@ function InstanceModWorkbench(props: ModWorkbenchProps) {
               ref={help.anchorRef} {...help.interactionProps} aria-describedby={help.descriptionId}
               onClick={() => void openExternalUrl(manualSourceUrl)}>
               <ShellIcon name="external-link" className="mw-btn-icon" />
-              <span>{t("servers.mods.openSource", { source: nexusSource ? "Nexus Mods" : manualSourceLabel }, "Open {source}")}</span>
+              <span>{t("servers.mods.openSource", { source: manualSourceLabel }, "Open {source}")}</span>
             </button>}
           </ConfigurationHelp> : null}
           {moduleId === "arksurvivalascended" ? <AsaModCompatibility settings={settings}

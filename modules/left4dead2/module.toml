@@ -109,7 +109,7 @@ retained_paths = [
 
 [mods.source]
 provider = "manual"
-label = "Left 4 Dead 2 Workshop"
+label = "Steam Workshop"
 url = "https://steamcommunity.com/app/550/workshop/"
 install_note = "Extract the .vpk from any archive before importing it. Use a server-compatible add-on. For a custom campaign, select its starting map and have players install the same version."
 

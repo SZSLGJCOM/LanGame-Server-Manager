@@ -93,7 +93,7 @@ retained_paths = [
 
 [mods.source]
 provider = "nexus"
-label = "Abiotic Factor unofficial UE4SS mods"
+label = "Nexus Mods"
 url = "https://www.nexusmods.com/abioticfactor"
 install_note = "Import unofficial UE4SS Mods here. Manage official mod.io Mods and their load order in My Mods under Mod lists and source files. UE4SS and the native save extension require a compatible game build. Follow each unofficial Mod's compatibility and Content/Paks instructions."
 
