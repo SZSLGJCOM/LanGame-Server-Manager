@@ -217,8 +217,10 @@ test("frontend restart refuses to terminate an unrelated listener", async () => 
   );
 });
 
-test("frontend restart terminates only the matching Vite listener", async () => {
-  const tempRoot = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "langame-vite-stop-")));
+test("frontend restart terminates only the matching Vite listener", async (t) => {
+  const scratch = fs.mkdtempDisposableSync(path.join(os.tmpdir(), "langame-vite-stop-"));
+  t.after(() => scratch.remove());
+  const tempRoot = fs.realpathSync.native(scratch.path);
   const viteScript = path.join(tempRoot, "node_modules", "vite", "bin", "vite.js");
   fs.mkdirSync(path.dirname(viteScript), { recursive: true });
   fs.writeFileSync(viteScript, [
@@ -260,6 +262,5 @@ test("frontend restart terminates only the matching Vite listener", async () => 
   } finally {
     clearTimeout(exitDeadline);
     if (viteProcess.exitCode === null) { viteProcess.kill("SIGKILL"); }
-    fs.rmSync(tempRoot, { recursive: true, force: true });
   }
 });

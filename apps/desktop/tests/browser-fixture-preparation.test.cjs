@@ -4,7 +4,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { setImmediate: nextTurn } = require("node:timers/promises");
-const { prepareFixtureServer, fixtureUsesBundledDev } = require("./helpers/runtime-browser-process.cjs");
+const { prepareFixtureServer, fixtureUsesBundledDev, removeScratch } = require("./helpers/runtime-browser-process.cjs");
 
 function boundary() {
   const calls = [];
@@ -158,13 +158,17 @@ test("bundled preparation retains ownership until static client generation finis
   await preparation;
 });
 
+async function createFixtureDirectory(t, label) {
+  const cleanup = new AsyncDisposableStack();
+  t.after(() => cleanup.disposeAsync());
+  const scratch = await fs.mkdtemp(path.join(os.tmpdir(), `langame-reliability-browser-${label}-`));
+  cleanup.defer(() => removeScratch(scratch));
+  // Vite rejects the 8.3 alias that hosted Windows runners can use for TEMP.
+  return { root: await fs.realpath(scratch), cleanup };
+}
+
 async function createBundledFixture(t, files, { fixtureMiddleware, bundleWithMiddleware } = {}) {
-  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "langame-reliability-browser-bundle-")));
-  let server;
-  t.after(async () => {
-    try { await server?.close(); }
-    finally { await fs.rm(root, { recursive: true, force: true }); }
-  });
+  const { root, cleanup } = await createFixtureDirectory(t, "bundle");
   const helpers = path.join(root, "tests/helpers");
   await fs.mkdir(helpers, { recursive: true });
   for (const [name, source] of Object.entries({
@@ -176,12 +180,13 @@ async function createBundledFixture(t, files, { fixtureMiddleware, bundleWithMid
   const errors = [];
   const logger = createLogger("silent");
   logger.error = (message) => errors.push(String(message));
-  server = await createServer({ configFile: false, root, cacheDir: path.join(root, "cache"),
+  const server = await createServer({ configFile: false, root, cacheDir: path.join(root, "cache"),
     experimental: { bundledDev: fixtureUsesBundledDev({ fixtureMiddleware, bundleWithMiddleware }) },
     input: "tests/helpers/runtime-browser.html",
     appType: "mpa", logLevel: "silent", customLogger: logger,
     plugins: fixtureMiddleware ? [{ name: "fixture-data", configureServer(vite) { vite.middlewares.use(fixtureMiddleware); } }] : [],
     server: { host: "127.0.0.1", port: 0, strictPort: true, hmr: false } });
+  cleanup.defer(() => server.close());
   return { server, errors };
 }
 
@@ -264,8 +269,7 @@ test("real bundled Vite compilation errors prevent readiness even after the buil
 });
 
 test("preparation transforms reachable lazy modules through the real Vite graph without executing them", async (t) => {
-  // Hosted Windows TEMP can use an 8.3 alias, which Vite's file-access boundary rejects.
-  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "langame-reliability-browser-preparation-")));
+  const { root, cleanup } = await createFixtureDirectory(t, "preparation");
   const helpers = path.join(root, "tests/helpers");
   await fs.mkdir(helpers, { recursive: true });
   for (const [name, source] of Object.entries({
@@ -280,7 +284,7 @@ test("preparation transforms reachable lazy modules through the real Vite graph 
   const server = await createServer({ configFile: false, root, cacheDir: path.join(root, "cache"),
     appType: "mpa", optimizeDeps: { noDiscovery: true, include: [] }, logLevel: "error",
     server: { host: "127.0.0.1", port: 0, strictPort: true, hmr: false, preTransformRequests: false } });
-  t.after(async () => { await server.close(); await fs.rm(root, { recursive: true, force: true }); });
+  cleanup.defer(() => server.close());
   await prepareFixtureServer(server, "runtime-browser.html", []);
   for (const name of ["runtime-browser.tsx", "lazy.js", "static.js", "nested.js", "note.md?raw"]) {
     const module = await server.environments.client.moduleGraph.getModuleByUrl(`/tests/helpers/${name}`);
