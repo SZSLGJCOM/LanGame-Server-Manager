@@ -180,7 +180,10 @@ fn isolated_console_fixture() {
         },
     );
     let private = role == "private" || role == "detached-launcher";
-    if private {
+    // The launcher leaves the controller's console after spawning its workload.
+    // Only the workload needs a private console. Creating and immediately
+    // closing a second console can terminate the child before dispatch.
+    if role == "private" {
         target_command.creation_flags(CREATE_NEW_CONSOLE);
     }
     let mut target = FixtureChild(target_command.spawn().unwrap());
@@ -213,8 +216,7 @@ fn isolated_console_fixture() {
 
 #[test]
 fn windows_console_interrupt_isolates_sibling_processes() {
-    let root = crate::test_support::unique_test_root();
-    fs::create_dir_all(&root).unwrap();
+    let root = crate::test_support::TestDirectory::new();
     for role in ["shared", "private", "detached-launcher", "detached-shared"] {
         let fixture = root.join(role);
         fs::create_dir(&fixture).unwrap();
@@ -254,5 +256,4 @@ fn windows_console_interrupt_isolates_sibling_processes() {
         assert!(status.success(), "{role} console fixture failed: {output}");
         assert!(fixture.join("verified").exists());
     }
-    fs::remove_dir_all(root).unwrap();
 }

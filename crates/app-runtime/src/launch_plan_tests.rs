@@ -4,7 +4,7 @@ use super::*;
 use crate::performance_policy::{
     balanced_affinity_group_count, balanced_affinity_mask_for_group, host_reserve_affinity_mask,
 };
-use crate::test_support::unique_test_root;
+use crate::test_support::{TestDirectory, unique_test_root};
 use app_core::{
     InstallSpec, InstanceDetails, InstanceStatus, InstanceSummary, ModuleDetails, ModuleSummary,
     PortBinding, ProcessSpec,
@@ -218,7 +218,7 @@ fn soulmask_workshop_mods_arg_renders_comma_separated_workshop_ids() {
 
 #[test]
 fn rust_launch_flags_expand_with_explicit_security_opt_out() {
-    let temp_root = unique_test_root();
+    let temp_root = TestDirectory::new();
     let games_root = temp_root.join("games");
     let install_root = games_root.join("rust");
     let executable_path = install_root.join("RustDedicated.exe");
@@ -436,7 +436,7 @@ fn rust_launch_flags_expand_with_explicit_security_opt_out() {
 
 #[test]
 fn build_launch_plan_resolves_paths_and_settings_tokens() {
-    let temp_root = unique_test_root();
+    let temp_root = TestDirectory::new();
     let games_root = temp_root.join("games");
     let install_root = games_root.join("dontstarve");
     let executable_path = install_root.join("bin").join("server.exe");
@@ -560,13 +560,11 @@ fn build_launch_plan_resolves_paths_and_settings_tokens() {
             String::from("10999"),
         ]
     );
-
-    let _ = std::fs::remove_dir_all(temp_root);
 }
 
 #[test]
 fn build_launch_plan_keeps_explicit_java_runtime_path() {
-    let temp_root = unique_test_root();
+    let temp_root = TestDirectory::new();
     let install_root = temp_root.join("games").join("java-server");
     let runtime_root = install_root.join("other-runtime").join("bin");
     let config_dir = temp_root
@@ -678,13 +676,11 @@ fn build_launch_plan_keeps_explicit_java_runtime_path() {
         assert!(plan.executable_exists);
         assert!(plan.ready_to_launch);
     }
-
-    std::fs::remove_dir_all(&temp_root).expect("remove Java launch test root");
 }
 
 #[test]
 fn build_launch_plan_falls_back_to_matching_executable_name() {
-    let temp_root = unique_test_root();
+    let temp_root = TestDirectory::new();
     let games_root = temp_root.join("games");
     let install_root = games_root.join("demo");
     let executable_path = install_root
@@ -769,13 +765,11 @@ fn build_launch_plan_falls_back_to_matching_executable_name() {
                 .executable_path
                 .ends_with("Binaries/Win64/server.exe")
     );
-
-    let _ = std::fs::remove_dir_all(temp_root);
 }
 
 #[test]
 fn build_launch_plan_ignores_steamapps_downloading_executable_fallback() {
-    let temp_root = unique_test_root();
+    let temp_root = TestDirectory::new();
     let games_root = temp_root.join("games");
     let install_root = games_root.join("corekeeper");
     let downloading_executable = install_root
@@ -869,8 +863,6 @@ fn build_launch_plan_ignores_steamapps_downloading_executable_fallback() {
         PathBuf::from(&launch_plan.executable_path),
         install_root.join("CoreKeeperServer.exe")
     );
-
-    let _ = std::fs::remove_dir_all(temp_root);
 }
 
 #[test]
@@ -972,8 +964,6 @@ fn corekeeper_direct_platform_token_uses_official_platform_names() {
             .as_deref(),
         Some("")
     );
-
-    let _ = std::fs::remove_dir_all(temp_root);
 }
 
 #[test]
@@ -1053,8 +1043,6 @@ fn corekeeper_direct_tokens_default_to_enabled_when_missing_in_settings() {
         lookup_corekeeper_launch_token(&context, "direct_allowed_platform_value").as_deref(),
         Some("")
     );
-
-    let _ = std::fs::remove_dir_all(temp_root);
 }
 
 #[test]
@@ -1143,13 +1131,11 @@ fn abioticfactor_multihome_uses_only_instance_bind_and_keeps_use_local_ips_indep
         lookup_abioticfactor_launch_token(&wildcard_context, "use_local_ips_flag").as_deref(),
         Some("-UseLocalIPs")
     );
-
-    let _ = std::fs::remove_dir_all(temp_root);
 }
 
 #[test]
 fn build_launch_plan_prefers_platform_specific_executable_directory() {
-    let temp_root = unique_test_root();
+    let temp_root = TestDirectory::new();
     let games_root = temp_root.join("games");
     let install_root = games_root.join("terraria");
     let linux_executable = install_root
@@ -1322,13 +1308,11 @@ fn build_launch_plan_prefers_platform_specific_executable_directory() {
             current.parent().unwrap()
         );
     }
-
-    let _ = std::fs::remove_dir_all(temp_root);
 }
 
 #[test]
 fn terraria_tmodloader_runtime_uses_instance_scoped_entrypoint_and_save_directory() {
-    let temp_root = unique_test_root();
+    let temp_root = TestDirectory::new();
     let games_root = temp_root.join("games");
     let install_root = games_root.join("terraria");
     let config_path = temp_root
@@ -1523,13 +1507,11 @@ fn terraria_tmodloader_runtime_uses_instance_scoped_entrypoint_and_save_director
         r#"{"server_runtime":"vanilla","tmodloader_workshop_item_ids":"3831007901"}"#.into();
     let plan = build_launch_plan_with_override(&settings, &module, &first, None).unwrap();
     assert!(plan.executable_path.ends_with("TerrariaServer.exe"));
-
-    let _ = std::fs::remove_dir_all(temp_root);
 }
 
 #[test]
 fn build_launch_plan_resolves_working_directory_template() {
-    let temp_root = unique_test_root();
+    let temp_root = TestDirectory::new();
     let games_root = temp_root.join("games");
     let install_root = games_root.join("enshrouded");
     let executable_path = install_root.join("enshrouded_server.exe");
@@ -1617,13 +1599,11 @@ fn build_launch_plan_resolves_working_directory_template() {
             .to_string_lossy()
             .into_owned()
     );
-
-    let _ = std::fs::remove_dir_all(temp_root);
 }
 
 #[test]
 fn build_launch_plan_filters_empty_palworld_args_and_launches_direct_binary() {
-    let temp_root = unique_test_root();
+    let temp_root = TestDirectory::new();
     let games_root = temp_root.join("games");
     let install_root = games_root.join("palworld");
     let executable_path = install_root
@@ -1767,8 +1747,6 @@ fn build_launch_plan_filters_empty_palworld_args_and_launches_direct_binary() {
             .count(),
         1
     );
-
-    let _ = std::fs::remove_dir_all(temp_root);
 }
 
 #[test]
@@ -1797,7 +1775,7 @@ fn palworld_worker_count_requires_multithread_flags() {
 
 #[test]
 fn build_launch_plan_resolves_valheim_crossplay_flag() {
-    let temp_root = unique_test_root();
+    let temp_root = TestDirectory::new();
     let games_root = temp_root.join("games");
     let install_root = games_root.join("valheim");
     let executable_path = install_root.join("valheim_server.exe");
@@ -1931,13 +1909,11 @@ fn build_launch_plan_resolves_valheim_crossplay_flag() {
             String::from("-crossplay"),
         ]
     );
-
-    let _ = std::fs::remove_dir_all(temp_root);
 }
 
 #[test]
 fn build_launch_plan_expands_valheim_world_tuning_tokens() {
-    let temp_root = unique_test_root();
+    let temp_root = TestDirectory::new();
     let games_root = temp_root.join("games");
     let install_root = games_root.join("valheim");
     let executable_path = install_root.join("valheim_server.exe");
@@ -2052,13 +2028,11 @@ fn build_launch_plan_expands_valheim_world_tuning_tokens() {
             String::from("D:\\Logs\\valheim.log"),
         ]
     );
-
-    let _ = std::fs::remove_dir_all(temp_root);
 }
 
 #[test]
 fn build_launch_plan_expands_unturned_advanced_launch_tokens() {
-    let temp_root = unique_test_root();
+    let temp_root = TestDirectory::new();
     let games_root = temp_root.join("games");
     let install_root = games_root.join("unturned");
     let executable_path = install_root.join("Unturned.exe");
@@ -2154,12 +2128,11 @@ fn build_launch_plan_expands_unturned_advanced_launch_tokens() {
         );
         assert_eq!(issues[0].code, "managed_launch_option_conflict", "{raw}");
     }
-    let _ = std::fs::remove_dir_all(temp_root);
 }
 
 #[test]
 fn build_launch_plan_expands_satisfactory_custom_launch_flags() {
-    let temp_root = unique_test_root();
+    let temp_root = TestDirectory::new();
     let games_root = temp_root.join("games");
     let install_root = games_root.join("satisfactory");
     let executable_path = install_root.join("FactoryServer.exe");
@@ -2288,8 +2261,6 @@ fn build_launch_plan_expands_satisfactory_custom_launch_flags() {
             .iter()
             .any(|issue| issue.code == "launch_environment_invalid")
     );
-
-    let _ = std::fs::remove_dir_all(temp_root);
 }
 
 #[test]
@@ -2377,7 +2348,7 @@ fn theforest_raw_launch_arguments_cannot_override_native_config_or_managed_paths
 
 #[test]
 fn build_launch_plan_blocks_unresolved_arguments_for_an_installed_server() {
-    let root = unique_test_root();
+    let root = TestDirectory::new();
     let install_root = root.join("games/demo");
     let config_dir = root.join("instances/demo-1/config");
     std::fs::create_dir_all(&install_root).expect("create install directory");
@@ -2458,12 +2429,11 @@ fn build_launch_plan_blocks_unresolved_arguments_for_an_installed_server() {
             .iter()
             .any(|issue| { issue.code == "unresolved_launch_args" && issue.severity == "error" })
     );
-    std::fs::remove_dir_all(root).expect("remove launch validation fixture");
 }
 
 #[test]
 fn build_launch_plan_resolves_caves_alias_port() {
-    let temp_root = unique_test_root();
+    let temp_root = TestDirectory::new();
     let games_root = temp_root.join("games");
     let install_root = games_root.join("dontstarve");
     let executable_path = install_root.join("bin").join("server.exe");
@@ -2543,8 +2513,6 @@ fn build_launch_plan_resolves_caves_alias_port() {
         launch_plan.args,
         vec![String::from("-port"), String::from("11000")]
     );
-
-    let _ = std::fs::remove_dir_all(temp_root);
 }
 
 #[test]
@@ -2747,7 +2715,7 @@ fn dontstarve_startup_port_remap_stays_inside_the_lan_discovery_range() {
 
 #[test]
 fn build_launch_plan_supports_necesse_direct_java_entrypoint() {
-    let temp_root = unique_test_root();
+    let temp_root = TestDirectory::new();
     let games_root = temp_root.join("games");
     let install_root = games_root.join("necesse");
     let java_path = install_root.join("jre").join("bin").join("java.exe");
@@ -2875,13 +2843,11 @@ fn build_launch_plan_supports_necesse_direct_java_entrypoint() {
             .iter()
             .any(|arg| arg == "-owner")
     );
-
-    let _ = std::fs::remove_dir_all(temp_root);
 }
 
 #[test]
 fn build_launch_plan_reports_missing_executable() {
-    let temp_root = unique_test_root();
+    let temp_root = TestDirectory::new();
     let games_root = temp_root.join("games");
     let config_dir = temp_root
         .join("instances")
@@ -2970,8 +2936,6 @@ fn build_launch_plan_reports_missing_executable() {
                 .unwrap_or_default()
                 .contains("PalServer-Win64-Shipping-Cmd.exe")
     }));
-
-    let _ = std::fs::remove_dir_all(temp_root);
 }
 
 #[test]
@@ -2982,7 +2946,7 @@ fn build_launch_plan_reports_unavailable_udp_port() {
         .expect("occupied udp addr")
         .port();
 
-    let temp_root = unique_test_root();
+    let temp_root = TestDirectory::new();
     let games_root = temp_root.join("games");
     let install_root = games_root.join("enshrouded");
     let executable_path = install_root.join("enshrouded_server.exe");
@@ -3083,7 +3047,6 @@ fn build_launch_plan_reports_unavailable_udp_port() {
     }));
 
     drop(occupied_socket);
-    let _ = std::fs::remove_dir_all(temp_root);
 }
 
 #[test]
