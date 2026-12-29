@@ -137,8 +137,9 @@ function Test-InstalledRelease([string]$LocalData) {
     $info = @($events | Where-Object event -eq 'environment')
     $ids = @($events | Where-Object event -eq 'before' | ForEach-Object { $_.probe.module_id })
     if ($info.Count -ne 1 -or $info[0].modules_root -ine $modules -or $info[0].games_root -ine $games -or
-        $info[0].module_count -ne 42 -or $ids.Count -ne 42 -or (Compare-Object $expectedIds $ids -CaseSensitive)) {
-        throw 'Installed catalog did not probe all 42 source modules.'
+        $info[0].module_count -ne $expectedIds.Count -or $ids.Count -ne $expectedIds.Count -or
+        (Compare-Object $expectedIds $ids -CaseSensitive)) {
+        throw 'Installed catalog does not match the supported games.'
     }
     $before = Test-InstalledRuntime $LocalData
     Invoke-Setup $uninstaller '/S' $uninstallHash
@@ -150,7 +151,7 @@ function Test-InstalledRelease([string]$LocalData) {
         Start-Sleep -Milliseconds 250
     }
     Assert-DataPreserved $before
-    Write-Host 'Verified 42 modules, runtime startup, coordinated shutdown and uninstall with preserved data.'
+    Write-Host "Verified $($ids.Count) modules, runtime startup, coordinated shutdown and uninstall with preserved data."
 }
 
 Assert-CleanRunner
@@ -161,10 +162,15 @@ $desktop = Join-Path $installDir 'langame-desktop.exe'
 $catalog = Join-Path $installDir 'install_catalog.exe'
 $uninstaller = Join-Path $installDir 'uninstall.exe'
 $games = (New-Item -ItemType Directory -Path (Join-Path $root 'games')).FullName
-$expectedIds = @(Get-ChildItem -Path "$repo\modules\*\module.toml" -File | ForEach-Object { $_.Directory.Name })
+$expectedIds = @(Get-Content -Raw -LiteralPath "$repo\scripts\game-module-ids.json" | ConvertFrom-Json)
+$sourceIds = @(Get-ChildItem -Path "$repo\modules\*\module.toml" -File | ForEach-Object { $_.Directory.Name })
+if (!$expectedIds.Count -or (Compare-Object $expectedIds $sourceIds -CaseSensitive)) {
+    throw 'Source modules do not match the supported games.'
+}
+$previousVersion = '0.3.3'
 $previous = Join-Path $root 'previous.exe'
-$previousHash = 'e5e727d456fd1561b15b1e86285eb59a9e83f17548d1e207bdb5b6807d957f69'
-Invoke-WebRequest -Uri 'https://github.com/SZSLGJCOM/LanGame-Server-Manager/releases/download/v0.3.2/LanGame.Server.Manager_0.3.2_x64-setup.exe' -OutFile $previous -TimeoutSec 180
+$previousHash = '488fd93d3bb47d5e2df1465bad31736c3b8b1973cd61b7f3de19f315f196741f'
+Invoke-WebRequest -Uri "https://github.com/SZSLGJCOM/LanGame-Server-Manager/releases/download/v$previousVersion/LanGame.Server.Manager_${previousVersion}_x64-setup.exe" -OutFile $previous -TimeoutSec 180
 if ((Read-InstallerDigest $previous) -ine $previousHash) { throw 'Unexpected previous installer digest.' }
 
 # Use the same WebView2 configuration as the release, without a signing key or an update feed.
@@ -181,7 +187,7 @@ $bootstrap = 'MicrosoftEdgeWebview2Setup.exe'
 $runtime = 'MicrosoftEdgeWebView2RuntimeInstaller.exe'
 if (!$offline) {
     $null = & 7z.exe e -r "-o$tools" $previous $bootstrap
-    if ($LASTEXITCODE -ne 0 -or (Read-InstallerDigest "$tools\$bootstrap") -ine 'aa0d34bc63ae42c4f6164c2ee6ecfdf573004a2d073234ef23394a8d8ada2577' -or
+    if ($LASTEXITCODE -ne 0 -or (Read-InstallerDigest "$tools\$bootstrap") -ine '63e5bf691a7ef836950a28ab98dca63a0572bdadabe15a69588e61cf7f1812a1' -or
         (Get-AuthenticodeSignature -LiteralPath "$tools\$bootstrap").Status -ne 'Valid') {
         throw 'WebView2 bootstrapper did not match the accepted release.'
     }
@@ -239,12 +245,12 @@ public static extern bool GetNamedPipeServerProcessId(System.IntPtr pipe, out ui
 Assert-CleanRunner
 if (Test-Path -LiteralPath $installDir) { throw 'Installation directory already exists.' }
 Invoke-Setup $previous "/S /D=$installDir" $previousHash
-$null = Confirm-Product '0.3.2' '102db023d7dbf838d685af65b60403b686427135bf561e92d27ece2389743a7a' '95288e429922a2be5c2ec81727f6443ce1662e898561e56de52ba1dc5ed8eab8'
+$null = Confirm-Product $previousVersion 'e5fdadc4f50db24cebefd754d6ee15cbcd2e65809d3a84145ffafe9a8cf9e00a' '37a2b07bd5b42fc49182fc77f9e2fe834bd787594d94968227b6101f9822f098'
 $previousData = Test-InstalledRuntime $env:LOCALAPPDATA
 # Omit /R so the silent upgrade does not launch an interactive tray application.
 Invoke-Setup $current '/S /UPDATE' $setupHash
 Assert-DataPreserved $previousData
-Write-Host 'Upgrade preserved the 0.3.2 location, database and settings.'
+Write-Host "Upgrade preserved the $previousVersion location, database and settings."
 Test-InstalledRelease $env:LOCALAPPDATA
 # Keep the upgraded data and give only the next service process an empty local data directory.
 $freshData = (New-Item -ItemType Directory -Path (Join-Path $root 'fresh-data')).FullName

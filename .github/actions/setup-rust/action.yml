@@ -4,6 +4,9 @@ inputs:
   desktop:
     description: Build the Windows desktop and its native game extensions
     default: "true"
+  python:
+    description: Install the pinned Python when setup-frontend has not already installed it
+    default: "true"
   cache-key:
     description: Compilation mode sharing the dependency cache
     default: rust
@@ -23,6 +26,7 @@ runs:
       shell: pwsh
       run: '"LANGAME_PROXY_SOURCE_DIR=$env:RUNNER_TEMP\proxy-sources" >> $env:GITHUB_ENV'
     - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      if: inputs.python == 'true'
       with:
         python-version: "3.14"
     - name: Install the pinned Rust components

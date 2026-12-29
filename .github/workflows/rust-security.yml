@@ -72,16 +72,4 @@ jobs:
           key: ${{ steps.scanner-cache.outputs.cache-primary-key }}
 
       - name: Audit locked Rust dependencies
-        shell: bash
-        run: |
-          args=(--deny unsound --deny yanked)
-          # zbus backported the fix to 5.19.1. Remove when RustSec/advisory-db#3841 lands.
-          zbus=$(python3 -c 'import tomllib; print(*(p["version"] for p in tomllib.load(open("Cargo.lock", "rb"))["package"] if p["name"] == "zbus"))')
-          if [[ "$zbus" == "5.19.1" ]]; then
-            windows=$(cargo tree --locked --workspace --all-features --target x86_64-pc-windows-msvc --invert zbus)
-            if [[ -z "$windows" ]]; then
-              echo "Found the zbus 5.19.1 security backport outside the Windows dependency graph"
-              args+=(--ignore RUSTSEC-2026-0724)
-            fi
-          fi
-          cargo audit "${args[@]}"
+        run: cargo audit --deny unsound --deny yanked

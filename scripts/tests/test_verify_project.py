@@ -335,6 +335,30 @@ class VerificationSelectionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "build receipt"):
             runner.native()
 
+    def test_native_runs_the_binary_reported_by_this_cargo_build(self):
+        runner = Runner(argparse.Namespace(frontend_dist=None, native_executable=None, plan=False,
+                                          cargo_wrapper=None, output=Path("evidence"), nsis_root=None))
+        with tempfile.TemporaryDirectory() as directory:
+            executable = Path(directory) / "custom target" / "langame-desktop.exe"
+            executable.parent.mkdir()
+            executable.touch()
+            artifact = {"reason": "compiler-artifact", "package_id": "path+file:///src-tauri#langame-desktop@1.0.0",
+                        "target": {"name": "langame-desktop", "kind": ["bin"]}, "profile": {"test": False},
+                        "executable": str(executable), "features": ["desktop-reliability"]}
+            catalog = {**artifact, "target": {"name": "install_catalog", "kind": ["bin"]},
+                       "executable": str(executable.with_name("install_catalog.exe"))}
+            finished = {"reason": "build-finished", "success": True}
+            with patch("scripts.verify_project.subprocess.run") as run, patch.object(runner, "node") as node:
+                run.return_value = subprocess.CompletedProcess([], 0, "\n".join(map(json.dumps, (artifact, catalog, finished))))
+                runner.native()
+                self.assertEqual(node.call_args.args[2], str(executable))
+                node.reset_mock()
+                for wrong in (catalog, dict(artifact, features=[]), dict(artifact, profile={"test": True})):
+                    run.return_value = subprocess.CompletedProcess([], 0, "\n".join(map(json.dumps, (wrong, finished))))
+                    with self.assertRaisesRegex(ValueError, "desktop-reliability"):
+                        runner.native()
+                node.assert_not_called()
+
     def test_native_checks_include_isolated_asa_proxy_and_keep_desktop_and_installer_coverage(self):
         runner = Runner(argparse.Namespace(frontend_dist=None, native_executable=Path("desktop.exe"),
                                           cargo_wrapper=None, output=Path("evidence"), nsis_root=Path("nsis")))

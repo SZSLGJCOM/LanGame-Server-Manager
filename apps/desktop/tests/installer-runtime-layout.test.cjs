@@ -10,50 +10,7 @@ const tauriConfig = JSON.parse(
 );
 const storageSource = fs.readFileSync(path.join(root, "crates", "app-storage", "src", "lib.rs"), "utf8");
 
-const expectedModuleIds = [
-  "abioticfactor",
-  "arksurvivalascended",
-  "arksurvivalevolved",
-  "armareforger",
-  "astroneer",
-  "barotrauma",
-  "bellwright",
-  "conanexiles",
-  "corekeeper",
-  "dontstarve",
-  "enshrouded",
-  "garrysmod",
-  "humanitz",
-  "icarus",
-  "left4dead2",
-  "minecraft",
-  "minecraftbedrock",
-  "necesse",
-  "nightingale",
-  "palworld",
-  "projectzomboid",
-  "returntomoria",
-  "rimworld",
-  "romestead",
-  "runescapedragonwilds",
-  "rust",
-  "satisfactory",
-  "scum",
-  "sevendaystodie",
-  "sonsoftheforest",
-  "soulmask",
-  "spaceengineers",
-  "squad",
-  "starrupture",
-  "tabletopsimulator",
-  "terraria",
-  "theforest",
-  "theisle",
-  "unturned",
-  "valheim",
-  "vrising",
-  "windrose",
-];
+const expectedModuleIds = require("../../../scripts/game-module-ids.json");
 
 function listFilesRecursively(directory) {
   if (!fs.existsSync(directory)) {
@@ -133,7 +90,7 @@ test("installer languages expose the same messages and accurately describe retai
   }
 });
 
-test("the bundled game catalog keeps all 42 module definitions and template sources", () => {
+test("the bundled game catalog keeps all supported module definitions and template sources", () => {
   const actualModuleIds = fs
     .readdirSync(modulesRoot, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(modulesRoot, entry.name, "module.toml")))

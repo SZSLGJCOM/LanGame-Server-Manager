@@ -12,13 +12,13 @@ import sys
 import time
 
 if __package__:
-    from .verify_runtime_reliability import (rust_baseline_commands, service_packages,
+    from .verify_runtime_reliability import (desktop_artifacts, rust_baseline_commands, service_packages,
                                              tauri_frontend_config, validate_frontend_dist)
     from .verify_scope import (DESKTOP, ROOT, browser_repository_files,
                                changed_paths, frontend_selection, frontend_tests, parse_browser_files,
                                parse_rust_packages, rust_selection, rust_workspace, verification_scope)
 else:
-    from verify_runtime_reliability import (rust_baseline_commands, service_packages,
+    from verify_runtime_reliability import (desktop_artifacts, rust_baseline_commands, service_packages,
                                             tauri_frontend_config, validate_frontend_dist)
     from verify_scope import (DESKTOP, ROOT, browser_repository_files,
                               changed_paths, frontend_selection, frontend_tests, parse_browser_files,
@@ -57,15 +57,18 @@ class Runner:
             self.environment["TAURI_CONFIG"] = tauri_frontend_config(
                 self.environment.get("TAURI_CONFIG"), validate_frontend_dist(args.frontend_dist))
 
-    def run(self, command: list[str], *, cwd: Path = ROOT) -> None:
+    def run(self, command: list[str], *, cwd: Path = ROOT, capture_stdout: bool = False) -> str | None:
         print(f"[verify] {subprocess.list2cmdline(command)}", flush=True)
         if self.args.plan:
             return
         started = time.monotonic()
-        result = subprocess.run(command, cwd=cwd, env=self.environment, check=False)
+        result = subprocess.run(command, cwd=cwd, env=self.environment, check=False,
+                                stdout=subprocess.PIPE if capture_stdout else None,
+                                encoding="utf-8" if capture_stdout else None)
         print(f"[verify] exit {result.returncode}; {time.monotonic() - started:.1f}s", flush=True)
         if result.returncode:
             raise subprocess.CalledProcessError(result.returncode, command)
+        return result.stdout
 
     def python(self, *arguments: str) -> None:
         self.run([sys.executable, "-B", *arguments])
@@ -200,8 +203,18 @@ class Runner:
         elif self.args.cargo_wrapper:
             raise ValueError("External Cargo launcher native acceptance requires --native-executable from its build receipt")
         else:
-            self.cargo("build", "-p", "langame-desktop", "--features", "desktop-reliability", "--locked")
-            executable = ROOT / "target/debug/langame-desktop.exe"
+            output = self.run(["cargo", "build", "-p", "langame-desktop", "--bin", "langame-desktop",
+                               "--features", "desktop-reliability", "--locked",
+                               "--message-format=json-render-diagnostics"], capture_stdout=True)
+            executable = "<langame-desktop from Cargo>"
+            if output is not None:
+                binaries = [message["executable"] for message in desktop_artifacts(output)
+                            if message["target"]["name"] == "langame-desktop"
+                            and message["target"]["kind"] == ["bin"] and not message["profile"]["test"]
+                            and "desktop-reliability" in message["features"] and message["executable"]]
+                if len(binaries) != 1:
+                    raise ValueError("Cargo must report one desktop-reliability executable")
+                executable = binaries[0]
         self.run([shutil.which("pwsh") or "powershell", "-NoProfile", "-File",
                   "scripts/test_asa_version_proxy.ps1", "-OutDir", str(self.args.output / "asa-proxy")])
         self.node("apps/desktop/scripts/verify_desktop_reliability.cjs", "--executable", str(executable),

@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 from scripts import verify_game_knowledge as knowledge
+from scripts.game_module_catalog import CANONICAL_MODULE_IDS
 
 TODAY = dt.date(2026, 9, 28)
 
@@ -75,7 +76,8 @@ class SourceManifestTests(unittest.TestCase):
             knowledge.ROOT, dt.datetime.now(dt.timezone.utc).date()
         )
         self.assertEqual(failures, [])
-        self.assertEqual(count, 42)
+        self.assertEqual(count, len(CANONICAL_MODULE_IDS))
+        self.assertEqual({r["module"] for r in records}, set(CANONICAL_MODULE_IDS))
         self.assertEqual({r["module"] for r in records},
                          {p.parent.name for p in (knowledge.ROOT / "modules").glob("*/module.toml")})
 

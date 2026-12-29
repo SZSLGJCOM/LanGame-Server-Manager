@@ -237,6 +237,7 @@ jobs:
           path: apps/desktop/dist
       - uses: ./.github/actions/setup-rust
         with:
+          python: "false"
           cache-key: rust-native
           save-cache: "true"
       - name: Prepare pinned NSIS installer tools
@@ -276,6 +277,7 @@ jobs:
           path: apps/desktop/dist
       - uses: ./.github/actions/setup-rust
         with:
+          python: "false"
           cache-key: rust-installer
       - name: Build and exercise the local NSIS package
         env:

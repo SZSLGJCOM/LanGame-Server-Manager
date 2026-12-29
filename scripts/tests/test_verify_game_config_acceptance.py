@@ -551,24 +551,20 @@ surface = "config_file"
         )
         self.assert_contains(failures, "duplicate selected module 'alpha'")
 
-    def test_require_all_demands_the_canonical_module_set(self) -> None:
-        failures = acceptance.verify_repository(self.repo.root, [], True, "check")
-        self.assert_contains(failures, "--require-all requires exactly the canonical 42 modules")
-
-    def test_require_all_rejects_duplicate_module_selection(self) -> None:
-        selected = [*acceptance.CANONICAL_MODULE_IDS, acceptance.CANONICAL_MODULE_IDS[0]]
-        with mock.patch.object(
-            acceptance, "discover_module_ids", return_value=set(acceptance.CANONICAL_MODULE_IDS)
-        ):
-            failures = acceptance.verify_repository(self.repo.root, selected, True, "check")
-        self.assertEqual(failures, ["--require-all requires exactly the canonical 42 modules"])
-
-    def test_require_all_rejects_explicit_empty_module_selection(self) -> None:
-        with mock.patch.object(
-            acceptance, "discover_module_ids", return_value=set(acceptance.CANONICAL_MODULE_IDS)
-        ):
-            failures = acceptance.verify_repository(self.repo.root, [], True, "check")
-        self.assertEqual(failures, ["--require-all requires exactly the canonical 42 modules"])
+    def test_require_all_rejects_incomplete_or_duplicate_selections(self) -> None:
+        with mock.patch.object(acceptance, "CANONICAL_MODULE_IDS", ("alpha", "beta")):
+            for available, selected in (
+                ({"alpha"}, ["alpha", "beta"]),
+                ({"alpha", "beta"}, []),
+                ({"alpha", "beta"}, ["alpha", "beta", "alpha"]),
+                ({"alpha", "beta"}, ["alpha", "alpha"]),
+                ({"alpha", "beta", "extra"}, ["alpha", "beta"]),
+            ):
+                with self.subTest(available=available, selected=selected), mock.patch.object(
+                    acceptance, "discover_module_ids", return_value=available
+                ):
+                    failures = acceptance.verify_repository(self.repo.root, selected, True, "check")
+                    self.assertEqual(failures, ["--require-all requires exactly the canonical 2 modules"])
 
     def test_require_all_rejects_orphan_generated_records(self) -> None:
         self.repo.fixture()

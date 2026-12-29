@@ -25,16 +25,8 @@ test("Rust security workflow uses pinned tooling and scans dependency changes", 
     workflow,
     /test "\$\("\$RUNNER_TEMP\/lgsm-rustsec\/bin\/cargo-audit" --version\)" = "cargo-audit \$CARGO_AUDIT_VERSION"/u
   );
-  const audit = workflow.slice(workflow.indexOf("- name: Audit locked Rust dependencies"));
-  assert.match(audit, /^\s*args=\(--deny unsound --deny yanked\)\s*$/mu);
-  assert.match(audit, /^\s*cargo audit "\$\{args\[@\]\}"\s*$/mu);
-  assert.deepEqual(audit.match(/--ignore\s+[^\s)]+/gu), [
-    "--ignore RUSTSEC-2026-0724",
-  ]);
-  assert.match(audit, /if \[\[ "\$zbus" == "5\.19\.1" \]\]; then/u);
-  assert.match(audit, /--target x86_64-pc-windows-msvc --invert zbus/u);
-  assert.match(audit, /if \[\[ -z "\$windows" \]\]; then/u);
-  assert.doesNotMatch(workflow, /cargo audit[^\n]*--deny warnings/u);
+  assert.match(workflow, /^\s*run: cargo audit --deny unsound --deny yanked\s*$/mu);
+  assert.doesNotMatch(workflow, /--ignore\b/u);
   assert.match(workflow, /^\s*schedule:\s*$/mu);
   assert.match(workflow, /^\s*group: .*\$\{\{ github\.event_name \}\}\s*$/mu);
   assert.match(workflow, /cancel-in-progress: \$\{\{ github\.event_name != 'schedule' && github\.event_name != 'workflow_dispatch' \}\}/u);

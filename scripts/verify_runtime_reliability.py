@@ -171,10 +171,9 @@ def desktop_metadata_targets(output: str) -> tuple[list[tuple[str, ...]], bool]:
     return sorted(targets), doctests
 
 
-def desktop_targets(output: str) -> tuple[list[tuple[str, ...]], bool]:
+def desktop_artifacts(output: str) -> list[dict]:
     """Cargo JSON is interleaved with build diagnostics and launcher logs."""
-    targets = set()
-    doctests = False
+    artifacts = []
     finished = False
     for line in output.splitlines():
         if not line.startswith("{"):
@@ -182,9 +181,18 @@ def desktop_targets(output: str) -> tuple[list[tuple[str, ...]], bool]:
         message = json.loads(line)
         if message.get("reason") == "build-finished":
             finished = message.get("success") is True
-        if (message.get("reason") != "compiler-artifact" or
-                not re.search(r"(?:^|[# ])langame-desktop(?:@| )", message.get("package_id", ""))):
-            continue
+        elif (message.get("reason") == "compiler-artifact" and
+              re.search(r"(?:^|[# ])langame-desktop(?:@| )", message.get("package_id", ""))):
+            artifacts.append(message)
+    if not finished:
+        raise ValueError("Cargo did not report a successful desktop build")
+    return artifacts
+
+
+def desktop_targets(output: str) -> tuple[list[tuple[str, ...]], bool]:
+    targets = set()
+    doctests = False
+    for message in desktop_artifacts(output):
         target = message["target"]
         kind = target["kind"]
         if "lib" in kind and target.get("doctest", True):
@@ -192,8 +200,8 @@ def desktop_targets(output: str) -> tuple[list[tuple[str, ...]], bool]:
         if not message.get("profile", {}).get("test") or not message.get("executable"):
             continue
         targets.add(desktop_target_selector(target))
-    if not finished or not targets:
-        raise ValueError("Cargo did not report a successful desktop test build with executable targets")
+    if not targets:
+        raise ValueError("Cargo did not report executable desktop test targets")
     return sorted(targets), doctests
 
 
@@ -226,30 +234,33 @@ def desktop_batches(target: tuple[str, ...], names: list[str], limit: int = 2400
     batches = []
     batch: list[str] = []
 
-    def command_size(arguments: tuple[str, ...]) -> int:
-        native = len(subprocess.list2cmdline(["cargo", *arguments]).encode("utf-16-le")) // 2
-        if not managed:
-            return native
-        # The external launcher encodes JSON as UTF-8/Base64. ASCII escaping bounds
-        # Unicode expansion too; 16 KiB JSON leaves >10 KiB for its other fields,
-        # paths and PowerShell arguments within the 32767-character limit.
-        encoded = len(json.dumps(arguments, ensure_ascii=True).encode("utf-8"))
-        return max(native, encoded)
+    def command_units(arguments: tuple[str, ...]) -> int:
+        return len(subprocess.list2cmdline(arguments).encode("utf-16-le")) // 2
 
+    # Leave room below CreateProcess's UTF-16 limit for the launcher's paths
+    # and Base64 payload. JSON's default ASCII escaping also bounds UTF-8 size.
     if managed:
         limit = min(limit, 16000)
+    base_units = command_units(("cargo", *prefix))
+    base_json = len(json.dumps(prefix)) if managed else 0
+    units, encoded = base_units, base_json
     for name in names:
-        # Leave headroom below CreateProcess's 32767 UTF-16-unit command limit.
-        length = command_size((*prefix, *batch, name))
-        if batch and length > limit:
-            batches.append(tuple(batch))
+        # Windows quotes each argument independently. Count its space and the
+        # JSON array's comma-space separator once, without re-encoding the batch.
+        extra_units = 1 + command_units((name,))
+        extra_json = 2 + len(json.dumps(name)) if managed else 0
+        if batch and max(units + extra_units, encoded + extra_json) > limit:
+            batches.append((*prefix, *batch))
             batch = []
-        if command_size((*prefix, name)) > limit:
+            units, encoded = base_units, base_json
+        units += extra_units
+        encoded += extra_json
+        if max(units, encoded) > limit:
             raise ValueError(f"Desktop test name exceeds the command length budget: {name}")
         batch.append(name)
     if batch:
-        batches.append(tuple(batch))
-    return [(*prefix, *batch) for batch in batches]
+        batches.append((*prefix, *batch))
+    return batches
 
 
 def prepare_desktop(args, packages: list[str] | None, output: Path, report: dict) -> tuple[Stage, ...]:

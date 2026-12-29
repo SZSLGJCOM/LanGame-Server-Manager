@@ -1,17 +1,11 @@
 """The supported game set pinned by the configuration and acceptance checks."""
 
+import json
 from pathlib import Path
 
 
-CANONICAL_MODULE_IDS = (
-    "abioticfactor", "arksurvivalascended", "arksurvivalevolved", "armareforger",
-    "astroneer", "barotrauma", "bellwright", "conanexiles", "corekeeper",
-    "dontstarve", "enshrouded", "garrysmod", "humanitz", "icarus", "left4dead2",
-    "minecraft", "minecraftbedrock", "necesse", "nightingale", "palworld",
-    "projectzomboid", "returntomoria", "rimworld", "romestead",
-    "runescapedragonwilds", "rust", "satisfactory", "scum", "sevendaystodie",
-    "sonsoftheforest", "soulmask", "spaceengineers", "squad", "starrupture",
-    "tabletopsimulator", "terraria", "theforest", "theisle", "unturned", "valheim", "vrising", "windrose",
+CANONICAL_MODULE_IDS: tuple[str, ...] = tuple(
+    json.loads(Path(__file__).with_name("game-module-ids.json").read_text(encoding="utf-8"))
 )
 
 

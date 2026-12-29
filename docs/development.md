@@ -178,6 +178,8 @@ Tauri、共享领域契约、游戏模块和迁移等生产边界变更仍运行
 
 新增游戏或修改配置、启动、生命周期、端口、查询及玩家管理时，遵循[游戏接入验证](game-integration-validation.md)。设置与排除项记录在 `config-sources.toml`，脱敏测试样本放在 `modules/<module-id>/config-fixtures/`；支持声明应有权威来源或可复现的专用服务器证据。
 
+新增或移除游戏时，同步更新 [支持的游戏 ID](../scripts/game-module-ids.json)，按 ID 排序。配置校验、界面、存储和安装测试用这份清单核对完整目录。程序运行时仍从 `modules/` 加载游戏。
+
 配置台账与验收 Markdown 来自模块源文件。修改源文件或生成器后重新生成，不直接编辑生成结果：
 
 ```powershell
@@ -331,6 +333,8 @@ Local debug builds optimize only the current SHA-1/SHA-256 dependencies at level
 ### Modules and generated files
 
 When adding a game or changing configuration, startup, lifecycle, ports, queries or player management, follow [game integration validation](game-integration-validation.md#english). Settings and exclusions are recorded in `config-sources.toml`, and sanitized fixtures belong in `modules/<module-id>/config-fixtures/`; support claims should have an authoritative source or reproducible dedicated-server evidence.
+
+When adding or removing games, update the sorted [list of supported game IDs](../scripts/game-module-ids.json). Configuration, UI, storage and installer checks compare the actual catalog with this list. The application still discovers games from `modules/` at runtime.
 
 The configuration ledger and acceptance Markdown are generated from module sources. After changing sources or generators, regenerate them instead of editing generated output:
 
