@@ -4,9 +4,9 @@ use super::{
     source,
 };
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs::File,
-    io::{Read, Seek},
+    io::{Read, Seek, Write},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     time::{Duration, Instant},
@@ -32,7 +32,11 @@ impl From<&str> for CompileFailure {
     }
 }
 
-struct Scratch(PathBuf);
+struct Scratch {
+    root: PathBuf,
+    staged: Vec<PathBuf>,
+}
+
 impl Scratch {
     fn new() -> Result<Self, String> {
         let path = std::env::temp_dir().join(format!(
@@ -40,58 +44,96 @@ impl Scratch {
             uuid::Uuid::new_v4().simple()
         ));
         std::fs::create_dir(&path).map_err(|_| "Cannot create the save compiler workspace.")?;
-        Ok(Self(path))
+        Ok(Self {
+            root: path,
+            staged: Vec::new(),
+        })
+    }
+
+    fn stage(&mut self, name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+        let path = self.root.join(name);
+        let mut file = File::create_new(&path)
+            .map_err(|error| format!("Cannot create save compiler input {name}: {error}"))?;
+        self.staged.push(path.clone());
+        file.write_all(bytes)
+            .map_err(|error| format!("Cannot write save compiler input {name}: {error}"))?;
+        Ok(path)
+    }
+
+    fn pin_references(
+        &mut self,
+        references: &mut [(PathBuf, String)],
+    ) -> Result<Vec<File>, String> {
+        // Many SDK assemblies share a directory. Keep one set of ancestor
+        // handles open per directory and a separate pin for every assembly.
+        let parents = references
+            .iter()
+            .map(|(path, _)| path.parent().ok_or("Invalid compiler reference"))
+            .collect::<Result<BTreeSet<_>, _>>()?;
+        let mut pins = io::pin_directories(&self.root)?;
+        for parent in parents {
+            pins.extend(io::pin_directories(parent)?);
+        }
+        for (reference, expected) in references {
+            let (pin, bytes) = io::pin_regular(reference, 64 * 1024 * 1024)?;
+            if io::digest(&bytes) != *expected {
+                return Err(
+                    "The fixed compiler reference was changed; no extension was compiled.".into(),
+                );
+            }
+            pins.push(pin);
+            // Framework csc resolves even relative references through MAX_PATH.
+            // Shorten only the verified SDK files it cannot open directly.
+            #[cfg(windows)]
+            if exceeds_framework_path_limit(reference) {
+                let alias = self.stage(&format!("r{}.dll", self.staged.len()), &bytes)?;
+                let (pin, staged) = io::pin_regular(&alias, bytes.len())?;
+                if staged != bytes {
+                    return Err("The staged save compiler reference was changed.".into());
+                }
+                pins.push(pin);
+                *reference = alias;
+            }
+        }
+        Ok(pins)
     }
 }
+
+#[cfg(windows)]
+fn exceeds_framework_path_limit(path: &Path) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::MAX_PATH;
+
+    dunce::simplified(path).as_os_str().encode_wide().count() >= MAX_PATH as usize
+}
+
 impl Drop for Scratch {
     fn drop(&mut self) {
-        for name in [
-            "SaveProtocol.cs",
-            "SaveFiles.cs",
-            "NativeSave.cs",
-            "SonsSaveCompletion.cs",
-            "CoreKeeperSaveNative.cs",
-            "0Harmony.dll",
-            "manifest.json",
-            "save.dll",
-            "compiler.txt",
-            "compiler.rsp",
-        ] {
-            let _ = std::fs::remove_file(self.0.join(name));
+        for path in &self.staged {
+            let _ = std::fs::remove_file(path);
         }
-        let _ = std::fs::remove_dir(&self.0);
+        for name in ["save.dll", "compiler.txt"] {
+            let _ = std::fs::remove_file(self.root.join(name));
+        }
+        let _ = std::fs::remove_dir(&self.root);
     }
 }
 
 pub(super) fn compile(root: &Path, game: Profile) -> Result<Vec<u8>, CompileFailure> {
-    let scratch = Scratch::new()?;
+    let mut scratch = Scratch::new()?;
     for (name, text) in [
         ("SaveProtocol.cs", PROTOCOL),
         ("SaveFiles.cs", FILES),
         ("NativeSave.cs", source(game)),
         ("manifest.json", SONS_MANIFEST),
     ] {
-        std::fs::write(scratch.0.join(name), text)
-            .map_err(|_| "Cannot stage the fixed save extension source.")?;
+        scratch.stage(name, text.as_bytes())?;
     }
     for (name, text) in extra_sources(game) {
-        std::fs::write(scratch.0.join(name), text)
-            .map_err(|_| "Cannot stage the native save completion source.")?;
+        scratch.stage(name, text.as_bytes())?;
     }
-    let references = references(root, game)?;
-    let mut pins = Vec::new();
-    for (reference, expected) in &references {
-        pins.extend(io::pin_directories(
-            reference.parent().ok_or("Invalid compiler reference")?,
-        )?);
-        let (pin, bytes) = io::pin_regular(reference, 64 * 1024 * 1024)?;
-        if io::digest(&bytes) != *expected {
-            return Err(
-                "The fixed compiler reference was changed; no extension was compiled.".into(),
-            );
-        }
-        pins.push(pin);
-    }
+    let mut references = references(root, game)?;
+    let _pins = scratch.pin_references(&mut references)?;
     let compiler = PathBuf::from(std::env::var_os("WINDIR").ok_or_else(|| {
         CompileFailure::Unavailable(
             "Native save preparation requires Windows Framework csc.".into(),
@@ -102,12 +144,10 @@ pub(super) fn compile(root: &Path, game: Profile) -> Result<Vec<u8>, CompileFail
         .read(true)
         .write(true)
         .create_new(true)
-        .open(scratch.0.join("compiler.txt"))
+        .open(scratch.root.join("compiler.txt"))
         .map_err(|_| "Cannot create the save compiler diagnostic file.")?;
-    let response = compiler_response(&compiler, &scratch.0, game, &references)?;
-    let response_file = scratch.0.join("compiler.rsp");
-    std::fs::write(&response_file, response)
-        .map_err(|error| format!("Cannot stage the fixed save compiler response file: {error}"))?;
+    let response = compiler_response(&compiler, &scratch.root, game, &references)?;
+    let response_file = scratch.stage("compiler.rsp", &response)?;
     let mut command = Command::new(&compiler);
     // IL2CPP SDKs have hundreds of references. Keeping them in the response
     // file avoids Windows' 32,767-character process command-line limit. This
@@ -136,7 +176,7 @@ pub(super) fn compile(root: &Path, game: Profile) -> Result<Vec<u8>, CompileFail
         eprintln!("native-save compiler: diagnostics truncated after 64 KiB.");
     }
     result?;
-    io::read_regular(&scratch.0.join("save.dll"), 1024 * 1024).map_err(Into::into)
+    io::read_regular(&scratch.root.join("save.dll"), 1024 * 1024).map_err(Into::into)
 }
 
 fn read_diagnostics(file: &mut File) -> Result<(Vec<u8>, bool), CompileFailure> {
@@ -367,14 +407,12 @@ mod tests {
 
     #[test]
     fn verbose_compiler_diagnostics_are_bounded_without_rejecting_the_result() {
-        use std::io::Write;
-
         let scratch = Scratch::new().unwrap();
         let mut output = File::options()
             .read(true)
             .write(true)
             .create_new(true)
-            .open(scratch.0.join("compiler.txt"))
+            .open(scratch.root.join("compiler.txt"))
             .unwrap();
         output.write_all(&vec![b'E'; 70000]).unwrap();
         let (bytes, truncated) = read_diagnostics(&mut output).unwrap();
@@ -431,7 +469,7 @@ mod tests {
         ));
 
         let scratch = Scratch::new().unwrap();
-        let invalid = scratch.0.join("save.dll");
+        let invalid = scratch.root.join("save.dll");
         std::fs::write(&invalid, b"not an executable").unwrap();
         let mut invalid_command = Command::new(invalid);
         invalid_command.creation_flags(0x08000000);
@@ -540,29 +578,54 @@ mod tests {
 
         let compiler = PathBuf::from(std::env::var_os("WINDIR").unwrap())
             .join("Microsoft.NET/Framework64/v4.0.30319/csc.exe");
-        let reference =
-            std::fs::canonicalize(compiler.parent().unwrap().join("System.Xml.dll")).unwrap();
+        let framework = compiler.parent().unwrap();
+        let reference = std::fs::canonicalize(framework.join("System.Xml.dll")).unwrap();
         assert!(reference.to_string_lossy().starts_with(r"\\?\"));
-        let scratch = Scratch::new().unwrap();
+        let mut sdk = Scratch::new().unwrap();
+        let numerics = std::fs::read(framework.join("System.Numerics.dll")).unwrap();
+        let long = sdk
+            .stage(&format!("{}.dll", "x".repeat(215)), &numerics)
+            .unwrap();
+        assert!(exceeds_framework_path_limit(&long));
+        let mut scratch = Scratch::new().unwrap();
+        let mut references = [
+            (
+                reference.clone(),
+                io::digest(&std::fs::read(&reference).unwrap()),
+            ),
+            (long.clone(), String::new()),
+        ];
+        assert!(
+            scratch
+                .pin_references(&mut references)
+                .unwrap_err()
+                .contains("changed")
+        );
+        assert!(scratch.staged.is_empty());
+        references[1].1 = io::digest(&numerics);
+        let pins = scratch.pin_references(&mut references).unwrap();
+        assert_eq!(references[0].0, reference);
+        assert_eq!(references[1].0.parent(), Some(scratch.root.as_path()));
+        assert!(!exceeds_framework_path_limit(&references[1].0));
+        assert!(std::fs::write(&references[1].0, b"changed").is_err());
         for (name, text) in [
             ("SaveProtocol.cs", ""),
             ("SaveFiles.cs", ""),
             (
                 "NativeSave.cs",
-                "public class NativeSave { public System.Xml.XmlElement Value; }",
+                "public class NativeSave { public System.Xml.XmlElement Value; public System.Numerics.BigInteger Number; }",
             ),
         ] {
-            std::fs::write(scratch.0.join(name), text).unwrap();
+            scratch.stage(name, text.as_bytes()).unwrap();
         }
         let response = compiler_response(
             &compiler,
-            &std::fs::canonicalize(&scratch.0).unwrap(),
+            &std::fs::canonicalize(&scratch.root).unwrap(),
             profile("barotrauma").unwrap(),
-            &[(reference, String::new())],
+            &references,
         )
         .unwrap();
-        let response_file = scratch.0.join("compiler.rsp");
-        std::fs::write(&response_file, response).unwrap();
+        let response_file = scratch.stage("compiler.rsp", &response).unwrap();
         let mut command = Command::new(compiler);
         command
             .args(["/noconfig", &format!("@{}", response_file.display())])
@@ -572,9 +635,14 @@ mod tests {
             .creation_flags(0x08000000);
         run(&mut command, Duration::from_secs(30)).unwrap();
         assert!(
-            io::read_regular(&scratch.0.join("save.dll"), 1024 * 1024)
+            io::read_regular(&scratch.root.join("save.dll"), 1024 * 1024)
                 .unwrap()
                 .starts_with(b"MZ")
         );
+        drop(pins);
+        let root = scratch.root.clone();
+        drop(scratch);
+        assert!(!root.exists());
+        assert_eq!(std::fs::read(long).unwrap(), numerics);
     }
 }
