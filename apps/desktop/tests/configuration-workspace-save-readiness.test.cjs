@@ -5,12 +5,7 @@ const Module = require("node:module");
 const test = require("node:test");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) => {
-    module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-  };
-}
-require.extensions[".css"] = (module) => module._compile("", module.filename);
+require("./helpers/register-configuration-imports.cjs");
 require.extensions[".png"] = (module, filename) => module._compile(`module.exports = ${JSON.stringify(filename)};`, filename);
 
 function captureSaveOptions(moduleDetails, settingsJson = "{}") {

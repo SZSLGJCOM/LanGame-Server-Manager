@@ -19,6 +19,18 @@ export type ConfigurationSpecializedRendererContract =
       workspace: "mods" | "player_access";
     };
 
+export function buildSchemaEnumOptionKey(value: unknown): string {
+  const raw = String(value).trim();
+  const prefix = raw.startsWith("-") ? "minus_" : "";
+  const normalized = raw
+    .replace(/^-+/, "")
+    .replace(/[^A-Za-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .toLowerCase();
+
+  return `${prefix}${normalized || "empty"}`;
+}
+
 export interface GuidedEnumOption {
   label: string;
   value: unknown;
@@ -103,6 +115,8 @@ export interface GuidedSettingsField extends ConfigurationPresentationField {
   inheritsExistingNativeValue?: boolean;
   preserveNativeWhenUnset?: boolean;
   enumOptions?: GuidedEnumOption[];
+  /** Previously saved strings still accepted by the server but absent from the current picker. */
+  retainedEnumValues?: readonly string[];
   suggestions?: GuidedEnumOption[];
   minLength?: number;
   maxLength?: number;

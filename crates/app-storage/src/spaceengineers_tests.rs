@@ -8,7 +8,9 @@ fn keeps_native_lists_and_unknown_session_fields_without_accumulating_keys() {
         "\u{feff}<?xml version=\"1.0\"?>\r\n<MyConfigDedicated xmlns:xsi=\"urn:test\">",
         "<!-- keep --><Administrators><unsignedLong>100</unsignedLong></Administrators>",
         "<SessionSettings><GameMode>Creative</GameMode><Extra>1</Extra></SessionSettings>",
-        "<ServerName>Old</ServerName><Mods/><ServerPasswordHash>preserve</ServerPasswordHash>",
+        "<ServerName>Old</ServerName><Plugins><string>custom</string></Plugins>",
+        "<AutodetectDependencies>false</AutodetectDependencies>",
+        "<Mods/><ServerPasswordHash>preserve</ServerPasswordHash>",
         "</MyConfigDedicated>"
     );
     let rendered = concat!(
@@ -24,6 +26,8 @@ fn keeps_native_lists_and_unknown_session_fields_without_accumulating_keys() {
         "<MaxPlayers>8</MaxPlayers>",
         "<ServerName>北 &amp; 南</ServerName>",
         "<ServerPort>30000</ServerPort>",
+        "<Plugins><string>custom</string></Plugins>",
+        "<AutodetectDependencies>false</AutodetectDependencies>",
         "<Mods/><ServerPasswordHash>preserve</ServerPasswordHash>",
     ] {
         assert!(merged.contains(expected), "{expected}");
@@ -83,12 +87,20 @@ fn resolves_only_the_selected_checkpoint_and_never_replaces_an_incomplete_world(
     fs::write(world.join("SANDBOX_0_0_0_.sbsB5"), b"cache").unwrap();
     assert!(select_world(&saves, name).is_err());
     fs::write(world.join("SANDBOX_0_0_0_.sbs"), b"sector").unwrap();
+    assert_eq!(select_world(&saves, name).unwrap().as_ref(), Some(&world));
+    let config = world.join("Sandbox_config.sbc");
+    fs::write(&config, b"").unwrap();
+    assert!(select_world(&saves, name).is_err());
+    let rules =
+        b"<MyObjectBuilder_WorldConfiguration><Mods /></MyObjectBuilder_WorldConfiguration>";
+    fs::write(&config, rules).unwrap();
     let selected = select_world(&saves, name).unwrap();
     assert_eq!(selected.as_deref(), Some(world.as_path()));
     let loaded = resolve_paths(template, &install, selected.as_deref()).unwrap();
     assert!(loaded.contains("北 &amp; 南</LoadWorld>"));
     assert!(!loaded.contains("another world"));
     assert_eq!(fs::read(world.join("Sandbox.sbc")).unwrap(), b"checkpoint");
+    assert_eq!(fs::read(config).unwrap(), rules);
     assert_eq!(root.parent(), Some(std::env::temp_dir().as_path()));
     fs::remove_dir_all(root).unwrap();
 }

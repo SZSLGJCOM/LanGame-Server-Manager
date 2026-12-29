@@ -54,10 +54,26 @@ pub(in crate::commands) fn manage_package(
             .find(|(_, package)| package.target_name.eq_ignore_ascii_case(package_id))
             .map(|(key, _)| key.clone())
     };
+    let package_path = match existing_key
+        .as_ref()
+        .and_then(|key| manifest.packages.get(key))
+    {
+        Some(package) if !package.enabled => paths.disabled.join(&package.target_name),
+        Some(package) => target.target_path.join(&package.target_name),
+        None => target.target_path.join(package_id),
+    };
+    if target.module_id == "left4dead2"
+        && !target.allows_inventory_entry(
+            &package_path,
+            &validate_manual_mod_source_filesystem_entry(&package_path)?,
+        )
+    {
+        return Err("Left 4 Dead 2 only manages standalone .vpk files".into());
+    }
     let (key, intended_package) = if let Some(key) = existing_key {
         (key, None)
     } else {
-        let package = adopt_package(&target.target_path, package_id, &manifest)?;
+        let package = adopt_package(&target, package_id, &manifest)?;
         (format!("local-{package_id}"), Some(package))
     };
     if let Some(package) = &intended_package {
@@ -85,11 +101,6 @@ pub(in crate::commands) fn manage_package(
         if action == "enable" {
             verify_enable_dependencies(&target, &manifest, &key)?;
         }
-        let package_path = if package.enabled {
-            target.target_path.join(&package.target_name)
-        } else {
-            paths.disabled.join(&package.target_name)
-        };
         validate_exclusive_payload(package, &package_path)?;
         if package.dependencies.is_none() {
             warnings.push("This package has no complete dependency declaration; unknown dependencies could not be verified".into());
@@ -205,10 +216,16 @@ pub(in crate::commands) fn decorate_inventory(
             file_count: 0,
             total_bytes: 0,
             modified_unix_ms: None,
+            can_manage: false,
             management: Some(state),
         });
     }
     nexus_routes::decorate_inventory(target, &manifest, &paths.root, items)?;
+    if manages_local_imports(target) {
+        for item in items.iter_mut() {
+            item.can_manage |= item.management.is_some();
+        }
+    }
     items.sort_by_key(|item| item.name.to_lowercase());
     Ok(())
 }
@@ -360,13 +377,34 @@ pub(super) fn protected_file(relative: &str) -> bool {
         })
 }
 
+fn protected_local_root(name: &str) -> bool {
+    protected_root(name) || name.eq_ignore_ascii_case("cache")
+}
+
+impl ResolvedManualModTarget {
+    pub(in crate::commands) fn allows_local_adoption(&self, name: &str) -> bool {
+        manages_local_imports(self) && !protected_local_root(name)
+    }
+
+    // Inventory and first use must agree about nested configuration and standalone files.
+    pub(in crate::commands) fn recognizes_local_payload(&self, name: &str, relative: &str) -> bool {
+        if self.module_id == "left4dead2" {
+            // The entry passed the same file-type check before scanning or acting on it.
+            return relative.is_empty();
+        }
+        let candidate = if relative.is_empty() { name } else { relative };
+        relative.eq_ignore_ascii_case("ModInfo.xml")
+            || (loadable_file(candidate) && !protected_file(candidate))
+    }
+}
+
 fn adopt_package(
-    target: &Path,
+    target: &ResolvedManualModTarget,
     name: &str,
     manifest: &InstalledPackages,
 ) -> Result<InstalledPackage, String> {
     validate_component(name)?;
-    if protected_root(name)
+    if protected_local_root(name)
         || manifest
             .packages
             .values()
@@ -374,22 +412,15 @@ fn adopt_package(
     {
         return Err("This path is protected or already belongs to a managed Mod".into());
     }
-    let path = target.join(name);
+    let path = target.target_path.join(name);
     let evidence = local_import_metadata(&path)?;
     let mut files = fingerprint_tree(&path)?;
     if files.is_empty() {
         return Err("The selected Mod contains no files".into());
     }
-    let xml_mod = files
-        .keys()
-        .any(|relative| relative.eq_ignore_ascii_case("ModInfo.xml"));
     // First management grants ownership only over recognizable payloads. User
     // documents and settings in an existing directory remain unowned.
-    files.retain(|relative, _| {
-        let candidate = if relative.is_empty() { name } else { relative };
-        (xml_mod && relative.eq_ignore_ascii_case("ModInfo.xml"))
-            || (!protected_file(candidate) && loadable_file(candidate))
-    });
+    files.retain(|relative, _| target.recognizes_local_payload(name, relative));
     if files.is_empty() {
         return Err("No recognizable Mod payload was found; unrelated files were preserved".into());
     }

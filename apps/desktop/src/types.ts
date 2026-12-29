@@ -1222,6 +1222,7 @@ export interface ManualModInventoryItem {
   file_count: number;
   total_bytes: number;
   modified_unix_ms?: number | null;
+  can_manage?: boolean;
   management?: ManagedModState | null;
 }
 

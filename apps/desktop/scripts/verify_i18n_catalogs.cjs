@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const { buildSchemaEnumOptionKey } = require("../src/views/settings/settings-schema.ts");
 const { isLanguageNeutralMessage } = require("./i18n-language-neutral.cjs");
 const { collectTranslationReferences, extractMessagePlaceholders } = require("./i18n-source-references.cjs");
 const { collectCatalogFilesBySuffix } = require("./catalog-file-discovery.cjs");
@@ -56,18 +57,6 @@ function collectSourceTranslationReferences() {
   }
 
   return calls;
-}
-
-function buildSchemaEnumOptionKey(value) {
-  const raw = String(value).trim();
-  const prefix = raw.startsWith("-") ? "minus_" : "";
-  const normalized = raw
-    .replace(/^-+/, "")
-    .replace(/[^A-Za-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .toLowerCase();
-
-  return `${prefix}${normalized || "empty"}`;
 }
 
 function collectModuleSchemaTranslationKeys() {

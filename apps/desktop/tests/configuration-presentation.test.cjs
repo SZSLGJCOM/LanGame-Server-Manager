@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 const {
   expectedPathBehaviors,
   expectedRawBehaviors
@@ -12,15 +12,7 @@ const repositoryRoot = path.resolve(__dirname, "..", "..", "..");
 const desktopRoot = path.join(repositoryRoot, "apps", "desktop");
 const modulesRoot = path.join(repositoryRoot, "modules");
 
-function registerTypeScriptRequireExtension(extension) {
-  require.extensions[extension] = function compileTypeScript(module, filename) {
-    const source = fs.readFileSync(filename, "utf8");
-    module._compile(transpileTypeScript(source, filename), filename);
-  };
-}
-
-registerTypeScriptRequireExtension(".ts");
-registerTypeScriptRequireExtension(".tsx");
+registerTypeScript({ jsx: true });
 const { CANONICAL_GAME_CONFIG_ACCEPTANCE_MODULE_IDS: expectedModuleIds } = require("./helpers/configuration-module-acceptance.ts");
 require.extensions[".css"] = function compileEmptyCss(module) {
   module._compile("", module.filename);

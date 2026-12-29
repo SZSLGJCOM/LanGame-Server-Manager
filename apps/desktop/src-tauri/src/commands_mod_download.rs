@@ -1,4 +1,5 @@
 use super::*;
+use crate::commands::commands_mod_capacity::{ModSpaceBudget, require_mod_capacity};
 use sha2::Digest;
 
 const MOD_DOWNLOAD_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
@@ -230,7 +231,7 @@ impl ModDownloadHasher {
 enum ModDownloadWriteMessage {
     Chunk(Vec<u8>),
     Finish {
-        prepared: tokio::sync::oneshot::Sender<Result<(), String>>,
+        prepared: tokio::sync::oneshot::Sender<()>,
         commit: std::sync::mpsc::Receiver<()>,
     },
 }
@@ -523,6 +524,18 @@ async fn download_mod_file_from_source(
             ModDownloadFailure::Terminal(format!("failed to download mod package: {error}"))
         }
     })?;
+    // This request never sends Range. A partial body can otherwise look like
+    // a complete package when the provider supplies no independent checksum.
+    if response.status() != reqwest::StatusCode::OK
+        || response
+            .headers()
+            .contains_key(reqwest::header::CONTENT_RANGE)
+    {
+        return Err(ModDownloadFailure::Http(format!(
+            "expected a complete mod package, received HTTP {}",
+            response.status()
+        )));
+    }
     if let Some(length) = response.content_length()
         && let Some(max_bytes) = max_bytes
         && length > max_bytes
@@ -565,13 +578,8 @@ async fn download_mod_file_from_source(
             expected_bytes,
         )
     });
-    let ready = ready_receiver
-        .await
-        .map_err(|_| String::from("mod package download writer stopped unexpectedly"))
-        .and_then(|result| result);
-    if let Err(error) = ready {
-        drop(message_sender);
-        return Err(settle_aborted_mod_download(writer, error.into()).await);
+    if ready_receiver.await.is_err() {
+        return Err(mod_download_writer_failure(writer).await);
     }
     let cleanup = DownloadedFileCleanup::new(path);
 
@@ -654,16 +662,18 @@ async fn download_mod_file_from_source(
             )
             .await);
         }
-        let queued = tokio::select! {
+        let failure = tokio::select! {
             biased;
-            _=cancelled(cancellation)=>Err(ModDownloadFailure::Cancelled),
-            _=budget.expired()=>Err(ModDownloadFailure::TimeLimit),
-            result=message_sender.send(ModDownloadWriteMessage::Chunk(chunk.to_vec()))=>
-                result.map_err(|_| ModDownloadFailure::Terminal(
-                    "mod package download writer stopped unexpectedly".into(),
-                )),
+            _ = cancelled(cancellation) => Some(ModDownloadFailure::Cancelled),
+            _ = budget.expired() => Some(ModDownloadFailure::TimeLimit),
+            result = message_sender.send(ModDownloadWriteMessage::Chunk(chunk.to_vec())) => {
+                if result.is_err() {
+                    return Err(mod_download_writer_failure(writer).await);
+                }
+                None
+            }
         };
-        if let Err(error) = queued {
+        if let Some(error) = failure {
             drop(message_sender);
             return Err(settle_aborted_mod_download(writer, error).await);
         }
@@ -671,6 +681,15 @@ async fn download_mod_file_from_source(
         // begin another idle read window; the overall deadline never resets.
         idle_since = std::time::Instant::now();
         progress.report(received_bytes, expected_bytes, false);
+    }
+
+    if received_bytes == 0 {
+        drop(message_sender);
+        return Err(settle_aborted_mod_download(
+            writer,
+            ModDownloadFailure::Http("the mod package response was empty".into()),
+        )
+        .await);
     }
 
     // These are received and queued bytes, not a successful installation. The
@@ -686,23 +705,9 @@ async fn download_mod_file_from_source(
         })
         .await
         .is_err()
+        || prepared_receiver.await.is_err()
     {
-        drop(commit_sender);
-        drop(message_sender);
-        return Err(settle_aborted_mod_download(
-            writer,
-            String::from("mod package download writer stopped unexpectedly").into(),
-        )
-        .await);
-    }
-    let prepared = prepared_receiver
-        .await
-        .map_err(|_| String::from("mod package download writer stopped unexpectedly"))
-        .and_then(|result| result);
-    if let Err(error) = prepared {
-        drop(commit_sender);
-        drop(message_sender);
-        return Err(settle_aborted_mod_download(writer, error.into()).await);
+        return Err(mod_download_writer_failure(writer).await);
     }
     if cancellation.is_some_and(|cancellation| cancellation.is_cancelled()) {
         drop(commit_sender);
@@ -710,12 +715,7 @@ async fn download_mod_file_from_source(
         return Err(settle_aborted_mod_download(writer, ModDownloadFailure::Cancelled).await);
     }
     if commit_sender.send(()).is_err() {
-        drop(message_sender);
-        return Err(settle_aborted_mod_download(
-            writer,
-            String::from("mod package download writer stopped unexpectedly").into(),
-        )
-        .await);
+        return Err(mod_download_writer_failure(writer).await);
     }
     match wait_for_mod_download_writer(writer).await? {
         DownloadWriteCompletion::Committed => Ok(cleanup.keep()),
@@ -745,102 +745,29 @@ enum DownloadWriteCompletion {
 
 fn write_downloaded_mod_file(
     path: PathBuf,
-    mut messages: tokio::sync::mpsc::Receiver<ModDownloadWriteMessage>,
-    ready: tokio::sync::oneshot::Sender<Result<(), String>>,
+    messages: tokio::sync::mpsc::Receiver<ModDownloadWriteMessage>,
+    ready: tokio::sync::oneshot::Sender<()>,
     integrity: Option<ModDownloadIntegrity>,
     expected_bytes: Option<u64>,
 ) -> Result<DownloadWriteCompletion, String> {
-    use crate::commands::commands_mod_capacity::{ModSpaceBudget, require_mod_capacity};
-    let capacity = (|| {
-        require_mod_capacity(&path, expected_bytes.unwrap_or(0))?;
-        ModSpaceBudget::new(&path)
-    })();
-    let mut capacity = match capacity {
-        Ok(capacity) => capacity,
-        Err(error) => {
-            let _ = ready.send(Err(error.clone()));
-            return Err(error);
-        }
-    };
-    let file = match OpenOptions::new().write(true).create_new(true).open(&path) {
-        Ok(file) => file,
-        Err(error) => {
-            let message = format!(
-                "failed to create downloaded mod package {}: {}",
-                path.display(),
-                error
-            );
-            let _ = ready.send(Err(message.clone()));
-            return Err(message);
-        }
-    };
-    if ready.send(Ok(())).is_err() {
+    require_mod_capacity(&path, expected_bytes.unwrap_or(0))?;
+    let capacity = ModSpaceBudget::new(&path)?;
+    let file = fs::File::create_new(&path).map_err(|error| {
+        format!(
+            "failed to create downloaded mod package {}: {error}",
+            path.display()
+        )
+    })?;
+    if ready.send(()).is_err() {
         drop(file);
         remove_cancelled_download(&path)?;
         return Ok(DownloadWriteCompletion::Cancelled);
     }
 
-    let mut file = Some(file);
-    let mut committed = false;
-    let mut hasher = integrity.map(ModDownloadHasher::new);
-    let mut received_bytes = 0u64;
-    let result = loop {
-        match messages.blocking_recv() {
-            Some(ModDownloadWriteMessage::Chunk(chunk)) => {
-                if let Err(error) = capacity.before_write(chunk.len()) {
-                    break Err(error);
-                }
-                let Some(output) = file.as_mut() else {
-                    break Err(String::from(
-                        "mod package download writer was already finalized",
-                    ));
-                };
-                if let Err(error) = output.write_all(&chunk) {
-                    break Err(format!("failed to write downloaded mod package: {error}"));
-                }
-                let Some(total) = received_bytes.checked_add(chunk.len() as u64) else {
-                    break Err(String::from("mod package download size overflowed"));
-                };
-                received_bytes = total;
-                if let Some(hasher) = &mut hasher {
-                    hasher.update(&chunk);
-                }
-            }
-            Some(ModDownloadWriteMessage::Finish { prepared, commit }) => {
-                if let Some((hasher, expected)) = hasher.take().zip(integrity)
-                    && let Err(error) = hasher.verify(expected, received_bytes)
-                {
-                    let _ = prepared.send(Err(error.clone()));
-                    break Err(error);
-                }
-                let Some(output) = file.take() else {
-                    break Err(String::from(
-                        "mod package download writer was already finalized",
-                    ));
-                };
-                let sync_result = output
-                    .sync_all()
-                    .map_err(|error| format!("failed to flush downloaded mod package: {error}"));
-                drop(output);
-                let acknowledged = prepared.send(sync_result.clone()).is_ok();
-                if let Err(error) = sync_result {
-                    break Err(error);
-                }
-                if !acknowledged {
-                    break Ok(DownloadWriteCompletion::Cancelled);
-                }
-                committed = commit.recv().is_ok();
-                break if committed {
-                    Ok(DownloadWriteCompletion::Committed)
-                } else {
-                    Ok(DownloadWriteCompletion::Cancelled)
-                };
-            }
-            None => break Ok(DownloadWriteCompletion::Cancelled),
-        }
-    };
-    drop(file);
-    if !committed && let Err(cleanup) = remove_cancelled_download(&path) {
+    let result = receive_mod_package(file, messages, capacity, integrity);
+    if !matches!(result, Ok(DownloadWriteCompletion::Committed))
+        && let Err(cleanup) = remove_cancelled_download(&path)
+    {
         return Err(match result {
             Err(error) => format!("{error}; {cleanup}"),
             Ok(_) => cleanup,
@@ -849,12 +776,63 @@ fn write_downloaded_mod_file(
     result
 }
 
+fn receive_mod_package(
+    mut file: fs::File,
+    mut messages: tokio::sync::mpsc::Receiver<ModDownloadWriteMessage>,
+    mut capacity: ModSpaceBudget,
+    integrity: Option<ModDownloadIntegrity>,
+) -> Result<DownloadWriteCompletion, String> {
+    let mut hasher = integrity.map(ModDownloadHasher::new);
+    let mut received_bytes = 0u64;
+    while let Some(message) = messages.blocking_recv() {
+        match message {
+            ModDownloadWriteMessage::Chunk(chunk) => {
+                capacity.before_write(chunk.len())?;
+                file.write_all(&chunk)
+                    .map_err(|error| format!("failed to write downloaded mod package: {error}"))?;
+                received_bytes = received_bytes
+                    .checked_add(chunk.len() as u64)
+                    .ok_or("mod package download size overflowed")?;
+                if let Some(hasher) = &mut hasher {
+                    hasher.update(&chunk);
+                }
+            }
+            ModDownloadWriteMessage::Finish { prepared, commit } => {
+                if let Some((hasher, expected)) = hasher.zip(integrity) {
+                    hasher.verify(expected, received_bytes)?;
+                }
+                file.sync_all()
+                    .map_err(|error| format!("failed to flush downloaded mod package: {error}"))?;
+                drop(file);
+                return if prepared.send(()).is_ok() && commit.recv().is_ok() {
+                    Ok(DownloadWriteCompletion::Committed)
+                } else {
+                    Ok(DownloadWriteCompletion::Cancelled)
+                };
+            }
+        }
+    }
+    Ok(DownloadWriteCompletion::Cancelled)
+}
+
+type ModDownloadWriter = tokio::task::JoinHandle<Result<DownloadWriteCompletion, String>>;
+
 async fn wait_for_mod_download_writer(
-    writer: tokio::task::JoinHandle<Result<DownloadWriteCompletion, String>>,
+    writer: ModDownloadWriter,
 ) -> Result<DownloadWriteCompletion, String> {
     writer
         .await
         .map_err(|error| format!("mod package download writer failed: {error}"))?
+}
+
+// The channel signals readiness only. The writer owns the error, including
+// any failure to remove an unpublished file after it closed the handle.
+async fn mod_download_writer_failure(writer: ModDownloadWriter) -> ModDownloadFailure {
+    let message = wait_for_mod_download_writer(writer)
+        .await
+        .err()
+        .unwrap_or_else(|| "mod package download writer stopped unexpectedly".into());
+    ModDownloadFailure::Terminal(message)
 }
 
 fn remove_cancelled_download(path: &Path) -> Result<(), String> {
@@ -870,7 +848,7 @@ fn remove_cancelled_download(path: &Path) -> Result<(), String> {
 /// Cancellation is acknowledged only after the writer has closed and removed
 /// its unpublished file. Startup policy can then distinguish its own deadline.
 async fn settle_aborted_mod_download(
-    writer: tokio::task::JoinHandle<Result<DownloadWriteCompletion, String>>,
+    writer: ModDownloadWriter,
     failure: ModDownloadFailure,
 ) -> ModDownloadFailure {
     match wait_for_mod_download_writer(writer).await {

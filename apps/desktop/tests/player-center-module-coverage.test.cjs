@@ -201,10 +201,10 @@ test("mock TOML strings preserve basic, literal, and multiline command templates
   assert.equal(readMockTomlString("value = '''\nraw \\ value\n'''", "value"), "raw \\ value\n");
 });
 
-test("all 42 module manifests project every declared runtime action into the mock API", async () => {
+test("all module manifests project every declared runtime action into the mock API", async () => {
   const ids = moduleIds();
   const detailsById = await allModuleDetails();
-  assert.equal(ids.length, 42);
+  assert.deepEqual(ids, require("../../../scripts/game-module-ids.json"));
 
   let projectedActionCount = 0;
   for (const moduleId of ids) {
@@ -269,7 +269,7 @@ test("all 42 module manifests project every declared runtime action into the moc
   assert.equal(projectedActionCount, ids.reduce((count, id) => count + readMockTomlArrayTables(mockModuleTomlById[id], "runtime.player_actions").length, 0));
 });
 
-test("online, manual-ID, access-control, and unsupported surfaces cover 42/42 modules", async () => {
+test("online, manual-ID, access-control, and unsupported surfaces cover the complete catalog", async () => {
   const ids = moduleIds();
   const detailsById = await allModuleDetails();
   const rows = matrixRows();
@@ -509,7 +509,7 @@ for (const [moduleId, actions] of [
   });
 }
 
-test("all 42 mock live-player states follow their declared collectors", async () => {
+test("all mock live-player states follow their declared collectors", async () => {
   const detailsById = await allModuleDetails();
   const store = new MockLivePlayerStore({ now: () => 10_000 });
   for (const moduleId of moduleIds()) {

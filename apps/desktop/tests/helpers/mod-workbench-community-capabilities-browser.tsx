@@ -18,7 +18,7 @@ const fixture = document.getElementById("fixture")!;
 fixture.style.cssText = "height:100vh;padding:16px;box-sizing:border-box;display:flex;flex-direction:column";
 const root = createRoot(fixture);
 const community = ["abioticfactor", "arksurvivalascended", "astroneer", "corekeeper", "enshrouded", "humanitz",
-  "minecraft", "necesse", "rust", "satisfactory", "sevendaystodie", "sonsoftheforest", "valheim", "vrising", "windrose"];
+  "left4dead2", "minecraft", "necesse", "rust", "satisfactory", "sevendaystodie", "sonsoftheforest", "valheim", "vrising", "windrose"];
 const unavailable = ["nightingale", "returntomoria", "romestead", "runescapedragonwilds", "scum", "theforest"];
 const checks: string[] = [], errors: string[] = [], reports: Record<string, unknown>[] = [], opened: string[] = [], openedSources: string[] = [];
 let game = "", epoch = 0, inventoryReads = 0;
@@ -122,8 +122,10 @@ async function runCommunity(template: InstanceDetails, id: string) {
 
   const extension = moduleDetails.mods!.manual_staging!.accepts.find((value) => !["folder", "zip"].includes(value));
   const name = id === "arksurvivalascended" ? "424242-FixtureMod" : extension ? `FixtureMod.${extension}` : "FixtureMod";
+  const externalInventory = id === "astroneer" || id === "satisfactory";
+  const fileManagement = !moduleDetails.mods?.enablement && !externalInventory;
   inventory = { ...inventory!, target_exists: true, items: [{ name, path: `${inventory!.target_path}\\${name}`,
-    item_type: extension ? "file" : "directory", file_count: 2, total_bytes: 8192,
+    item_type: extension ? "file" : "directory", file_count: 2, total_bytes: 8192, can_manage: fileManagement,
     inferred_id: id === "arksurvivalascended" ? "424242" : null }] };
   const nextRead = inventoryReads;
   await mount();
@@ -136,8 +138,6 @@ async function runCommunity(template: InstanceDetails, id: string) {
   noSteamControls();
   const row = fixture.querySelector<HTMLElement>(".mw-entry-row")!;
   check(row.textContent?.includes(name), "Library displays the instance's persisted payload");
-  const fileManagement = !moduleDetails.mods?.enablement && id !== "astroneer" && id !== "satisfactory";
-  const externalInventory = id === "astroneer" || id === "satisfactory";
   if (fileManagement) {
     check(row.querySelector<HTMLInputElement>(".mw-entry-enabled-toggle")?.checked,
       "Existing local Mods can be disabled directly in the shared list");

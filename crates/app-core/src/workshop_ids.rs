@@ -1,4 +1,14 @@
 //! Workshop references accepted by the existing native configuration editors.
+
+/// Persisted Workshop membership and launch arguments require one decimal ID.
+/// Free-form editor input is handled separately by `normalize_reference`.
+pub fn is_canonical_id(id: &str) -> bool {
+    (6..=20).contains(&id.len())
+        && !id.starts_with('0')
+        && id.bytes().all(|byte| byte.is_ascii_digit())
+        && id.parse::<u64>().is_ok()
+}
+
 pub fn normalize_reference(line: &str) -> Option<String> {
     let trimmed = line.trim();
     if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with("--") {

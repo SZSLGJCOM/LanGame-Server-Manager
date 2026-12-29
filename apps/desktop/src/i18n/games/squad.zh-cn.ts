@@ -1,6 +1,12 @@
 import type { MessageCatalog } from "../../i18n-config";
 
 export const ZH_CN_SQUAD_MESSAGES: MessageCatalog = {
+  "squad.settings.groups.rules.title": "队伍规则",
+  "squad.settings.groups.rules.description": "配置换队限制与队伍人数平衡规则。",
+  "squad.settings.groups.rotation-mode.title": "地图轮换",
+  "squad.settings.groups.rotation-mode.description": "设置轮换方式、随机顺序和投票规则。",
+  "squad.settings.groups.operators.title": "管理员与保留席位",
+  "squad.settings.groups.runtime.title": "录像与启动参数",
   "squad.settings.sections.room": "服务器规则",
   "squad.settings.sections.roomDescription": "服务器名称、人数、消息和核心队伍平衡规则。",
   "squad.settings.sections.network": "可见性",

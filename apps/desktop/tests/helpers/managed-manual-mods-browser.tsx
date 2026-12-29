@@ -100,7 +100,8 @@ async function myMods() {
   await settle(() => Boolean(row("ExamplePlugin")), "Inventory rows rendered");
 }
 function item(name: string, management?: ManualModInventoryItem["management"]): ManualModInventoryItem {
-  return { name, path: `fixture://managed-mods/${name}`, item_type: "directory", file_count: 3, total_bytes: 4096, management };
+  return { name, path: `fixture://managed-mods/${name}`, item_type: "directory", file_count: 3, total_bytes: 4096,
+    can_manage: true, management };
 }
 function seed(moduleId: string) {
   moduleDetails = buildMockModuleDetails(moduleId);
@@ -116,7 +117,8 @@ function seed(moduleId: string) {
         dependents: ["ExamplePlugin"], dependency_status: "complete" }),
       { ...item(presentationName, { package_id: presentationPackageId, enabled: true, dependencies: [],
         dependents: [], dependency_status: "complete" }), display_name: presentationTitle, icon_url: presentationIcon },
-      item(moduleId === "minecraft" ? "CurseForgeImport" : "LegacyImport"), item("LocalDelete"), item("config"), item("0_TFP_Harmony")
+      item(moduleId === "minecraft" ? "CurseForgeImport" : "LegacyImport"), item("LocalDelete"),
+      { ...item("config"), can_manage: false }, { ...item("0_TFP_Harmony"), can_manage: false }
     ] };
 }
 async function deleteDialog(name: string) {
@@ -336,8 +338,10 @@ async function verifyScopeGeneration() {
   await settle(() => inventory.module_id === "minecraft" && Boolean(row("CurseForgeImport")), "Second instance inventory loaded");
   seed("valheim");
   inventory.items.push(item("NewVisitOnly"));
-  for (const name of ["BepInEx", "plugins", "mods", "save", "saves", "settings", "userdata"]) inventory.items.push(item(name));
-  for (const name of ["Readme.txt", "options.json", ".hidden.dll"]) inventory.items.push({ ...item(name), item_type: "file" });
+  for (const name of ["BepInEx", "plugins", "mods", "save", "saves", "settings", "userdata"]) inventory.items.push({ ...item(name), can_manage: false });
+  for (const name of ["Readme.txt", "options.json", ".hidden.dll", "Unmanaged.dll"]) {
+    inventory.items.push({ ...item(name), item_type: "file", can_manage: false });
+  }
   for (const name of ["Imported.lua", "Imported.bundle", "Imported.so", "Imported.cs", "Imported.smod", "Imported.ucas", "Imported.utoc"]) {
     inventory.items.push({ ...item(name), item_type: "file" });
   }
@@ -352,7 +356,7 @@ async function verifyScopeGeneration() {
     "A -> B -> A ignores the first visit's late inventory response even when the instance ID matches again");
   assert(!fixture.querySelector(".shell-activity-notice.is-success"), "A stale response publishes no success message in the new visit");
   const beforeInspection = requests.length;
-  for (const name of ["BepInEx", "plugins", "mods", "save", "saves", "settings", "userdata", "Readme.txt", "options.json", ".hidden.dll"]) {
+  for (const name of ["BepInEx", "plugins", "mods", "save", "saves", "settings", "userdata", "Readme.txt", "options.json", ".hidden.dll", "Unmanaged.dll"]) {
     await selectInventory(name);
     assert(!row(name)?.querySelector(".mw-entry-enabled-toggle, .mw-entry-remove-button")
       && !fixture.querySelector(".mw-managed-adopt"), `Protected content ${name} has no file mutation action`);

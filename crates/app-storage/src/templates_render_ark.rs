@@ -13,10 +13,10 @@ mod asa_advanced_tests;
 
 pub(crate) type ArkIniSetting = (&'static str, &'static str, bool, bool, bool);
 
-pub(super) fn render_ark_native_ini_lines(
+pub(super) fn render_ark_native_ini_lines<'a>(
     settings: &Map<String, Value>,
     schema_defaults: &Map<String, Value>,
-    definitions: &[ArkIniSetting],
+    definitions: impl IntoIterator<Item = &'a ArkIniSetting>,
 ) -> String {
     let mut rendered = String::new();
     for &(native_key, setting_key, repeated, indexed, quoted) in definitions {

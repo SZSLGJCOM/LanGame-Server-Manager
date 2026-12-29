@@ -44,6 +44,8 @@ export const EN_US_UNTURNED_MESSAGES: MessageCatalog = {
   "settings.schema.unturned.native_server_enable_kick_input_spam.description": "Enable Kick Input Spam for server. Unset preserves unowned native values. Clearing an unchanged managed override restores game defaults; external edits are retained. Native default: False.",
   "settings.schema.unturned.native_server_enable_kick_input_timeout.title": "Enable Kick Input Timeout",
   "settings.schema.unturned.native_server_enable_kick_input_timeout.description": "Enable Kick Input Timeout for server. Unset preserves unowned native values. Clearing an unchanged managed override restores game defaults; external edits are retained. Native default: False.",
+  "settings.schema.unturned.native_server_disable_ice.title": "Disable direct connections via ICE",
+  "settings.schema.unturned.native_server_disable_ice.description": "When players join by server code, prevent Steam from trying a direct connection. Leave unset to keep the server's current behavior.",
   "settings.schema.unturned.native_server_validate_econ_info_hash.title": "Validate Econ Info Hash",
   "settings.schema.unturned.native_server_validate_econ_info_hash.description": "Validate Econ Info Hash for server. Unset preserves unowned native values. Clearing an unchanged managed override restores game defaults; external edits are retained. Native default: True.",
   "settings.schema.unturned.native_server_reset_vehicles_outside_horizontal_distance.title": "Reset Vehicles Outside Horizontal Distance",

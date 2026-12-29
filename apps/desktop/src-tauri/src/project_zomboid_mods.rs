@@ -1,9 +1,13 @@
 use std::collections::HashSet;
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::text_decode::decode_utf8_or_gb18030_text;
 use serde::Serialize;
+
+mod version;
+use version::Build;
 
 const MAX_MOD_INFO_BYTES: usize = 256 * 1024;
 
@@ -44,6 +48,7 @@ struct ParsedModInfo {
 
 pub fn read_project_zomboid_workshop_mods_snapshot(
     install_root: &Path,
+    config_file: &Path,
     steamcmd_root: &Path,
     app_id: u32,
     ids: &[String],
@@ -65,6 +70,9 @@ pub fn read_project_zomboid_workshop_mods_snapshot(
         });
 
     let workshop_root_exists = resolved_workshop_root.is_dir();
+    // All items in a scan use the same instance. Skip the version probe when
+    // there is nothing installed, and never reopen the server JAR for each mod.
+    let build = std::cell::LazyCell::new(|| version::installed(install_root, config_file));
     let items = normalized_ids
         .iter()
         .map(|workshop_item_id| {
@@ -73,7 +81,7 @@ pub fn read_project_zomboid_workshop_mods_snapshot(
                 .iter()
                 .find(|candidate| candidate.join(workshop_item_id).is_dir())
                 .unwrap_or(&resolved_workshop_root);
-            read_workshop_item_spec(item_root, item_root.is_dir(), workshop_item_id)
+            read_workshop_item_spec(item_root, workshop_item_id, || *build)
         })
         .collect();
 
@@ -86,11 +94,11 @@ pub fn read_project_zomboid_workshop_mods_snapshot(
 
 fn read_workshop_item_spec(
     workshop_root: &Path,
-    workshop_root_exists: bool,
     workshop_item_id: &str,
+    build: impl FnOnce() -> Option<Build>,
 ) -> ProjectZomboidWorkshopItemSpec {
     let item_path = workshop_root.join(workshop_item_id);
-    if !workshop_root_exists {
+    if !workshop_root.is_dir() {
         return ProjectZomboidWorkshopItemSpec {
             workshop_item_id: workshop_item_id.to_owned(),
             item_path: item_path.to_string_lossy().into_owned(),
@@ -144,9 +152,10 @@ fn read_workshop_item_spec(
         };
     }
 
+    let build = build();
     let mods = mod_dirs
         .iter()
-        .map(|mod_dir| read_local_mod_spec(mod_dir))
+        .map(|mod_dir| read_local_mod_spec(mod_dir, build))
         .collect::<Vec<_>>();
     let loaded_mod_count = mods.iter().filter(|item| item.status == "loaded").count();
     let warning_count = mods.len().saturating_sub(loaded_mod_count);
@@ -181,31 +190,31 @@ fn read_workshop_item_spec(
     }
 }
 
-fn read_local_mod_spec(mod_dir: &Path) -> ProjectZomboidLocalModSpec {
-    let candidate_roots = build_mod_content_roots(mod_dir);
-    let selected_mod_info = candidate_roots
-        .iter()
-        .filter_map(|root| {
-            let mod_info_path = root.join("mod.info");
-            if !mod_info_path.exists() {
-                return None;
-            }
-            Some((
-                content_root_priority(mod_dir, root),
-                root.clone(),
-                mod_info_path,
-            ))
-        })
-        .max_by_key(|(priority, _, _)| *priority);
-
-    let map_ids = collect_map_ids(&candidate_roots);
+fn read_local_mod_spec(mod_dir: &Path, build: Option<Build>) -> ProjectZomboidLocalModSpec {
     let directory_name = mod_dir
         .file_name()
         .and_then(|name| name.to_str())
         .unwrap_or("mod")
         .to_owned();
 
-    let Some((_, selected_root, mod_info_path)) = selected_mod_info else {
+    let (selected_root, common) = match version::content_roots(mod_dir, build) {
+        Ok(root) => root,
+        Err(reason) => {
+            return ProjectZomboidLocalModSpec {
+                directory_name,
+                mod_id: None,
+                mod_name: None,
+                mod_path: mod_dir.to_string_lossy().into_owned(),
+                mod_info_path: None,
+                map_ids: Vec::new(),
+                status: String::from("unresolved_version"),
+                message: Some(reason.to_owned()),
+            };
+        }
+    };
+    let mod_info_path = selected_root.join("mod.info");
+    let map_ids = collect_map_ids(&selected_root, common.as_deref());
+    if !mod_info_path.is_file() {
         return ProjectZomboidLocalModSpec {
             directory_name,
             mod_id: None,
@@ -218,23 +227,11 @@ fn read_local_mod_spec(mod_dir: &Path) -> ProjectZomboidLocalModSpec {
                 "No mod.info file was found in this local mod folder or its version subfolders.",
             )),
         };
-    };
+    }
 
     match parse_mod_info(&mod_info_path) {
         Ok(parsed) => {
-            let mod_id = parsed
-                .id
-                .as_deref()
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-                .map(String::from);
-            let mod_name = parsed
-                .name
-                .as_deref()
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-                .map(String::from);
-            let (status, message) = if mod_id.is_some() {
+            let (status, message) = if parsed.id.is_some() {
                 (String::from("loaded"), None)
             } else {
                 (
@@ -247,8 +244,8 @@ fn read_local_mod_spec(mod_dir: &Path) -> ProjectZomboidLocalModSpec {
 
             ProjectZomboidLocalModSpec {
                 directory_name,
-                mod_id,
-                mod_name,
+                mod_id: parsed.id,
+                mod_name: parsed.name,
                 mod_path: selected_root.to_string_lossy().into_owned(),
                 mod_info_path: Some(mod_info_path.to_string_lossy().into_owned()),
                 map_ids,
@@ -319,17 +316,11 @@ fn build_workshop_root_candidates(
     dedupe_paths(candidates)
 }
 
-fn build_mod_content_roots(mod_dir: &Path) -> Vec<PathBuf> {
-    let mut roots = vec![mod_dir.to_path_buf()];
-    roots.extend(list_directories_sorted(mod_dir));
-    dedupe_paths(roots)
-}
-
-fn collect_map_ids(content_roots: &[PathBuf]) -> Vec<String> {
+fn collect_map_ids(selected: &Path, common: Option<&Path>) -> Vec<String> {
     let mut seen = HashSet::new();
     let mut map_ids = Vec::new();
 
-    for root in content_roots {
+    for root in std::iter::once(selected).chain(common) {
         let maps_root = root.join("media").join("maps");
         for map_dir in list_directories_sorted(&maps_root) {
             let Some(name) = map_dir.file_name().and_then(|entry| entry.to_str()) else {
@@ -356,7 +347,7 @@ fn find_local_mods_root(item_path: &Path) -> Option<PathBuf> {
         item_path.join("contents").join("mods"),
     ]
     .into_iter()
-    .find(|candidate| candidate.exists() && candidate.is_dir())
+    .find(|candidate| candidate.is_dir())
 }
 
 fn list_directories_sorted(root: &Path) -> Vec<PathBuf> {
@@ -372,42 +363,35 @@ fn list_directories_sorted(root: &Path) -> Vec<PathBuf> {
         })
         .collect::<Vec<_>>();
 
-    directories.sort_by(|left, right| {
-        let left_name = left
-            .file_name()
+    directories.sort_by_cached_key(|path| {
+        path.file_name()
             .and_then(|name| name.to_str())
             .unwrap_or_default()
-            .to_ascii_lowercase();
-        let right_name = right
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or_default()
-            .to_ascii_lowercase();
-        left_name.cmp(&right_name)
+            .to_ascii_lowercase()
     });
 
     directories
 }
 
 fn parse_mod_info(path: &Path) -> Result<ParsedModInfo, String> {
-    let bytes =
-        fs::read(path).map_err(|error| format!("failed to read {}: {error}", path.display()))?;
+    let mut bytes = Vec::new();
+    fs::File::open(path)
+        .and_then(|file| {
+            file.take(MAX_MOD_INFO_BYTES as u64 + 1)
+                .read_to_end(&mut bytes)
+        })
+        .map_err(|error| format!("failed to read {}: {error}", path.display()))?;
     if bytes.len() > MAX_MOD_INFO_BYTES {
         return Err(format!(
-            "{} is too large to inspect safely ({} bytes).",
-            path.display(),
-            bytes.len()
+            "{} exceeds the {MAX_MOD_INFO_BYTES}-byte mod.info limit.",
+            path.display()
         ));
     }
 
-    let source = decode_utf8_or_gb18030_text(&bytes)
-        .trim_start_matches('\u{feff}')
-        .replace("\r\n", "\n")
-        .replace('\r', "\n");
-
+    let source = decode_utf8_or_gb18030_text(&bytes);
     let mut id = None;
     let mut name = None;
-    for line in source.lines() {
+    for line in source.trim_start_matches('\u{feff}').split(['\r', '\n']) {
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with("//") {
             continue;
@@ -443,24 +427,6 @@ fn trim_wrapping_quotes(value: &str) -> &str {
     }
 
     value
-}
-
-fn content_root_priority(mod_dir: &Path, candidate_root: &Path) -> i32 {
-    if candidate_root == mod_dir {
-        return 100;
-    }
-
-    let Some(folder_name) = candidate_root.file_name().and_then(|name| name.to_str()) else {
-        return 0;
-    };
-    if let Ok(version) = folder_name.parse::<i32>() {
-        return 200 + version;
-    }
-    if folder_name.eq_ignore_ascii_case("common") {
-        return 50;
-    }
-
-    25
 }
 
 fn normalize_workshop_ids(ids: &[String]) -> Vec<String> {

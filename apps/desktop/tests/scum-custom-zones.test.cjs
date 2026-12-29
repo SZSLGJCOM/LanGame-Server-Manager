@@ -3,13 +3,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const Module = require("node:module");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) => module._compile(
-    transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-}
-require.extensions[".css"] = (module) => module._compile("", module.filename);
+require("./helpers/register-configuration-imports.cjs");
 const load = Module._load;
 Module._load = function (request, parent, isMain) {
   if (/api-transport$/u.test(request)) return { invokeOrMock: async () => { throw new Error("No transport in unit fixture"); } };

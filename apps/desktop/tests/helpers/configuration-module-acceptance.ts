@@ -1,47 +1,6 @@
-export const CANONICAL_GAME_CONFIG_ACCEPTANCE_MODULE_IDS = [
-  "abioticfactor",
-  "arksurvivalascended",
-  "arksurvivalevolved",
-  "armareforger",
-  "astroneer",
-  "barotrauma",
-  "bellwright",
-  "conanexiles",
-  "corekeeper",
-  "dontstarve",
-  "enshrouded",
-  "garrysmod",
-  "humanitz",
-  "icarus",
-  "left4dead2",
-  "minecraft",
-  "minecraftbedrock",
-  "necesse",
-  "nightingale",
-  "palworld",
-  "projectzomboid",
-  "returntomoria",
-  "rimworld",
-  "romestead",
-  "runescapedragonwilds",
-  "rust",
-  "satisfactory",
-  "scum",
-  "sevendaystodie",
-  "sonsoftheforest",
-  "soulmask",
-  "spaceengineers",
-  "squad",
-  "starrupture",
-  "tabletopsimulator",
-  "terraria",
-  "theforest",
-  "theisle",
-  "unturned",
-  "valheim",
-  "vrising",
-  "windrose"
-] as const;
+import moduleIds from "../../../../scripts/game-module-ids.json";
+
+export const CANONICAL_GAME_CONFIG_ACCEPTANCE_MODULE_IDS: readonly string[] = moduleIds;
 
 type AcceptanceEnvironment = Readonly<Record<string, string | undefined>>;
 

@@ -22,12 +22,12 @@ impl Fixture {
         fs::write(self.path(), text).unwrap();
     }
 
-    fn append(&self, text: &str) {
+    fn append(&self, bytes: impl AsRef<[u8]>) {
         OpenOptions::new()
             .append(true)
             .open(self.path())
             .unwrap()
-            .write_all(text.as_bytes())
+            .write_all(bytes.as_ref())
             .unwrap();
     }
 }
@@ -137,7 +137,7 @@ fn asa_native_missing_mod_failure_is_current_exact_and_sticky() {
     let mut observed = evidence();
     observed.read(&fixture.path()).unwrap();
     assert!(observed.is_complete());
-    fixture.append(&line("130", failure));
+    fixture.append(line("130", failure));
     let error = observed.read(&fixture.path()).unwrap_err();
     assert!(error.contains("could not install every requested Mod"));
     assert!(!observed.is_complete());
@@ -153,12 +153,12 @@ fn asa_curseforge_evidence_requires_each_requested_final_valid_item() {
     observed.read(&fixture.path()).unwrap();
     assert_eq!(observed.valid_count(), 1);
     assert!(!observed.is_complete());
-    fixture.append(&line("120", "LogCFCore: Log: Mod valid: First (123456)"));
-    fixture.append(&line(
+    fixture.append(line("120", "LogCFCore: Log: Mod valid: First (123456)"));
+    fixture.append(line(
         "120",
         "LogCFCore: Display: Mod valid: Not requested (777777)",
     ));
-    fixture.append(&line(
+    fixture.append(line(
         "120",
         "LogCFCore: Display: Mod valid: Name (with parentheses) (654321)",
     ));
@@ -206,12 +206,17 @@ fn asa_curseforge_evidence_ignores_old_logs_progress_wrong_levels_and_channels()
 #[test]
 fn asa_curseforge_evidence_preserves_partial_lines_until_the_append_finishes() {
     let fixture = Fixture::new();
-    let record = line("110", "LogCFCore: Display: Mod valid: First (123456)");
-    fixture.write(&record.as_bytes()[..record.len() - 5]);
+    let record = line("110", "LogCFCore: Display: Mod valid: 地图 (123456)\r");
+    let split = record.find('地').unwrap() + 1;
+    fixture.write(&record.as_bytes()[..split]);
     let mut observed = evidence();
     observed.read(&fixture.path()).unwrap();
     assert_eq!(observed.valid_count(), 0);
-    fixture.append(&record[record.len() - 5..]);
+    let tail = record.len() - 5;
+    fixture.append(&record.as_bytes()[split..tail]);
+    observed.read(&fixture.path()).unwrap();
+    assert_eq!(observed.valid_count(), 0);
+    fixture.append(&record[tail..]);
     observed.read(&fixture.path()).unwrap();
     assert_eq!(observed.valid_count(), 1);
     assert!(observed.pending.is_empty());
@@ -286,8 +291,16 @@ fn asa_curseforge_evidence_bounds_each_poll_and_discards_oversized_records() {
     let fixture = Fixture::new();
     let mut bytes = vec![b'x'; MAX_POLL_BYTES];
     bytes.extend_from_slice(b"\n");
-    bytes
-        .extend_from_slice(line("110", "LogCFCore: Display: Mod valid: First (123456)").as_bytes());
+    let overhead = line("110", "LogCFCore: Mod valid:  (123456)").len() - 1;
+    for (size, id) in [
+        (MAX_PENDING_BYTES + 1, "654321"),
+        (MAX_PENDING_BYTES, "123456"),
+    ] {
+        let name = "x".repeat(size - overhead);
+        bytes.extend_from_slice(
+            line("110", &format!("LogCFCore: Mod valid: {name} ({id})")).as_bytes(),
+        );
+    }
     fixture.write(bytes);
     let mut observed = evidence();
     observed.read(&fixture.path()).unwrap();
@@ -296,6 +309,7 @@ fn asa_curseforge_evidence_bounds_each_poll_and_discards_oversized_records() {
     assert_eq!(observed.valid_count(), 0);
     observed.read(&fixture.path()).unwrap();
     assert_eq!(observed.valid_count(), 1);
+    assert!(observed.valid.contains("123456"));
     assert!(observed.pending.is_empty());
 }
 
@@ -309,7 +323,7 @@ fn asa_curseforge_evidence_resets_after_truncation_without_accepting_a_prior_run
             "Long name ".repeat(20)
         ),
     ));
-    fixture.append(&line("110", "LogCFCore: Mod valid: Second (654321)"));
+    fixture.append(line("110", "LogCFCore: Mod valid: Second (654321)"));
     let mut observed = evidence();
     observed.read(&fixture.path()).unwrap();
     assert_eq!(observed.valid_count(), 2);

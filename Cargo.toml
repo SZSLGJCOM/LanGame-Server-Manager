@@ -16,7 +16,7 @@ resolver = "3"
 edition = "2024"
 license-file = "LICENSE"
 rust-version = "1.99.0"
-version = "0.3.3"
+version = "0.3.4"
 
 [workspace.dependencies]
 dom_query = "=0.30.1"

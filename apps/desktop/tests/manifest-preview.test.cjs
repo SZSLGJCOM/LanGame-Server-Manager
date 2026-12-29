@@ -101,6 +101,19 @@ test("Garry's Mod selects the Sandbox persistence page before loading the chosen
   ]);
 });
 
+test("Garry's Mod sets Workshop policy and collection before selecting a mode or map", async () => {
+  const plan = await preview("garrysmod", "runtime/garrysmod/data", {
+    workshop_collection_id: "157384458", workshop_auto_update: false, workshop_item_ids: "123277559\n111412589"
+  });
+  const at = plan.args.indexOf("+host_workshop_autoupdate");
+  assert.ok(at > 0 && at < plan.args.indexOf("+gamemode"));
+  assert.deepEqual(plan.args.slice(at, at + 4), ["+host_workshop_autoupdate", "0", "+host_workshop_collection", "157384458"]);
+  assert.doesNotMatch(plan.command_line, /123277559|111412589/);
+  await assert.rejects(preview("garrysmod", "runtime/garrysmod/data", {
+    workshop_collection_id: "157384458\n+map another"
+  }));
+});
+
 test("Left 4 Dead 2 selects a LAN mode before the map and keeps both passwords out of the preview", async () => {
   const plan = await preview("left4dead2", "saves", {
     map: "c2m1_highway", game_mode: "realism", server_password: "fixture-server-password"
@@ -159,11 +172,12 @@ test("Tabletop Simulator keeps relay ports empty and expands only the selected h
   ]);
   assert.ok(defaults.command_line.startsWith(`"${defaults.executable_path}" `));
   const plan = await preview("tabletopsimulator", "saves", {
-    private_server: false, admin_steam_ids: "76561197960265729\r\n76561197960265730,76561197960265729", server_country: "gb"
+    private_server: false, admin_steam_ids: "76561197960265729\r\n76561197960265730,76561197960265729", server_country: "gb",
+    workshop_item_id: "4294967296"
   }, options);
   assert.deepEqual(plan.args, [
     "-batchmode", "-nographics", "-ttsServerAdmins", "76561197960265729,76561197960265730,76561197960265729",
-    "-ttsServerCountry", "gb", "-ttsApiConfig", `${plan.root}/data/tts-api.json`,
+    "-ttsServerCountry", "gb", "-ttsServerWorkshopMod", "4294967296", "-ttsApiConfig", `${plan.root}/data/tts-api.json`,
     "-logFile", `${plan.root}/logs/TabletopSimulator.log`
   ]);
 });
@@ -178,6 +192,7 @@ test("Tabletop Simulator preview defaults to private and rejects malformed saved
   assert.ok(!render({ private_server: false }).args.includes("-ttsServerPrivate"));
   for (const invalid of [
     { private_server: "false" }, { server_country: "USA" }, { server_country: null },
+    { workshop_item_id: "123456\n-logFile" }, { workshop_item_id: "18446744073709551616" },
     { admin_steam_ids: "76561197960265728" }, { admin_steam_ids: Array(25).fill("76561197960265729").join("\n") }
   ]) assert.throws(() => render(invalid), /Invalid Tabletop Simulator launch settings/);
 });

@@ -2,14 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) => {
-    module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-  };
-}
-require.extensions[".css"] = (module) => module._compile("module.exports = {};", module.filename);
+require("./helpers/register-configuration-imports.cjs");
 
 const { validateUnturnedLobbyLinks, applyUnturnedSettingsPatch } = require("../src/views/settings/modules/unturned-native-settings.ts");
 const { parseGuidedSettingsSchema, isOptionalBooleanOverride, readGuidedFieldValue } = require("../src/views/settings/guided-settings.ts");
@@ -20,20 +13,32 @@ const schemaJson = fs.readFileSync(path.join(moduleRoot, "schema.json"), "utf8")
 const schema = JSON.parse(schemaJson);
 const t = (_key, _parameters, fallback) => fallback;
 
-test("all 263 official native additions have typed UI fields without guessed defaults or specialized-page duplication", () => {
+test("native overrides appear once in Configuration and inherit game settings until edited", () => {
   const parsed = parseGuidedSettingsSchema({ summary: { id: "unturned", name: "Unturned" }, schema_json: schemaJson });
   assert.equal(parsed.parseError, null);
   const model = buildConfigurationWorkspaceModel(parsed);
-  const added = Object.entries(schema.properties).filter(([, property]) => property["x-lsgm-source"] === "native_config_3_26_3_12");
-  assert.equal(added.length, 263);
-  for (const [key, property] of added) {
-    const field = parsed.fields.find((field) => field.key === key);
+  const fieldsByKey = new Map(parsed.fields.map((field) => [field.key, field]));
+  const owners = new Map(model.items.map((item) => [item.fieldKey, item.owner]));
+  const overrides = Object.entries(schema.properties).filter(([, property]) => property["x-lsgm-default-source"] === "native_mode_and_level");
+  const fixtureDir = path.join(moduleRoot, "config-fixtures");
+  const expected = fs.readdirSync(fixtureDir).filter((name) => name.endsWith(".json"))
+    .flatMap((name) => JSON.parse(fs.readFileSync(path.join(fixtureDir, name), "utf8")).classifications.editable)
+    .filter((name) => name.startsWith("native_config_"));
+  assert.deepEqual(overrides.map(([, p]) => `${p["x-lsgm-source"]}.${p["x-lsgm-source-key"]}`).sort(), expected.sort());
+  for (const [key, property] of overrides) {
+    const field = fieldsByKey.get(key);
     assert.ok(field, key);
     assert.equal(property.default, undefined, key);
-    assert.equal(model.items.find((item) => item.fieldKey === key)?.owner, "configuration", key);
+    assert.equal(owners.get(key), "configuration", key);
     assert.equal(field.sectionId, property["x-lsgm-section"], key);
-    if (field.type === "boolean") assert.equal(isOptionalBooleanOverride(field), true, key);
+    if (field.type === "boolean") {
+      assert.equal(isOptionalBooleanOverride(field), true, key);
+      assert.equal(readGuidedFieldValue(field, {}), undefined, key);
+    }
   }
+  const ice = fieldsByKey.get("native_server_disable_ice");
+  assert.equal(ice?.sectionId, "network");
+  assert.equal(ice.type, "boolean");
   for (const [section, fields] of Object.entries(Object.groupBy(parsed.fields, (field) => field.sectionId))) {
     if (section === "room") continue;
     const groups = unturnedSettingsDefinition.buildFieldGroups(section, fields, "en", t);

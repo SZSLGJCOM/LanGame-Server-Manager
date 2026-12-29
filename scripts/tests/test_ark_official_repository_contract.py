@@ -295,40 +295,43 @@ class ArkOfficialRepositoryContractTests(unittest.TestCase):
             )
 
 
-class ArkAsaV97SettingsTests(unittest.TestCase):
-    def test_refresh_preserves_v97_keys_and_their_separate_optional_writer(self) -> None:
+class ArkAsaOptionalSettingsTests(unittest.TestCase):
+    def test_refresh_keeps_optional_patch_fields_in_their_native_section(self) -> None:
         schema = json.loads(
             (ROOT / "modules/arksurvivalascended/schema.json").read_text(encoding="utf-8")
         )
-        fields = {
-            key: prop
-            for key, prop in schema["properties"].items()
-            if prop.get("x-lsgm-source") == "asa_server_patch_notes_v97"
-        }
-        self.assertEqual(len(fields), 6)
         tables = applicator.rust_extra_ini_tables("asa", schema)
-        generated = applicator.rust_data_file(tables, "ArkIniSetting")
-        for key, prop in fields.items():
-            with self.subTest(key=key):
-                self.assertIn(key, applicator.EDITION_SCHEMA_EXTRAS["asa"])
-                self.assertNotIn(key, applicator.EDITION_SCHEMA_EXTRAS["ase"])
-                self.assertNotIn("default", prop)
-                native = prop["x-lsgm-source-key"].rsplit(".", 1)[1]
-                self.assertIn(
-                    f'    ("{native}", "{key}", false, false, false),',
-                    tables["ARK_ASA_OPTIONAL_GAME_INI"],
-                )
-        self.assertNotIn("ARK_ASA_OPTIONAL_GAME_INI", applicator.rust_extra_ini_tables("ase", schema))
+        for source, suffix, count, companion in (
+            ("asa_server_patch_notes_v97", "GAME_INI", 6, "ADVANCED"),
+            ("asa_server_patch_notes_v104_5", "GUS_SERVER_SETTINGS", 2, "PATCH"),
+        ):
+            fields = {
+                key: prop for key, prop in schema["properties"].items()
+                if prop.get("x-lsgm-source") == source
+            }
+            table = f"ARK_ASA_OPTIONAL_{suffix}"
+            self.assertEqual(len(fields), count)
+            self.assertNotIn(table, applicator.rust_extra_ini_tables("ase", schema))
+            for key, prop in fields.items():
+                with self.subTest(key=key):
+                    self.assertIn(key, applicator.EDITION_SCHEMA_EXTRAS["asa"])
+                    self.assertNotIn(key, applicator.EDITION_SCHEMA_EXTRAS["ase"])
+                    self.assertNotIn("default", prop)
+                    native = prop["x-lsgm-source-key"].rsplit(".", 1)[1]
+                    self.assertIn(
+                        f'    ("{native}", "{key}", false, false, false),',
+                        tables[table],
+                    )
 
-        # Coverage must inspect the generated optional array as well as older tables.
-        generated += "\n".join(
-            f"pub(crate) const {name}: &[ArkIniSetting] = &[\n];"
-            for name in ("ARK_ASA_GAME_INI", "ARK_ASA_ADVANCED_GAME_INI")
-        )
-        self.assertEqual(
-            ark_aggregate_token_settings("arksa", "additional_game_ini", generated, ""),
-            set(fields),
-        )
+            generated = rust_data_file({table: tables[table]}, "ArkIniSetting")
+            generated += "\n".join(
+                f"pub(crate) const {name}: &[ArkIniSetting] = &[\n];"
+                for name in (f"ARK_ASA_{suffix}", f"ARK_ASA_{companion}_{suffix}")
+            )
+            self.assertEqual(
+                ark_aggregate_token_settings("arksa", f"additional_{suffix.lower()}", generated, ""),
+                set(fields),
+            )
 
 
 if __name__ == "__main__":

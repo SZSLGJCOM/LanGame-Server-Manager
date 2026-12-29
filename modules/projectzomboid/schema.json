@@ -1558,6 +1558,24 @@
         4
       ]
     },
+    "anti_cheat_packet_rate": {
+      "type": "integer",
+      "title": "Packet Rate Anti-cheat Policy",
+      "description": "Choose how to handle excessive packet rates in Build 42.23 and later. The server logs violations by default. Leave unset to keep the current native policy.",
+      "x-lsgm-section": "anticheat",
+      "x-lsgm-order": 949,
+      "x-lsgm-source": "native_server_options_build_27379959",
+      "x-lsgm-source-key": "AntiCheatPacketRate",
+      "x-lsgm-source-surface": "materializer",
+      "x-lsgm-default-source": "existing_native_configuration",
+      "x-lsgm-preserve-native-when-unset": true,
+      "enum": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
     "anti_cheat_permission": {
       "type": "integer",
       "title": "Permission Anti-cheat Policy",

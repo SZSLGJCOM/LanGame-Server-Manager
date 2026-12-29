@@ -144,7 +144,7 @@ export const EN_US_EXTRA_MESSAGES = {
   "servers.mods.manualDropTooMany": "Drop at most 256 files or folders at once.",
   "servers.mods.asaManifest.input": "CurseForge project IDs",
   "servers.mods.asaManifest.placeholder": "1346144\n1346145",
-  "servers.mods.asaManifest.help": "This list is the server's Mod ID list: write the numeric CurseForge project IDs the server should load, one per line (commas and semicolons also work), in load order. Changes save automatically; removing an ID takes it off the list and leaves it in My Mods. ASA downloads and loads the listed Mods on the next server start; passive Mods, per-map settings and Mod options are kept. Turn individual Mods on or off in My Mods.",
+  "servers.mods.asaManifest.help": "Enter numeric CurseForge project IDs in load order, one per line or separated by commas or semicolons. The list saves automatically. ASA downloads and loads these Mods on the next start. Removed IDs stay in My Mods, where you can toggle individual Mods. Passive Mods, map settings and Mod options stay unchanged.",
   "servers.mods.asaManifest.saving": "Saving…",
   "servers.mods.asaManifest.saved": "Saved. ASA loads exactly this list on the next server start.",
   "servers.mods.asaManifest.saveFailed": "The list was not saved: {message}",

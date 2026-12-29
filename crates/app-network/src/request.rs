@@ -31,6 +31,8 @@ pub enum NetworkError {
     },
     #[error("public response from {origin} exceeds the {max_bytes} byte limit")]
     BodyTooLarge { max_bytes: usize, origin: String },
+    #[error("invalid or unsupported content encoding in response from {origin}")]
+    InvalidEncoding { origin: String },
     #[error("official source policy contains an invalid URL: {0}")]
     InvalidSource(String),
 }
@@ -47,6 +49,7 @@ impl NetworkError {
             }
             Self::RetryDeferred { .. }
             | Self::Unrepeatable
+            | Self::InvalidEncoding { .. }
             | Self::InvalidSource(_)
             | Self::BodyTooLarge { .. } => false,
         }

@@ -130,7 +130,7 @@ pub(in crate::commands) fn read_inventory(
             target.id_strategy.as_deref(),
             &target.target_path,
             &mut InventoryBudget::default(),
-            target.module_id == "terraria",
+            Some(&target),
         )?
     } else {
         Vec::new()
@@ -155,7 +155,7 @@ pub(in crate::commands) fn read_manual_mod_inventory_items(
         id_strategy,
         target_path,
         &mut InventoryBudget::default(),
-        false,
+        None,
     )
 }
 
@@ -163,7 +163,7 @@ fn read_items_with_budget(
     id_strategy: Option<&str>,
     target_path: &Path,
     budget: &mut InventoryBudget,
-    read_tmodloader_names: bool,
+    target: Option<&ResolvedManualModTarget>,
 ) -> Result<Vec<ManualModInventoryItem>, String> {
     validate_root_chain(target_path)?;
     let entries = fs::read_dir(target_path).map_err(|error| {
@@ -192,6 +192,9 @@ fn read_items_with_budget(
     let mut items = Vec::with_capacity(paths.len());
     for path in paths {
         let metadata = plain_metadata(&path)?;
+        if target.is_some_and(|target| !target.allows_inventory_entry(&path, &metadata)) {
+            continue;
+        }
         if metadata.is_dir()
             && app_storage::is_managed_dst_map_observer(&path).map_err(|error| error.to_string())?
         {
@@ -202,12 +205,25 @@ fn read_items_with_budget(
             .unwrap_or_default()
             .to_string_lossy()
             .into_owned();
-        let mut tmod_names = (read_tmodloader_names
+        let mut tmod_names = (target.is_some_and(|target| target.module_id == "terraria")
             && metadata.is_dir()
             && matches!(name.as_bytes().first(), Some(b'1'..=b'9'))
             && name.parse::<u64>().is_ok())
         .then(tmodloader::PackageNames::default);
-        let stats = path_stats(&path, budget, tmod_names.as_mut())?;
+        let adoption = target.filter(|target| target.allows_local_adoption(&name));
+        let mut can_manage = false;
+        let stats = path_stats(&path, budget, |file| {
+            if let Some(names) = tmod_names.as_mut() {
+                names.inspect(file)?;
+            }
+            if !can_manage && let Some(target) = adoption {
+                let relative = file
+                    .strip_prefix(&path)
+                    .map_err(|error| error.to_string())?;
+                can_manage = target.recognizes_local_payload(&name, &relative.to_string_lossy());
+            }
+            Ok(())
+        })?;
         items.push(ManualModInventoryItem {
             inferred_id: infer_manual_mod_inventory_id_from_path(id_strategy, &name, &path),
             tmodloader_mod_name: tmod_names.and_then(tmodloader::PackageNames::unique),
@@ -228,6 +244,7 @@ fn read_items_with_budget(
                 .ok()
                 .and_then(|modified| modified.duration_since(UNIX_EPOCH).ok())
                 .map(|duration| duration.as_millis()),
+            can_manage,
             management: None,
         });
     }
@@ -239,13 +256,13 @@ pub(in crate::commands) fn manual_mod_path_stats(
     path: &Path,
 ) -> Result<DirectoryCopyStats, String> {
     validate_root_chain(path)?;
-    path_stats(path, &mut InventoryBudget::default(), None)
+    path_stats(path, &mut InventoryBudget::default(), |_| Ok(()))
 }
 
 fn path_stats(
     path: &Path,
     budget: &mut InventoryBudget,
-    mut tmod_names: Option<&mut tmodloader::PackageNames>,
+    mut inspect_file: impl FnMut(&Path) -> Result<(), String>,
 ) -> Result<DirectoryCopyStats, String> {
     let mut stats = DirectoryCopyStats::default();
     let mut pending = vec![(path.to_path_buf(), 0usize)];
@@ -253,10 +270,8 @@ fn path_stats(
         budget.check(&current, depth)?;
         let metadata = plain_metadata(&current)?;
         if metadata.is_file() {
-            if let Some(names) = tmod_names.as_deref_mut() {
-                names.inspect(&current)?;
-                budget.check(&current, depth)?;
-            }
+            inspect_file(&current)?;
+            budget.check(&current, depth)?;
             stats.file_count = stats
                 .file_count
                 .checked_add(1)
@@ -304,7 +319,7 @@ mod tests {
                 ..Default::default()
             },
         ] {
-            assert!(read_items_with_budget(None, &root, &mut budget, false).is_err());
+            assert!(read_items_with_budget(None, &root, &mut budget, None).is_err());
         }
         let inventory = read_manual_mod_inventory_items(None, &root).unwrap();
         assert_eq!(inventory.len(), 1);

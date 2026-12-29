@@ -6,10 +6,7 @@ const test = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-require.extensions[".tsx"] = require.extensions[".ts"] = (module, filename) => {
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-};
-require.extensions[".css"] = (module) => module._compile("", module.filename);
+require("./helpers/register-configuration-imports.cjs");
 const { createModSettingsEditor } = require("../src/views/servers/mod-workbench-settings.ts");
 const { buildModSettingsRemovePlan } = require("../src/views/servers/mod-workbench-plans.ts");
 const { validateProjectZomboidMapOrder } = require("../src/views/settings/modules/projectzomboid.ts");

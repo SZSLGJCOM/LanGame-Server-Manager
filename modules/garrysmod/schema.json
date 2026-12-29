@@ -506,6 +506,43 @@
       "x-lsgm-source": "server_cfg",
       "x-lsgm-source-key": "sv_allowupload",
       "x-lsgm-source-surface": "config_file"
+    },
+    "workshop_collection_id": {
+      "type": "string",
+      "default": "",
+      "pattern": "^(?:[1-9][0-9]{5,19})?$",
+      "maxLength": 20,
+      "title": "Workshop collection ID",
+      "description": "Enter the numeric ID of one public or unlisted collection. The server also loads nested collections. Leave blank to start without a collection.",
+      "x-lsgm-section": "workshop",
+      "x-lsgm-order": 10,
+      "x-lsgm-source": "workshop",
+      "x-lsgm-source-key": "+host_workshop_collection",
+      "x-lsgm-source-surface": "launch_arg"
+    },
+    "workshop_item_ids": {
+      "type": "string",
+      "default": "",
+      "format": "textarea",
+      "pattern": "^(?:[1-9][0-9]{5,19}(?:\\r?\\n[1-9][0-9]{5,19})*(?:\\r?\\n)?)?$",
+      "title": "Individual addon IDs",
+      "description": "Enter one numeric ID per line. You can use this list alongside a collection. Clearing it removes only entries managed by LanGame. Back up and move any existing manual cfg/srcds_workshop_ids.txt before using this field.",
+      "x-lsgm-section": "workshop",
+      "x-lsgm-order": 20,
+      "x-lsgm-source": "workshop",
+      "x-lsgm-source-key": "cfg/srcds_workshop_ids.txt",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "workshop_auto_update": {
+      "type": "boolean",
+      "default": true,
+      "title": "Update addons at startup",
+      "description": "Turn off to keep downloaded versions. Players with a newer map may be unable to join until the server updates.",
+      "x-lsgm-section": "workshop",
+      "x-lsgm-order": 30,
+      "x-lsgm-source": "workshop",
+      "x-lsgm-source-key": "+host_workshop_autoupdate",
+      "x-lsgm-source-surface": "launch_arg"
     }
   },
   "required": [

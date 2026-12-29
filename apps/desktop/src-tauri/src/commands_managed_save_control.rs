@@ -48,41 +48,39 @@ struct Profile {
     environment: &'static str,
 }
 
-fn profile(module: &str) -> Result<Profile, String> {
-    let (image, plugin, environment) = match module {
-        "corekeeper" => (
-            "CoreKeeperServer.exe",
-            "CoreKeeperServer_Data/StreamingAssets/Mods/LanGameSaveControl/LanGame.CoreKeeper.Save.dll",
-            "LGSM_COREKEEPER_SAVE_ROOT",
-        ),
-        "vrising" => (
-            "VRisingServer.exe",
-            "BepInEx/plugins/LanGame.VRising.Save.dll",
-            "LGSM_VRISING_SAVE_ROOT",
-        ),
-        "sonsoftheforest" => (
-            "SonsOfTheForestDS.exe",
-            "Mods/LanGame.Sons.Save.dll",
-            "LGSM_SONS_SAVE_ROOT",
-        ),
-        "barotrauma" => (
-            "DedicatedServer.exe",
-            ".langame-world-save/LanGame.Barotrauma.Save.dll",
-            "DOTNET_STARTUP_HOOKS",
-        ),
-        _ => return Err("This module has no verified managed save extension.".into()),
-    };
-    Ok(Profile {
-        module: match module {
-            "corekeeper" => "corekeeper",
-            "vrising" => "vrising",
-            "sonsoftheforest" => "sonsoftheforest",
-            _ => "barotrauma",
-        },
-        image,
-        plugin,
-        environment,
-    })
+const PROFILES: &[Profile] = &[
+    Profile {
+        module: "corekeeper",
+        image: "CoreKeeperServer.exe",
+        plugin: "CoreKeeperServer_Data/StreamingAssets/Mods/LanGameSaveControl/LanGame.CoreKeeper.Save.dll",
+        environment: "LGSM_COREKEEPER_SAVE_ROOT",
+    },
+    Profile {
+        module: "vrising",
+        image: "VRisingServer.exe",
+        plugin: "BepInEx/plugins/LanGame.VRising.Save.dll",
+        environment: "LGSM_VRISING_SAVE_ROOT",
+    },
+    Profile {
+        module: "sonsoftheforest",
+        image: "SonsOfTheForestDS.exe",
+        plugin: "Mods/LanGame.Sons.Save.dll",
+        environment: "LGSM_SONS_SAVE_ROOT",
+    },
+    Profile {
+        module: "barotrauma",
+        image: "DedicatedServer.exe",
+        plugin: ".langame-world-save/LanGame.Barotrauma.Save.dll",
+        environment: "DOTNET_STARTUP_HOOKS",
+    },
+];
+
+fn profile(module: &str) -> Result<Profile, &'static str> {
+    PROFILES
+        .iter()
+        .find(|game| game.module == module)
+        .copied()
+        .ok_or("This module has no verified managed save extension.")
 }
 
 pub(super) fn requires_automatic_setup(module: &str) -> bool {

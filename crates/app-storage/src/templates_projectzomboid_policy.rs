@@ -1,3 +1,6 @@
+use std::collections::{BTreeMap, HashSet};
+
+use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use crate::StorageError;
@@ -6,8 +9,24 @@ const REVIEW_KEY: &str = "projectzomboid_b42_policy_reviewed";
 const RETIRED_OPTIONS: &str =
     include_str!("../../../modules/projectzomboid/retired-server-options.json");
 
-fn retired_options() -> Result<Map<String, Value>, StorageError> {
+#[derive(Deserialize)]
+struct RetiredOption {
+    native_key: String,
+    default: Value,
+}
+
+fn retired_options() -> Result<BTreeMap<String, RetiredOption>, StorageError> {
     Ok(serde_json::from_str(RETIRED_OPTIONS)?)
+}
+
+pub(super) fn retired_native_keys() -> Result<HashSet<String>, StorageError> {
+    // The legacy Steam ports were never editable settings. Build 42 uses
+    // DefaultPort and UDPPort from the instance's network bindings.
+    Ok(retired_options()?
+        .into_values()
+        .map(|entry| entry.native_key)
+        .chain(["SteamPort1".into(), "SteamPort2".into()])
+        .collect())
 }
 
 pub(crate) fn preserve_retired_settings(
@@ -38,7 +57,7 @@ pub(crate) fn validate_before_start(settings: &Map<String, Value>) -> Result<(),
         let Some(value) = settings.get(&key) else {
             continue;
         };
-        let default = &retired["default"];
+        let default = &retired.default;
         let matches_default = match (value.as_f64(), default.as_f64()) {
             (Some(value), Some(default)) => value == default,
             _ => value == default,
@@ -67,7 +86,7 @@ mod tests {
         let defaults = retired_options()
             .unwrap()
             .into_iter()
-            .map(|(key, value)| (key, value["default"].clone()))
+            .map(|(key, value)| (key, value.default))
             .collect();
         validate_before_start(&defaults).unwrap();
     }

@@ -1,6 +1,33 @@
 import type { MessageCatalog } from "../../i18n-config";
 
+const gameplaySections = {
+  general: ["基础玩法", "配置世界时间、随从、权限和基本玩法开关。"],
+  progression: ["角色成长", "调整经验、等级、属性、训练与技能成长。"],
+  yields: ["采集与制作", "设置采集和掉落数量、作物与畜牧产出、制作速度。"],
+  building: ["建筑与营火", "设置建筑衰减与维修、传送门、营火和建造上限。"],
+  resources: ["资源刷新", "设置植被和资源的刷新半径。"],
+  combat: ["战斗", "调整伤害、恢复、韧性、PvP、首领和地下城的战斗参数。"],
+  survival: ["生存消耗", "设置耐久、食物、饮水、呼吸、燃料和维修消耗。"],
+  invasions: ["入侵", "设置热度、随机入侵、波次规模、时间和奖励。"],
+  pvp_schedule: ["PvP 时段与等级上限", "设置各地区的 PvP 时段和开服后的意识等级上限。"],
+  ai_followers: ["AI 与随从", "调整 AI 难度和可同时跟随的随从数量。"],
+  battlefield: ["战场开放时间", "设置各地区战场的开始与结束时间。"],
+  events: ["服务器事件", "设置事件区域、时间、触发概率和所需开服天数。"]
+} as const;
+
 export const ZH_CN_SOULMASK_MESSAGES: MessageCatalog = {
+  ...Object.fromEntries(Object.entries(gameplaySections).flatMap(([id, [title, description]]) => [
+    [`soulmask.settings.sections.xishu_${id}`, title],
+    [`soulmask.settings.sections.xishu_${id}Description`, description],
+    [`soulmask.settings.groups.${id}.title`, title],
+    [`soulmask.settings.groups.${id}.description`, description]
+  ])),
+  "settings.schema.soulmask.mod_workshop_ids.title": "创意工坊 Mod ID",
+  "settings.schema.soulmask.mod_workshop_ids.description": "每行填写一个 Steam 创意工坊物品 ID 或链接。启动时通过 -mod 参数加载。",
+  "soulmask.settings.groups.persistence.title": "存档与备份",
+  "soulmask.settings.groups.persistence.description": "设置自动存档和备份的间隔秒数。",
+  "soulmask.settings.groups.launch.title": "额外启动参数",
+  "soulmask.settings.groups.launch.description": "每行填写一个完整的服务器启动参数。",
   "settings.schema.soulmask.xishu_jing_shen_no_xiao_hao.option.1": "不消耗",
   "settings.schema.soulmask.xishu_jing_shen_no_xiao_hao.option.0": "正常消耗",
   "settings.schema.soulmask.xishu_jing_shen_no_xiao_hao.description": "0 为正常消耗，与官方生存预设一致；1 为不消耗，与官方创造预设一致。",

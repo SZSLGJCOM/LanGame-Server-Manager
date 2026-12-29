@@ -105,21 +105,40 @@ impl Drop for SeedFixture {
 }
 
 #[test]
-fn blank_field_preserves_native_seed_across_repeated_materialization() {
+fn settings_refresh_keeps_native_world_identity_and_drops_retired_options() {
     let fixture = SeedFixture::new(Some(
-        "Seed=existing-world-seed\r\nAntiCheatProtectionType1=false\r\n",
+        "# Native world\r\nSeed=existing-world-seed\r\nResetID=12345678\r\nServerPlayerID=98765432\r\n\
+         FutureSetting=keep=both\r\nAntiCheatPacketRate=2\r\nPublicName=previous\r\nMods=old-mod\r\n\
+         AntiCheatProtectionType1=false\r\nDiscordChannelID=old\r\nSteamPort1=8766\r\n",
     ));
     for _ in 0..2 {
         let rendered = fixture.materialize("");
-        assert_eq!(
-            rendered
-                .lines()
-                .filter(|line| line.starts_with("Seed="))
-                .collect::<Vec<_>>(),
-            ["Seed=existing-world-seed"]
-        );
-        assert!(rendered.contains("PublicName=Seed regression"));
-        assert!(!rendered.contains("AntiCheatProtectionType1="));
+        assert!(rendered.contains("# Native world\r\n"));
+        for (key, expected) in [
+            ("Seed=", "existing-world-seed"),
+            ("ResetID=", "12345678"),
+            ("ServerPlayerID=", "98765432"),
+            ("FutureSetting=", "keep=both"),
+            ("AntiCheatPacketRate=", "2"),
+            ("PublicName=", "Seed regression"),
+            ("Mods=", ""),
+        ] {
+            assert_eq!(
+                rendered
+                    .lines()
+                    .filter_map(|line| line.strip_prefix(key))
+                    .collect::<Vec<_>>(),
+                [expected],
+                "{key}"
+            );
+        }
+        for removed in [
+            "AntiCheatProtectionType1=",
+            "DiscordChannelID=",
+            "SteamPort1=",
+        ] {
+            assert!(!rendered.contains(removed), "{removed}");
+        }
     }
 }
 
@@ -142,6 +161,8 @@ fn explicit_seed_replaces_existing_native_seed() {
 fn new_instance_without_seed_leaves_native_generation_available() {
     let fixture = SeedFixture::new(None);
     let rendered = fixture.materialize("");
-    assert!(!rendered.lines().any(|line| line.starts_with("Seed=")));
+    for key in ["Seed=", "ResetID=", "ServerPlayerID="] {
+        assert!(!rendered.lines().any(|line| line.starts_with(key)), "{key}");
+    }
     assert!(rendered.contains("PublicName=Seed regression"));
 }

@@ -1,13 +1,11 @@
 //! Current-launch ASA Mod evidence; downloaded caches never establish freshness.
 //!
-//! The public CFCore 1.47.0 release logs `Mod valid` only after final
-//! installed-set validation and matching the required file revision:
-//! https://github.com/curseforge-sdks/cfcore-sdk-ue/releases/tag/1.47.0
-//! `client_server_library_shared_impl.cpp` in that release has SHA-256
+//! CFCore 1.47.0 and 1.49.0 log `Mod valid` only after final installed-set
+//! validation and matching the required file revision. In both releases,
+//! `client_server_library_shared_impl.cpp` has SHA-256
 //! 7e2f6d53d3f83c2927acd09e47aa818f10060aed667682322d54e329782fe934.
-//! Native ASA runs also report CFCore 1.47.0. Unit fixtures exercise the
-//! documented boundary; the opt-in native acceptance additionally checks each
-//! run's records, installed file revisions, game readiness and process cleanup.
+//! https://github.com/curseforge-sdks/cfcore-sdk-ue/releases/tag/1.49.0
+//! The native ASA acceptance logs report CFCore 1.47.0.
 //! The release's logger forwards verbosity `Log` to Unreal's `GWarn->Log`, whose
 //! normal category output omits a `Log:` tag. Accept that native default as well
 //! as explicit `Log:`/`Display:`; other verbosity levels cannot prove success.
@@ -120,7 +118,7 @@ impl Evidence {
         self.failed.is_none()
             && self.caught_up
             && !self.expected.is_empty()
-            && self.expected.iter().all(|id| self.valid.contains(id))
+            && self.valid == self.expected
     }
 
     pub(super) fn valid_count(&self) -> usize {
@@ -172,25 +170,34 @@ impl Evidence {
     }
 
     fn consume(&mut self, bytes: &[u8]) {
-        for &byte in bytes {
-            if byte == b'\n' {
-                if !self.discarding_line {
-                    let line = std::mem::take(&mut self.pending);
-                    if let Ok(line) = std::str::from_utf8(&line) {
-                        self.observe_line(line.trim_end_matches('\r'));
-                    }
-                }
-                self.pending.clear();
-                self.discarding_line = false;
-            } else if !self.discarding_line {
-                if self.pending.len() == MAX_PENDING_BYTES {
-                    self.pending.clear();
-                    self.discarding_line = true;
-                } else {
-                    self.pending.push(byte);
-                }
+        // Borrow complete records directly. Only a line spanning reads needs a buffer.
+        let mut pending = std::mem::take(&mut self.pending);
+        for part in bytes.split_inclusive(|&byte| byte == b'\n') {
+            let (part, complete) = match part.strip_suffix(b"\n") {
+                Some(line) => (line, true),
+                None => (part, false),
+            };
+            if self.discarding_line || pending.len() + part.len() > MAX_PENDING_BYTES {
+                pending.clear();
+                self.discarding_line = !complete;
+                continue;
             }
+            if !complete {
+                pending.extend_from_slice(part);
+                break;
+            }
+            let line = if pending.is_empty() {
+                part
+            } else {
+                pending.extend_from_slice(part);
+                pending.as_slice()
+            };
+            if let Ok(line) = std::str::from_utf8(line) {
+                self.observe_line(line.trim_end_matches('\r'));
+            }
+            pending.clear();
         }
+        self.pending = pending;
     }
 
     fn observe_line(&mut self, line: &str) {
@@ -208,7 +215,7 @@ impl Evidence {
         if message
             == "ASAMods: Error: Not all mods were installed. Check the log for CFCore errors."
         {
-            self.failed = self.failed.or(Some(Failure::Install));
+            self.failed = Some(Failure::Install);
             return;
         }
         let Some(record) = message.strip_prefix("LogCFCore: ") else {
@@ -233,7 +240,7 @@ impl Evidence {
         .unwrap_or(("Log", record));
         // A level alone is not terminal: the SDK also emits ordinary warnings.
         if matches!(level, "Display" | "Log" | "Warning" | "Error") {
-            self.failed = self.failed.or_else(|| Failure::from_native(detail));
+            self.failed = Failure::from_native(detail);
         }
         if matches!(level, "Log" | "Display")
             && let Some(id) = final_valid_item(detail)

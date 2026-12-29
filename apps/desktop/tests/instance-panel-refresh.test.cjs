@@ -1,15 +1,11 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
 const desktopRoot = path.resolve(__dirname, "..");
 
-require.extensions[".ts"] = function compileTypeScript(module, filename) {
-  const source = require("node:fs").readFileSync(filename, "utf8");
-  const outputText = transpileTypeScript(source, filename);
-  module._compile(outputText, filename);
-};
+registerTypeScript();
 
 const { InstanceSelectionCursor } = require(path.join(desktopRoot, "src", "instance-panel-refresh.ts"));
 

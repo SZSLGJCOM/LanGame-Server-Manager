@@ -92,3 +92,56 @@
   }
 }
 ```
+
+## `2026-12-29-native_server_options_build_27379959.json`
+
+- Evidence: `best_effort_verified` at `2026-12-29` (build `Windows dedicated server 42.23.0 (27379959), native option declaration and default INI`)
+- Sources: `native_server_options_build_27379959`
+- Coverage: editable `1`, specialized `0`, derived `0`, generated `0`, excluded `0`
+
+### Initial native files
+
+```json
+{
+  "files": [
+    {
+      "content": "AntiCheatPacketRate=3\nResetID=12345678\nServerPlayerID=12345\n",
+      "path": "runtime-home/Zomboid/Server/acceptance-projectzomboid.ini",
+      "root": "config"
+    }
+  ]
+}
+```
+
+### Settings
+
+```json
+{
+  "anti_cheat_packet_rate": 2,
+  "max_packets_per_second": 400
+}
+```
+
+### Expected outputs
+
+```json
+{
+  "files": [
+    {
+      "format": "properties",
+      "keys": {
+        "AntiCheatPacketRate": "2",
+        "MaxPacketsPerSecond": "400",
+        "ResetID": "12345678",
+        "ServerPlayerID": "12345"
+      },
+      "path": "runtime-home/Zomboid/Server/acceptance-projectzomboid.ini",
+      "root": "config"
+    }
+  ],
+  "launch": {
+    "arguments": [],
+    "executable_suffix": null
+  }
+}
+```

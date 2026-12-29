@@ -55,6 +55,12 @@ fn native_launch_names_are_validated_before_persisting_settings() {
             ["", "76561197960265729\r\n76561197960265730"],
         ),
         (
+            "tabletopsimulator",
+            "workshop_item_id",
+            ["0123456", "18446744073709551616", "123456\n-logFile"],
+            ["", "4294967296"],
+        ),
+        (
             "starrupture",
             "session_name",
             ["CON", "lpt³", "area "],

@@ -4,25 +4,12 @@ const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+require("./helpers/register-configuration-imports.cjs");
 
 const root = path.resolve(__dirname, "..", "..", "..");
 const desktopRoot = path.join(root, "apps", "desktop");
 
-function registerTypeScriptRequireExtension(extension) {
-  require.extensions[extension] = function compileTypeScript(module, filename) {
-    const source = fs.readFileSync(filename, "utf8");
-    const outputText = transpileTypeScript(source, filename);
-    module._compile(outputText, filename);
-  };
-}
-
-registerTypeScriptRequireExtension(".ts");
-registerTypeScriptRequireExtension(".tsx");
 const { CANONICAL_GAME_CONFIG_ACCEPTANCE_MODULE_IDS: expectedModuleIds } = require("./helpers/configuration-module-acceptance.ts");
-require.extensions[".css"] = function compileEmptyCss(module) {
-  module._compile("", module.filename);
-};
 
 const { ConfigurationField } = require(path.join(
   desktopRoot, "src", "views", "settings", "ConfigurationField.tsx"
@@ -188,6 +175,12 @@ test("explicit sections are never reassigned by field keywords", () => {
     type: "object",
     properties: {
       server_name: { type: "string", "x-lsgm-section": "advanced" },
+      map_name: {
+        type: "string",
+        "x-lsgm-section": "world",
+        "x-lsgm-source-surface": "launch_arg",
+        "x-lsgm-source-key": "server_url.map_name"
+      },
       description: { type: "string", "x-lsgm-section": "access" },
       language: { type: "string", "x-lsgm-section": "room" },
       unsectioned_scalar: { type: "boolean" }
@@ -203,6 +196,7 @@ test("explicit sections are never reassigned by field keywords", () => {
     Object.fromEntries(guidedSchema.fields.map((field) => [field.key, field.sectionId])),
     {
       server_name: "advanced",
+      map_name: "world",
       description: "access",
       language: "room",
       unsectioned_scalar: "advanced"
@@ -276,70 +270,48 @@ function readWorkbenchOperationsCss() {
 
 const workspaceSource = readSource("apps", "desktop", "src", "views", "settings", "ConfigurationWorkspace.tsx");
 
-test("settings saves never borrow a newer global player-access baseline", () => {
-  const source = readSource("apps", "desktop", "src", "hooks", "useDesktopActions.ts");
-
-  assert.match(source, /const expectedSettingsJson = saveOptions\.expectedSettingsJson;/);
-  assert.doesNotMatch(source, /expectedSettingsJson[\s\S]{0,120}\?\?\s*options\.instanceDetailsById/);
-  assert.match(source, /if \(expectedSettingsJson == null\)/);
-});
-
-test("instance settings sidebar mixes basic and game sections without group headings", () => {
-  const navigation = readSource("apps", "desktop", "src", "views", "settings", "ConfigurationSectionNavigation.tsx");
-  const searchNavigation = readSource("apps", "desktop", "src", "views", "settings", "ConfigurationSearchNavigation.tsx");
-
-  assert.match(searchNavigation, /configurationNavigationRoots\(props\.model\.roots\)/);
-  assert.match(searchNavigation, /<ConfigurationSectionNavigation\s+roots=\{navigationRoots\}/);
-  assert.match(navigation, /roots\.map/);
-  assert.doesNotMatch(navigation, /modal-nav-group|modal-nav-label/);
-  assert.doesNotMatch(navigation, /settings\.sections\.groupApp|settings\.sections\.groupModule/);
-});
-
-test("core settings panes keep room identity separate from infrastructure", () => {
-  const model = readSource("apps", "desktop", "src", "views", "settings", "configuration-workspace-model.ts");
-
-  assert.match(model, /network:\s*"instance-network"/);
-  assert.doesNotMatch(model, /runtime:\s*"instance-runtime"/);
+test("localized settings navigation combines shared and game sections in one list", () => {
+  const { I18nContext } = require("../src/i18n-context.ts");
+  const { ConfigurationSearchNavigation } = require("../src/views/settings/ConfigurationSearchNavigation.tsx");
+  const { buildConfigurationWorkspaceModel } = require("../src/views/settings/configuration-workspace-model.ts");
+  const game = moduleDetailsFromSchema("sevendaystodie", readSource("modules", "sevendaystodie", "schema.json"));
   assert.doesNotMatch(workspaceSource, /settings\.sections\.basicDescription|Instance base|Instance foundation|Launch, bind, and backup/);
 
-  const englishMessages = readSource("apps", "desktop", "src", "i18n-messages.ts");
-  const chineseMessages = readSource("apps", "desktop", "src", "i18n-messages-zh-settings.ts");
-  const sevenDaysEnglishMessages = readSource("apps", "desktop", "src", "i18n", "games", "sevendaystodie.en.ts");
-  const sevenDaysChineseMessages = readSource("apps", "desktop", "src", "i18n", "games", "sevendaystodie.zh-cn.ts");
+  for (const [locale, messages, labels] of [
+    ["en-US", require("../src/i18n-messages.ts").EN_US_MESSAGES, ["Room Settings", "Network", "Runtime & Advanced"]],
+    ["zh-CN", require("../src/i18n-messages-zh-cn.ts").ZH_CN_MESSAGES, ["房间配置", "网络", "运行与高级"]]
+  ]) {
+    const t = (key, _params, fallback) => messages[key] ?? fallback ?? key;
+    const model = buildConfigurationWorkspaceModel(parseGuidedSettingsSchema(game, locale, t));
+    const core = model.roots.filter(({ id }) => ["room", "network", "runtime"].includes(id));
+    assert.deepEqual(core.map(({ id }) => messages["settings.sections." + id]), labels);
+    assert.deepEqual(core.map(({ title }) => title), labels);
+    assert.deepEqual(core.map(({ builtInEditor }) => builtInEditor), [undefined, "instance-network", undefined]);
+    assert.equal(Object.hasOwn(messages, "settings.sections.basicDescription"), false);
+    assert.equal(Object.hasOwn(messages, "settings.7dtd.modal.copy.instanceBase"), false);
 
-  assert.doesNotMatch(englishMessages, /settings\.sections\.basicDescription/);
-  assert.doesNotMatch(chineseMessages, /settings\.sections\.basicDescription/);
-  assert.doesNotMatch(sevenDaysEnglishMessages, /settings\.7dtd\.modal\.copy\.instanceBase/);
-  assert.doesNotMatch(sevenDaysChineseMessages, /settings\.7dtd\.modal\.copy\.instanceBase/);
-});
-
-test("guided schema keeps explicit sections authoritative", () => {
-  const guidedSettings = readSource("apps", "desktop", "src", "views", "settings", "guided-settings.ts");
-  const englishMessages = readSource("apps", "desktop", "src", "i18n-messages.ts");
-  const chineseMessages = readSource("apps", "desktop", "src", "i18n-messages-zh-settings.ts");
-
-  assert.doesNotMatch(guidedSettings, /isRoomFieldKey/, "field keywords must not rewrite declared section ownership");
-  assert.doesNotMatch(guidedSettings, /isRoomEndpointSource/, "endpoint source names must not rewrite declared section ownership");
-  assert.doesNotMatch(guidedSettings, /normalizeGuidedFieldSectionId/, "declared section ids must not be normalized");
-  assert.match(guidedSettings, /buildGuidedSections/, "guided schema should use the shared core section builder");
-  assert.match(englishMessages, /"settings\.sections\.room": "Room Settings"/);
-  assert.match(englishMessages, /"settings\.sections\.network": "Network"/);
-  assert.match(englishMessages, /"settings\.sections\.runtime": "Runtime & Advanced"/);
-  assert.match(chineseMessages, /"settings\.sections\.room": "房间配置"/);
-  assert.match(chineseMessages, /"settings\.sections\.network": "网络"/);
-  assert.match(chineseMessages, /"settings\.sections\.runtime": "运行与高级"/);
+    const modsOnly = { id: "mods", title: "Mods", items: [{ owner: "mods" }], children: [], actionable: false };
+    const html = renderToStaticMarkup(React.createElement(I18nContext.Provider, { value: { locale, t } },
+      React.createElement(ConfigurationSearchNavigation, {
+        model: { ...model, roots: [...model.roots, modsOnly] },
+        selectedSectionId: "network",
+        onSelectSection() {},
+        onSelectField() {}
+      })
+    ));
+    const ids = [...html.matchAll(/data-configuration-section-id="([^"]+)"/g)].map((match) => match[1]);
+    assert.deepEqual(ids.filter((id) => ["room", "network", "runtime", "world", "mods"].includes(id)),
+      ["room", "network", "runtime", "world"]);
+    assert.equal(html.match(/<nav\b/g)?.length, 1);
+    assert.match(html, /data-configuration-section-id="network"><button\b[^>]*aria-current="page"/);
+    assert.doesNotMatch(html, /modal-nav-group|modal-nav-label|settings\.sections\.(groupApp|groupModule)/);
+  }
 });
 
 test("ARK launch map selection is exposed in Room Settings", () => {
   for (const moduleId of ["arksurvivalascended", "arksurvivalevolved"]) {
-    const schemaJson = readSource("modules", moduleId, "schema.json");
-    const schema = JSON.parse(schemaJson);
-    const mapField = schema.properties?.map_name;
-    const guidedSchema = parseGuidedSettingsSchema(
-      moduleDetailsFromSchema(moduleId, schemaJson),
-      "en-US",
-      (_key, _params, fallback) => fallback ?? ""
-    );
+    const { rawSchema, guidedSchema } = parseModuleGuidedSchema(moduleId);
+    const mapField = rawSchema.properties?.map_name;
     const guidedMapField = guidedSchema.fields.find((field) => field.key === "map_name");
 
     assert.ok(mapField, `${moduleId} should expose a launch map field`);
@@ -351,33 +323,23 @@ test("ARK launch map selection is exposed in Room Settings", () => {
 });
 
 test("map entry fields preserve their declared sections", () => {
-  for (const [moduleId, key] of [
-    ["unturned", "map"],
-    ["sevendaystodie", "game_world"],
-    ["minecraft", "level_name"]
+  for (const [moduleId, keys] of [
+    ["unturned", ["map"]],
+    ["sevendaystodie", ["game_world", "world_seed"]],
+    ["minecraft", ["level_name", "level_seed"]],
+    ["rust", ["world_size"]]
   ]) {
     const { rawSchema, guidedSchema } = parseModuleGuidedSchema(moduleId);
     const guidedFields = new Map(guidedSchema.fields.map((field) => [field.key, field.sectionId]));
-    assert.ok(rawSchema.properties?.[key], `${moduleId}.${key} should exist in schema`);
-    assert.equal(
-      guidedFields.get(key),
-      rawSchema.properties[key]["x-lsgm-section"],
-      `${moduleId}.${key} should preserve its schema section`
-    );
-  }
-
-  for (const [moduleId, key] of [
-    ["minecraft", "level_seed"],
-    ["sevendaystodie", "world_seed"],
-    ["rust", "world_size"]
-  ]) {
-    const { rawSchema, guidedSchema } = parseModuleGuidedSchema(moduleId);
-    const guidedFields = new Map(guidedSchema.fields.map((field) => [field.key, field.sectionId]));
-    assert.equal(
-      guidedFields.get(key),
-      rawSchema.properties[key]["x-lsgm-section"],
-      `${moduleId}.${key} should preserve its schema section`
-    );
+    for (const key of keys) {
+      assert.ok(rawSchema.properties?.[key], `${moduleId}.${key} should exist in schema`);
+      assert.ok(guidedFields.has(key), `${moduleId}.${key} should have a settings editor`);
+      assert.equal(
+        guidedFields.get(key),
+        rawSchema.properties[key]["x-lsgm-section"],
+        `${moduleId}.${key} should preserve its schema section`
+      );
+    }
   }
 });
 

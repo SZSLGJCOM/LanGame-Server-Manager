@@ -708,6 +708,18 @@
       "x-lsgm-source-surface": "config_file",
       "x-lsgm-native-type": "bool"
     },
+    "native_server_disable_ice": {
+      "type": "boolean",
+      "title": "Disable direct connections via ICE",
+      "description": "When players join by server code, prevent Steam from trying a direct connection. Leave unset to keep the server's current behavior.",
+      "x-lsgm-default-source": "native_mode_and_level",
+      "x-lsgm-section": "network",
+      "x-lsgm-order": 226,
+      "x-lsgm-source": "native_config_3_26_3_17",
+      "x-lsgm-source-key": "Server.Disable_ICE",
+      "x-lsgm-source-surface": "config_file",
+      "x-lsgm-native-type": "bool"
+    },
     "native_server_validate_econ_info_hash": {
       "type": "boolean",
       "title": "Validate Econ Info Hash",

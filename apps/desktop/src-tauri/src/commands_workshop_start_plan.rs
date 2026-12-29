@@ -1,6 +1,7 @@
 //! Startup refresh follows this instance's native load/download intent, not cache ownership.
 use std::collections::BTreeSet;
 
+use app_core::workshop_ids::is_canonical_id;
 use serde_json::Value;
 
 use super::{ManualModInventoryResult, extract_steam_workshop_item_id};
@@ -60,7 +61,7 @@ fn collect_ark_ids(settings: &Value, ids: &mut BTreeSet<String>) -> Result<(), S
         ids.extend(
             app_core::ark_mods::parse_evolved_mod_ids(raw)
                 .into_iter()
-                .filter(|id| canonical_id(id)),
+                .filter(|id| is_canonical_id(id)),
         );
     }
     Ok(())
@@ -112,11 +113,11 @@ fn collect_dst_ids(settings: &Value, ids: &mut BTreeSet<String>) -> Result<(), S
                 )
             })?;
         for name in names.iter().filter_map(Value::as_str) {
-            if !name.starts_with("workshop-") && !canonical_id(name) {
+            if !name.starts_with("workshop-") && !is_canonical_id(name) {
                 continue;
             }
             if let Some(id) = extract_steam_workshop_item_id(name)
-                && canonical_id(&id)
+                && is_canonical_id(&id)
             {
                 ids.insert(id);
             }
@@ -149,7 +150,7 @@ fn collect_setting_ids(
             // Use the same URL / workshop-name / numeric reference parser as manual installs.
             // Native list materialization ignores entries without a usable ID.
             // Preserve that behavior when refreshing the already accepted list.
-            let Some(id) = extract_steam_workshop_item_id(entry).filter(|id| canonical_id(id))
+            let Some(id) = extract_steam_workshop_item_id(entry).filter(|id| is_canonical_id(id))
             else {
                 continue;
             };
@@ -222,7 +223,7 @@ fn collect_inventory_ids(
         // Workshop staging preserves the numeric source root. Nested names are
         // package metadata and cannot authorize refreshing another Workshop item.
         let root_name = relative.split('/').next().unwrap_or_default();
-        if canonical_id(root_name) && !removed.contains(root_name) {
+        if is_canonical_id(root_name) && !removed.contains(root_name) {
             ids.insert(root_name.into());
         }
     }
@@ -265,18 +266,11 @@ pub(in crate::commands) fn read_markers(
         .map(|value| {
             value
                 .as_str()
-                .filter(|id| canonical_id(id))
+                .filter(|id| is_canonical_id(id))
                 .map(String::from)
                 .ok_or_else(|| format!("Workshop startup setting {key} has an invalid item ID."))
         })
         .collect()
-}
-
-fn canonical_id(id: &str) -> bool {
-    (6..=20).contains(&id.len())
-        && id.bytes().all(|byte| byte.is_ascii_digit())
-        && !id.starts_with('0')
-        && id.parse::<u64>().is_ok()
 }
 
 #[cfg(test)]

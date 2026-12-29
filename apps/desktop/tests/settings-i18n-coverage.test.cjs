@@ -2,24 +2,12 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
 
 const root = path.resolve(__dirname, "..", "..", "..");
 const desktopRoot = path.join(root, "apps", "desktop");
 const modulesDir = path.join(root, "modules");
 
-function registerTypeScriptRequireExtension(extension) {
-  require.extensions[extension] = function compileTypeScript(module, filename) {
-    const source = fs.readFileSync(filename, "utf8");
-    module._compile(transpileTypeScript(source, filename), filename);
-  };
-}
-
-registerTypeScriptRequireExtension(".ts");
-registerTypeScriptRequireExtension(".tsx");
-require.extensions[".css"] = function compileEmptyCss(module, filename) {
-  module._compile("", filename);
-};
+require("./helpers/register-configuration-imports.cjs");
 require.extensions[".png"] = function compileImageAsset(module, filename) {
   module._compile(`module.exports = ${JSON.stringify(filename)};`, filename);
 };
@@ -124,6 +112,13 @@ function collectSettingsTranslationKeys() {
     // Probe only copy used by real controls; parser fallback lookups are optional.
     const schema = parseGuidedSettingsSchema(details, "zh-CN", makeCatalogTranslator(ZH_CN_MESSAGES));
     assert.equal(schema.parseError, null, moduleId);
+    for (const field of schema.fields) {
+      if (!field.enumOptions) continue;
+      const labels = field.enumOptions.map(({ label }) => label.trim());
+      const name = `${moduleId}.${field.key}`;
+      assert.ok(labels.every((label) => label && label !== "选项"), `${name} has an unnamed choice`);
+      assert.equal(new Set(labels).size, labels.length, `${name} has indistinguishable choices`);
+    }
     for (const section of schema.sections) {
       const sectionFields = schema.fields.filter((field) => field.sectionId === section.id);
       definition.buildFieldGroups?.(section.id, sectionFields, "zh-CN", t);
@@ -297,6 +292,9 @@ test("Dont Starve settings page resolves zh-CN copy after the final catalog merg
   assert.equal(roomSection?.title, "房间配置");
   assert.equal(clusterName?.title, "房间名称");
   assert.equal(survivalOption?.label, "生存");
+  const dayChoices = new Map(zhFields.get("master_day").enumOptions.map(({ value, label }) => [value, label]));
+  assert.deepEqual(["longday", "noday", "onlyday"].map((value) => dayChoices.get(value)),
+    ["漫长白天", "无白天", "仅白天"]);
   assert.notEqual(clusterName?.title, enFields.get("cluster_name")?.title);
   assert.ok(/[\u3400-\u9fff]/u.test(ZH_CN_MESSAGES["dst.settings.bootstrap.importTitle"] ?? ""));
   assert.ok(/[\u3400-\u9fff]/u.test(ZH_CN_MESSAGES["dst.settings.modStatus.boolTrue"] ?? ""));

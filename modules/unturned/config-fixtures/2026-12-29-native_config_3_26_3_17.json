@@ -1,0 +1,52 @@
+{
+  "fixture_version": 1,
+  "module_id": "unturned",
+  "evidence": {
+    "status": "best_effort_verified",
+    "verified_at": "2026-12-29",
+    "build": "Official U3-SDK 3.26.3.17 (b54458bcf01237de3a2bb26845faa16a229e3c09)",
+    "source_ids": ["native_config_3_26_3_17"]
+  },
+  "coverage": {
+    "editable": 1,
+    "specialized": 0,
+    "derived": 0,
+    "generated": 0,
+    "excluded": 0
+  },
+  "classifications": {
+    "editable": ["native_config_3_26_3_17.Server.Disable_ICE"],
+    "specialized": [],
+    "derived": [],
+    "generated": [],
+    "excluded": []
+  },
+  "settings": {
+    "native_server_disable_ice": false
+  },
+  "initial": {
+    "files": [
+      {
+        "root": "install",
+        "path": "Servers/acceptance-unturned/Config.txt",
+        "content": "Version 1\nServer\n{\n\tDisable_ICE true // Steam\n\tFuture_Value 99\n}\n"
+      }
+    ]
+  },
+  "expected": {
+    "files": [
+      {
+        "root": "install",
+        "path": "Servers/acceptance-unturned/Config.txt",
+        "format": "text",
+        "fragments": [
+          "Server\n{\n\tDisable_ICE false // Steam\n\tFuture_Value 99"
+        ]
+      }
+    ],
+    "launch": {
+      "executable_suffix": "Unturned.exe",
+      "arguments": ["-batchmode", "-nographics", "-Port/27015", "+InternetServer/acceptance-unturned"]
+    }
+  }
+}

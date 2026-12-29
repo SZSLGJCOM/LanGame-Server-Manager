@@ -20,6 +20,7 @@ export const UNTURNED_SERVER_KEYS = [
   "native_server_fake_lag_damage_penalty_multiplier",
   "native_server_enable_kick_input_spam",
   "native_server_enable_kick_input_timeout",
+  "native_server_disable_ice",
 ];
 
 export const UNTURNED_ITEMS_KEYS = [

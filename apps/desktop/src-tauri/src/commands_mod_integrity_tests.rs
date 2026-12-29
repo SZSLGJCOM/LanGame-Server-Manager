@@ -132,10 +132,7 @@ async fn modrinth_checksum_mismatch_never_publishes_a_file_or_downgrades() {
         let root = download_test_root("checksum-mismatch");
         let file = modrinth_file_metadata(hashes, 3);
         let error = download_integrity_fixture(&root, &file).await.unwrap_err();
-        assert!(
-            error.contains(&format!("{algorithm} checksum mismatch")),
-            "{error}"
-        );
+        assert_eq!(error, format!("mod package {algorithm} checksum mismatch"));
         assert_download_root_empty(&root);
         fs::remove_dir_all(root).unwrap();
     }
@@ -189,7 +186,7 @@ async fn verified_modrinth_file_is_removed_when_commit_is_cancelled() {
     let writer = tokio::task::spawn_blocking(move || {
         write_downloaded_mod_file(writer_path, receiver, ready_sender, Some(integrity), None)
     });
-    ready_receiver.await.unwrap().unwrap();
+    ready_receiver.await.unwrap();
     messages
         .send(ModDownloadWriteMessage::Chunk(b"abc".to_vec()))
         .await
@@ -203,7 +200,7 @@ async fn verified_modrinth_file_is_removed_when_commit_is_cancelled() {
         })
         .await
         .unwrap();
-    prepared_receiver.await.unwrap().unwrap();
+    prepared_receiver.await.unwrap();
     drop(commit);
     assert_eq!(
         wait_for_mod_download_writer(writer).await.unwrap(),

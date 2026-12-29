@@ -12,6 +12,7 @@ const PAYLOAD: &[u8] = b"abc";
 const OPERATOR: &[u8] = b"operator configuration must survive";
 const WORLD: &[u8] = b"existing world must survive";
 const JAVA_RUNTIME_LIBRARY: &[u8] = b"fixture runtime library";
+const BEDROCK_PACK: &str = "resource_packs/vanilla/manifest.json";
 
 fn workspace() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -194,6 +195,10 @@ impl LocalSource {
         ] {
             zip.start_file(path, zip::write::SimpleFileOptions::default())?;
             zip.write_all(bytes)?;
+        }
+        if module_id == "minecraftbedrock" {
+            zip.start_file(BEDROCK_PACK, zip::write::SimpleFileOptions::default())?;
+            zip.write_all(b"shipped pack")?;
         }
         let archive = zip.finish()?.into_inner();
         let mut java_zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
@@ -824,13 +829,16 @@ fn shipped_catalog_allows_repairable_states_for_all_managed_sources() -> TestRes
     let descriptors = discover_modules(workspace().join("modules"))?;
     let settings = app_core::AppSettings::default();
     let absent_root = std::env::temp_dir().join(format!("cross-catalog-{}", uuid::Uuid::new_v4()));
-    assert_eq!(descriptors.len(), 42);
+    crate::catalog_test_support::assert_complete(&descriptors);
+    let mut standalone: Vec<_> = descriptors
+        .iter()
+        .filter(|module| module.summary.steam_app_id.is_none())
+        .map(|module| module.summary.id.as_str())
+        .collect();
+    standalone.sort_unstable();
     assert_eq!(
-        descriptors
-            .iter()
-            .filter(|module| module.summary.steam_app_id.is_some())
-            .count(),
-        38
+        standalone,
+        ["minecraft", "minecraftbedrock", "rimworld", "terraria"]
     );
     for descriptor in descriptors {
         let mut module = map_module_details_with_install_state(
@@ -914,9 +922,30 @@ async fn archive_and_minecraft_repair_through_real_downloads_without_losing_user
             let source = LocalSource::new(&native, module).await?;
             source.fail_download.store(reject, Ordering::Release);
             let mut fixture = Fixture::for_module(module, false, &native, Some(&source)).await?;
+            // Shared and world-local packs can have the same name. Repair
+            // must publish shipped files alongside them without merging them.
+            let addon = "resource_packs/custom/manifest.json";
+            let shared = fixture.program.join(addon);
+            let local = Path::new(&fixture.instance.saves_path)
+                .join("Example")
+                .join(addon);
+            if module == "minecraftbedrock" {
+                write_file(&shared, b"shared pack")?;
+                write_file(&local, b"world pack")?;
+            }
             source
                 .with_java_package(exercise(&mut fixture, damage, pinned, reject))
                 .await?;
+            if module == "minecraftbedrock" {
+                assert_eq!(fs::read(shared)?, b"shared pack");
+                assert_eq!(fs::read(local)?, b"world pack");
+                let shipped = fixture.program.join(BEDROCK_PACK);
+                if damage != Damage::Healthy && !pinned && !reject {
+                    assert_eq!(fs::read(shipped)?, b"shipped pack");
+                } else {
+                    assert!(!shipped.exists());
+                }
+            }
             if pinned {
                 assert!(source.requests.lock().unwrap().is_empty());
             } else if damage == Damage::Healthy {

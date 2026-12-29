@@ -5,6 +5,12 @@ import {
 } from "./scum-native-messages";
 
 export const ZH_CN_SCUM_MESSAGES: MessageCatalog = {
+  "settings.schema.scum.server_general.title": "常规设置",
+  "settings.schema.scum.server_general.description": "配置服务器名称、视角、交流与投票规则。",
+  "settings.schema.scum.server_features.title": "玩法功能",
+  "settings.schema.scum.server_features.description": "配置技能、建造、任务与生存规则。",
+  "settings.schema.scum.notifications.title": "定时通知",
+  "settings.schema.scum.notifications.description": "设置通知内容和发送时间。",
   "scum.settings.sections.custom-zones": "自定义区域",
   "scum.settings.sections.custom-zonesDescription": "编辑现有世界区域中 NPC 对车辆的伤害规则。",
   "scum.settings.customZones.title": "NPC 对车辆伤害",

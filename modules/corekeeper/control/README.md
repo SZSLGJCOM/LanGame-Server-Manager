@@ -19,13 +19,15 @@ This local extension requires `skipSafetyChecks` and
 These permissions apply only to this Mod. Harmony patching is disabled; no
 native method body, writer thread, filesystem call or other Mod is changed.
 
-Steam app 1963720 builds 25537714, 25825323, 26331994, 26596989, 27087006 and 27121972 each
-have a complete fingerprint tuple for `Pug.Other.dll`, `Pug.ECS.Components.dll`,
-`Unity.Entities.dll`, the SDK, Unity CoreModule and netstandard. Mixed tuples are
-rejected. The native save APIs and their IL were compared across builds 25537714 and 25825323;
-metadata tokens are not an integration dependency.
+For Steam app 1963720, the manager checks a complete set of assembly fingerprints
+before installation. The Mod also verifies the game, SDK and ECS assemblies it uses.
+The [build 27381648 fingerprints](../reference-fixtures/2026-12-26-native-save-27381648.json)
+cover all seven files, including `Pug.ECS.SystemGroups.dll` for the 1.3.1 series.
+The manager rejects mixed versions. Save and reload results below apply to the
+specific builds tested.
 
-In 1.3.0.7 only `Pug.Other.dll` changed within that tuple. On build 26331994 the
+The save API and its IL were compared across builds 25537714 and 25825323.
+In 1.3.0.7 only `Pug.Other.dll` changed in the six-file set. On build 26331994 the
 production Mod rejected an empty world and dispatched a save after the game
 initialized the world. A third process decompressed and loaded the exact
 44,233-byte snapshot observed before shutdown.

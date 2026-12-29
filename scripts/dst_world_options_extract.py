@@ -24,7 +24,7 @@ def _read(bundle: zipfile.ZipFile, path: str) -> str:
 
 
 def _pc_table(source: str, name: str) -> str:
-    if name in ("frequency_descriptions", "worldgen_frequency_descriptions"):
+    if name in ("frequency_descriptions", "worldgen_frequency_descriptions", "worldgen_frequency_nolittle_descriptions"):
         branch = re.search(r"if IsNotConsole\(\) then(.*?)\belse\b(.*?)\bend\b", source, re.S)
         selected = branch.group(1) if branch else ""
         expected_count = 2

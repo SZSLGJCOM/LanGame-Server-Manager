@@ -9,6 +9,7 @@
       "setup",
       "console",
       "launch",
+      "workshop",
       "accounts",
       "server_cfg",
       "sandbox",
@@ -28,10 +29,10 @@
   },
   "lifecycle": {
     "save_stage": "Render the managed langame.cfg template from validated instance settings.",
-    "pre_start": "Materialize the dedicated configuration under the instance game directory and preserve the existing server.cfg."
+    "pre_start": "Write the dedicated configuration and Workshop list for the instance, preserving the original server.cfg. The fixture checks the files and arguments, not Steam downloads or addon loading."
   },
   "coverage": {
-    "editable": 39,
+    "editable": 42,
     "specialized": 0,
     "derived": 0,
     "generated": 0,
@@ -45,6 +46,9 @@
       "launch.+map",
       "launch.+gamemode",
       "launch.+sbox_persist",
+      "workshop.+host_workshop_collection",
+      "workshop.cfg/srcds_workshop_ids.txt",
+      "workshop.+host_workshop_autoupdate",
       "sandbox.sbox_weapons",
       "sandbox.sbox_godmode",
       "sandbox.sbox_playershurtplayers",
@@ -91,7 +95,7 @@
       "server_cfg.Ban lists, kick and ban commands",
       "launch.-noconclr",
       "accounts.sv_setsteamaccount",
-      "launch.+host_workshop_collection and mounted games",
+      "launch.Mounted games and client dependencies",
       "server_cfg.rcon_password",
       "sandbox.Additional game mode and addon ConVars",
       "persist.Unmarked entities and addon state"
@@ -136,10 +140,23 @@
     "voice_chat": false,
     "all_talk": true,
     "allow_download": false,
-    "allow_upload": true
+    "allow_upload": true,
+    "workshop_collection_id": "157384458",
+    "workshop_item_ids": "123277559\n111412589",
+    "workshop_auto_update": false
   },
   "expected": {
     "files": [
+      {
+        "root": "install",
+        "path": "garrysmod/cfg/srcds_workshop_ids.txt",
+        "format": "text",
+        "fragments": [
+          "\"my_workshop_addons\"\n{\n",
+          "\"1\" { \"wsid\" \"123277559\" }",
+          "\"2\" { \"wsid\" \"111412589\" }"
+        ]
+      },
       {
         "root": "install",
         "path": "garrysmod/cfg/langame.cfg",
@@ -213,6 +230,10 @@
         "langame.cfg",
         "+maxplayers",
         "12",
+        "+host_workshop_autoupdate",
+        "0",
+        "+host_workshop_collection",
+        "157384458",
         "+gamemode",
         "sandbox",
         "+sbox_persist",

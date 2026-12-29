@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "name": "editing a new ghost rule preserves an older MacTusk camp frequency",
+      "settings": {
+        "master_worldgenoverride_lua": "return {override_enabled=true, overrides={walrus=\"rare\", ghosts=\"rare\"}}"
+      },
+      "projectedShards": ["master"],
+      "expected": { "master_walrus": "rare", "master_ghosts": "rare" },
+      "script": { "master": false, "caves": false },
+      "steps": [
+        {
+          "patch": { "master_ghosts": "often" },
+          "expected": { "master_ghosts": "often" },
+          "raw": "return {override_enabled=true, overrides={walrus=\"rare\", ghosts=\"often\"}}"
+        }
+      ]
+    },
+    {
       "name": "raw projection and consecutive edits retain one native source",
       "settings": {
         "master_worldgenoverride_lua": "return {override_enabled=true,preset='SURVIVAL_TOGETHER',overrides={world_size='default'}}",

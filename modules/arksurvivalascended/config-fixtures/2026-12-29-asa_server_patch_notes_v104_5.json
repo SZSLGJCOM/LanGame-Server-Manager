@@ -1,0 +1,55 @@
+{
+  "fixture_version": 1,
+  "module_id": "arksurvivalascended",
+  "evidence": {
+    "status": "best_effort_verified",
+    "verified_at": "2026-12-29",
+    "source_ids": ["asa_server_patch_notes_v104_5"],
+    "build": "Studio Wildcard v104.5 (2026-12-22), GameUserSettings.ini output only"
+  },
+  "coverage": {
+    "editable": 2,
+    "specialized": 0,
+    "derived": 0,
+    "generated": 0,
+    "excluded": 0
+  },
+  "classifications": {
+    "editable": [
+      "asa_server_patch_notes_v104_5.ServerSettings.ElementalIslandShutdownFrequencyMultiplier",
+      "asa_server_patch_notes_v104_5.ServerSettings.ElementalIslandShutdownDurationMultiplier"
+    ],
+    "specialized": [],
+    "derived": [],
+    "generated": [],
+    "excluded": []
+  },
+  "settings": {
+    "map_name": "Dragontopia_WP",
+    "elemental_island_shutdown_frequency_multiplier": 1.66667,
+    "elemental_island_shutdown_duration_multiplier": 0
+  },
+  "expected": {
+    "files": [
+      {
+        "root": "config",
+        "path": "GameUserSettings.ini",
+        "format": "ini",
+        "keys": {
+          "ServerSettings.ElementalIslandShutdownFrequencyMultiplier": "1.66667",
+          "ServerSettings.ElementalIslandShutdownDurationMultiplier": "0"
+        }
+      },
+      {
+        "root": "install",
+        "path": "ShooterGame/Saved/Config/WindowsServer/GameUserSettings.ini",
+        "format": "ini",
+        "keys": {
+          "ServerSettings.ElementalIslandShutdownFrequencyMultiplier": "1.66667",
+          "ServerSettings.ElementalIslandShutdownDurationMultiplier": "0"
+        }
+      }
+    ],
+    "launch": { "executable_suffix": null, "arguments": [] }
+  }
+}

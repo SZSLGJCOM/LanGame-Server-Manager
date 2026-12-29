@@ -1,5 +1,6 @@
 import type { InstanceDetails, InstanceSummary, ModuleDetails } from "../types";
 import { tabletopAdminArgument } from "../domain/player-access";
+import { isWorkshopId } from "../domain/workshop-id";
 import { parseMockStorageFromModuleToml } from "./module-manifest";
 
 // Only these public settings may be interpolated into displayed arguments.
@@ -7,13 +8,13 @@ import { parseMockStorageFromModuleToml } from "./module-manifest";
 const publicLaunchSettings = new Map<string, readonly string[]>([
   ["armareforger", ["max_fps"]],
   ["bellwright", ["server_name", "world_save_name", "max_players", "server_fps_cap"]],
-  ["garrysmod", ["max_players", "game_mode", "sbox_persist", "map"]],
+  ["garrysmod", ["max_players", "game_mode", "sbox_persist", "map", "workshop_collection_id", "workshop_auto_update"]],
   ["icarus", ["server_name"]],
   ["left4dead2", ["game_mode", "map"]],
   ["minecraftbedrock", []],
   ["spaceengineers", ["max_players"]],
   ["starrupture", []],
-  ["tabletopsimulator", ["private_server", "admin_steam_ids", "server_country"]],
+  ["tabletopsimulator", ["private_server", "admin_steam_ids", "server_country", "workshop_item_id"]],
   ["theisle", []]
 ]);
 
@@ -49,19 +50,35 @@ export function mockManifestSavesPath(summary: Pick<InstanceSummary, "id" | "mod
   return render(template, pathTokens(mockInstancePaths(summary.id)));
 }
 
+function garrysModWorkshopArgs(values: Map<string, unknown>): string[] {
+  const update = values.get("settings.workshop_auto_update");
+  const collection = values.get("settings.workshop_collection_id");
+  if ((update !== undefined && typeof update !== "boolean") ||
+      (collection !== undefined && collection !== "" && !isWorkshopId(collection))) {
+    throw new Error("Invalid Garry's Mod Workshop settings");
+  }
+  return [
+    ...(update === false ? ["+host_workshop_autoupdate", "0"] : []),
+    ...(collection ? ["+host_workshop_collection", collection] : [])
+  ];
+}
+
 function tabletopLaunchArgs(values: Map<string, unknown>): string[] {
   const privateServer = values.get("settings.private_server");
   const roster = values.get("settings.admin_steam_ids");
   const admins = typeof roster === "string" ? tabletopAdminArgument(roster) : roster === undefined ? "" : null;
   const country = values.get("settings.server_country");
+  const workshop = values.get("settings.workshop_item_id");
   if ((privateServer !== undefined && typeof privateServer !== "boolean") || admins === null ||
+      (workshop !== undefined && workshop !== "" && !isWorkshopId(workshop)) ||
       (country !== undefined && (typeof country !== "string" || !/^(?:[A-Za-z]{2})?$/.test(country)))) {
     throw new Error("Invalid Tabletop Simulator launch settings");
   }
   return [
     ...(privateServer !== false ? ["-ttsServerPrivate"] : []),
     ...(admins ? ["-ttsServerAdmins", admins] : []),
-    ...(country ? ["-ttsServerCountry", country] : [])
+    ...(country ? ["-ttsServerCountry", country] : []),
+    ...(workshop ? ["-ttsServerWorkshopMod", workshop] : [])
   ];
 }
 
@@ -94,11 +111,15 @@ export function mockManifestLaunch(
   values.set("instance.bind_ip", details.summary.bind_ip);
   for (const { name, port } of details.ports) values.set(`ports.${name}.port`, port);
   for (const key of keys) values.set(`settings.${key}`, settings[key]);
-  const args = process.args_template.flatMap(template =>
-    module.summary.id === "tabletopsimulator" && template === "{{tabletopsimulator.launch_args}}"
-      ? tabletopLaunchArgs(values)
-      : [render(template, values)]
-  );
+  const args = process.args_template.flatMap(template => {
+    if (module.summary.id === "garrysmod" && template === "{{garrysmod.workshop_args}}") {
+      return garrysModWorkshopArgs(values);
+    }
+    if (module.summary.id === "tabletopsimulator" && template === "{{tabletopsimulator.launch_args}}") {
+      return tabletopLaunchArgs(values);
+    }
+    return [render(template, values)];
+  });
   return {
     args,
     working_directory: render(process.working_directory_template, values),

@@ -30,10 +30,14 @@ Tabletop Simulator 的专服与客户端共用当前 Windows 账户下的 `Docum
 | Satisfactory | 世界 .sav；启动后经游戏内 Server Manager 选择加载 |
 | 7 Days to Die | 选中世界与配套 GeneratedWorlds；匹配真实地图名和存档名 |
 | Sons of the Forest / The Forest | 选中专服槽位；启动方式必须为 Continue |
-| Space Engineers | 选择含未压缩 `Sandbox.sbc` 和 `SANDBOX_0_0_0_.sbs` 的完整世界目录，仅替换 `Saves/<world_name>`。保留随附的 `Sandbox_config.sbc`、体素和备份。仅有 `.sbsB5` 缓存无法恢复世界 |
+| 太空工程师 | 选择含未压缩 `Sandbox.sbc` 和 `SANDBOX_0_0_0_.sbs` 的完整世界目录，仅替换 `data/Saves/<world_name>`。保留随附的 `Sandbox_config.sbc`、体素和备份。仅有 `.sbsB5` 缓存无法恢复世界 |
 | The Isle（Evrima） | 正常关闭同版本的两端专服，选择 `TheIsle/Saved/PlayerData`，将同次停服的 `TheIslePersistence.db` 和 `TheIslePersistence.counter` 成对迁入。排除旧版 `.sav`、配置及日志。若有 `-wal` 等数据库日志，请重新正常停服取档，切勿删除日志 |
 | Unturned | 成套 Level 与 Players，匹配地图 |
 | Windrose | 停服后的完整 Default；配置与原生世界 ID 一致 |
+
+迁移**基岩版附加包**时，保留可信世界目录中的 `behavior_packs`、`resource_packs` 和对应的 [`world_behavior_packs.json`、`world_resource_packs.json`](https://learn.microsoft.com/en-us/minecraft/creator/documents/createaworldtemplate?view=minecraft-bedrock-stable#variation-add-on-packs)。[服务器根目录的共享包](https://learn.microsoft.com/en-us/minecraft/creator/documents/bedrockserver/getting-started?view=minecraft-bedrock-stable#shared-resource-and-behavior-packs)不随世界导入或存档备份迁移。请单独备份自行安装的共享包，按世界引用的版本补齐依赖，避免覆盖新版原厂文件。
+
+**太空工程师**已有世界的 `Sandbox_config.sbc` 会覆盖 `Sandbox.sbc` 中的世界设置，导入时须保留同一次停服的文件。世界存档包含模组引用，导入前请确认模组仍可下载。需要变更时，先在独立副本上使用 [Keen 专服工具](https://www.spaceengineersgame.com/assign-admin-steam-xbox/)核对 `Steam:<ID>` 或 `mod.io:<ID>`、加载顺序和依赖，保存并停服后再导入。LanGame 不代管模组订阅。
 
 **The Isle** 在 LGSM 实例中使用 `data/Saved/PlayerData`。从另一实例迁入时，先停服并将该目录复制到管理器目录之外。导入会替换全部玩家记录，保留目标服的 `PlayerBans.json`。恢复存档备份会还原整个 `PlayerData`，包括当时的封禁名单。整实例归档还会保留启动配置和日志，可能含有 EOS 凭据，请勿对外分享。
 
@@ -73,10 +77,14 @@ Tabletop Simulator shares `Documents/My Games/Tabletop Simulator` between the de
 | Satisfactory | World .sav; loaded through the in-game Server Manager after startup |
 | 7 Days to Die | Selected world and matching GeneratedWorlds; real map and save names must match |
 | Sons of the Forest / The Forest | Selected dedicated slot; start mode must be Continue |
-| Space Engineers | Select a complete world folder with uncompressed `Sandbox.sbc` and `SANDBOX_0_0_0_.sbs`. Only `Saves/<world_name>` is replaced. Keep any `Sandbox_config.sbc`, voxel files and backups together. The `.sbsB5` cache alone cannot restore the world |
+| Space Engineers | Select a complete world folder with uncompressed `Sandbox.sbc` and `SANDBOX_0_0_0_.sbs`. Only `data/Saves/<world_name>` is replaced. Keep any `Sandbox_config.sbc`, voxel files and backups together. The `.sbsB5` cache alone cannot restore the world |
 | The Isle (Evrima) | Shut down both servers on matching builds. Select `TheIsle/Saved/PlayerData` with `TheIslePersistence.db` and `TheIslePersistence.counter` from the same shutdown. Exclude old `.sav` files, configuration and logs. If database journals such as `-wal` remain, shut down cleanly and take a fresh copy. Never discard the journals |
 | Unturned | Matching Level and Players set for the map |
 | Windrose | Complete Default after the server stops; configuration and native world ID must match |
+
+**Bedrock add-ons** travel with a trusted world when you include its `behavior_packs`, `resource_packs` and corresponding [`world_behavior_packs.json` and `world_resource_packs.json`](https://learn.microsoft.com/en-us/minecraft/creator/documents/createaworldtemplate?view=minecraft-bedrock-stable#variation-add-on-packs). World imports and save backups exclude [shared packs in the server root](https://learn.microsoft.com/en-us/minecraft/creator/documents/bedrockserver/getting-started?view=minecraft-bedrock-stable#shared-resource-and-behavior-packs). Back up custom shared packs separately and restore the versions the world requires without overwriting updated game files.
+
+**Space Engineers mods** are referenced by the world save. Check that the downloads are still available. Keep `Sandbox_config.sbc` and `Sandbox.sbc` from the same shutdown because the former overrides the checkpoint settings when present. To change mods, work on a separate copy with [Keen’s dedicated server tool](https://www.spaceengineersgame.com/assign-admin-steam-xbox/). Check the `Steam:<ID>` or `mod.io:<ID>` entries, load order and dependencies, then save and stop the server before importing. LanGame does not manage subscriptions.
 
 **The Isle** uses `data/Saved/PlayerData` in LGSM. To transfer from another instance, stop it and copy that folder outside the manager’s directories first. Import replaces all player records and keeps the destination’s `PlayerBans.json`. Restoring a save backup restores the entire `PlayerData` directory, including its ban list as of the backup date. Keep full instance archives private. They also retain startup configuration and logs that may contain EOS credentials.
 

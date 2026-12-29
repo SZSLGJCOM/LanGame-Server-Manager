@@ -109,6 +109,8 @@ EDITION_SCHEMA_EXTRAS = {
         "allow_variant_dino_packs",
         "anchored_vessel_check_radius",
         "custom_launch_flags",
+        "elemental_island_shutdown_frequency_multiplier",
+        "elemental_island_shutdown_duration_multiplier",
         "exclusive_join_list",
         "game_ini_extra",
         "game_user_settings_extra",
@@ -191,21 +193,23 @@ def rust_extra_ini_tables(
             f"    ({json.dumps(native)}, {json.dumps(key)}, false, false, false),"
         )
     tables = {f"{prefix}_PATCH_GUS_SERVER_SETTINGS": rows} if rows else {}
-    if edition == "asa":
-        optional_rows = []
-        section = "/script/shootergame.shootergamemode."
-        for key, prop in schema["properties"].items():
-            if prop.get("x-lsgm-source") != "asa_server_patch_notes_v97":
-                continue
-            source_key = str(prop.get("x-lsgm-source-key", ""))
-            if not source_key.startswith(section):
-                raise ValueError(f"Unexpected optional ASA Game.ini key: {source_key}")
-            native = source_key[len(section):]
-            optional_rows.append(
-                f"    ({json.dumps(native)}, {json.dumps(key)}, false, false, false),"
-            )
-        if optional_rows:
-            tables["ARK_ASA_OPTIONAL_GAME_INI"] = optional_rows
+    if edition != "asa":
+        return tables
+
+    optional_sections = {
+        "/script/shootergame.shootergamemode": "ARK_ASA_OPTIONAL_GAME_INI",
+        "ServerSettings": "ARK_ASA_OPTIONAL_GUS_SERVER_SETTINGS",
+    }
+    for key, prop in schema["properties"].items():
+        if prop.get("x-lsgm-default-source") != "existing_native_configuration":
+            continue
+        source_key = prop["x-lsgm-source-key"]
+        section, _, native = source_key.rpartition(".")
+        if section not in optional_sections or not native:
+            raise ValueError(f"Unexpected optional ASA INI key: {source_key}")
+        tables.setdefault(optional_sections[section], []).append(
+            f"    ({json.dumps(native)}, {json.dumps(key)}, false, false, false),"
+        )
     return tables
 
 

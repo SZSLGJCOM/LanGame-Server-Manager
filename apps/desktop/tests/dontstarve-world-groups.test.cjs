@@ -2,16 +2,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) => {
-    module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-  };
-}
-require.extensions[".css"] = (module) => module._compile("", module.filename);
+require("./helpers/register-configuration-imports.cjs");
 
-const { parseGuidedSettingsSchema } = require("../src/views/settings/guided-settings.ts");
+const { parseGuidedSettingsSchema, validateGuidedSettingsObject } = require("../src/views/settings/guided-settings.ts");
 const { dontStarveSettingsDefinition: definition } = require("../src/views/settings/modules/dontstarve.ts");
 const schemaJson = fs.readFileSync(path.resolve(__dirname, "../../../modules/dontstarve/schema.json"), "utf8");
 const t = (key, _params, fallback) => fallback ?? key;
@@ -65,7 +59,7 @@ test("DST grouping preserves every field, enum and source binding without mutati
 test("DST uses the native category order regardless of schema field order", () => {
   const expected = {
     mastergen: ["presets", "global", "misc", "resources", "animals", "monsters"],
-    mastersettings: ["presets", "global", "events", "survivors", "misc", "resources", "portal_resources", "animals", "monsters", "giants", "lunar_mutations"],
+    mastersettings: ["presets", "global", "events", "survivors", "misc", "resources", "animals", "monsters", "giants", "lunar_mutations", "portal_resources"],
     cavesgen: ["presets", "misc", "resources", "animals", "monsters"],
     cavessettings: ["presets", "misc", "resources", "animals", "monsters", "giants", "lunar_mutations"]
   };
@@ -74,6 +68,16 @@ test("DST uses the native category order regardless of schema field order", () =
     assert.deepEqual(groups.map((group) => group.id), ids, section);
     assert.deepEqual(groupsFor(section, [...pageFields(section)].reverse()), groups);
   }
+});
+
+test("MacTusk camp frequencies keep older worlds editable without offering retired choices", () => {
+  const field = pageFields("mastergen").find((item) => item.key === "master_walrus");
+  assert.deepEqual(field.enumOptions.map((option) => option.value),
+    ["never", "default", "often", "mostly", "always", "insane"]);
+  const validate = (value) => validateGuidedSettingsObject({ ...schema, fields: [field] }, { master_walrus: value });
+  assert.deepEqual(validate("rare"), []);
+  assert.deepEqual(validate("uncommon"), []);
+  assert.equal(validate("unknown")[0].reason, "enum");
 });
 
 test("DST classification follows native source bindings and keeps unknown options visible", () => {
@@ -116,5 +120,5 @@ test("every native category has Chinese and English copy", () => {
   }
   const translator = (key, _params, fallback) => zh[key] ?? fallback ?? key;
   const titles = definition.buildFieldGroups("mastersettings", pageFields("mastersettings"), "zh-CN", translator).map((group) => group.title);
-  assert.deepEqual(titles, ["预设", "全局", "活动", "冒险家", "世界", "资源再生", "非自然传送门资源", "生物", "敌对生物", "巨兽", "月亮变异"]);
+  assert.deepEqual(titles, ["预设", "全局", "活动", "冒险家", "世界", "资源再生", "生物", "敌对生物", "巨兽", "月亮变异", "非自然传送门资源"]);
 });

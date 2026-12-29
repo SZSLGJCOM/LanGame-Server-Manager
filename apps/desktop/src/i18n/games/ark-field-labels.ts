@@ -197,6 +197,8 @@ const ASE_LABELS: Record<string, string> = {
 };
 
 const ASA_LABELS: Record<string, string> = {
+  elemental_island_shutdown_frequency_multiplier: "元素岛休眠频率倍率",
+  elemental_island_shutdown_duration_multiplier: "元素岛休眠时长倍率",
   num_gachas_per_tribe_for_penalty: "触发进食惩罚的部落嘎查数量上限",
   gachas_over_tribe_limit_penalty: "嘎查超限进食间隔倍率",
   limit_replicators_per_saddle: "每个平台鞍的泰克复制器上限",

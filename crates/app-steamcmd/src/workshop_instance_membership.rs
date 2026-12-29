@@ -6,6 +6,7 @@ use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use app_core::workshop_ids::is_canonical_id;
 use serde::{Deserialize, Serialize};
 
 use crate::{InstallCancellation, steam_depot};
@@ -35,15 +36,6 @@ fn check_cancel(cancellation: &InstallCancellation) -> io::Result<()> {
     }
 }
 
-fn valid_id(id: &str) -> bool {
-    (6..=20).contains(&id.len())
-        && crate::normalize_steam_workshop_item_ids(&[id.to_owned()]) == [id]
-        && id
-            .parse::<u64>()
-            .ok()
-            .is_some_and(|value| value > 0 && value.to_string() == id)
-}
-
 fn checked_install(install: &Path, app: u32) -> io::Result<()> {
     if app == 0
         || !install.is_absolute()
@@ -60,7 +52,7 @@ fn checked_install(install: &Path, app: u32) -> io::Result<()> {
 
 pub(crate) fn membership_path(install: &Path, app: u32, id: &str) -> io::Result<PathBuf> {
     checked_install(install, app)?;
-    if !valid_id(id) {
+    if !is_canonical_id(id) {
         return Err(steam_depot::invalid(
             "invalid Workshop membership item identity",
         ));
@@ -190,7 +182,7 @@ pub(crate) fn instance_candidate_ids(
     let mut ids = BTreeSet::new();
     for id in local.keys() {
         check_cancel(cancellation)?;
-        if !valid_id(id) {
+        if !is_canonical_id(id) {
             return Err(steam_depot::invalid(
                 "private Workshop ACF has an invalid item identity",
             ));
@@ -234,7 +226,7 @@ pub(crate) fn instance_candidate_ids(
         let Some(id) = name.strip_suffix(".json") else {
             continue;
         };
-        if !valid_id(id) {
+        if !is_canonical_id(id) {
             return Err(steam_depot::invalid(
                 "invalid Workshop membership filename identity",
             ));

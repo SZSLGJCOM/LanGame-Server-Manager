@@ -6,13 +6,7 @@ const test = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) => {
-    module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-  };
-}
-require.extensions[".css"] = (module) => module._compile("module.exports = {};", module.filename);
+require("./helpers/register-configuration-imports.cjs");
 
 const root = path.resolve(__dirname, "../../..");
 const {
@@ -173,11 +167,13 @@ test("Return to Moria worker threads and RimWorld image URLs enforce bounded val
   assert.deepEqual(writeGuidedFieldValue({}, imageUrl, ""), { server_image_url: "" });
 });
 
-test("ASA v97 controls are localized, optional and grouped once by behavior", () => {
+test("ASA optional patch controls are localized, grouped once and clearable", () => {
   const moduleId = "arksurvivalascended";
   const definition = resolveSettingsModuleDefinition(moduleId);
   const descriptions = JSON.parse(fs.readFileSync(path.join(root, "scripts/ark_field_descriptions.json"), "utf8"))[moduleId];
   const expected = {
+    elemental_island_shutdown_frequency_multiplier: ["world", "environment", 1.66667],
+    elemental_island_shutdown_duration_multiplier: ["world", "environment", 0],
     num_gachas_per_tribe_for_penalty: ["limits", "gacha", -1],
     gachas_over_tribe_limit_penalty: ["limits", "gacha", 3],
     limit_replicators_per_saddle: ["building", "structure-rules", 0],
@@ -188,7 +184,8 @@ test("ASA v97 controls are localized, optional and grouped once by behavior", ()
   for (const locale of ["en-US", "zh-CN"]) {
     const { schema, t, catalog } = parsed(moduleId, locale);
     assert.deepEqual(
-      schema.fields.filter((field) => field.sourceId === "asa_server_patch_notes_v97").map((field) => field.key).sort(),
+      schema.fields.filter((field) => ["asa_server_patch_notes_v97", "asa_server_patch_notes_v104_5"].includes(field.sourceId))
+        .map((field) => field.key).sort(),
       Object.keys(expected).sort()
     );
     for (const [key, [sectionId, groupId, value]] of Object.entries(expected)) {
@@ -197,6 +194,12 @@ test("ASA v97 controls are localized, optional and grouped once by behavior", ()
       assert.equal(field.defaultValue, undefined, key);
       assert.equal(field.control, "number", key);
       assert.equal(field.sectionId, sectionId, key);
+      if (field.sourceId === "asa_server_patch_notes_v104_5") {
+        assert.equal(field.type, "number", key);
+        assert.deepEqual(issuesFor(schema, key, 0), [], key);
+        assert.deepEqual(issuesFor(schema, key, 1.66667), [], key);
+        assert.ok(issuesFor(schema, key, -1).length, key);
+      }
       const groups = definition.buildFieldGroups(sectionId, schema.fields.filter((candidate) => candidate.sectionId === sectionId), locale, t);
       assert.equal(groups.flatMap((group) => group.fields).filter((candidate) => candidate.key === key).length, 1, key);
       assert.ok(groups.find((group) => group.id === groupId).fields.includes(field), key);
@@ -311,11 +314,21 @@ test("Project Zomboid Build 42 validates scoreboard enums, groups new fields and
   const retired = require(path.join(root, "modules/projectzomboid/retired-server-options.json"));
   const managed = new Set(["DefaultPort", "UDPPort", "RCONPort", "ResetID", "ServerPlayerID"]);
   const modeled = new Set(Object.values(pzSchema.properties).map((field) => field["x-lsgm-source-key"]));
-  assert.equal(inventory.options.length, 144);
+  assert.equal(inventory.options.length, 145);
   for (const option of inventory.options) assert.ok(modeled.has(option.key) || managed.has(option.key), option.key);
   for (const key of Object.keys(retired)) assert.equal(pzSchema.properties[key], undefined, key);
 
   const { schema } = parsed("projectzomboid");
+  const packetRate = schema.fields.find((field) => field.key === "anti_cheat_packet_rate");
+  assert.equal(packetRate?.sectionId, "anticheat");
+  assert.equal(readGuidedFieldValue(packetRate, {}), undefined);
+  assert.deepEqual(packetRate.enumOptions.map((entry) => entry.value), [1, 2, 3, 4]);
+  assert.equal(issuesFor(schema, packetRate.key, 5)[0]?.reason, "enum");
+  for (const locale of ["en-US", "zh-CN"]) {
+    const local = parsed("projectzomboid", locale);
+    const options = local.schema.fields.find((field) => field.key === packetRate.key).enumOptions;
+    assert.equal(options[2].label, locale === "zh-CN" ? "记录违规" : "Log violation");
+  }
   for (const value of ["true", "false"]) {
     assert.deepEqual(validateGuidedSettingsObject(schema, { steam_scoreboard: value }).filter((issue) => issue.fieldKey === "steam_scoreboard"), []);
   }

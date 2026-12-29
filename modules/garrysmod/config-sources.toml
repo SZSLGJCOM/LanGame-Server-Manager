@@ -24,6 +24,13 @@ authority = "Facepunch and Garry’s Mod Wiki contributors"
 description = "LAN mode must precede the initial map. Pass the installed game mode, map and player count as separate arguments. The Sandbox persistence page must be selected before the map initializes."
 
 [[sources]]
+id = "workshop"
+kind = "documentation"
+path = "https://wiki.facepunch.com/gmod/Workshop_for_Dedicated_Servers"
+authority = "Facepunch and Garry’s Mod Wiki contributors"
+description = "SRCDS loads a public or unlisted collection on startup. Builds since 2026-09-22 can also read individual wsid entries from garrysmod/cfg/srcds_workshop_ids.txt. Setting host_workshop_autoupdate to 0 disables updates at startup. The server handles downloads and mounting."
+
+[[sources]]
 id = "accounts"
 kind = "documentation"
 path = "https://wiki.facepunch.com/gmod/Steam_Game_Server_Accounts"
@@ -64,6 +71,24 @@ kind = "runtime_probe"
 path = "srcds_console_win64.exe"
 authority = "isolated_windows_dedicated_server"
 description = "SteamCMD installed Windows public build 27128718. The x64 console server bound TCP and UDP on the same selected IPv4 port. Status returned gm_construct with 16 slots and gm_flatgrass with 128. Both runs read back all 36 requested console values including sv_lan and the selected persistence page. A separate run marked a test prop in Sandbox. After quit and restart on gm_construct with the same page, the original marked model and position were read back. Applying the page only from the map configuration could lose the object on an empty server. Console quit exited with code 0."
+
+[[items]]
+source = "workshop"
+key = "+host_workshop_collection"
+schema_key = "workshop_collection_id"
+surface = "launch_arg"
+
+[[items]]
+source = "workshop"
+key = "cfg/srcds_workshop_ids.txt"
+schema_key = "workshop_item_ids"
+surface = "config_file"
+
+[[items]]
+source = "workshop"
+key = "+host_workshop_autoupdate"
+schema_key = "workshop_auto_update"
+surface = "launch_arg"
 
 [[items]]
 source = "server_cfg"
@@ -341,8 +366,8 @@ reason = "The LAN profile does not require an operator’s public game server lo
 
 [[exclusions]]
 source = "launch"
-key = "+host_workshop_collection and mounted games"
-reason = "Workshop permissions, addon compatibility, client dependencies and mounted game ownership require separate checks."
+key = "Mounted games and client dependencies"
+reason = "Mounted game ownership and the content players need on their clients must be checked separately for each addon."
 
 [[exclusions]]
 source = "server_cfg"

@@ -8,7 +8,7 @@
 
 [官网](https://langame.cn/) · [产品页](https://langame.cn/products/langame-server-manager/) · [使用文档](docs/README.md#简体中文) · [开服教程](https://langame.cn/hosting/)
 
-LanGame Server Manager 是一款 Windows 桌面应用，用来安装、配置和运维游戏专用服务器，闲置的旧笔记本、旧电脑或 Windows Server 都能当服务器。
+LanGame Server Manager 是一款 Windows 桌面应用，可以在闲置的笔记本、台式机或 Windows Server 上安装、配置和管理游戏专用服务器。
 
 > ⭐ 如果 LanGame Server Manager 让你开服更省心，欢迎点个 Star 支持一下，给我们继续打磨的动力！
 
@@ -18,22 +18,29 @@ LanGame Server Manager 是一款 Windows 桌面应用，用来安装、配置和
 
 ## 功能
 
-- 一键安装专服，自动准备 SteamCMD 和所需运行库
-- 按游戏编辑原生配置，多实例互相隔离
-- Mod 安装、更新与管理
+- 安装、校验和更新专服，自动准备 SteamCMD 和所需运行库
+- 按游戏编辑原生配置，为不同实例设置端口和[自启动策略](docs/server-configuration.md#实例自动启动)
+- 按游戏支持的方式[安装、更新和管理 Mod](docs/server-configuration.md#各游戏的-mod-支持)
 - 内置 LanGameCMD 在后台托管服务器，无需单独打开命令行窗口
 - 资源与实例状态监控
-- 玩家管理，以及部分游戏支持的 GM 工具
-- 存档导入与备份恢复
+- [玩家管理](docs/player-center-capability-matrix.md)和部分游戏支持的 GM 工具
+- [导入存档](docs/game-save-import.md#简体中文)、[备份恢复与实例归档](docs/runtime-lifecycle.md#备份恢复与归档)
 - 可选的 LAN AI 助手（使用自己的模型服务）
 
-支持 [42 款游戏](docs/games.md#简体中文)。
+当前源码支持 [42 款游戏](docs/games.md#简体中文)。已发布安装包的游戏列表以对应版本为准。
 
 ## 下载与开始
 
-从 [GitHub Releases](https://github.com/SZSLGJCOM/LanGame-Server-Manager/releases) 下载 Windows 安装包，安装后在应用中添加服务器即可。支持 Windows 10 / 11 和 Windows Server。
+从 [GitHub Releases](https://github.com/SZSLGJCOM/LanGame-Server-Manager/releases) 下载 Windows x64 安装包，支持 Windows 10、Windows 11 和 Windows Server。
 
-同一局域网可直接联机，也可使用 Radmin VPN、Hamachi 等组网工具。应用在启动服务器时会尝试配置 Windows 防火墙，可能需要管理员授权。若服务器已启动但玩家无法连接，请检查防火墙提示和端口。公网联机还需自行设置路由器端口映射，详见[联机教程](https://langame.cn/networking/)。
+- **在线版** `_x64-setup.exe` 体积较小，缺少 WebView2 时会从微软下载。
+- **离线版** `_x64-offline-setup.exe` 内含完整的 WebView2 安装程序。两种安装包都需要另行下载游戏服务器文件。
+
+1. 在「游戏库」选择游戏，点击「安装服务器文件」。部分游戏需要登录有下载权限的 Steam 账号。
+2. 安装完成后填写实例名称，点击「创建实例」。多开前请核对[端口、程序和存档的隔离方式](docs/server-configuration.md#多实例隔离)。
+3. 在「服务器」中选择实例，按[首次开服要求](docs/server-configuration.md#首次开服要求)准备配置或主机令牌，保存设置后点击「启动」。
+
+支持直连的游戏可通过局域网或 Radmin VPN、Hamachi 等组网工具联机。应用配置 Windows 防火墙时可能需要管理员授权。玩家无法连接时，请检查防火墙提示和端口。公网直连可能还需要路由器端口映射，详见[联机教程](https://langame.cn/networking/)。
 
 ## 开发
 

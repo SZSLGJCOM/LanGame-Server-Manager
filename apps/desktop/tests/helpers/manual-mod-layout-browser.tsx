@@ -310,7 +310,7 @@ async function run() {
         return { instance_id: details.summary.id, module_id: details.summary.module_id,
           source_label: moduleDetails.mods!.source!.label, target_label: moduleDetails.mods!.manual_staging!.target_label,
           target_path: "fixture://manual-mods/target", target_exists: installed, items: installed ? [{ name: "FixtureMod", path: "fixture://manual-mods/target/FixtureMod",
-            item_type: "directory", inferred_id: null, file_count: 3, total_bytes: 4096 }] : [] };
+            item_type: "directory", can_manage: !moduleDetails.mods?.enablement, inferred_id: null, file_count: 3, total_bytes: 4096 }] : [] };
       case "read_instance_details_from_storage": return structuredClone(details);
       case "open_curseforge_browser_host":
         assert(moduleDetails.summary.id === "arksurvivalascended" && curseforgeHost === null,

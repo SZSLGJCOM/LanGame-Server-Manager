@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from pathlib import Path
 
 from dst_world_options import verify_repository as verify_dst_world_options
@@ -10,8 +11,6 @@ from source_literal_scan import SourceLiteralState, source_literal_mask
 
 MASTER_OVERRIDE_SECTIONS = {"mastergen", "mastersettings"}
 CAVES_OVERRIDE_SECTIONS = {"cavesgen", "cavessettings"}
-EXPECTED_MASTER_OVERRIDE_COUNT = 190
-EXPECTED_CAVES_OVERRIDE_COUNT = 88
 EXPECTED_CAVES_INHERITED_OVERRIDE_KEYS = {
     "basicresource_regrowth", "extrastartingitems", "seasonalstartingitems",
     "spawnprotection", "dropeverythingondespawn", "healthpenalty", "lessdamagetaken",
@@ -219,8 +218,8 @@ def validate_dst_override_inventory(
         if not const_entries:
             failures.append(f"dontstarve: missing or empty native override inventory {const_name}")
             continue
-        keys = [setting_key for setting_key, _, _ in const_entries]
-        duplicates = sorted({key for key in keys if keys.count(key) > 1})
+        keys = Counter(setting_key for setting_key, _, _ in const_entries)
+        duplicates = sorted(key for key, count in keys.items() if count > 1)
         if duplicates:
             failures.append(
                 f"dontstarve: native override inventory {const_name} duplicates {duplicates}"
@@ -238,36 +237,19 @@ def validate_dst_override_inventory(
         if definition.get("x-lsgm-section") in CAVES_OVERRIDE_SECTIONS
         and str(definition.get("x-lsgm-source-key", "")).startswith("overrides.")
     }
-    actual_master = dst_override_inventory_settings(storage_templates_source, "master")
-    actual_caves = dst_override_inventory_settings(storage_templates_source, "caves")
-
-    for label, expected, actual, exact_count, rendered_entries in (
-        (
-            "Master",
-            expected_master,
-            actual_master,
-            EXPECTED_MASTER_OVERRIDE_COUNT,
-            entries["DST_SHARED_OVERRIDE_ENTRIES"] + entries["DST_MASTER_OVERRIDE_ENTRIES"],
-        ),
-        (
-            "Caves",
-            expected_caves,
-            actual_caves,
-            EXPECTED_CAVES_OVERRIDE_COUNT,
-            entries["DST_CAVES_OVERRIDE_ENTRIES"],
-        ),
+    # verify_dst_world_options compares the schema against Klei's per-shard inventory.
+    for label, expected, rendered_entries in (
+        ("Master", expected_master, entries["DST_SHARED_OVERRIDE_ENTRIES"] + entries["DST_MASTER_OVERRIDE_ENTRIES"]),
+        ("Caves", expected_caves, entries["DST_CAVES_OVERRIDE_ENTRIES"]),
     ):
-        if len(expected) != exact_count:
+        actual = {key for key, _, _ in rendered_entries}
+        if not expected or actual != expected:
             failures.append(
-                f"dontstarve: schema {label} native inventory must contain exactly {exact_count} fields, found {len(expected)}"
-            )
-        if len(actual) != exact_count or actual != expected:
-            failures.append(
-                f"dontstarve: renderer {label} native inventory must exactly match {exact_count} schema fields; "
+                f"dontstarve: renderer {label} native inventory must exactly match {len(expected)} schema fields; "
                 + _format_inventory_delta(expected, actual)
             )
-        output_keys = [output_key for _, output_key, _ in rendered_entries]
-        duplicate_outputs = sorted({key for key in output_keys if output_keys.count(key) > 1})
+        output_keys = Counter(output_key for _, output_key, _ in rendered_entries)
+        duplicate_outputs = sorted(key for key, count in output_keys.items() if count > 1)
         if duplicate_outputs:
             failures.append(
                 f"dontstarve: renderer {label} native inventory duplicates output keys {duplicate_outputs}"

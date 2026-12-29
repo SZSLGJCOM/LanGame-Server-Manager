@@ -23,6 +23,7 @@ args_template = [
   "-noconclr",
   "+servercfgfile", "langame.cfg",
   "+maxplayers", "{{settings.max_players}}",
+  "{{garrysmod.workshop_args}}",
   "+gamemode", "{{settings.game_mode}}",
   "+sbox_persist", "{{settings.sbox_persist}}",
   "+map", "{{settings.map}}"
@@ -85,7 +86,10 @@ verification = "Verify stable identifiers and each moderation action with test c
 
 [storage]
 runtime_copy_exclusions = [
+  "steam_cache",
+  "garrysmod/cache",
   "garrysmod/cfg/langame.cfg",
+  "garrysmod/cfg/srcds_workshop_ids.txt",
   "garrysmod/cfg/server.cfg",
   "garrysmod/cfg/autoexec.cfg",
   "garrysmod/cfg/banned_user.cfg",
@@ -104,6 +108,7 @@ runtime_copy_exclusions = [
 saves_path_template = "{{paths.install_root}}/garrysmod/data"
 retained_paths = [
   "garrysmod/cfg/langame.cfg",
+  "garrysmod/cfg/srcds_workshop_ids.txt",
   "garrysmod/cfg/server.cfg",
   "garrysmod/cfg/autoexec.cfg",
   "garrysmod/cfg/banned_user.cfg",

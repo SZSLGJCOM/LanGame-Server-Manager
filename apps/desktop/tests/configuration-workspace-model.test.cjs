@@ -2,18 +2,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
 
-function compileTypeScript(module, filename) {
-  const source = fs.readFileSync(filename, "utf8");
-  const outputText = transpileTypeScript(source, filename);
-  module._compile(outputText, filename);
-}
-require.extensions[".ts"] = compileTypeScript;
-require.extensions[".tsx"] = compileTypeScript;
-require.extensions[".css"] = function compileEmptyCss(module) {
-  module._compile("module.exports = {};", module.filename);
-};
+require("./helpers/register-configuration-imports.cjs");
 
 const desktopRoot = path.resolve(__dirname, "..");
 const { CANONICAL_GAME_CONFIG_ACCEPTANCE_MODULE_IDS: expectedModuleIds } = require("./helpers/configuration-module-acceptance.ts");

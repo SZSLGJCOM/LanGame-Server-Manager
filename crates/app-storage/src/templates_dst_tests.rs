@@ -168,14 +168,13 @@ fn write_dst_instance_config(
 #[test]
 fn dst_native_inventory_separates_cave_options_from_inherited_master_options() {
     use super::templates_render_dst_inventory::{
-        DST_CAVES_OVERRIDE_ENTRIES, DST_MASTER_OVERRIDE_ENTRIES, DST_SHARED_OVERRIDE_ENTRIES,
+        DST_CAVES_INHERITED_OVERRIDE_KEYS, DST_CAVES_OVERRIDE_ENTRIES, DST_MASTER_OVERRIDE_ENTRIES,
+        DST_SHARED_OVERRIDE_ENTRIES,
     };
 
-    assert_eq!(
-        DST_SHARED_OVERRIDE_ENTRIES.len() + DST_MASTER_OVERRIDE_ENTRIES.len(),
-        190
-    );
-    assert_eq!(DST_CAVES_OVERRIDE_ENTRIES.len(), 88);
+    let master_fields = DST_SHARED_OVERRIDE_ENTRIES.len() + DST_MASTER_OVERRIDE_ENTRIES.len();
+    let cave_fields = DST_CAVES_OVERRIDE_ENTRIES.len();
+    assert_eq!((master_fields, cave_fields), (195, 96));
 
     let master = render_dst_worldgenoverride(&Map::new(), "master");
     let caves = render_dst_worldgenoverride(&Map::new(), "caves");
@@ -185,8 +184,11 @@ fn dst_native_inventory_separates_cave_options_from_inherited_master_options() {
             .filter(|line| line.starts_with("    ") && line.ends_with("\","))
             .count()
     };
-    assert_eq!(native_entry_count(&master), 190);
-    assert_eq!(native_entry_count(&caves), 122);
+    assert_eq!(native_entry_count(&master), master_fields);
+    assert_eq!(
+        native_entry_count(&caves),
+        cave_fields + DST_CAVES_INHERITED_OVERRIDE_KEYS.len()
+    );
     assert!(master.contains("settings_preset = \"SURVIVAL_TOGETHER\""));
     assert!(master.contains("worldgen_preset = \"SURVIVAL_TOGETHER\""));
     assert!(caves.contains("settings_preset = \"DST_CAVE\""));
@@ -201,6 +203,36 @@ fn dst_native_inventory_separates_cave_options_from_inherited_master_options() {
         "deerclops =",
     ] {
         assert!(!caves.contains(master_only), "unexpected {master_only}");
+    }
+}
+
+#[test]
+fn dst_legacy_camp_frequencies_remain_valid_only_for_the_camp_setting() {
+    use crate::settings_validation::{
+        SettingsValidationPhase, collect_settings_schema_diagnostics,
+    };
+    let schema: Value =
+        serde_json::from_str(include_str!("../../../modules/dontstarve/schema.json")).unwrap();
+    let mut settings = dst_world_schema_defaults();
+    for (field, value, retained) in [
+        ("master_walrus", "rare", true),
+        ("master_walrus", "uncommon", true),
+        ("master_walrus_setting", "uncommon", false),
+        ("master_walrus", "unknown", false),
+    ] {
+        settings.insert(field.into(), json!(value));
+        let issues = collect_settings_schema_diagnostics(
+            &schema,
+            &settings,
+            SettingsValidationPhase::Complete,
+        );
+        assert_eq!(issues.iter().any(|issue| issue.field == field), !retained);
+        if retained {
+            assert!(
+                render_dst_worldgenoverride(&settings, "master")
+                    .contains(&format!("walrus = \"{value}\""))
+            );
+        }
     }
 }
 

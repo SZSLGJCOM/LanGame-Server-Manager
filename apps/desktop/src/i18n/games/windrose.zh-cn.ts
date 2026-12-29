@@ -1,6 +1,7 @@
 import type { MessageCatalog } from "../../i18n-config";
 
 export const ZH_CN_WINDROSE_MESSAGES: MessageCatalog = {
+  "windrose.settings.groups.routing.title": "直连与 P2P 地址",
   "windrose.settings.sections.room": "服务器身份",
   "windrose.settings.sections.roomDescription": "主要服务器身份和玩家上限。",
   "windrose.settings.sections.network": "连接路由",

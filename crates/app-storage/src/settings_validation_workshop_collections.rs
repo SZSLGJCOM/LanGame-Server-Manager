@@ -1,6 +1,7 @@
 //! Instance-local collection provenance. These records never enable or remove Mods.
 use std::collections::HashSet;
 
+use app_core::workshop_ids::is_canonical_id;
 use app_modules::ModuleDescriptor;
 use serde_json::{Map, Value};
 
@@ -72,7 +73,7 @@ pub(super) fn validate(
         let id = record
             .get("id")
             .and_then(Value::as_str)
-            .filter(|id| valid_id(id))
+            .filter(|id| is_canonical_id(id))
             .ok_or_else(|| {
                 invalid(
                     format!("{path}.id"),
@@ -114,12 +115,15 @@ pub(super) fn validate(
         }
         let mut member_ids = HashSet::new();
         for member in members {
-            let id = member.as_str().filter(|id| valid_id(id)).ok_or_else(|| {
-                invalid(
-                    format!("{path}.member_ids"),
-                    "members must be canonical 6–20 digit nonzero Workshop u64 IDs",
-                )
-            })?;
+            let id = member
+                .as_str()
+                .filter(|id| is_canonical_id(id))
+                .ok_or_else(|| {
+                    invalid(
+                        format!("{path}.member_ids"),
+                        "members must be canonical 6–20 digit nonzero Workshop u64 IDs",
+                    )
+                })?;
             if !member_ids.insert(id) {
                 return Err(invalid(
                     format!("{path}.member_ids"),
@@ -129,13 +133,6 @@ pub(super) fn validate(
         }
     }
     Ok(())
-}
-
-fn valid_id(id: &str) -> bool {
-    (6..=20).contains(&id.len())
-        && id.bytes().all(|byte| byte.is_ascii_digit())
-        && !id.starts_with('0')
-        && id.parse::<u64>().is_ok()
 }
 
 // Retained options are not membership after an explicit instance removal.
@@ -166,7 +163,7 @@ fn validate_member_markers(
     for value in ids {
         let id = value
             .as_str()
-            .filter(|id| valid_id(id))
+            .filter(|id| is_canonical_id(id))
             .ok_or_else(invalid)?;
         if !seen.insert(id) {
             return Err(invalid());

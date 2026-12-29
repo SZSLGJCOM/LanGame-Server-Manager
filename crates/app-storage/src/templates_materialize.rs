@@ -20,6 +20,8 @@ pub(crate) use prepared_workshop::{
 
 #[path = "templates_materialize/dontstarve.rs"]
 mod dontstarve;
+#[path = "templates_materialize/garrysmod.rs"]
+mod garrysmod;
 pub(crate) use dontstarve::is_default_dst_support_file;
 pub use dontstarve::is_managed_dst_map_observer;
 #[path = "templates_materialize/managed_config_merge.rs"]
@@ -28,8 +30,6 @@ mod managed_config_merge;
 mod minecraftbedrock;
 #[path = "templates_materialize/package_staging.rs"]
 pub(super) mod package_staging;
-#[path = "templates_materialize/projectzomboid_seed.rs"]
-mod projectzomboid_seed;
 #[path = "templates_materialize/seven_days_admin.rs"]
 mod seven_days_admin;
 #[path = "templates_materialize/theisle.rs"]
@@ -113,15 +113,16 @@ fn materialize_module_support_files_pending(
         // Both SRCDS servers select our file via servercfgfile. Leave the host's
         // original server.cfg and other scripts alone.
         "garrysmod" | "left4dead2" if context.install_root.exists() => {
+            let cfg = context.install_root.join(context.module_id).join("cfg");
             copy_required_module_support_file(
                 &context.config_dir.join("langame.cfg"),
-                &context
-                    .install_root
-                    .join(context.module_id)
-                    .join("cfg/langame.cfg"),
+                &cfg.join("langame.cfg"),
                 context.module_id,
                 files,
             )?;
+            if context.module_id == "garrysmod" {
+                garrysmod::materialize_garrysmod_workshop(&cfg, context.settings, files)?;
+            }
         }
         "icarus" | "theisle" => {
             let filename = if context.module_id == "theisle" {
@@ -966,102 +967,37 @@ fn instance_root_from_config_dir(config_dir: &Path) -> PathBuf {
 
 fn materialize_projectzomboid_support_files(
     context: &ModuleSupportMaterializationContext<'_>,
-
     files: &mut ManagedConfigMutation,
 ) -> Result<(), StorageError> {
-    let runtime_home = context.config_dir.join("runtime-home");
-    sync_projectzomboid_server_files(
-        context.config_dir,
-        &runtime_home,
-        context.instance_id,
-        files,
-    )?;
-    cleanup_projectzomboid_generated_files(context.config_dir, files)
-}
-
-fn sync_projectzomboid_server_files(
-    config_dir: &Path,
-    runtime_home: &Path,
-    instance_id: &str,
-    files: &mut ManagedConfigMutation,
-) -> Result<(), StorageError> {
-    let server_dir = runtime_home.join("Zomboid").join("Server");
+    let config_dir = context.config_dir;
+    let instance_id = context.instance_id;
+    let server_dir = config_dir.join("runtime-home/Zomboid/Server");
     fs::create_dir_all(&server_dir).map_err(|source| StorageError::CreatePath {
         path: server_dir.clone(),
         source,
     })?;
 
-    copy_projectzomboid_rendered_file(
-        config_dir,
-        &server_dir,
-        PROJECT_ZOMBOID_SERVER_INI_FILE,
-        &format!("{instance_id}.ini"),
-        true,
-        files,
-    )?;
-    copy_projectzomboid_rendered_file(
-        config_dir,
-        &server_dir,
-        PROJECT_ZOMBOID_SANDBOX_VARS_FILE,
-        &format!("{instance_id}_SandboxVars.lua"),
-        false,
-        files,
-    )?;
-    copy_projectzomboid_rendered_file(
-        config_dir,
-        &server_dir,
-        PROJECT_ZOMBOID_SPAWNPOINTS_FILE,
-        &format!("{instance_id}_spawnpoints.lua"),
-        false,
-        files,
-    )?;
-    copy_projectzomboid_rendered_file(
-        config_dir,
-        &server_dir,
-        PROJECT_ZOMBOID_SPAWNREGIONS_FILE,
-        &format!("{instance_id}_spawnregions.lua"),
-        false,
+    // ResetID and ServerPlayerID belong to the running game. A blank Seed
+    // also leaves the game's value alone. Only retired options are removed.
+    flat_config::merge(
+        flat_config::Format::ProjectZomboid {
+            retired: &projectzomboid_policy::retired_native_keys()?,
+        },
+        &config_dir.join(PROJECT_ZOMBOID_SERVER_INI_FILE),
+        &server_dir.join(format!("{instance_id}.ini")),
         files,
     )?;
 
-    Ok(())
-}
-
-fn copy_projectzomboid_rendered_file(
-    config_dir: &Path,
-    server_dir: &Path,
-    rendered_name: &str,
-    destination_name: &str,
-    required: bool,
-
-    files: &mut ManagedConfigMutation,
-) -> Result<(), StorageError> {
-    let source_path = config_dir.join(rendered_name);
-    if !source_path.exists() {
-        if required {
-            return Err(StorageError::ModuleSupportMaterialization {
-                module_id: String::from("projectzomboid"),
-                path: source_path,
-                message: format!("rendered {rendered_name} is missing"),
-            });
+    for (name, suffix) in [
+        (PROJECT_ZOMBOID_SANDBOX_VARS_FILE, "SandboxVars.lua"),
+        (PROJECT_ZOMBOID_SPAWNPOINTS_FILE, "spawnpoints.lua"),
+        (PROJECT_ZOMBOID_SPAWNREGIONS_FILE, "spawnregions.lua"),
+    ] {
+        if let Some(bytes) = managed_config_merge::read_optional_bytes(&config_dir.join(name))? {
+            files.write(&server_dir.join(format!("{instance_id}_{suffix}")), &bytes)?;
         }
-        return Ok(());
     }
 
-    let destination = server_dir.join(destination_name);
-    if rendered_name == PROJECT_ZOMBOID_SERVER_INI_FILE {
-        projectzomboid_seed::copy_preserving_native_seed(&source_path, &destination, files)?;
-    } else {
-        files.copy(&source_path, &destination)?;
-    }
-
-    Ok(())
-}
-
-fn cleanup_projectzomboid_generated_files(
-    config_dir: &Path,
-    files: &mut ManagedConfigMutation,
-) -> Result<(), StorageError> {
     for name in [
         PROJECT_ZOMBOID_GENERATED_LAUNCH_SCRIPT,
         PROJECT_ZOMBOID_LEGACY_GENERATED_SCRIPT,
@@ -1069,7 +1005,6 @@ fn cleanup_projectzomboid_generated_files(
     ] {
         files.remove(&config_dir.join(name))?;
     }
-
     Ok(())
 }
 

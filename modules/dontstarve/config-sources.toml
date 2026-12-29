@@ -1,6 +1,27 @@
 status = "best_effort_verified"
-last_verified = "2026-10-31"
-notes = "The 2026-10-31 full managed backend lifecycle on official build 26335402 / game 761239 passed four offline-LAN Master/Caves readiness cycles, four correlated Requested save receipts, eight normal exits, 40-file world backup restoration, archive commit-interruption recovery and final cleanup. Only this stated scope renews the verification date; no clients or causal save durability were assessed. The KLEI input-boundary fix and strictly scoped test corrections are linked with five retained failed attempts and 18 passing regressions in native_lifecycle_761239_20261031. Historical evidence and the separately scoped static review follow. The 2026-10-31 static review of freshly validated public build 26335402 / game 761239 leaves all 238 option declarations unchanged and refreshes only generated inventory identity; see world_options_761239_static_review. It does not renew the separately dated native evidence. A separate 2026-10-30 native start/stop and save-request acceptance for game 760944 is recorded in native_lifecycle_760944_20261030; durable save and saved-content readback were not assessed. Read-only public package review on 2026-10-30 confirms Steam build 26306694 / game 760944: all 238 native option declarations, defaults, groups, enums and 34 inherited/15 synchronized keys remain unchanged from game 760178. The dated 760944 inventory records scripts.zip SHA-256 ec4a53d1d56aea6f26b423ef08c9f68625a5330059a01b096fb35cb7a95acf17. Upstream frequency-consumer fixes use the existing rare/often enum values; four new internal handlers have no native option registration and do not add schema controls. See reference-fixtures/2026-10-30-world_options_760944.json; this static review does not renew native lifecycle or gameplay evidence. Historical 2026-10-27 evidence follows. Klei Hotfix 760178 documentation checked on 2026-10-27 adds independent opt-in launch options for Mods to read and write cluster-folder files through persistent storage; both default off and leave the existing ioopenwrite permission unchanged. Read-only package comparison on 2026-10-27 uses Steam build 26230508 / game 760178, scripts.zip SHA-256 32e70a4425ed6df8f06bd2c4e5e473c82d00a5c4897a3a1a8dd07062417f568f. Compared with the dated 2026-10-23 game 759671 inventory, only the game version and archive hash changed: all 238 declarations, 5 worldgen groups, 10 settings groups, order, locations, visibility and enums remain identical. Master world generation/settings still expose 64/126 controls and Caves 38/50. The native 34 masteroption keys still exactly match the renderer inheritance inventory; the separate 15 master_sync options and native creation-screen copy path remain unchanged. Historical package observations and acceptance fixtures retain their original dates and hashes. Mod configuration_options remain dynamically defined by each installed modinfo.lua and use independent structured shard maps and raw expert escape hatches. The static inventory is complemented by a 2026-10-27 fixed-package offline-LAN Master/Caves probe with both new persistent-storage permissions enabled and legacy ioopenwrite disabled. Both fresh managed runs passed production readiness, complete current-run empty player collection/overview/global counts, save-request dispatch and normal exit0 on both shards. A reproducible restart failure exposed missing roster/action-binding invalidation in the special DST stop finalizer; the fix passed the same native probe and 37 focused lifecycle/in-flight-response regressions. See reference-fixtures/2026-10-27-native_lifecycle_760178.json. No online account session, populated player identities, native Islands/Volcano operation or independent saved-content readback was asserted."
+last_verified = "2026-12-29"
+notes = "The Windows package for game 768999 was reviewed on 2026-12-29. It exposes 248 world options across the Master and Caves shards. The review covers option declarations, groups, defaults and rendering. The dated records below separately identify which builds exercised startup, save requests, backups and recovery. Mod options are supplied by each installed modinfo.lua. Each shard can use structured settings or a complete Lua override."
+
+[[sources]]
+id = "world_options_768999"
+kind = "documentation"
+path = "reference-fixtures/2026-12-29-world_options_768999.json"
+authority = "official_windows_depot_and_static_lua_inventory"
+description = "Game 768999 adds ten native world settings, extends rabbit settings to the caves and moves portal resources after lunar mutations. The MacTusk camp menu no longer offers rare or uncommon. The forest map generator retains both values for existing configurations. The static inventory covers the PC options and shard visibility. No game process was started for this comparison."
+
+[[sources]]
+id = "master_world_options_768999"
+kind = "config_file"
+path = "clusters/main/Master/worldgenoverride.lua"
+authority = "installed_dst_dedicated_server_package"
+description = "Windows build 27588022 adds five independent Master settings for Deadly Brightshades, Buzzards, Volt Goats, ghosts and Tallbirds. The native customization table supplies their defaults and choices. The corresponding handlers are in scripts/worldsettings_overrides.lua."
+
+[[sources]]
+id = "caves_world_options_768999"
+kind = "config_file"
+path = "clusters/main/Caves/worldgenoverride.lua"
+authority = "installed_dst_dedicated_server_package"
+description = "Windows build 27588022 adds eight independent Caves controls. The Mega Blight switch accepts never or default. The other seven controls use the five PC frequency choices. Ghosts, Tallbirds and rabbits can be configured separately on both shards."
 
 [[sources]]
 id = "world_options_763928_static_review"
@@ -183,7 +204,7 @@ id = "caves_worldgenoverride"
 kind = "config_file"
 path = "clusters/main/Caves/worldgenoverride.lua"
 authority = "installed_dst_dedicated_server_package"
-description = "Caves shard world-generation and world-setting overrides. Together with caves_boss_world_settings, the current schema exposes 88 independently editable native options plus 34 inherited Master options. settings_preset and worldgen_preset default independently to DST_CAVE; custom IDs must exist in the installed game or mods. Independent schema-default fields inherit a non-default Caves preset; shared fields inherit the effective Master values and known Master settings preset. Explicit Caves extra Lua overrides and full-file scripts retain their authority."
+description = "Caves shard world-generation and world-setting overrides. The current schema exposes 96 independently editable native options plus 34 inherited Master options. settings_preset and worldgen_preset default independently to DST_CAVE; custom IDs must exist in the installed game or mods. Independent schema-default fields inherit a non-default Caves preset; shared fields inherit the effective Master values and known Master settings preset. Explicit Caves extra Lua overrides and full-file scripts retain their authority."
 url = "https://forums.kleientertainment.com/forums/topic/53014-worldgenoverridelua-with-the-new-post-caves-settings/"
 
 [[sources]]
@@ -250,6 +271,84 @@ path = "dontstarve_dedicated_server_nullrenderer_x64.exe"
 authority = "klei_official_hotfix_760178"
 description = "2026-10-27 documentation review of Klei Hotfix 760178 confirms -allow_persistentstorage_read_sandbox_escape and -allow_persistentstorage_write_sandbox_escape as optional opt-in dedicated-server launch options for Mods to read or write files in the cluster folder. LanGame exposes independent false-default controls and supplies enabled flags to every shard through the shared launch token. The earlier -allow_ioopenwrite_sandbox_escape control remains independent. The configuration fixture checks exact argv; this source does not claim native 760178 package inspection or server/client acceptance."
 url = "https://store.steampowered.com/news/app/322330/view/710038327520139615"
+
+[[items]]
+source = "master_world_options_768999"
+key = "overrides.lunarthrall_plants"
+schema_key = "master_lunarthrall_plants"
+surface = "config_file"
+
+[[items]]
+source = "master_world_options_768999"
+key = "overrides.buzzard_setting"
+schema_key = "master_buzzard_setting"
+surface = "config_file"
+
+[[items]]
+source = "master_world_options_768999"
+key = "overrides.lightninggoat_setting"
+schema_key = "master_lightninggoat_setting"
+surface = "config_file"
+
+[[items]]
+source = "master_world_options_768999"
+key = "overrides.ghosts"
+schema_key = "master_ghosts"
+surface = "config_file"
+
+[[items]]
+source = "master_world_options_768999"
+key = "overrides.tallbirds_setting"
+schema_key = "master_tallbirds_setting"
+surface = "config_file"
+
+[[items]]
+source = "caves_world_options_768999"
+key = "overrides.ink_blights"
+schema_key = "caves_ink_blights"
+surface = "config_file"
+
+[[items]]
+source = "caves_world_options_768999"
+key = "overrides.rabbits_setting"
+schema_key = "caves_rabbits_setting"
+surface = "config_file"
+
+[[items]]
+source = "caves_world_options_768999"
+key = "overrides.shadowthrall_centipede"
+schema_key = "caves_shadowthrall_centipede"
+surface = "config_file"
+
+[[items]]
+source = "caves_world_options_768999"
+key = "overrides.cave_vent_mite"
+schema_key = "caves_vent_mite"
+surface = "config_file"
+
+[[items]]
+source = "caves_world_options_768999"
+key = "overrides.gelblobs"
+schema_key = "caves_gelblobs"
+surface = "config_file"
+
+[[items]]
+source = "caves_world_options_768999"
+key = "overrides.ghosts"
+schema_key = "caves_ghosts"
+surface = "config_file"
+
+[[items]]
+source = "caves_world_options_768999"
+key = "overrides.shadowthrall_parasites"
+schema_key = "caves_shadowthrall_parasites"
+surface = "config_file"
+
+[[items]]
+source = "caves_world_options_768999"
+key = "overrides.tallbirds_setting"
+schema_key = "caves_tallbirds_setting"
+surface = "config_file"
 
 [[items]]
 source = "cluster_ini"

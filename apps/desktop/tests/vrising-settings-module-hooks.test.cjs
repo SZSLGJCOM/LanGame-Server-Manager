@@ -2,18 +2,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
 
 const desktopRoot = path.resolve(__dirname, "..");
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = function compileTypeScript(module, filename) {
-    const source = fs.readFileSync(filename, "utf8");
-    const outputText = transpileTypeScript(source, filename);
-    module._compile(outputText, filename);
-  };
-}
-require.extensions[".css"] = (module) => module._compile("", module.filename);
+require("./helpers/register-configuration-imports.cjs");
 
 const { vrisingSettingsDefinition } = require(path.join(
   desktopRoot,

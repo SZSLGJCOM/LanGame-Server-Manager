@@ -98,6 +98,27 @@ async function persistUntilRefresh(state) {
   return { pending };
 }
 
+test("settings saves use the editor's baseline even if the cached instance has newer player access", async () => {
+  const state = harness();
+  const draftBase = '{"save_interval_seconds":1800,"players":["original"]}';
+  state.mutation.resolve(state.saved);
+  state.refresh.resolve({ details: state.saved });
+  await state.save({ expectedSettingsJson: draftBase });
+  assert.deepEqual(state.model.mutations, [{ input: state.input, expectedSettingsJson: draftBase }]);
+});
+
+test("settings saves reject a missing editor baseline before writing or refreshing", async () => {
+  for (const expectedSettingsJson of [null, undefined]) {
+    const state = harness();
+    state.mutation.resolve(state.saved);
+    state.refresh.resolve({ details: state.saved });
+    await assert.rejects(state.save({ expectedSettingsJson }), /activity\.settingsBaselineMissing/);
+    assert.deepEqual(state.model.mutations, []);
+    assert.deepEqual(state.model.refreshes, []);
+    assert.equal(state.model.activity.key, "activity.saveSettingsFailed");
+  }
+});
+
 test("failed refresh publishes acknowledged normalized settings to selection and cache", async () => {
   const state = harness();
   const { pending } = await persistUntilRefresh(state);

@@ -880,41 +880,22 @@ fn lookup_ark_ascended_template_token(
     context: &TemplateRenderContext<'_>,
     path: &str,
 ) -> Option<String> {
-    let definitions = match path {
-        "additional_gus_server_settings" => {
-            let official = render_ark_native_ini_lines(
-                context.settings,
-                context.schema_defaults,
-                ARK_ASA_GUS_SERVER_SETTINGS,
-            );
-            let patch = render_ark_native_ini_lines(
-                context.settings,
-                context.schema_defaults,
-                ARK_ASA_PATCH_GUS_SERVER_SETTINGS,
-            );
-            return Some(format!("{official}{patch}"));
-        }
-        "additional_gus_session_settings" => ARK_ASA_GUS_SESSION_SETTINGS,
+    // Optional tables participate in rendering. Only output and write history
+    // establish ownership of their keys in existing native files.
+    let tables: &[&[ArkIniSetting]] = match path {
+        "additional_gus_server_settings" => &[
+            ARK_ASA_GUS_SERVER_SETTINGS,
+            ARK_ASA_PATCH_GUS_SERVER_SETTINGS,
+            ARK_ASA_OPTIONAL_GUS_SERVER_SETTINGS,
+        ],
+        "additional_gus_session_settings" => &[ARK_ASA_GUS_SESSION_SETTINGS],
         "additional_gus_engine_session" => &[],
-        "additional_gus_motd" => ARK_ASA_GUS_MOTD,
-        "additional_game_ini" => {
-            let official = render_ark_native_ini_lines(
-                context.settings,
-                context.schema_defaults,
-                ARK_ASA_GAME_INI,
-            );
-            let advanced = render_ark_native_ini_lines(
-                context.settings,
-                context.schema_defaults,
-                ARK_ASA_ADVANCED_GAME_INI,
-            );
-            let optional = render_ark_native_ini_lines(
-                context.settings,
-                context.schema_defaults,
-                ARK_ASA_OPTIONAL_GAME_INI,
-            );
-            return Some(format!("{official}{advanced}{optional}"));
-        }
+        "additional_gus_motd" => &[ARK_ASA_GUS_MOTD],
+        "additional_game_ini" => &[
+            ARK_ASA_GAME_INI,
+            ARK_ASA_ADVANCED_GAME_INI,
+            ARK_ASA_OPTIONAL_GAME_INI,
+        ],
         "multihome_ini_line" => {
             return Some(render_ark_multihome_ini_line(context.bind_ip));
         }
@@ -930,7 +911,7 @@ fn lookup_ark_ascended_template_token(
     Some(render_ark_native_ini_lines(
         context.settings,
         context.schema_defaults,
-        definitions,
+        tables.iter().copied().flatten(),
     ))
 }
 
@@ -1055,6 +1036,13 @@ fn lookup_projectzomboid_template_token(
                 .and_then(Value::as_str)
                 .filter(|seed| !seed.trim().is_empty())
                 .map(|seed| format!("Seed={seed}"))
+                .unwrap_or_default(),
+        ),
+        "packet_rate_line" => Some(
+            settings
+                .get("anti_cheat_packet_rate")
+                .and_then(Value::as_u64)
+                .map(|policy| format!("AntiCheatPacketRate={policy}"))
                 .unwrap_or_default(),
         ),
         "map_list" => Some(render_projectzomboid_semicolon_list(settings, "map_name")),

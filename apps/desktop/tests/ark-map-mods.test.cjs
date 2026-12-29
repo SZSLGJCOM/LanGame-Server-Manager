@@ -1,10 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-for (const extension of [".ts", ".tsx"]) require.extensions[extension] = (module, filename) =>
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-const { applyArkModChange, applyArkSharedModAction, arkModEnabledMaps, arkModUnionSettings, arkModCompatibilityDiffers,
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
+registerTypeScript({ jsx: true });
+const { applyArkModChange, applyArkSharedModAction, arkModEnabledMaps, arkModWorkbenchSummary,
   readArkModMapOverrides, projectArkModSettings, assertArkModChangeBase } = require("../src/views/servers/ark-map-mods.ts");
 const { readAsaModMembership, parseAsaModIds } = require("../src/views/servers/mod-workbench-asa.ts");
 const { readAsaModConfigurations } = require("../src/views/servers/asa-mod-configuration.ts");
@@ -29,7 +27,7 @@ test("Mods inherit shared settings until that specific Mod receives an override"
   const root = base();
   for (const map of all) assert.deepEqual(effective(root, map), root);
   assert.deepEqual(arkModEnabledMaps(root, ASA, A), all);
-  assert.equal(arkModCompatibilityDiffers(root, ASA), false);
+  assert.equal(arkModWorkbenchSummary(root, ASA).differs, false);
 });
 test("one Mod can target two maps while every other Mod retains shared membership and options", () => {
   const original = base(), saved = targets(original, A, ["main", "map-island"]);
@@ -40,8 +38,12 @@ test("one Mod can target two maps while every other Mod retains shared membershi
   assert.equal(saved.mod_ids_csv, original.mod_ids_csv);
   assert.deepEqual(saved.asa_mod_configurations, original.asa_mod_configurations);
   assert.deepEqual(original, base());
-  assert.equal(arkModCompatibilityDiffers(saved, ASA), false, "paused maps alone do not generate a live-cluster warning");
-  assert.equal(arkModCompatibilityDiffers(targets(saved, A, ["main"]), ASA), true);
+  const summary = arkModWorkbenchSummary(saved, ASA);
+  assert.equal(summary.differs, false, "paused maps alone do not generate a live-cluster warning");
+  assert.equal(summary.total, all.length);
+  assert.equal(summary.counts.get(A), 2);
+  assert.equal(summary.counts.get(P), all.length, "counts include passive Mods on paused maps");
+  assert.equal(arkModWorkbenchSummary(targets(saved, A, ["main"]), ASA).differs, true);
 });
 test("zero targets disables only the selected Mod everywhere; a shared toggle cannot resurrect it", () => {
   const saved = targets(base(), A, []);
@@ -50,7 +52,14 @@ test("zero targets disables only the selected Mod everywhere; a shared toggle ca
   const changedB = applyArkSharedModAction(saved, ASA, [B], "disable");
   assert.deepEqual(arkModEnabledMaps(changedB, ASA, A), []);
   assert.equal(changedB.mod_ids_csv, A);
-  assert.ok(readAsaModMembership(arkModUnionSettings(changedB, ASA)).owned.has(A));
+  assert.ok(readAsaModMembership(arkModWorkbenchSummary(changedB, ASA).settings).owned.has(A));
+});
+test("shared actions reject malformed INI settings inherited by map overrides", () => {
+  const saved = targets(base(), A, ["main"]);
+  saved.asa_mod_configurations[A].game_ini = 42;
+  for (const action of ["disable", "remove"]) {
+    assert.throws(() => applyArkSharedModAction(saved, ASA, [B], action), (error) => error.issue?.code === "shape");
+  }
 });
 test("restoring membership inheritance preserves per-Mod parameters and loading order", () => {
   let saved = config(targets(base(), A, ["main"]), ["map-island"], "[Fixture]\nValue=2\n");
@@ -102,20 +111,36 @@ test("map-only Mod ordering matches native lexical keys and preserves explicit m
   assert.deepEqual(readAsaModMembership(effective(root, "main")).active, [C, A]);
   root.ark_mod_map_overrides.main.active_order = [A, C];
   assert.deepEqual(readAsaModMembership(effective(root, "main")).active, [A, C]);
-  assert.deepEqual(parseAsaModIds(arkModUnionSettings(root, ASA).mod_ids_csv), [A, C]);
+  assert.deepEqual(parseAsaModIds(arkModWorkbenchSummary(root, ASA).settings.mod_ids_csv), [A, C]);
   root.ark_mod_map_overrides.main.active_order = [A, A];
   assert.throws(() => readArkModMapOverrides(root, ASA), (error) => error.code === "shape");
 });
 test("removing a map-only Mod clears every membership and cannot be revived by retained options or cache", () => {
   const root = { ...base(), curseforge_removed_mod_ids: [C], ark_mod_map_overrides: {
     "map-island": { mods: { [C]: { active: true, removed: false, configuration: { game_ini: "[C]\nKeep=1\n" } } }, active_order: [C, A, B] } } };
-  assert.ok(readAsaModMembership(arkModUnionSettings(root, ASA)).owned.has(C));
+  assert.ok(readAsaModMembership(arkModWorkbenchSummary(root, ASA).settings).owned.has(C));
   const saved = applyArkSharedModAction(root, ASA, [C], "remove");
   assert.deepEqual(arkModEnabledMaps(saved, ASA, C), []);
-  assert.equal(readAsaModMembership(arkModUnionSettings(saved, ASA)).owned.has(C), false);
-  assert.ok(readAsaModMembership(arkModUnionSettings(saved, ASA)).removed.has(C));
+  const membership = readAsaModMembership(arkModWorkbenchSummary(saved, ASA).settings);
+  assert.equal(membership.owned.has(C), false);
+  assert.ok(membership.removed.has(C));
   assert.equal(saved.ark_mod_map_overrides["map-island"].mods[C].configuration.game_ini, "[C]\nKeep=1\n");
   assert.deepEqual(saved.ark_mod_map_overrides["map-island"].active_order, [A, B]);
+});
+test("batch removal preserves remaining map order and retained configuration for both loading roles", () => {
+  const root = { ...base(), passive_mod_ids_csv: [P, C, A].join(","),
+    ark_mod_map_overrides: { main: { active_order: [A, C, B], passive_order: [C, P, A], mods: {
+      [A]: { active: false, configuration: { game_ini: "[A]\nMax=8" } },
+      [B]: { active: true }, [C]: { passive: true }
+    } } } };
+  const before = structuredClone(root);
+  const saved = applyArkSharedModAction(root, ASA, [C, A], "remove");
+  const main = saved.ark_mod_map_overrides.main;
+  assert.deepEqual(main.active_order, [B]);
+  assert.deepEqual(main.passive_order, [P]);
+  assert.deepEqual(main.mods, { [A]: { configuration: { game_ini: "[A]\nMax=8" } }, [B]: { active: true } });
+  assert.deepEqual(arkModWorkbenchSummary(saved, ASA).counts, new Map([[B, 3], [P, 3]]));
+  assert.deepEqual(root, before);
 });
 test("shared additions still reach every map when another Mod has local overrides", () => {
   const root = targets(base(), A, ["main"]), saved = applyArkSharedModAction(root, ASA, [C], "add");
@@ -149,9 +174,12 @@ test("ASE union-only membership never becomes a shared active Mod during another
   const root = { ...base(), active_mod_ids: B, auto_managed_mod_ids: B };
   let saved = targets(root, C, ["map-island"], ASE);
   assert.equal(saved.active_mod_ids, B);
-  assert.ok(arkModUnionSettings(saved, ASE).active_mod_ids.includes(C));
+  const summary = arkModWorkbenchSummary(saved, ASE);
+  assert.ok(summary.settings.active_mod_ids.includes(C));
+  assert.equal(summary.counts.get(C), 1);
+  assert.equal(summary.differs, true);
   saved = applyArkSharedModAction(saved, ASE, [C], "remove");
-  assert.equal(saved.active_mod_ids, B); assert.equal(arkModUnionSettings(saved, ASE).active_mod_ids.includes(C), false);
+  assert.equal(saved.active_mod_ids, B); assert.equal(arkModWorkbenchSummary(saved, ASE).settings.active_mod_ids.includes(C), false);
 });
 test("ASE references follow native ActiveMods separators, id= priority and stable deduplication", () => {
   assert.deepEqual(parseEvolvedModIds("111111;222222 333333\tworkshop-444444、555555，111111\u0085666666"),
@@ -169,7 +197,7 @@ test("ASE map edits and shared removal retain every native shared ID", () => {
   const saved = applyArkSharedModAction(root, ASE, ["333333"], "remove");
   assert.deepEqual(parseEvolvedModIds(saved.active_mod_ids), ["111111", "222222"]);
   assert.deepEqual(parseEvolvedModIds(saved.auto_managed_mod_ids), ["111111", "222222"]);
-  assert.deepEqual(parseEvolvedModIds(arkModUnionSettings(saved, ASE).active_mod_ids), ["111111", "222222"]);
+  assert.deepEqual(parseEvolvedModIds(arkModWorkbenchSummary(saved, ASE).settings.active_mod_ids), ["111111", "222222"]);
   assert.throws(() => readArkModMapOverrides({ ...root, ark_mod_map_overrides: { main: { mods: { "12345": { active: true } } } } }, ASE),
     (error) => error.code === "shape");
   assert.throws(() => readArkModMapOverrides({ ...root, ark_mod_map_overrides: { main: { mods: {}, active_order: ["12345"] } } }, ASE),

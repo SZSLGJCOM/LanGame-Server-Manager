@@ -30,7 +30,9 @@ pub(super) fn workshop_network_error(stage: &str, error: &NetworkError) -> Strin
         | NetworkError::RetryDeferred { origin, status, .. } => {
             (origin.as_str(), "http", Some(status.as_u16()))
         }
-        NetworkError::BodyTooLarge { origin, .. } => (origin.as_str(), "response", None),
+        NetworkError::BodyTooLarge { origin, .. } | NetworkError::InvalidEncoding { origin } => {
+            (origin.as_str(), "response", None)
+        }
         NetworkError::Unrepeatable | NetworkError::InvalidSource(_) => {
             return format!("failed to read Steam Workshop response: {error}");
         }

@@ -849,3 +849,92 @@
   }
 }
 ```
+
+## `2026-12-29-world_options_768999.json`
+
+- Evidence: `best_effort_verified` at `2026-12-29` (build `Windows game 768999 / Steam build 27588022. Static PC inventory and Master/Caves configuration projection.`)
+- Sources: `world_options_768999`, `master_world_options_768999`, `caves_world_options_768999`
+- Coverage: editable `13`, specialized `0`, derived `0`, generated `0`, excluded `0`
+
+### Settings
+
+```json
+{
+  "caves_gelblobs": "rare",
+  "caves_ghosts": "rare",
+  "caves_ink_blights": "rare",
+  "caves_rabbits_setting": "rare",
+  "caves_shadowthrall_centipede": "never",
+  "caves_shadowthrall_parasites": "rare",
+  "caves_tallbirds_setting": "rare",
+  "caves_vent_mite": "rare",
+  "enable_caves": true,
+  "lan_only_cluster": true,
+  "master_buzzard_setting": "often",
+  "master_ghosts": "often",
+  "master_lightninggoat_setting": "often",
+  "master_lunarthrall_plants": "often",
+  "master_tallbirds_setting": "often",
+  "offline_cluster": true
+}
+```
+
+### Expected outputs
+
+```json
+{
+  "files": [
+    {
+      "format": "text",
+      "fragments": [
+        "lunarthrall_plants = \"often\"",
+        "buzzard_setting = \"often\"",
+        "lightninggoat_setting = \"often\"",
+        "ghosts = \"often\"",
+        "tallbirds_setting = \"often\""
+      ],
+      "path": "clusters/main/Master/worldgenoverride.lua",
+      "root": "config"
+    },
+    {
+      "format": "text",
+      "fragments": [
+        "ink_blights = \"rare\"",
+        "rabbits_setting = \"rare\"",
+        "shadowthrall_centipede = \"never\"",
+        "cave_vent_mite = \"rare\"",
+        "gelblobs = \"rare\"",
+        "ghosts = \"rare\"",
+        "shadowthrall_parasites = \"rare\"",
+        "tallbirds_setting = \"rare\""
+      ],
+      "path": "clusters/main/Caves/worldgenoverride.lua",
+      "root": "config"
+    }
+  ],
+  "launch": {
+    "arguments": [
+      "-persistent_storage_root",
+      "{{paths.config_dir}}",
+      "-conf_dir",
+      "clusters",
+      "-cluster",
+      "main",
+      "-shard",
+      "Master",
+      "-ugc_directory",
+      "{{paths.data_dir}}/ugc/Master",
+      "-console",
+      "-bind_ip",
+      "0.0.0.0",
+      "-port",
+      "10999",
+      "-backup_log_count",
+      "100",
+      "-backup_log_period",
+      "86400"
+    ],
+    "executable_suffix": "bin64/dontstarve_dedicated_server_nullrenderer_x64.exe"
+  }
+}
+```

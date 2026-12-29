@@ -64,21 +64,13 @@ pub(super) async fn prepare_dst_import_workshop_items(
 use install_data::{contains_preserved_data, declared_install_root_data_path};
 
 #[derive(Default)]
-struct DownloadedManualModSourcesCleanup {
+pub(super) struct DownloadedManualModSourcesCleanup {
     sources: Vec<DownloadedManualModSource>,
 }
 
 impl DownloadedManualModSourcesCleanup {
-    fn from_sources(sources: Vec<DownloadedManualModSource>) -> Self {
-        Self { sources }
-    }
-
     fn push(&mut self, source: DownloadedManualModSource) {
         self.sources.push(source);
-    }
-
-    fn into_sources(mut self) -> Vec<DownloadedManualModSource> {
-        std::mem::take(&mut self.sources)
     }
 }
 
@@ -1012,6 +1004,38 @@ pub(super) async fn install_manual_mod_references_inner(
         ));
     }
 
+    let source = mods
+        .source
+        .as_ref()
+        .ok_or("this module does not declare a mod source")?;
+    let provider = source.provider.trim().to_ascii_lowercase();
+    if thunderstore_version_policy.is_some() && provider != "thunderstore" {
+        return Err("Version policy is supported only for Thunderstore installations".into());
+    }
+    let thunderstore = match provider.as_str() {
+        "thunderstore" => Some(mod_online::ThunderstoreInstallRequest::new(
+            &descriptor.summary.id,
+            source,
+            &references,
+            thunderstore_version_policy.as_deref(),
+        )?),
+        "modrinth" => {
+            let (target, root) = manual_mod_target(&storage.settings, descriptor, &mods, instance, false)?;
+            spawn_blocking_storage_context_task(storage_context_operation, move || {
+                mod_online::validate_runtime(&target.module_id, "modrinth", &root, &target.target_path)
+            })
+            .await
+            .map_err(|error| format!("Mod runtime inspection worker failed: {error}"))??;
+            None
+        }
+        "nexus" => return Err(
+            "Nexus API downloads are not available in this release. Download files from the Nexus Mods website and import them locally.".into(),
+        ),
+        other => return Err(format!(
+            "module source `{other}` does not support automatic package downloads yet; download the archive first and provide a local path"
+        )),
+    };
+
     let instance_lock =
         acquire_stopped_instance_mod_mutation(state, &storage, &instance_id).await?;
     let instance_lock = super::commands_program_storage::prepare_instance_mod_program(
@@ -1022,35 +1046,20 @@ pub(super) async fn install_manual_mod_references_inner(
         instance_lock,
     )
     .await?;
-    let target = resolve_manual_mod_target(&storage, instance_id.clone(), true).await?;
+    // Detachment can change the runtime root. Resolve the destination under the lease.
     let instance = read_instance_details(&storage.paths, &instance_id)
         .await
         .map_err(|error| error.to_string())?;
-    let runtime_root =
-        PathBuf::from(super::commands_runtime_lifecycle::private_runtime_install_root(&instance)?);
-    let runtime_module = instance.summary.module_id.clone();
-    let runtime_provider = mods
-        .source
-        .as_ref()
-        .map(|source| source.provider.trim().to_ascii_lowercase())
-        .unwrap_or_default();
-    let runtime_target = target.target_path.clone();
-    if thunderstore_version_policy.is_some() && runtime_provider != "thunderstore" {
-        return Err("Version policy is supported only for Thunderstore installations".into());
-    }
-    if runtime_provider == "thunderstore" {
-        let profile = super::commands_mod_staging::thunderstore_game_profile(&runtime_module)?;
-        if runtime_target != runtime_root.join(profile.target_relative) {
+    let (target, runtime_root) =
+        manual_mod_target(&storage.settings, descriptor, &mods, instance, true)?;
+    if let Some(request) = thunderstore {
+        if target.target_path != runtime_root.join(request.profile.target_relative) {
             return Err("Thunderstore Mod target does not match the current instance's verified server directory".into());
         }
-        let source = mods
-            .source
-            .as_ref()
-            .ok_or("This module does not declare a Thunderstore source")?;
         let prepared = tokio::select! {
             biased;
             _ = storage_context_operation.cancelled() => return Err("Thunderstore Mod installation preparation was cancelled".into()),
-            result = mod_online::prepare_thunderstore_install_with_policy(&runtime_module, source, &references, &runtime_root,thunderstore_version_policy.as_deref()) => result?,
+            result = request.prepare(&runtime_root, None) => result.map_err(|error| error.message)?,
         };
         let cancellation = storage_context_operation.cancellation_token();
         return spawn_blocking_storage_context_task(storage_context_operation, move || {
@@ -1069,25 +1078,13 @@ pub(super) async fn install_manual_mod_references_inner(
         .await
         .map_err(|error| format!("Thunderstore Mod installation worker failed: {error}"))?;
     }
-    let instance_lock = spawn_blocking_storage_context_task(storage_context_operation, move || {
-        mod_online::validate_runtime(
-            &runtime_module,
-            &runtime_provider,
-            &runtime_root,
-            &runtime_target,
-        )?;
-        Ok::<_, String>(instance_lock)
-    })
+    let client = mod_download::mod_package_client()?;
+    let downloaded_sources = tokio::time::timeout(
+        Duration::from_secs(180),
+        download_modrinth_mod_sources(&client, source, &references),
+    )
     .await
-    .map_err(|error| format!("Mod runtime inspection worker failed: {error}"))??;
-    let downloaded_sources = DownloadedManualModSourcesCleanup::from_sources(
-        tokio::time::timeout(
-            Duration::from_secs(180),
-            download_manual_mod_sources_for_staging(&mods, &references),
-        )
-        .await
-        .map_err(|_| "Online Mod installation preparation exceeded its 180-second limit")??,
-    );
+    .map_err(|_| "Online Mod installation preparation exceeded its 180-second limit")??;
     spawn_blocking_storage_context_task(storage_context_operation, move || {
         let _instance_lock = instance_lock;
         // Retain downloaded files until the worker settles, even if IPC closes.
@@ -1135,17 +1132,11 @@ pub(super) async fn resolve_manual_mod_references_inner(
         )
     })?;
     let references = normalize_manual_mod_references(references)?;
-    let client = reqwest::Client::builder()
-        .user_agent(concat!("LanGameServerManager/", env!("CARGO_PKG_VERSION")))
-        .timeout(Duration::from_secs(12))
-        .build()
-        .map_err(|error| format!("failed to build mod reference resolver: {error}"))?;
-
     let mut items = Vec::new();
     let mut resolved_ids = Vec::new();
     for reference in references {
-        match resolve_one_manual_mod_reference(&client, enablement, &reference).await {
-            Ok((resolved_id, title)) => {
+        match resolve_one_manual_mod_reference(enablement, &reference) {
+            Ok(resolved_id) => {
                 if !resolved_ids.iter().any(|id| id == &resolved_id) {
                     resolved_ids.push(resolved_id.clone());
                 }
@@ -1153,7 +1144,7 @@ pub(super) async fn resolve_manual_mod_references_inner(
                     reference,
                     status: String::from("resolved"),
                     resolved_id: Some(resolved_id),
-                    title,
+                    title: None,
                     icon_url: None,
                     message: None,
                 });
@@ -1217,13 +1208,30 @@ pub(super) async fn resolve_manual_mod_target(
             descriptor.summary.id
         )
     })?;
+    manual_mod_target(
+        &storage.settings,
+        descriptor,
+        &mods,
+        instance,
+        require_installed,
+    )
+    .map(|(target, _)| target)
+}
+
+fn manual_mod_target(
+    settings: &AppSettings,
+    descriptor: &ModuleDescriptor,
+    mods: &ModuleModsSpec,
+    instance: InstanceDetails,
+    require_installed: bool,
+) -> Result<(ResolvedManualModTarget, PathBuf), String> {
     let staging = mods.manual_staging.as_ref().ok_or_else(|| {
         format!(
             "module `{}` does not declare [mods.manual_staging]",
             descriptor.summary.id
         )
     })?;
-    let install_probe = probe_instance_mod_install(&storage.settings, descriptor, &instance)?;
+    let install_probe = probe_instance_mod_install(settings, descriptor, &instance)?;
     if require_installed
         && staging.target_template.contains("paths.install_root")
         && !matches!(install_probe.install_state, InstallState::Installed)
@@ -1263,7 +1271,7 @@ pub(super) async fn resolve_manual_mod_target(
         },
     )?;
 
-    Ok(ResolvedManualModTarget {
+    let target = ResolvedManualModTarget {
         instance_id: instance.summary.id,
         module_id: descriptor.summary.id.clone(),
         source_label: mods
@@ -1278,7 +1286,8 @@ pub(super) async fn resolve_manual_mod_target(
             .enablement
             .as_ref()
             .and_then(|enablement| enablement.id_strategy.clone()),
-    })
+    };
+    Ok((target, install_root))
 }
 
 fn probe_instance_mod_install(
@@ -1382,28 +1391,6 @@ pub(super) fn split_manual_mod_source_path_inputs(
     }
 }
 
-pub(super) async fn download_manual_mod_sources_for_staging(
-    mods: &ModuleModsSpec,
-    references: &[String],
-) -> Result<Vec<DownloadedManualModSource>, String> {
-    let source = mods
-        .source
-        .as_ref()
-        .ok_or_else(|| String::from("this module does not declare a mod source"))?;
-    let provider = source.provider.trim().to_ascii_lowercase();
-    let client = mod_download::mod_package_client()?;
-
-    match provider.as_str() {
-        "modrinth" => download_modrinth_mod_sources(&client, source, references).await,
-        "nexus" => Err(String::from(
-            "Nexus API downloads are not available in this release. Download files from the Nexus Mods website and import them locally.",
-        )),
-        other => Err(format!(
-            "module source `{other}` does not support automatic package downloads yet; download the archive first and provide a local path"
-        )),
-    }
-}
-
 async fn prepare_downloaded_thunderstore_archive(
     archive_path: PathBuf,
     package_name: &str,
@@ -1457,7 +1444,7 @@ pub(super) async fn download_modrinth_mod_sources(
     client: &reqwest::Client,
     source: &app_core::ModuleModSourceSpec,
     references: &[String],
-) -> Result<Vec<DownloadedManualModSource>, String> {
+) -> Result<DownloadedManualModSourcesCleanup, String> {
     let mut sources = DownloadedManualModSourcesCleanup::default();
     if source.loaders.len() != 1 || source.game_versions.len() != 1 {
         return Err(
@@ -1479,19 +1466,13 @@ pub(super) async fn download_modrinth_mod_sources(
                     .into(),
             );
         }
-        let loaders = if project.loaders.is_empty() {
-            source.loaders.clone()
-        } else {
-            project.loaders.clone()
-        };
-        let game_versions = if project.game_versions.is_empty() {
-            source.game_versions.clone()
-        } else {
-            project.game_versions.clone()
-        };
-        let versions =
-            fetch_modrinth_project_versions(client, &project.project, &loaders, &game_versions)
-                .await?;
+        let versions = fetch_modrinth_project_versions(
+            client,
+            &project.project,
+            &source.loaders,
+            &source.game_versions,
+        )
+        .await?;
         let (version, file) = select_modrinth_download_file(&versions).ok_or_else(|| {
             format!(
                 "Modrinth project `{}` did not publish an installable file for the requested filters",
@@ -1543,7 +1524,7 @@ pub(super) async fn download_modrinth_mod_sources(
             label: format!("{} {}", version.name, version.version_number),
         });
     }
-    Ok(sources.into_sources())
+    Ok(sources)
 }
 
 pub(super) async fn fetch_modrinth_project_versions(
@@ -1575,7 +1556,6 @@ pub(super) async fn fetch_modrinth_project_versions(
         );
     }
     url.query_pairs_mut()
-        .append_pair("featured", "false")
         .append_pair("include_changelog", "false");
 
     let request = client
@@ -1673,34 +1653,28 @@ async fn download_mod_site_file(
 pub(super) fn select_modrinth_download_file(
     versions: &[ModrinthProjectVersion],
 ) -> Option<(&ModrinthProjectVersion, &ModrinthVersionFile)> {
-    versions
-        .iter()
-        .filter(|version| {
-            version
-                .status
-                .as_deref()
-                .is_none_or(|status| status.eq_ignore_ascii_case("listed"))
-        })
-        .filter(|version| {
-            version
-                .version_type
-                .as_deref()
-                .is_none_or(|version_type| version_type.eq_ignore_ascii_case("release"))
-        })
-        .find_map(|version| select_modrinth_version_file(version).map(|file| (version, file)))
-        .or_else(|| {
-            versions
-                .iter()
-                .filter(|version| {
-                    version
-                        .status
-                        .as_deref()
-                        .is_none_or(|status| status.eq_ignore_ascii_case("listed"))
-                })
-                .find_map(|version| {
-                    select_modrinth_version_file(version).map(|file| (version, file))
-                })
-        })
+    let mut fallback = None;
+    for version in versions {
+        if version
+            .status
+            .as_deref()
+            .is_some_and(|status| !status.eq_ignore_ascii_case("listed"))
+        {
+            continue;
+        }
+        let Some(file) = select_modrinth_version_file(version) else {
+            continue;
+        };
+        if version
+            .version_type
+            .as_deref()
+            .is_none_or(|kind| kind.eq_ignore_ascii_case("release"))
+        {
+            return Some((version, file));
+        }
+        fallback.get_or_insert((version, file));
+    }
+    fallback
 }
 
 pub(super) fn select_modrinth_version_file(
@@ -1793,13 +1767,14 @@ pub(super) fn extract_manual_mod_reference_candidates(text: &str) -> Vec<String>
         .filter(|token| !token.is_empty())
     {
         let candidate = normalize_manual_mod_reference_candidate(token);
-        if candidate.starts_with("http://")
-            || candidate.starts_with("https://")
-            || candidate.to_ascii_lowercase().starts_with("modrinth:")
-            || candidate.to_ascii_lowercase().starts_with("mr:")
-            || candidate
-                .chars()
-                .all(|character| character.is_ascii_digit())
+        let lower = candidate.to_ascii_lowercase();
+        if lower.starts_with("http://")
+            || lower.starts_with("https://")
+            || lower.starts_with("modrinth:")
+            || lower.starts_with("mr:")
+            || ((lower.starts_with("cf:") || lower.starts_with("curseforge:"))
+                && extract_curseforge_project_id_from_reference(&candidate).is_some())
+            || candidate.bytes().all(|byte| byte.is_ascii_digit())
         {
             candidates.push(candidate);
         }
@@ -1809,11 +1784,21 @@ pub(super) fn extract_manual_mod_reference_candidates(text: &str) -> Vec<String>
 
 pub(super) fn normalize_manual_mod_reference_candidate(token: &str) -> String {
     let decoded = decode_basic_html_entities(token.trim());
-    if decoded.starts_with("http://") || decoded.starts_with("https://") {
-        unwrap_manual_mod_redirect_reference(&decoded)
-    } else {
-        decoded
+    if let Some((scheme, _)) = decoded.split_once(':') {
+        if scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https") {
+            return unwrap_manual_mod_redirect_reference(&decoded);
+        }
+        if scheme.eq_ignore_ascii_case("ror2mm")
+            && let Some(package) = extract_thunderstore_package_reference(&decoded)
+            && let Some(version) = package.version
+        {
+            return format!(
+                "https://thunderstore.io/package/{}/{}/{version}/",
+                package.namespace, package.package
+            );
+        }
     }
+    decoded
 }
 
 pub(super) fn decode_basic_html_entities(value: &str) -> String {
@@ -1859,23 +1844,33 @@ pub(super) fn unwrap_manual_mod_redirect_reference(reference: &str) -> String {
     current
 }
 
-pub(super) async fn resolve_one_manual_mod_reference(
-    client: &reqwest::Client,
+pub(super) fn resolve_one_manual_mod_reference(
     enablement: &app_core::ModuleModEnablementSpec,
     reference: &str,
-) -> Result<(String, Option<String>), String> {
-    if let Some(id) = resolve_direct_manual_mod_reference(enablement, reference) {
-        return Ok((id, None));
-    }
-    match enablement.reference_strategy.as_deref() {
-        Some("curseforge_project_id") => {
-            resolve_curseforge_project_reference(client, enablement, reference).await
+) -> Result<String, String> {
+    if enablement.reference_strategy.as_deref() == Some("curseforge_project_id") {
+        let parsed = super::mod_curseforge_reference::parse_reference(reference)
+            .ok_or("CurseForge reference must identify a project on an official CurseForge URL")?;
+        if enablement.reference_game_id == Some(83374)
+            && parsed
+                .game_slug
+                .as_deref()
+                .is_some_and(|game| game != "ark-survival-ascended")
+        {
+            return Err("CurseForge link belongs to another game; select an ASA project".into());
         }
-        Some(strategy) => Err(format!("unsupported mod reference strategy `{strategy}`")),
-        None => Err(String::from(
-            "this module does not declare a mod reference resolver",
-        )),
+        return parsed
+            .project_id
+            .ok_or_else(|| crate::curseforge_browser::browser_error("desktop_required"));
     }
+    resolve_direct_manual_mod_reference(enablement, reference).ok_or_else(|| {
+        match enablement.reference_strategy.as_deref() {
+            Some("plain_id") => "invalid mod package name".into(),
+            Some("steam_workshop_id") => "invalid Steam Workshop item ID".into(),
+            Some(strategy) => format!("unsupported mod reference strategy `{strategy}`"),
+            None => "this module does not declare a mod reference resolver".into(),
+        }
+    })
 }
 
 pub(super) fn resolve_direct_manual_mod_reference(
@@ -1941,27 +1936,6 @@ fn extract_last_digit_run(value: &str) -> Option<String> {
     } else {
         last
     }
-}
-
-pub(super) async fn resolve_curseforge_project_reference(
-    _client: &reqwest::Client,
-    enablement: &app_core::ModuleModEnablementSpec,
-    reference: &str,
-) -> Result<(String, Option<String>), String> {
-    let parsed = super::mod_curseforge_reference::parse_reference(reference)
-        .ok_or("CurseForge reference must identify a project on an official CurseForge URL")?;
-    if enablement.reference_game_id == Some(83374)
-        && parsed
-            .game_slug
-            .as_deref()
-            .is_some_and(|game| game != "ark-survival-ascended")
-    {
-        return Err("CurseForge link belongs to another game; select an ASA project".into());
-    }
-    if let Some(id) = extract_curseforge_project_id_from_reference(reference) {
-        return Ok((id, None));
-    }
-    Err(crate::curseforge_browser::browser_error("desktop_required"))
 }
 
 pub(super) fn extract_curseforge_project_id_from_reference(reference: &str) -> Option<String> {

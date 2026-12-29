@@ -1,6 +1,7 @@
 import type { TranslateFn } from "../../../i18n";
 import { SevenDaysServerAdminPanel } from "../SevenDaysServerAdminPanel";
 import type { SettingsModuleDefinition, SettingsModuleFieldGroup } from "../module-types";
+import { buildSchemaEnumOptionKey } from "../settings-schema";
 import type { GuidedFieldCopy, GuidedSettingsField, GuidedSettingsSection } from "../settings-schema";
 
 const SEVEN_DAYS_SECTIONS: GuidedSettingsSection[] = [
@@ -41,18 +42,6 @@ function readCatalogText(t: TranslateFn, key: string): string | undefined {
   const value = t(key, undefined, "");
   const trimmed = value.trim();
   return trimmed ? trimmed : undefined;
-}
-
-function buildSchemaEnumOptionKey(value: unknown): string {
-  const raw = String(value).trim();
-  const prefix = raw.startsWith("-") ? "minus_" : "";
-  const normalized = raw
-    .replace(/^-+/, "")
-    .replace(/[^A-Za-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .toLowerCase();
-
-  return `${prefix}${normalized || "empty"}`;
 }
 
 function buildSevenDaysFieldCopy(key: string, t: TranslateFn): GuidedFieldCopy | undefined {

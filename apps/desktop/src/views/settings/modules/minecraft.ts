@@ -1,5 +1,6 @@
 import type { TranslateFn } from "../../../i18n";
 import type { SettingsModuleDefinition, SettingsModuleFieldGroup } from "../module-types";
+import { buildSchemaEnumOptionKey } from "../settings-schema";
 import type { GuidedFieldCopy, GuidedSettingsField, GuidedSettingsSection, SettingsObject } from "../settings-schema";
 
 const MINECRAFT_SECTIONS: GuidedSettingsSection[] = [
@@ -186,18 +187,6 @@ const MINECRAFT_GROUP_SPECS: Record<string, MinecraftFieldGroupSpec[]> = {
 function readCatalogText(t: TranslateFn, key: string): string | undefined {
   const value = t(key, undefined, "");
   return value.trim() ? value : undefined;
-}
-
-function buildSchemaEnumOptionKey(value: unknown): string {
-  const raw = String(value).trim();
-  const prefix = raw.startsWith("-") ? "minus_" : "";
-  const normalized = raw
-    .replace(/^-+/, "")
-    .replace(/[^A-Za-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .toLowerCase();
-
-  return `${prefix}${normalized || "empty"}`;
 }
 
 function buildMinecraftSections(t: TranslateFn): GuidedSettingsSection[] {

@@ -87,11 +87,12 @@ fn valid_value(schema: &Value, key: &str, value: &Value) -> bool {
     let Some(value_text) = value.as_str() else {
         return false;
     };
-    let Some(property) = property(schema, key) else {
+    let Some(property) = property(schema, key).and_then(Value::as_object) else {
         return true;
     };
     if let Some(allowed) = property.get("enum").and_then(Value::as_array) {
-        return allowed.contains(value);
+        return allowed.contains(value)
+            || crate::settings_validation::is_retained_enum_value(property, value);
     }
     if key.ends_with("_preset") {
         return !value_text.is_empty()

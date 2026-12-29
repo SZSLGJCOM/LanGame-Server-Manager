@@ -1,6 +1,20 @@
 status = "best_effort_verified"
-last_verified = "2026-11-10"
-notes = "Public stable 42.22.2 build 26486687 passed isolated production start/stdin-save-request/normal-stop/restart acceptance on 2026-11-10. Both save receipts remain Requested; exact content readback and backup/restore were not exercised. Official acquisition and read-only comparison confirm 144 unchanged native option declarations. SteamScoreboard is a native boolean: supported stored strings true/false and product default true are retained; invalid admin is no longer selectable and requires an explicit supported choice. Native logs and INI independently confirm 42.22.2 and SteamScoreboard=false. Historical evidence retains its original scope."
+last_verified = "2026-12-29"
+notes = "The 42.23.0 Windows server declares 145 server options. AntiCheatPacketRate is optional in LanGame so existing native policies survive a settings refresh. SteamScoreboard remains a boolean with stored strings true/false. The 42.22.2 save receipts below describe requests only. No player traffic was used to exercise anti-cheat actions."
+
+[[sources]]
+id = "native_server_options_build_27379959"
+kind = "config_file"
+path = "java/projectzomboid.jar!/zombie/network/ServerOptions.class"
+url = "https://projectzomboid.com/blog/news/2026/12/build-42-23-released/"
+authority = "The Indie Stone, Project Zomboid Dedicated Server 42.23.0, Steam app 380870 build 27379959"
+description = "The public build adds AntiCheatPacketRate as a four-value enum. Its constructor and the server-generated INI both give 3 (log) as the default. MaxPacketsPerSecond remains a separate integer limit. The constructor inventory and class SHA-256 are recorded in server-options-build-42.json."
+
+[[items]]
+source = "native_server_options_build_27379959"
+key = "AntiCheatPacketRate"
+schema_key = "anti_cheat_packet_rate"
+surface = "materializer"
 
 [[sources]]
 id = "public_build_26486687_native_manual_save"

@@ -1,4 +1,5 @@
 import type { SteamWorkshopLookupChild, SteamWorkshopLookupItem } from "../../types";
+import { isWorkshopId } from "../../domain/workshop-id";
 import { parseWorkshopIdList } from "../settings/guided-setting-values";
 import type { SettingsObject } from "../settings/settings-schema";
 import { isClientOnlyDstWorkshopItem } from "./mod-workbench-model";
@@ -39,11 +40,6 @@ const MAX_MEMBERS = 8192;
 const MAX_TOTAL_MEMBERS = 65536;
 const MAX_TITLE_CHARACTERS = 512;
 const MAX_COLLECTION_DEPTH = 32;
-const MAX_WORKSHOP_ID = 18446744073709551615n;
-
-function isWorkshopId(value: unknown): value is string {
-  return typeof value === "string" && /^[1-9]\d{5,19}$/.test(value) && BigInt(value) <= MAX_WORKSHOP_ID;
-}
 
 function invalidCollection(): Error {
   return new Error("Workshop collection records are invalid or exceed their limits.");

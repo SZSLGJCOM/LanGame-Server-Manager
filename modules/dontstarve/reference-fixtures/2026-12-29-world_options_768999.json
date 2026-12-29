@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "module_id": "dontstarve",
+  "evidence_classification": "official_package_static_config_comparison",
+  "verified_on": "2026-12-29",
+  "steam_app_id": 343050,
+  "steam_build_id": "27588022",
+  "windows_depot_manifest": "6056901965200963593",
+  "game_version": "768999",
+  "scripts_sha256": "d8be19a6990d2561a917a86fca9676a604a10bcf791c8c476715def0d15b7292",
+  "prior_fixture": "2026-11-25-world_options_763928.json",
+  "inventory": {
+    "option_count": 248,
+    "group_counts": {
+      "worldgen": 5,
+      "settings": 10
+    },
+    "page_counts": {
+      "mastergen": 64,
+      "mastersettings": 131,
+      "cavesgen": 38,
+      "cavessettings": 58
+    },
+    "changed_or_additional_source_hashes": {
+      "scripts/map/customize.lua": "2bb461499261c475ee2c50cc89cb7a8f49ae3f62fc374c64700555d31af77fbf",
+      "scripts/map/forest_map.lua": "13aa16d7cf30f844c6bae927186373c74eff6aa4fb3c5ccc3d2bcaf6185da1d8",
+      "scripts/worldsettings_overrides.lua": "39089b702105881bf6c4ba282668e9007ef6220870c6dd84725332dff0f596c9"
+    },
+    "unchanged_source_count": 11,
+    "added_master_settings": [
+      "lunarthrall_plants",
+      "buzzard_setting",
+      "lightninggoat_setting",
+      "ghosts",
+      "tallbirds_setting"
+    ],
+    "added_caves_settings": [
+      "ink_blights",
+      "rabbits_setting",
+      "shadowthrall_centipede",
+      "cave_vent_mite",
+      "gelblobs",
+      "ghosts",
+      "shadowthrall_parasites",
+      "tallbirds_setting"
+    ],
+    "mac_tusk_camp_generation": {
+      "current_choices": [
+        "never",
+        "default",
+        "often",
+        "mostly",
+        "always",
+        "insane"
+      ],
+      "retained_multipliers": {
+        "rare": 0.5,
+        "uncommon": 0.75
+      }
+    }
+  },
+  "scope": "Static inspection of version.txt and scripts.zip. Only map/customize.lua changed among the 12 previously recorded sources. The 34 inherited keys and the 15 master_sync flags are unchanged. The forest map generator still recognizes both retired camp frequencies. No game clients or saved-world effects were tested by extraction."
+}

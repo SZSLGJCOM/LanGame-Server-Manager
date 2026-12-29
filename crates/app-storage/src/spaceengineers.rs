@@ -101,10 +101,17 @@ fn select_world(saves: &Path, name: &str) -> Result<Option<PathBuf>, StorageErro
             ));
         }
     }
-    for file in ["Sandbox_config.sbc", "SANDBOX_0_0_0_.sbsB5"] {
-        if metadata(&world.join(file))?.is_some_and(|entry| !entry.is_file()) {
-            return Err(invalid("Invalid Space Engineers world file."));
-        }
+    // Keen can recreate a missing configuration from the checkpoint. A
+    // present configuration takes precedence and may contain the world's mods.
+    if metadata(&world.join("Sandbox_config.sbc"))?
+        .is_some_and(|entry| !entry.is_file() || entry.len() == 0)
+    {
+        return Err(invalid(
+            "Sandbox_config.sbc is empty or invalid. Restore the complete world from a backup.",
+        ));
+    }
+    if metadata(&world.join("SANDBOX_0_0_0_.sbsB5"))?.is_some_and(|entry| !entry.is_file()) {
+        return Err(invalid("Invalid Space Engineers sector cache."));
     }
     Ok(Some(world))
 }

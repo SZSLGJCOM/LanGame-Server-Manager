@@ -7,12 +7,7 @@ const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) => {
-    module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-  };
-}
-require.extensions[".css"] = (module) => module._compile("", module.filename);
+require("./helpers/register-configuration-imports.cjs");
 const translate = (key, params, fallback) => (fallback ?? key)
   .replace(/\{(\w+)\}/g, (match, name) => params?.[name] ?? match);
 const { DONTSTARVE_SHARDS: shards } = require("../src/views/settings/modules/dontstarve-shards.ts");

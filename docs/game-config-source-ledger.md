@@ -5,7 +5,7 @@
 | module | status | schema fields | ledger items | exclusions | sources |
 | --- | --- | ---: | ---: | ---: | ---: |
 | `abioticfactor` | best_effort_verified | 67 | 67 | 12 | 20 |
-| `arksurvivalascended` | best_effort_verified | 283 | 295 | 315 | 58 |
+| `arksurvivalascended` | best_effort_verified | 285 | 297 | 315 | 59 |
 | `arksurvivalevolved` | exhaustive_verified | 375 | 414 | 137 | 36 |
 | `armareforger` | best_effort_verified | 26 | 26 | 15 | 7 |
 | `astroneer` | best_effort_verified | 20 | 20 | 6 | 21 |
@@ -13,9 +13,9 @@
 | `bellwright` | best_effort_verified | 5 | 5 | 6 | 5 |
 | `conanexiles` | best_effort_verified | 305 | 305 | 47 | 40 |
 | `corekeeper` | verified_with_direct_connection | 16 | 26 | 19 | 28 |
-| `dontstarve` | best_effort_verified | 335 | 335 | 32 | 35 |
+| `dontstarve` | best_effort_verified | 348 | 348 | 32 | 38 |
 | `enshrouded` | best_effort_verified | 75 | 75 | 10 | 32 |
-| `garrysmod` | best_effort_verified | 39 | 39 | 12 | 9 |
+| `garrysmod` | best_effort_verified | 42 | 42 | 12 | 10 |
 | `humanitz` | best_effort_verified | 98 | 98 | 27 | 34 |
 | `icarus` | best_effort_verified | 10 | 10 | 6 | 6 |
 | `left4dead2` | best_effort_verified | 11 | 11 | 13 | 7 |
@@ -24,7 +24,7 @@
 | `necesse` | best_effort_verified | 19 | 19 | 41 | 15 |
 | `nightingale` | best_effort_verified | 8 | 8 | 5 | 10 |
 | `palworld` | best_effort_verified | 121 | 121 | 9 | 23 |
-| `projectzomboid` | best_effort_verified | 145 | 145 | 79 | 39 |
+| `projectzomboid` | best_effort_verified | 146 | 146 | 79 | 40 |
 | `returntomoria` | best_effort_verified | 27 | 27 | 4 | 13 |
 | `rimworld` | best_effort_verified | 120 | 121 | 6 | 29 |
 | `romestead` | best_effort_verified | 9 | 9 | 2 | 19 |
@@ -38,11 +38,11 @@
 | `spaceengineers` | best_effort_verified | 20 | 20 | 18 | 10 |
 | `squad` | best_effort_verified | 64 | 64 | 6 | 40 |
 | `starrupture` | best_effort_verified | 3 | 3 | 6 | 7 |
-| `tabletopsimulator` | best_effort_verified | 3 | 3 | 9 | 6 |
+| `tabletopsimulator` | best_effort_verified | 4 | 4 | 9 | 6 |
 | `terraria` | best_effort_verified | 40 | 40 | 10 | 20 |
 | `theforest` | exhaustive_verified | 22 | 22 | 6 | 17 |
 | `theisle` | best_effort_verified | 19 | 20 | 12 | 4 |
-| `unturned` | best_effort_verified | 301 | 301 | 13 | 64 |
+| `unturned` | best_effort_verified | 302 | 302 | 13 | 65 |
 | `valheim` | best_effort_verified | 18 | 18 | 7 | 51 |
 | `vrising` | best_effort_verified | 194 | 197 | 8 | 29 |
 | `windrose` | best_effort_verified | 23 | 23 | 13 | 11 |

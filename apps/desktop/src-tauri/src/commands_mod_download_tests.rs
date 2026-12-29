@@ -294,7 +294,7 @@ fn serve_repeated_status(
 
 #[tokio::test]
 async fn header_failures_do_not_multiply_the_shared_retry_limit() {
-    for (status, expected_requests) in [(404, 1), (503, 2)] {
+    for (status, expected_requests) in [(204, 1), (404, 1), (429, 1), (503, 2)] {
         let client = download_test_client();
         let root = download_test_root("header-retry-limit");
         let (url, stop, server) = serve_repeated_status(status);
@@ -491,32 +491,49 @@ async fn nexus_download_progress_restarts_attempt_and_byte_counters_after_interr
 }
 
 #[tokio::test]
-async fn a_rate_limited_download_does_not_restart_or_publish() {
+async fn whole_package_download_rejects_partial_and_empty_success_responses() {
     let client = download_test_client();
-    let root = download_test_root("rate-limit");
-    let (url, server) = serve_single_response(vec![
-        b"HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-            .to_vec(),
-    ]);
-    let error = download_mod_site_file_with_limit(
-        &client,
-        ModDownloadRequest {
-            download_url: &url,
-            package_name: "package",
-            version: "1.0",
-            preferred_filename: None,
-            fallback_extension: "zip",
-            integrity: None,
-            max_bytes: Some(20),
-            download_root: &root,
-        },
-    )
-    .await
-    .unwrap_err();
-    server.join().unwrap();
-    assert!(error.contains("429"), "{error}");
-    assert_download_root_empty(&root);
-    fs::remove_dir_all(root).unwrap();
+    let root = download_test_root("incomplete-package");
+    for (response, reason) in [
+        (
+            "206 Partial Content\r\nContent-Length: 2\r\nContent-Range: bytes 0-1/4\r\n\r\nab",
+            "206",
+        ),
+        (
+            "200 OK\r\nContent-Length: 2\r\nContent-Range: bytes 0-1/4\r\n\r\nab",
+            "complete",
+        ),
+        (
+            "200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n",
+            "empty",
+        ),
+    ] {
+        let (url, server) =
+            serve_single_response(vec![format!("HTTP/1.1 {response}").into_bytes()]);
+        let error = download_mod_site_file_with_limit_and_cancellation(
+            &client,
+            ModDownloadRequest {
+                download_url: &url,
+                package_name: "package",
+                version: "1.0",
+                preferred_filename: None,
+                fallback_extension: "zip",
+                integrity: None,
+                max_bytes: None,
+                download_root: &root,
+            },
+            &app_steamcmd::InstallCancellation::new(),
+        )
+        .await
+        .unwrap_err();
+        server.join().unwrap();
+        assert!(
+            matches!(error, ModDownloadFailure::Http(ref message) if message.contains(reason)),
+            "{error:?}"
+        );
+        assert_download_root_empty(&root);
+    }
+    fs::remove_dir(root).unwrap();
 }
 
 fn read_request_headers(stream: &mut TcpStream) {
@@ -608,7 +625,7 @@ async fn cancelled_download_writer_removes_its_unique_file() {
     let writer = tokio::task::spawn_blocking(move || {
         write_downloaded_mod_file(writer_path, receiver, ready_sender, None, None)
     });
-    ready_receiver.await.unwrap().unwrap();
+    ready_receiver.await.unwrap();
     messages
         .send(ModDownloadWriteMessage::Chunk(b"partial".to_vec()))
         .await
@@ -637,7 +654,7 @@ async fn interrupted_download_preserves_a_real_writer_cleanup_failure() {
     let writer = tokio::task::spawn_blocking(move || {
         write_downloaded_mod_file(writer_path, receiver, ready_sender, None, None)
     });
-    ready_receiver.await.unwrap().unwrap();
+    ready_receiver.await.unwrap();
     // A real Windows reader allows writes but denies deletion. A network
     // interruption must not hide the writer's inability to remove this file.
     let held = OpenOptions::new()

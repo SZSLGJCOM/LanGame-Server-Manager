@@ -7,9 +7,9 @@
 
 ## `2026-12-29-native.json`
 
-- Evidence: `best_effort_verified` at `2026-12-29` (build `Steam Windows public 27741382, offline argument validation`)
+- Evidence: `best_effort_verified` at `2026-12-29` (build `Steam Windows public 27741382, offline launch checks and documented Workshop argument projection`)
 - Sources: `steam_27741382`, `launch`, `setup`, `native`, `runtime_contract`
-- Coverage: editable `2`, specialized `1`, derived `0`, generated `0`, excluded `9`
+- Coverage: editable `3`, specialized `1`, derived `0`, generated `0`, excluded `9`
 
 ### Settings
 
@@ -17,7 +17,8 @@
 {
   "admin_steam_ids": "76561198000000001\n76561198000000002",
   "private_server": true,
-  "server_country": "au"
+  "server_country": "au",
+  "workshop_item_id": "4294967296"
 }
 ```
 
@@ -35,6 +36,8 @@
       "76561198000000001,76561198000000002",
       "-ttsServerCountry",
       "au",
+      "-ttsServerWorkshopMod",
+      "4294967296",
       "-ttsApiConfig",
       "{{paths.data_dir}}/tts-api.json",
       "-logFile",

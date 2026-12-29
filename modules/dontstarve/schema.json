@@ -1529,12 +1529,10 @@
     "master_walrus": {
       "type": "string",
       "title": "海象营地频率",
-      "description": "控制主世界海象营地数量。",
+      "description": "设置新世界生成的海象营地数量。旧世界的 rare 和 uncommon 会按原值保留。改成其他值后，不能再从列表选回旧值。",
       "default": "default",
       "enum": [
         "never",
-        "rare",
-        "uncommon",
         "default",
         "often",
         "mostly",
@@ -1545,7 +1543,11 @@
       "x-lsgm-order": 149.2,
       "x-lsgm-source": "master_worldgenoverride",
       "x-lsgm-source-key": "overrides.walrus",
-      "x-lsgm-source-surface": "config_file"
+      "x-lsgm-source-surface": "config_file",
+      "x-lsgm-retained-enum": [
+        "rare",
+        "uncommon"
+      ]
     },
     "master_merm": {
       "type": "string",
@@ -3769,6 +3771,96 @@
       "x-lsgm-source-key": "overrides.reeds_regrowth",
       "x-lsgm-source-surface": "config_file"
     },
+    "master_lunarthrall_plants": {
+      "type": "string",
+      "title": "Deadly Brightshade waves",
+      "description": "Set how often Deadly Brightshades invade plants and how many appear per wave.",
+      "default": "default",
+      "enum": [
+        "never",
+        "rare",
+        "default",
+        "often",
+        "always"
+      ],
+      "x-lsgm-section": "mastersettings",
+      "x-lsgm-order": 377,
+      "x-lsgm-source": "master_world_options_768999",
+      "x-lsgm-source-key": "overrides.lunarthrall_plants",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "master_buzzard_setting": {
+      "type": "string",
+      "title": "Buzzard population",
+      "description": "Control how many Buzzards can appear and how quickly they return.",
+      "default": "default",
+      "enum": [
+        "never",
+        "rare",
+        "default",
+        "often",
+        "always"
+      ],
+      "x-lsgm-section": "mastersettings",
+      "x-lsgm-order": 378,
+      "x-lsgm-source": "master_world_options_768999",
+      "x-lsgm-source-key": "overrides.buzzard_setting",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "master_lightninggoat_setting": {
+      "type": "string",
+      "title": "Volt Goat herds",
+      "description": "Set the herd size limit and how long Volt Goats take to breed.",
+      "default": "default",
+      "enum": [
+        "never",
+        "rare",
+        "default",
+        "often",
+        "always"
+      ],
+      "x-lsgm-section": "mastersettings",
+      "x-lsgm-order": 379,
+      "x-lsgm-source": "master_world_options_768999",
+      "x-lsgm-source-key": "overrides.lightninggoat_setting",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "master_ghosts": {
+      "type": "string",
+      "title": "Graveyard ghosts",
+      "description": "Set the chance of finding a ghost when digging up a grave and how many a mound can spawn.",
+      "default": "default",
+      "enum": [
+        "never",
+        "rare",
+        "default",
+        "often",
+        "always"
+      ],
+      "x-lsgm-section": "mastersettings",
+      "x-lsgm-order": 380,
+      "x-lsgm-source": "master_world_options_768999",
+      "x-lsgm-source-key": "overrides.ghosts",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "master_tallbirds_setting": {
+      "type": "string",
+      "title": "Tallbird nests",
+      "description": "Control how quickly nests replenish Tallbirds and how often the birds lay eggs.",
+      "default": "default",
+      "enum": [
+        "never",
+        "rare",
+        "default",
+        "often",
+        "always"
+      ],
+      "x-lsgm-section": "mastersettings",
+      "x-lsgm-order": 381,
+      "x-lsgm-source": "master_world_options_768999",
+      "x-lsgm-source-key": "overrides.tallbirds_setting",
+      "x-lsgm-source-surface": "config_file"
+    },
     "world_lessdamagetaken": {
       "type": "string",
       "title": "Damage Taken",
@@ -5498,6 +5590,147 @@
       "x-lsgm-order": 430,
       "x-lsgm-source": "caves_worldgenoverride",
       "x-lsgm-source-key": "overrides.twiggytrees_regrowth",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "caves_ink_blights": {
+      "type": "string",
+      "title": "Ink Blight events",
+      "description": "Control how frequently shadow creatures can emerge from fissures.",
+      "default": "default",
+      "enum": [
+        "never",
+        "rare",
+        "default",
+        "often",
+        "always"
+      ],
+      "x-lsgm-section": "cavessettings",
+      "x-lsgm-order": 431,
+      "x-lsgm-source": "caves_world_options_768999",
+      "x-lsgm-source-key": "overrides.ink_blights",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "caves_rabbits_setting": {
+      "type": "string",
+      "title": "Cave rabbits",
+      "description": "Set how quickly rabbits return in the caves. Earthquakes can bring rabbits underground.",
+      "default": "default",
+      "enum": [
+        "never",
+        "rare",
+        "default",
+        "often",
+        "always"
+      ],
+      "x-lsgm-section": "cavessettings",
+      "x-lsgm-order": 432,
+      "x-lsgm-source": "caves_world_options_768999",
+      "x-lsgm-source-key": "overrides.rabbits_setting",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "caves_shadowthrall_centipede": {
+      "type": "string",
+      "title": "Mega Blight",
+      "description": "Choose whether the Mega Blight can appear in the caves.",
+      "default": "default",
+      "enum": [
+        "never",
+        "default"
+      ],
+      "x-lsgm-section": "cavessettings",
+      "x-lsgm-order": 433,
+      "x-lsgm-source": "caves_world_options_768999",
+      "x-lsgm-source-key": "overrides.shadowthrall_centipede",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "caves_vent_mite": {
+      "type": "string",
+      "title": "Geothermites",
+      "description": "Set the number of Geothermites at a vent and how quickly they replenish.",
+      "default": "default",
+      "enum": [
+        "never",
+        "rare",
+        "default",
+        "often",
+        "always"
+      ],
+      "x-lsgm-section": "cavessettings",
+      "x-lsgm-order": 434,
+      "x-lsgm-source": "caves_world_options_768999",
+      "x-lsgm-source-key": "overrides.cave_vent_mite",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "caves_gelblobs": {
+      "type": "string",
+      "title": "Icker population",
+      "description": "Control how often Ickers appear and how many can exist in the caves at once.",
+      "default": "default",
+      "enum": [
+        "never",
+        "rare",
+        "default",
+        "often",
+        "always"
+      ],
+      "x-lsgm-section": "cavessettings",
+      "x-lsgm-order": 435,
+      "x-lsgm-source": "caves_world_options_768999",
+      "x-lsgm-source-key": "overrides.gelblobs",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "caves_ghosts": {
+      "type": "string",
+      "title": "Graveyard ghosts",
+      "description": "Set the chance of finding a ghost when digging up a grave and how many a mound can spawn.",
+      "default": "default",
+      "enum": [
+        "never",
+        "rare",
+        "default",
+        "often",
+        "always"
+      ],
+      "x-lsgm-section": "cavessettings",
+      "x-lsgm-order": 436,
+      "x-lsgm-source": "caves_world_options_768999",
+      "x-lsgm-source-key": "overrides.ghosts",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "caves_shadowthrall_parasites": {
+      "type": "string",
+      "title": "Void Masque waves",
+      "description": "Set the interval between Void Masque attacks and the number of waves per rift.",
+      "default": "default",
+      "enum": [
+        "never",
+        "rare",
+        "default",
+        "often",
+        "always"
+      ],
+      "x-lsgm-section": "cavessettings",
+      "x-lsgm-order": 437,
+      "x-lsgm-source": "caves_world_options_768999",
+      "x-lsgm-source-key": "overrides.shadowthrall_parasites",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "caves_tallbirds_setting": {
+      "type": "string",
+      "title": "Tallbird nests",
+      "description": "Control how quickly nests replenish Tallbirds and how often the birds lay eggs.",
+      "default": "default",
+      "enum": [
+        "never",
+        "rare",
+        "default",
+        "often",
+        "always"
+      ],
+      "x-lsgm-section": "cavessettings",
+      "x-lsgm-order": 438,
+      "x-lsgm-source": "caves_world_options_768999",
+      "x-lsgm-source-key": "overrides.tallbirds_setting",
       "x-lsgm-source-surface": "config_file"
     },
     "caves_world_overrides_extra": {

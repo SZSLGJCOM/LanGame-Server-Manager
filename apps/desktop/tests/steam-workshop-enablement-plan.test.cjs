@@ -1,16 +1,12 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
 const root = path.resolve(__dirname, "..", "..", "..");
 const desktopRoot = path.join(root, "apps", "desktop");
 
-require.extensions[".ts"] = function compileTypeScript(module, filename) {
-  const source = fs.readFileSync(filename, "utf8");
-  module._compile(transpileTypeScript(source, filename), filename);
-};
+registerTypeScript();
 
 const { buildSteamWorkshopEnablementPlan } = require(path.join(
   desktopRoot,

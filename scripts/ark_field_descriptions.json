@@ -1,5 +1,13 @@
 {
   "arksurvivalascended": {
+    "elemental_island_shutdown_frequency_multiplier": {
+      "en": "Controls how often Elemental Islands power down on Dragontopia. Set to 0 to keep them powered down and safe. Leave blank to omit this override.",
+      "zh-CN": "控制 Dragontopia 地图上元素岛进入休眠的频率。设为 0 时，岛屿始终处于安全的休眠状态。留空则不指定倍率。"
+    },
+    "elemental_island_shutdown_duration_multiplier": {
+      "en": "Scales how long Elemental Islands stay powered down on Dragontopia. Set to 2 to double the safe period or 0 to keep them charged and dangerous. Leave blank to omit this override.",
+      "zh-CN": "控制 Dragontopia 地图上元素岛每次休眠的时长。设为 2 可让安全期加倍，设为 0 则让岛屿一直带电，保持危险状态。留空则不指定倍率。"
+    },
     "num_gachas_per_tribe_for_penalty": {
       "en": "Deployed Gacha count above which a tribe receives the feeding interval penalty. Use -1 to disable the limit. The v97 published value is 100. Leave blank to omit the managed override.",
       "zh-CN": "部落已放出的嘎查超过此数量时，延长其进食间隔。设为 -1 可禁用限制。v97 公布值为 100；留空不设置覆盖值。"

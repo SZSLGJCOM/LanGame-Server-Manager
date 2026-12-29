@@ -7,7 +7,7 @@ import {
 import { resolveSettingsModuleDefinition } from "./module-registry";
 import { buildGuidedSections, withCommonSectionParent } from "./configuration-sections";
 import { localizeSchemaTitleFallback } from "./schema-title-localization";
-import { GUIDED_CORE_SECTION_IDS } from "./settings-schema";
+import { buildSchemaEnumOptionKey, GUIDED_CORE_SECTION_IDS } from "./settings-schema";
 import { isOptionalBooleanOverride } from "./guided-setting-values";
 export {
   findEnumOptionIndex,
@@ -412,18 +412,6 @@ function resolveLocalizedSchemaCopy(
   };
 }
 
-function buildSchemaEnumOptionKey(value: unknown): string {
-  const raw = String(value).trim();
-  const prefix = raw.startsWith("-") ? "minus_" : "";
-  const normalized = raw
-    .replace(/^-+/, "")
-    .replace(/[^A-Za-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .toLowerCase();
-
-  return `${prefix}${normalized || "empty"}`;
-}
-
 function resolveLocalizedSchemaEnumOptionLabel(
   moduleId: string | undefined,
   fieldKey: string,
@@ -435,22 +423,14 @@ function resolveLocalizedSchemaEnumOptionLabel(
     return undefined;
   }
 
-  const rawLabel = t(
-    `settings.schema.${moduleId}.${fieldKey}.option.${buildSchemaEnumOptionKey(value)}`,
-    undefined,
-    ""
-  );
+  const optionKey = `settings.schema.${moduleId}.${fieldKey}.option.${buildSchemaEnumOptionKey(value)}`;
+  const rawLabel = t(optionKey, undefined, "");
 
   if (!rawLabel) {
     return undefined;
   }
 
-  const sanitized = sanitizeSettingsCopyValue(
-    `settings.schema.${moduleId}.${fieldKey}.option.${buildSchemaEnumOptionKey(value)}`,
-    locale,
-    rawLabel,
-    ""
-  );
+  const sanitized = sanitizeSettingsCopyValue(optionKey, locale, rawLabel, "");
 
   return isMinimalEnumLabel(sanitized) || isReadableSettingsCopy(sanitized, locale) ? sanitized : undefined;
 }
@@ -761,6 +741,7 @@ export function parseGuidedSettingsSchema(
           inheritsExistingNativeValue: property["x-lsgm-default-source"] === "existing_native_configuration",
           preserveNativeWhenUnset,
           enumOptions: localizedEnumOptions.length > 0 ? localizedEnumOptions : undefined,
+          retainedEnumValues: type === "string" ? readSchemaExtensionStrings(property, "x-lsgm-retained-enum") : undefined,
           suggestions: localizedSuggestionOptions.length > 0 ? localizedSuggestionOptions : undefined,
           minLength,
           maxLength,
@@ -873,7 +854,8 @@ export function validateGuidedSettingsObject(
     const hasEnumValue = value !== null && value !== undefined &&
       (Object.prototype.hasOwnProperty.call(settings, field.key) || field.defaultValue !== undefined || field.defaultSource !== undefined);
     if (hasEnumValue && field.enumOptions?.length &&
-        !field.enumOptions.some((option) => option.value === value)) {
+        !field.enumOptions.some((option) => option.value === value) &&
+        !(typeof value === "string" && field.retainedEnumValues?.includes(value))) {
       issues.push({
         fieldKey: field.key,
         reason: "enum",

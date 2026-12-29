@@ -9,7 +9,7 @@ test("save migration guidance covers every current game module exactly once", ()
   const modules = fs.readdirSync(path.join(root, "modules"), { withFileTypes: true })
     .filter(entry => entry.isDirectory() && fs.existsSync(path.join(root, "modules", entry.name, "module.toml")))
     .map(entry => entry.name).sort();
-  assert.equal(modules.length, 42);
+  assert.deepEqual(modules, require("../../../scripts/game-module-ids.json"));
   assert.deepEqual(guides.map(guide => guide.moduleId).sort(), modules);
   for (const guide of guides) {
     for (const kind of ["server", "singlePlayer"]) {

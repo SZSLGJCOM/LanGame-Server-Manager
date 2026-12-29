@@ -1,5 +1,6 @@
 import type { TranslateFn } from "../../../i18n";
 import type { SettingsModuleDefinition, SettingsModuleFieldGroup } from "../module-types";
+import { buildSchemaEnumOptionKey } from "../settings-schema";
 import type { GuidedFieldCopy, GuidedSettingsField, GuidedSettingsSection } from "../settings-schema";
 
 const STEAM64_PATTERN = /^\d{17}$/;
@@ -214,7 +215,7 @@ const RUST_GROUP_SPECS: Record<string, RustFieldGroupSpec[]> = {
     {
       id: "overrides",
       title: "Raw overrides",
-      description: "Escape hatches for unmanaged cfg lines and launch flags.",
+      description: "Append additional cfg entries and launch arguments.",
       layoutClass: "rust-advanced-overrides",
       keys: ["server_cfg_extra", "users_cfg_extra", "bans_cfg_extra", "custom_launch_flags"]
     }
@@ -224,18 +225,6 @@ const RUST_GROUP_SPECS: Record<string, RustFieldGroupSpec[]> = {
 function readCatalogText(t: TranslateFn, key: string): string | undefined {
   const value = t(key, undefined, "");
   return value.trim() ? value : undefined;
-}
-
-function buildSchemaEnumOptionKey(value: unknown): string {
-  const raw = String(value).trim();
-  const prefix = raw.startsWith("-") ? "minus_" : "";
-  const normalized = raw
-    .replace(/^-+/, "")
-    .replace(/[^A-Za-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .toLowerCase();
-
-  return `${prefix}${normalized || "empty"}`;
 }
 
 function buildRustSections(t: TranslateFn): GuidedSettingsSection[] {

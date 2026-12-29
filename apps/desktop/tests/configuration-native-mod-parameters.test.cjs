@@ -2,19 +2,12 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
 
 const root = path.resolve(__dirname, "..", "..", "..");
 const desktopRoot = path.join(root, "apps", "desktop");
 const settingsRoot = path.join(desktopRoot, "src", "views", "settings");
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = function compileTypeScript(module, filename) {
-    const source = fs.readFileSync(filename, "utf8");
-    module._compile(transpileTypeScript(source, filename), filename);
-  };
-}
-require.extensions[".css"] = (module) => module._compile("", module.filename);
+require("./helpers/register-configuration-imports.cjs");
 
 const {
   listSettingsModuleIds,

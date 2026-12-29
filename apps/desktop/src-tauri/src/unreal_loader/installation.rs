@@ -193,6 +193,17 @@ struct Inspection {
     prior: Option<Vec<u8>>,
     receipt: Receipt,
     current: BTreeMap<String, Vec<u8>>,
+    expected: BTreeMap<String, String>,
+}
+
+impl Inspection {
+    fn runtime_matches(&self) -> bool {
+        // Missing files can still be listed in a previous ownership receipt.
+        // For every present file, inspect has recorded the digest of its bytes.
+        self.receipt.pending_files.is_none()
+            && self.current.len() == self.expected.len()
+            && self.receipt.files == self.expected
+    }
 }
 
 /// Inspect every destination before preparing an intent. Existing supported
@@ -200,13 +211,13 @@ struct Inspection {
 fn inspect(
     win64: &Path,
     profile: Profile,
-    expected: &BTreeMap<String, String>,
+    mut expected: BTreeMap<String, String>,
 ) -> Result<Inspection, String> {
     check_other_proxies(win64, profile)?;
     let prior = original(&win64.join(OWNER), 16 * 1024)?;
     let mut receipt = prior
         .as_ref()
-        .map(|bytes| decode(bytes, profile, expected))
+        .map(|bytes| decode(bytes, profile, &expected))
         .transpose()?
         .unwrap_or(Receipt {
             schema: 1,
@@ -216,7 +227,7 @@ fn inspect(
             pending_files: None,
         });
     let mut current = BTreeMap::new();
-    for (name, wanted) in expected {
+    for (name, wanted) in &mut expected {
         if let Some(bytes) = original(&win64.join(name), FILE_LIMIT)? {
             let actual = hash(&bytes);
             let owned = receipt.files.get(name) == Some(&actual)
@@ -225,9 +236,16 @@ fn inspect(
                     .as_ref()
                     .and_then(|pending| pending.get(name))
                     == Some(&actual);
-            if prior.is_some() && !owned
-                || prior.is_none() && &actual != wanted && !compatible_proxy(profile, name, &actual)
-            {
+            // Retain an exact, compatible upstream proxy instead of replacing it.
+            if compatible_proxy(profile, name, &actual) {
+                wanted.clone_from(&actual);
+            }
+            let accepted = if prior.is_some() {
+                owned
+            } else {
+                actual == *wanted
+            };
+            if !accepted {
                 return Err(format!(
                     "The existing UE4SS runtime conflicts at {name}; it was preserved. A different or modified loader cannot be replaced automatically."
                 ));
@@ -240,6 +258,7 @@ fn inspect(
         prior,
         receipt,
         current,
+        expected,
     })
 }
 
@@ -250,16 +269,7 @@ pub(super) fn installed(root: &Path, profile: Profile) -> Result<bool, String> {
 }
 
 fn installed_at(win64: &Path, profile: Profile) -> Result<bool, String> {
-    let expected = archive::expected(profile);
-    let Inspection {
-        receipt, current, ..
-    } = inspect(win64, profile, &expected)?;
-    if receipt.pending_files.is_some() || current.len() != expected.len() {
-        return Ok(false);
-    }
-    if current.iter().any(|(name, bytes)| {
-        expected.get(name) != Some(&hash(bytes)) && !compatible_proxy(profile, name, &hash(bytes))
-    }) {
+    if !inspect(win64, profile, archive::expected(profile))?.runtime_matches() {
         return Ok(false);
     }
     let Some(settings) = original(&win64.join(SETTINGS), 64 * 1024)? else {
@@ -280,11 +290,11 @@ pub(super) fn prepare_startup(root: &Path, profile: Profile) -> Result<StartupSt
             }
         });
     }
-    let Inspection { prior, current, .. } = inspect(&win64, profile, &archive::expected(profile))?;
-    let Some(proxy) = current.get(profile.proxy) else {
+    let inspection = inspect(&win64, profile, archive::expected(profile))?;
+    if !inspection.current.contains_key(profile.proxy) {
         return Ok(StartupState::Unavailable);
-    };
-    if prior.is_none() {
+    }
+    if inspection.prior.is_none() {
         return Err("This game build is unsupported by the existing operator-installed UE4SS loader. Its files were preserved; disable or update it through its original manager before starting.".into());
     }
     // Disabling a shared loader must not silently unload an operator's mods.
@@ -295,7 +305,7 @@ pub(super) fn prepare_startup(root: &Path, profile: Profile) -> Result<StartupSt
     crate::live_players::file_ipc::unreal_world_save::verify_owned_mods(profile.id, root)?;
     crate::commands::commands_managed_save_control::retire_owned_file(
         &win64.join(profile.proxy),
-        &hash(proxy),
+        &inspection.receipt.files[profile.proxy],
     )?;
     // Retain the receipt and inactive payload so a later supported build can
     // restore the same installation through the normal publication path.
@@ -322,30 +332,18 @@ fn publish_runtime(
         .iter()
         .map(|(name, bytes)| (name.clone(), hash(bytes)))
         .collect::<BTreeMap<_, _>>();
+    let inspection = inspect(win64, profile, expected)?;
+    let settings = original(&win64.join(SETTINGS), 64 * 1024)?;
+    let merged = profile::merge_settings(settings.as_deref().unwrap_or(&[]), profile.settings())?;
+    if inspection.runtime_matches() && settings.as_deref() == Some(merged.as_slice()) {
+        return Ok(InstallOutcome::Reused);
+    }
     let Inspection {
         prior,
         mut receipt,
         current,
-    } = inspect(win64, profile, &expected)?;
-    let settings = original(&win64.join(SETTINGS), 64 * 1024)?;
-    let merged = profile::merge_settings(settings.as_deref().unwrap_or(&[]), profile.settings())?;
-    let mut expected = expected;
-    // The exact genuine proxies used in the native trials remain supported.
-    // A compatible operator installation is reused instead of recompiling it.
-    if let Some(bytes) = current.get(profile.proxy)
-        && compatible_proxy(profile, profile.proxy, &hash(bytes))
-    {
-        expected.insert(profile.proxy.into(), hash(bytes));
-    }
-    if receipt.pending_files.is_none()
-        && current.len() == files.len()
-        && current
-            .iter()
-            .all(|(name, bytes)| expected.get(name) == Some(&hash(bytes)))
-        && settings.as_deref() == Some(merged.as_slice())
-    {
-        return Ok(InstallOutcome::Reused);
-    }
+        expected,
+    } = inspection;
     receipt.pending_files = Some(expected.clone());
     let intent = serde_json::to_vec(&receipt).map_err(|error| error.to_string())?;
     commit(&win64.join(OWNER), prior.as_deref(), &intent)?;
@@ -371,7 +369,9 @@ fn publish_runtime(
     if settings.as_deref() != Some(merged.as_slice()) {
         commit(&settings_path, settings.as_deref(), &merged)?;
     }
-    if current.get(profile.proxy).map(|bytes| hash(bytes)).as_ref() != expected.get(profile.proxy) {
+    if !current.contains_key(profile.proxy)
+        || receipt.files.get(profile.proxy) != expected.get(profile.proxy)
+    {
         let bytes = files
             .get(profile.proxy)
             .ok_or("The verified proxy payload is missing.")?;

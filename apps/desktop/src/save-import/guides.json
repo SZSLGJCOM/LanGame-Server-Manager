@@ -517,14 +517,18 @@
     },
     "cautions": [
       {
-        "zh": "不转换 Java 版世界。仅迁入可信世界及随附的行为包、资源包，服端共享包和访问名单请另行核对。",
-        "en": "Java Edition worlds are not converted. Only import trusted worlds and their local behavior and resource packs. Check shared packs and server access lists separately."
+        "zh": "不转换 Java 版世界。仅导入可信世界，保留世界内的行为包、资源包和对应的 world_behavior_packs.json、world_resource_packs.json。服务器根目录的共享包和访问名单需另行核对。",
+        "en": "Java Edition worlds are not converted. Only import trusted worlds. Keep local behavior and resource packs with their world_behavior_packs.json and world_resource_packs.json files. Check shared packs and server access lists separately."
       }
     ],
     "references": [
       {
         "label": "Microsoft Learn · Using existing Bedrock worlds",
         "url": "https://learn.microsoft.com/en-us/minecraft/creator/documents/bedrockserver/getting-started?view=minecraft-bedrock-stable#using-existing-worlds"
+      },
+      {
+        "label": "Microsoft Learn · World add-on packs",
+        "url": "https://learn.microsoft.com/en-us/minecraft/creator/documents/createaworldtemplate?view=minecraft-bedrock-stable#variation-add-on-packs"
       },
       {
         "label": "Microsoft Learn · Bedrock server.properties",
@@ -992,14 +996,18 @@
     },
     "cautions": [
       {
-        "zh": "仅迁入可信世界，先核对原有世界规则、脚本和模组。缺少 .sbs 时，单独的 .sbsB5 缓存无法加载世界。",
-        "en": "Import only trusted worlds. Check the original world rules, scripts and mods. The .sbsB5 cache alone cannot load a world without its .sbs file."
+        "zh": "仅导入可信世界。存档保留模组引用，请先核对脚本、Steam 或 mod.io 来源、加载顺序和依赖。缺少 .sbs 时，单独的 .sbsB5 缓存无法加载世界。",
+        "en": "Only import trusted worlds. Saves retain mod references. Verify scripts, Steam or mod.io sources, load order and dependencies first. The .sbsB5 cache alone cannot load a world without its .sbs file."
       }
     ],
     "references": [
       {
         "label": "Keen Software House · Dedicated servers",
         "url": "https://www.spaceengineersgame.com/dedicated-servers/"
+      },
+      {
+        "label": "Keen Software House · Adding mods",
+        "url": "https://www.spaceengineersgame.com/assign-admin-steam-xbox/"
       }
     ]
   },

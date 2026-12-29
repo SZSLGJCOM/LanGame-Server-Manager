@@ -5,9 +5,9 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 const { parseSource, sourceText, transpileTypeScript, visitSyntax } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
-require.extensions[".ts"] = (module, filename) =>
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
+registerTypeScript();
 const { MOD_WORKFLOW_CATALOG, modWorkbenchAvailability, moduleHasModWorkbench } = require("../src/views/servers/mod-workbench-capability.ts");
 const root = path.resolve(__dirname, "../../..");
 const modulesDir = path.join(root, "modules");
@@ -38,13 +38,13 @@ const details = (id) => ({
   mods: exportsObject.parseMockModsFromModuleToml(id)
 });
 
-test("all 42 actual modules expose only their declared Mod workspaces", () => {
-  assert.equal(moduleIds.length, 42);
-  const hidden = ["armareforger", "bellwright", "garrysmod", "icarus", "left4dead2", "minecraftbedrock", "nightingale", "returntomoria", "rimworld", "romestead", "runescapedragonwilds", "scum", "spaceengineers", "starrupture", "tabletopsimulator", "theforest", "theisle"];
+test("all supported modules expose only their declared Mod workspaces", () => {
+  assert.deepEqual(moduleIds, require("../../../scripts/game-module-ids.json"));
+  const hidden = ["armareforger", "bellwright", "garrysmod", "icarus", "minecraftbedrock", "nightingale", "returntomoria", "rimworld", "romestead", "runescapedragonwilds", "scum", "spaceengineers", "starrupture", "tabletopsimulator", "theforest", "theisle"];
   for (const id of moduleIds) assert.equal(moduleHasModWorkbench(id, details(id)), !hidden.includes(id), id);
   assert.equal(moduleHasModWorkbench("unknown", {}), false);
   assert.equal(moduleHasModWorkbench(null, details("dontstarve")), false);
-  assert.equal(moduleIds.filter((id) => details(id).mods?.manual_staging).length, 20);
+  assert.equal(moduleIds.filter((id) => details(id).mods?.manual_staging).length, 21);
   assert.equal(moduleIds.filter((id) => details(id).mods?.enablement).length, 7);
 });
 
@@ -58,7 +58,7 @@ test("catalog providers agree with real manifests, including Core Keeper's Thund
   assert.equal(MOD_WORKFLOW_CATALOG.corekeeper.provider, "thunderstore");
 });
 
-test("server collections apply to ten Steam games, not fourteen file-only games or client dependencies", () => {
+test("server collections are limited to supported Steam games", () => {
   const steam = moduleIds.filter((id) => details(id).workshop?.provider === "steam"
     && MOD_WORKFLOW_CATALOG[id]?.installScope !== "client_only");
   assert.deepEqual(steam, ["arksurvivalevolved", "barotrauma", "conanexiles", "dontstarve", "palworld", "projectzomboid", "soulmask", "squad", "terraria", "unturned"]);
@@ -66,7 +66,12 @@ test("server collections apply to ten Steam games, not fourteen file-only games 
     const module = details(id);
     return !module.workshop && module.mods?.manual_staging && !module.mods.enablement;
   });
-  assert.equal(fileOnly.length, 14);
+  assert.equal(fileOnly.length, 15);
+  const vpk = details("left4dead2");
+  assert.ok(fileOnly.includes("left4dead2"));
+  assert.equal(vpk.mods.source.provider, "manual");
+  assert.equal(vpk.mods.manual_staging.target_template, "{{paths.install_root}}/left4dead2/addons");
+  assert.deepEqual([...vpk.mods.manual_staging.accepts], ["vpk"]);
   assert.ok(fileOnly.every((id) => moduleHasModWorkbench(id, details(id))));
   assert.equal(MOD_WORKFLOW_CATALOG.rimworld.installScope, "client_only");
   assert.equal(moduleHasModWorkbench("rimworld", details("rimworld")), false, "RimWorld client dependencies disable the Mods tab");

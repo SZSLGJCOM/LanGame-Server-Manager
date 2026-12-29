@@ -208,6 +208,41 @@ fn ark_ini_raw_extra_overrides_managed_sequence_without_losing_duplicates() {
 }
 
 #[test]
+fn asa_island_shutdown_only_claims_explicit_overrides() {
+    let fixture = Fixture::new("arksurvivalascended");
+    let frequency = "ElementalIslandShutdownFrequencyMultiplier";
+    let duration = "ElementalIslandShutdownDurationMultiplier";
+    for directory in [&fixture.config, &fixture.live] {
+        fs::write(
+            directory.join("GameUserSettings.ini"),
+            format!("[ServerSettings]\n{frequency}=1.25\n{duration}=2\n"),
+        )
+        .unwrap();
+    }
+    for (settings, expected) in [
+        (json!({}), Some("1.25")),
+        (
+            json!({"elemental_island_shutdown_frequency_multiplier": 0}),
+            Some("0"),
+        ),
+        (json!({}), None),
+    ] {
+        fixture.write(&settings).unwrap().commit();
+        for directory in [&fixture.config, &fixture.live] {
+            let gus = fs::read_to_string(directory.join("GameUserSettings.ini")).unwrap();
+            let values = |key| {
+                gus.lines()
+                    .filter_map(|line| line.split_once('='))
+                    .filter_map(|(name, value)| (name == key).then_some(value))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(values(frequency), expected.as_slice(), "{gus}");
+            assert_eq!(values(duration), ["2"], "{gus}");
+        }
+    }
+}
+
+#[test]
 fn asa_variant_packs_preserve_raw_ini_override_until_it_is_cleared() {
     let fixture = Fixture::new("arksurvivalascended");
     for settings in [

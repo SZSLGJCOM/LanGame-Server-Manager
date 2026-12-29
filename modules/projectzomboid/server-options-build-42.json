@@ -1,6 +1,6 @@
 {
-  "build": "24909836",
-  "class_sha256": "19bdc3e91cd248fce7c4df5874a63b3c577431b6106d15b8c9b70c2b31e91c20",
+  "build": "27379959",
+  "class_sha256": "75a290e1a2e5137fc4e7622f1143c23d0320cad94e7dd8e5763f6e4084c95322",
   "options": [
     {
       "type": "Boolean",
@@ -1012,6 +1012,14 @@
       "constructor_values": [
         4,
         4
+      ]
+    },
+    {
+      "type": "Enum",
+      "key": "AntiCheatPacketRate",
+      "constructor_values": [
+        4,
+        3
       ]
     },
     {

@@ -4,11 +4,11 @@
   "evidence": {
     "status": "best_effort_verified",
     "verified_at": "2026-12-29",
-    "build": "Steam Windows public 27741382, offline argument validation",
+    "build": "Steam Windows public 27741382, offline launch checks and documented Workshop argument projection",
     "source_ids": ["steam_27741382", "launch", "setup", "native", "runtime_contract"]
   },
   "coverage": {
-    "editable": 2,
+    "editable": 3,
     "specialized": 1,
     "derived": 0,
     "generated": 0,
@@ -17,6 +17,7 @@
   "classifications": {
     "editable": [
       "launch.-ttsServerPrivate",
+      "launch.-ttsServerWorkshopMod",
       "launch.-ttsServerCountry"
     ],
     "specialized": ["launch.-ttsServerAdmins"],
@@ -27,7 +28,7 @@
       "setup.-batchmode, -nographics",
       "launch.-ttsApiConfig, -logFile",
       "launch.-ttsServerPasscode",
-      "launch.-ttsServerWorkshopMod, load_workshop",
+      "launch.load_workshop",
       "launch.Direct IP, port and bind options",
       "launch.TTS_SERVER_ANALYTICS",
       "setup.autoexec.cfg, host_game, host_name, host_password, host_max_players, load, load_classic, save",
@@ -37,7 +38,8 @@
   "settings": {
     "private_server": true,
     "admin_steam_ids": "76561198000000001\n76561198000000002",
-    "server_country": "au"
+    "server_country": "au",
+    "workshop_item_id": "4294967296"
   },
   "expected": {
     "files": [],
@@ -51,6 +53,8 @@
         "76561198000000001,76561198000000002",
         "-ttsServerCountry",
         "au",
+        "-ttsServerWorkshopMod",
+        "4294967296",
         "-ttsApiConfig",
         "{{paths.data_dir}}/tts-api.json",
         "-logFile",

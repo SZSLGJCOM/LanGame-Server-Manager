@@ -71,6 +71,8 @@ The description remains rich HTML, including images, GIFs and inline looping vid
 
 ### Workshop HTML routing and connection failures
 
+Public Workshop pages request gzip compression. Both the transferred and decompressed bodies are limited to 8 MiB. Archive downloads and byte ranges keep their original representation.
+
 Anonymous Workshop search, localized details and item-type lookup use a built-in connection to Steam's Akamai endpoint as well as the Community origin. For the CDN candidate, the HTTPS URL and TLS SNI use `steamcommunity-a.akamaihd.net`, while the HTTP `Host` header remains `steamcommunity.com`. Certificate and hostname validation remain enabled for the HTTPS destination. Chinese requests try the CDN candidate first; English requests try the Community origin first. Fallback is finite and shares a 20-second total request budget and an 8 MiB response limit. This CDN route is not a China-specific mirror and does not guarantee availability on every network.
 
 Community reads share one in-flight request across browsing and item verification. Concurrent verification of the same item shares its result, and verified types retain the bounded 15-minute cache. A 429 pauses both Community connections; a server `Retry-After` (seconds or HTTP date) determines the wait, with a 60-second local cooldown when no usable value is supplied. No automatic retry is scheduled. A failed item-type lookup retains public metadata as `unverified` / `unknown`, without authorizing a download or misclassifying the item as a guide. Other successfully verified items remain usable. Warnings and retry actions appear in the desktop's bottom activity bar.
@@ -229,6 +231,8 @@ ASA 符号缓存使用独立的[审核清单](../modules/ark-tools/symbol-caches
 简介继续完整保留图片、GIF 和内嵌循环视频。Steam 目前把不少视觉上的动图作为共享资源域名下的 WebM／MP4 多个 `<source>` 返回。清洗保留媒体类型，播放器保留备用格式，解码失败可换格式，CDN 故障仍按同一资源有界切换；自动播放前把 HTML 的 `muted` 属性同步到视频对象。显式设置 `LANGAME_STEAM_RUNTIME_PID` 后，`library-story-live-browser.test.cjs` 会从指定的当前 Windows 后台服务读取真实简介，在应用同一 CSP 下检查 Chromium 图片解码和视频时间推进。该独立浏览器走真实 CDN 直连，不暴露桌面私有缓存协议，也不把它作为桌面缓存协议已验证的证据。
 
 ### 工坊网页连接与故障排查
+
+公开工坊页面请求 gzip 压缩，传输内容和解压结果分别限制为 8 MiB。游戏安装包和分段下载继续使用原始字节。
 
 匿名工坊搜索、本地化详情与条目类型查询内置 Steam Akamai CDN 和社区原站两个连接候选。CDN 候选的 HTTPS URL 与 TLS SNI 使用 `steamcommunity-a.akamaihd.net`，HTTP `Host` 保持 `steamcommunity.com`，仍严格校验 HTTPS 目标的证书与主机名。中文请求先尝试 CDN，英文请求先尝试社区原站；失败后有限回退，共享每次请求总计 20 秒预算与 8 MiB 响应上限。该线路不是国内专用镜像，也不保证所有网络始终可用。
 

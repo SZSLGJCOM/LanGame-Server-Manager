@@ -1,6 +1,14 @@
 status = "best_effort_verified"
-last_verified = "2026-11-15"
-notes = "2026-11-15 fresh public build 26627066 / game 3.26.3.15 retains the 282-field configuration inventory and passed four isolated native readiness/Requested-save/normal exit-zero cycles, declared-data backup and archive recovery, uninstall retention and owned cleanup. Requested receipts do not establish causal durable persistence or exact manual-save readback; network program maintenance, live clients and existing-world migration were not tested. The historical anonymous app_update 1110390 validate probe recorded buildid 24080174, TargetBuildID 24080174, SizeOnDisk 1860413320, and depots 1004/1110391/1110393/1110394. The recorded 2026-09-28 first-party 3.26.3.12 source and installed build 25107012 identify 282 native fields in Config.txt dictionary blocks: 274 settings are covered, six scheduled shutdown/update controls remain maintenance-owned, and two obsolete fields are not serialized. This corrects the earlier metadata-only interpretation of dotted property paths: Browser/Server/Players are native DAT dictionaries, not literal dotted keys. Unset values retain unowned native values; clearing an unchanged managed override releases it to native difficulty/map defaults. Unknown fields/comments and externally changed released values are retained."
+last_verified = "2026-12-29"
+notes = "The official 3.26.3.17 SDK adds Server.Disable_ICE for connections by server code. Config.txt uses nested DAT dictionaries. Optional fields leave existing values alone until edited. Clearing an override releases the previous managed value while preserving external edits and comments. Native lifecycle, backup and archive evidence remains on build 26627066 (3.26.3.15). Save receipts confirm only that requests were sent. Maintenance owns scheduled shutdown and update policies."
+
+[[sources]]
+id = "native_config_3_26_3_17"
+kind = "config_file"
+path = "Servers/<ServerID>/Config.txt"
+url = "https://github.com/SmartlyDressedGames/U3-SDK/blob/b54458bcf01237de3a2bb26845faa16a229e3c09/Assets/Runtime/Assembly-CSharp/Unturned/Settings/PlayConfigData.cs#L401"
+authority = "Smartly Dressed Games"
+description = "The 3.26.3.17 SDK adds one Boolean field to ServerConfigData compared with revision aba323a81558487ad8d2167ac20da9c0fd72b6d9. The official dedicated-server feed reports build 27634423. The fixture verifies a Config.txt edit without claiming a live Steam transport test."
 
 [[sources]]
 id = "native_lifecycle_public_build_26627066"
@@ -797,6 +805,12 @@ surface = "config_file"
 source = "native_config_3_26_3_12"
 key = "Server.Enable_Kick_Input_Timeout"
 schema_key = "native_server_enable_kick_input_timeout"
+surface = "config_file"
+
+[[items]]
+source = "native_config_3_26_3_17"
+key = "Server.Disable_ICE"
+schema_key = "native_server_disable_ice"
 surface = "config_file"
 
 [[exclusions]]

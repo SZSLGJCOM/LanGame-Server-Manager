@@ -50,7 +50,7 @@ const moduleDetails: ModuleDetails = { summary: { id: "astroneer", name: "ASTRON
 const defaults = Object.fromEntries(Object.entries(JSON.parse(schemaJson).properties)
   .map(([key, value]) => [key, (value as { default?: unknown }).default]));
 const radmin = (address: string): BindAddressCandidate => ({ address, kind: "overlay", family_name: "Radmin VPN", adapter_name: "Renamed virtual adapter" });
-const firstRadmin = radmin("26.56.79.75"), secondRadmin = radmin("26.56.79.76");
+const firstRadmin = radmin("26.1.2.3"), secondRadmin = radmin("26.1.2.4");
 const lan: BindAddressCandidate = { address: "192.168.1.2", kind: "lan", adapter_name: "Ethernet" };
 const wrongVpn: BindAddressCandidate = { address: "100.80.1.2", kind: "overlay", family_name: "Tailscale", adapter_name: "Radmin VPN" };
 const settings = () => JSON.parse(stored.settings_json) as Record<string, unknown>;

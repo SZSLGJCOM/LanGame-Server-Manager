@@ -2,12 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) =>
-    module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-}
-require.extensions[".css"] = (module) => module._compile("", module.filename);
+require("./helpers/register-configuration-imports.cjs");
 const { parseAstroneerSaveCatalog, readAstroneerSaveCatalog } = require("../src/astroneer-saves.ts");
 const { parseGuidedSettingsSchema, writeGuidedFieldValue } = require("../src/views/settings/guided-settings.ts");
 const { astroneerSettingsDefinition } = require("../src/views/settings/modules/astroneer.ts");

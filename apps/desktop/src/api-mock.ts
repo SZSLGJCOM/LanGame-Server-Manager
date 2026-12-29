@@ -1968,16 +1968,14 @@ export async function invokeMock<T>(command: string, args?: Record<string, unkno
       const action = String(args?.action ?? "") as ManagedModAction;
       if (!["enable", "disable", "delete", "adopt"].includes(action)) throw new Error("Unknown Mod action.");
       const inventory = await invokeMock<ManualModInventoryResult>("read_manual_mod_inventory", { instanceId });
-      const item = inventory.items.find((entry) => action === "adopt" ? entry.name === packageId : entry.management?.package_id === packageId);
+      const item = inventory.items.find((entry) => (entry.management?.package_id ?? entry.name) === packageId);
       if (!item) throw new Error("The Mod is no longer available. Refresh the inventory and retry.");
-      if (action === "adopt") {
-        if (/^(?:0_tfp_harmony|config|configs|cache|core|patchers)$/i.test(item.name) || item.name.startsWith(".")) {
-          throw new Error("These files are not a recognized Mod package and cannot be managed.");
-        }
+      if (!item.can_manage) throw new Error("These files are not a recognized Mod package and cannot be managed.");
+      if (!item.management) {
         item.management = { package_id: item.name, enabled: true, dependencies: [], dependents: [], dependency_status: "unknown" };
-      } else {
+      }
+      if (action !== "adopt") {
         const management = item.management;
-        if (!management) throw new Error("Manage this package before changing it.");
         if ((action === "disable" || action === "delete") && management.dependents.length) {
           throw new Error(`Required by: ${management.dependents.join(", ")}. Remove or disable dependent Mods first.`);
         }
@@ -2045,14 +2043,21 @@ export async function invokeMock<T>(command: string, args?: Record<string, unkno
       const targetPath = staging.target_template
         .replace("{{paths.install_root}}", installRoot)
         .replace("{{paths.instance_root}}", instanceRoot);
+      const accepts = staging.accepts ?? [];
+      const standalone = accepts.length > 0 && !accepts.some((type) => type === "folder" || type === "zip");
+      const canManage = !module.mods?.enablement && module.workshop?.provider !== "steam"
+        && module.summary.id !== "astroneer" && module.summary.id !== "satisfactory";
       const stageItems = sourcePaths.map((sourcePath) => {
         const sourceName = sourcePath.split(/[\\/]/).filter(Boolean).slice(-1)[0] ?? "mod";
+        if (standalone && !accepts.some((extension) => sourceName.toLowerCase().endsWith(`.${extension}`))) {
+          throw new Error(`Unsupported Mod file. Accepted types: ${accepts.join(", ")}.`);
+        }
         return {
           source_path: sourcePath,
           target_path: `${targetPath}/${sourceName}`,
           status: "installed",
           message: null,
-          file_count: 3,
+          file_count: standalone ? 1 : 3,
           total_bytes: 1024 * 1024
         };
       });
@@ -2065,7 +2070,7 @@ export async function invokeMock<T>(command: string, args?: Record<string, unkno
         affected_root_names: [...new Set(stageItems.map((item) =>
           item.target_path.split(/[\\/]/).filter(Boolean).slice(-1)[0]!))].sort(),
         items: stageItems,
-        copied_file_count: sourcePaths.length * 3,
+        copied_file_count: stageItems.reduce((total, item) => total + item.file_count, 0),
         copied_total_bytes: sourcePaths.length * 1024 * 1024
       };
       mockManualModInventoryStore.set(instanceId, {
@@ -2080,12 +2085,13 @@ export async function invokeMock<T>(command: string, args?: Record<string, unkno
           return {
             name,
             path: item.target_path,
-            item_type: "directory",
+            item_type: standalone ? "file" : "directory",
             inferred_id: mockInferManualModId(module.mods?.enablement?.id_strategy, name),
             file_count: item.file_count,
             total_bytes: item.total_bytes,
             modified_unix_ms: Date.now(),
-            management: !module.mods?.enablement && module.workshop?.provider !== "steam"
+            can_manage: canManage,
+            management: canManage
               ? { package_id: name, enabled: true, dependencies: [], dependents: [], dependency_status: "unknown" }
               : null
           };

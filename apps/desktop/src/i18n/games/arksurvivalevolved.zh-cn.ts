@@ -2,6 +2,7 @@ import type { MessageCatalog } from "../../i18n-config";
 import { buildArkFieldLabelMessages } from "./ark-field-labels";
 import { buildArkFieldHelpMessages } from "./ark-field-help";
 export const ZH_CN_ARK_SURVIVAL_EVOLVED_MESSAGES: MessageCatalog = {
+  "arkse.settings.groups.mods.autoManaged.title": "自动下载创意工坊 Mod",
   "settings.schema.arksurvivalevolved.ark_mod_map_overrides.title": "MOD 生效地图",
   "settings.schema.arksurvivalevolved.ark_mod_map_overrides.description": "默认继承共用 MOD 配置。在「我的 Mod」选中当前 MOD，可同时勾选多张生效地图；其他 MOD 继续继承。参数范围单独设置，地图间差异可能影响跨服兼容性。",
   "settings.schema.arksurvivalevolved.additional_maps.description": "从同一套服务端程序运行更多地图。每张启用的地图都有独立 CMD、端口和存档；各地图共用服务器设置和跨服传输数据，MOD 默认共用，也可针对当前 MOD 多选生效地图。",
@@ -393,7 +394,7 @@ export const ZH_CN_ARK_SURVIVAL_EVOLVED_MESSAGES: MessageCatalog = {
   "ark.settings.sections.building": "建筑与离线保护",
   "ark.settings.sections.buildingDescription": "建筑衰败、平台限制、洞穴建造和离线保护这些基地安全项集中在这里。",
   "ark.settings.sections.limits": "限制与反滥用",
-  "ark.settings.sections.limitsDescription": "建筑回收窗口、废弃基地清理、炮塔上限和驯服软上限护栏集中在这里。",
+  "ark.settings.sections.limitsDescription": "设置建筑回收时限、废弃基地清理规则、炮塔上限和驯服数量软上限。",
   "ark.settings.sections.world": "世界节奏与难度",
   "ark.settings.sections.worldDescription": "世界难度、昼夜节奏与季节活动。",
   "ark.settings.sections.rates": "倍率与成长",

@@ -3,8 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-for (const ext of [".ts", ".tsx"]) require.extensions[ext] = (m, f) => m._compile(transpileTypeScript(fs.readFileSync(f, "utf8"), f), f);
-require.extensions[".css"] = (m) => m._compile("module.exports = {};", m.filename);
+require("./helpers/register-configuration-imports.cjs");
 for (const ext of [".png", ".webp", ".svg", ".jpg"]) require.extensions[ext] = (m) => m._compile(`module.exports = ${JSON.stringify(m.filename)};`, m.filename);
 
 test("native AST retains untouched spelling, nested rules, unknown properties and quoted commas", () => {

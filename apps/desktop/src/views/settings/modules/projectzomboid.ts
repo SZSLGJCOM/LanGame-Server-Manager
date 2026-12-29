@@ -74,14 +74,14 @@ const PROJECT_ZOMBOID_GROUP_SPECS: Record<string, ProjectZomboidFieldGroupSpec[]
     {
       id: "voice",
       title: "Voice chat",
-      description: "Voice transport and proximity range.",
+      description: "Enable voice chat and set the range at which nearby players can hear each other.",
       layoutClass: "services-voice",
       keys: ["voice_enable", "voice_min_distance", "voice_max_distance", "voice_3d"]
     },
     {
       id: "network-services",
       title: "Network services",
-      description: "Advertised endpoint, RCON, ping checks, map transport, and UPnP.",
+      description: "Configure the public address, RCON, ping limit, connection timeout and packet rate.",
       layoutClass: "network-services",
       keys: ["announced_ip", "rcon_password", "ping_limit", "upnp", "login_queue_connect_timeout", "max_packets_per_second"]
     }
@@ -89,22 +89,22 @@ const PROJECT_ZOMBOID_GROUP_SPECS: Record<string, ProjectZomboidFieldGroupSpec[]
   join: [
     {
       id: "login-queue",
-      title: "Login-Queue",
-      description: "Dedicated Project Zomboid login-queue controls.",
+      title: "Login queue",
+      description: "Choose whether players wait in a queue when joining.",
       layoutClass: "services-login-queue",
       keys: ["login_queue_enabled"]
     },
     {
       id: "join-gate",
-      title: "Join-Gate",
-      description: "Dedicated Project Zomboid join-gate controls.",
+      title: "Join rules",
+      description: "Set registration rules, account limits, username restrictions and whitelist removal after death.",
       layoutClass: "join-join-gate",
       keys: ["open_server", "max_accounts_per_user", "allow_coop", "drop_off_whitelist_after_death", "allow_non_ascii_username"]
     },
     {
       id: "client-integrity",
-      title: "Client-Integrity",
-      description: "Dedicated Project Zomboid client-integrity controls.",
+      title: "Client checks",
+      description: "Check Lua files and Steam VAC status, and control logins when the server is overloaded.",
       layoutClass: "join-client-integrity",
       keys: ["do_lua_checksum", "deny_login_on_overloaded_server", "steam_vac", ]
     }
@@ -112,53 +112,53 @@ const PROJECT_ZOMBOID_GROUP_SPECS: Record<string, ProjectZomboidFieldGroupSpec[]
   world: [
     {
       id: "identity-visibility",
-      title: "Identity-Visibility",
-      description: "Dedicated Project Zomboid identity-visibility controls.",
+      title: "Player visibility",
+      description: "Choose which names, disguises and player details appear in the world and on the scoreboard.",
       layoutClass: "join-identity-visibility",
       keys: ["display_user_name", "show_first_and_last_name", "steam_scoreboard", "mouse_over_to_see_display_name", "hide_players_behind_you", "username_disguises", "hide_disguised_user_name", "sneak_mode_hide_from_other_players", "disable_scoreboard", "hide_admins_in_player_list"]
     },
     {
       id: "spawn-and-conflict",
-      title: "Spawn-And-Conflict",
-      description: "Dedicated Project Zomboid spawn-and-conflict controls.",
+      title: "Spawning and PvP",
+      description: "Set the spawn point, starting items and PvP safety timers.",
       layoutClass: "world-spawn-and-conflict",
       keys: ["spawn_point", "spawn_items", "pvp", "safety_system", "show_safety", "safety_toggle_timer", "safety_cooldown_timer", "safety_disconnect_delay"]
     },
     {
       id: "pvp-damage",
-      title: "PvP-Damage",
-      description: "Dedicated Project Zomboid pvp-damage controls.",
+      title: "PvP damage",
+      description: "Adjust melee and firearm damage, hit reactions and knockdowns between players.",
       layoutClass: "world-pvp-damage",
       keys: ["pvp_melee_damage_modifier", "pvp_firearm_damage_modifier", "pvp_melee_while_hit_reaction", "player_bump_player", "knocked_down_allowed", "use_physics_hit_reaction"]
     },
     {
       id: "sleep-and-respawn",
-      title: "Sleep-And-Respawn",
-      description: "Dedicated Project Zomboid sleep-and-respawn controls.",
+      title: "Sleep and respawning",
+      description: "Set sleep requirements, time acceleration and respawn locations in multiplayer.",
       layoutClass: "world-sleep-and-respawn",
       keys: ["sleep_allowed", "sleep_needed", "player_respawn_with_self", "player_respawn_with_other", "fast_forward_multiplier", "ultra_speed_doesnot_affect_to_animals"]
     },
     {
       id: "world-rules",
-      title: "World-Rules",
-      description: "Dedicated Project Zomboid world-rules controls.",
+      title: "World rules",
+      description: "Set the world seed, save interval, fire rules, player locations on the map and vehicle limits.",
       layoutClass: "world-world-rules",
       keys: ["no_fire", "announce_death", "save_world_every_minutes", "car_engine_attraction_modifier", "map_remote_player_visibility", "speed_limit", "announce_animal_death", "disable_vehicle_towing", "disable_trailer_towing", "disable_burnt_towing", "show_coordinates", "world_seed"]
     }
   ],
   safehouses: [
-    { id: "war", title: "Safehouse wars", description: "Safehouse wars rules.", layoutClass: "safehouses-war", keys: ["war", "war_start_delay", "war_duration", "war_safehouse_hit_points"] },
+    { id: "war", title: "Safehouse wars", description: "Set the start delay, duration and safehouse hit points during a war.", layoutClass: "safehouses-war", keys: ["war", "war_start_delay", "war_duration", "war_safehouse_hit_points"] },
     {
       id: "safehouse-access",
-      title: "Safehouse-Access",
-      description: "Dedicated Project Zomboid safehouse-access controls.",
+      title: "Safehouse access",
+      description: "Choose who can claim or enter a safehouse and which buildings qualify.",
       layoutClass: "safehouses-safehouse-access",
       keys: ["player_safehouse", "admin_safehouse", "safehouse_allow_trepass", "safehouse_allow_non_residential", "safehouse_disable_disguises", "disable_safehouse_when_owner_connected"]
     },
     {
       id: "safehouse-rules",
-      title: "Safehouse-Rules",
-      description: "Dedicated Project Zomboid safehouse-rules controls.",
+      title: "Safehouse protection",
+      description: "Set looting, fire, respawn, destruction and removal rules for safehouses.",
       layoutClass: "safehouses-safehouse-rules",
       keys: ["safehouse_allow_fire", "safehouse_allow_loot", "safehouse_allow_respawn", "safehouse_day_survived_to_claim", "safehouse_removal_time", "allow_destruction_by_sledgehammer", "sledgehammer_only_in_safehouse", "max_safezone_size"]
     }
@@ -166,15 +166,15 @@ const PROJECT_ZOMBOID_GROUP_SPECS: Record<string, ProjectZomboidFieldGroupSpec[]
   loot: [
     {
       id: "loot-respawn",
-      title: "Loot-Respawn",
-      description: "Dedicated Project Zomboid loot-respawn controls.",
+      title: "Loot respawn",
+      description: "Limit items per container and choose whether safehouses prevent loot from respawning.",
       layoutClass: "loot-loot-respawn",
       keys: ["item_numbers_limit_per_container", "safehouse_prevents_loot_respawn"]
     },
     {
       id: "cleanup",
       title: "Cleanup",
-      description: "Dedicated Project Zomboid cleanup controls.",
+      description: "Control bloodstain lifetime, corpse removal and trash disposal.",
       layoutClass: "loot-cleanup",
       keys: ["blood_splat_lifespan_days", "remove_player_corpses_on_corpse_removal", "trash_delete_all", ]
     }
@@ -182,22 +182,22 @@ const PROJECT_ZOMBOID_GROUP_SPECS: Record<string, ProjectZomboidFieldGroupSpec[]
   services: [
     {
       id: "host-runtime",
-      title: "Host runtime",
-      description: "Java memory, empty-server simulation, and physics timing.",
+      title: "Server performance",
+      description: "Set Java memory, pause simulation when empty and choose how often to report multiplayer statistics.",
       layoutClass: "services-host-runtime",
       keys: ["memory_gb", "pause_empty", "multiplayer_statistics_period"]
     },
     {
       id: "backups",
-      title: "Backups",
-      description: "Dedicated Project Zomboid backups controls.",
+      title: "Game backups",
+      description: "Choose how many backups the game keeps and when it creates them.",
       layoutClass: "services-backups",
       keys: ["backups_count", "backups_on_start", "backups_on_version_change", "backups_period"]
     },
     {
       id: "zombie-network",
-      title: "Zombie-Network",
-      description: "Dedicated Project Zomboid zombie-network controls.",
+      title: "Zombie synchronization",
+      description: "Choose whether to reassign which client simulates each zombie on every update.",
       layoutClass: "services-zombie-network",
       keys: ["switch_zombies_ownership_each_update"]
     }
@@ -205,53 +205,53 @@ const PROJECT_ZOMBOID_GROUP_SPECS: Record<string, ProjectZomboidFieldGroupSpec[]
   mods: [
     {
       id: "workshop-downloads",
-      title: "Workshop-Downloads",
-      description: "Dedicated Project Zomboid workshop-downloads controls.",
+      title: "Workshop downloads",
+      description: "List the Steam Workshop items required by this server.",
       layoutClass: "mods-workshop-downloads",
       keys: ["workshop_items"]
     },
     {
       id: "enabled-mods",
-      title: "Enabled-Mods",
-      description: "Dedicated Project Zomboid enabled-mods controls.",
+      title: "Enabled Mods",
+      description: "List the Mod IDs from mod.info in load order.",
       layoutClass: "mods-enabled-mods",
       keys: ["mods"]
     }
   ],
   moderation: [
-    { id: "word-filter", title: "Chat word filter", description: "Chat word filter rules.", layoutClass: "moderation-word-filter", keys: ["bad_word_list_file", "good_word_list_file", "bad_word_policy", "bad_word_replacement"] },
+    { id: "word-filter", title: "Chat word filter", description: "Select word lists, the action to take on a match and the replacement text.", layoutClass: "moderation-word-filter", keys: ["bad_word_list_file", "good_word_list_file", "bad_word_policy", "bad_word_replacement"] },
     {
       id: "chat",
       title: "Chat",
-      description: "Global chat and enabled chat channels.",
+      description: "Set chat channels, message length and the delay between messages.",
       layoutClass: "moderation-chat",
       keys: ["global_chat", "chat_streams", "chat_message_character_limit", "chat_message_slow_mode_time"]
     },
     {
       id: "factions",
       title: "Factions",
-      description: "Dedicated Project Zomboid factions controls.",
+      description: "Set the survival time required to create a faction and the member count needed for a tag.",
       layoutClass: "moderation-factions",
       keys: ["faction", "faction_day_survived_to_create", "faction_players_required_for_tag", ]
     },
     {
       id: "discord",
-      title: "Discord",
-      description: "Dedicated Project Zomboid discord controls.",
+      title: "Discord integration",
+      description: "Configure the Discord bot, chat and log channels, commands and webhooks.",
       layoutClass: "moderation-discord",
       keys: ["discord_enable", "discord_token", "discord_chat_channel", "discord_log_channel", "discord_command_channel", "webhook_address"]
     },
     {
       id: "staff-radio",
-      title: "Staff-Radio",
-      description: "Dedicated Project Zomboid staff-radio controls.",
+      title: "Staff radio",
+      description: "Choose which staff roles and invisible players are restricted from using the radio.",
       layoutClass: "moderation-staff-radio",
       keys: ["disable_radio_staff", "disable_radio_admin", "disable_radio_gm", "disable_radio_overseer", "disable_radio_moderator", "disable_radio_invisible"]
     },
     {
       id: "logging-filters",
-      title: "Logging-Filters",
-      description: "Dedicated Project Zomboid logging-filters controls.",
+      title: "Activity logs",
+      description: "Choose which commands, actions, skill changes and PvP events to record.",
       layoutClass: "moderation-logging-filters",
       keys: ["client_command_filter", "client_action_logs", "perk_logs", "ban_kick_global_sound", "pvp_log_tool_chat", "pvp_log_tool_file"]
     }
@@ -259,17 +259,17 @@ const PROJECT_ZOMBOID_GROUP_SPECS: Record<string, ProjectZomboidFieldGroupSpec[]
   anticheat: [
     {
       id: "anti-cheat-types",
-      title: "Anti-Cheat-Types",
-      description: "Dedicated Project Zomboid anti-cheat-types controls.",
+      title: "Anti-cheat actions",
+      description: "Choose how to handle each failed check, including movement, permissions and file integrity.",
       layoutClass: "anticheat-anti-cheat-types",
-      keys: ["anti_cheat_safety", "anti_cheat_speed", "anti_cheat_no_clip", "anti_cheat_hit", "anti_cheat_packet_exception", "anti_cheat_permission", "anti_cheat_xp", "anti_cheat_safe_house", "anti_cheat_player", "anti_cheat_checksum"]
+      keys: ["anti_cheat_safety", "anti_cheat_speed", "anti_cheat_no_clip", "anti_cheat_hit", "anti_cheat_packet_exception", "anti_cheat_packet_rate", "anti_cheat_permission", "anti_cheat_xp", "anti_cheat_safe_house", "anti_cheat_player", "anti_cheat_checksum"]
     },
   ],
   raw: [
     {
       id: "native-lua-files",
-      title: "Native-Lua-Files",
-      description: "Dedicated Project Zomboid native-lua-files controls.",
+      title: "Lua configuration files",
+      description: "Edit the sandbox rules, spawn points and spawn regions used by the game.",
       layoutClass: "raw-native-lua-files",
       keys: ["sandbox_vars_lua", "spawnpoints_lua", "spawnregions_lua"]
     }
@@ -402,10 +402,9 @@ export const projectZomboidSettingsDefinition: SettingsModuleDefinition = {
   specializedRenderers: {
     "projectzomboid-policy-review": { kind: "module-addon", sectionId: "anticheat", placement: "before-fields", Renderer: ProjectZomboidPolicyReview }
   },
-  getEnumOptionLabel: (key, value, locale) => {
-    if (!key.startsWith("anti_cheat_") && key !== "bad_word_policy") return undefined;
-    const labels = locale.startsWith("zh") ? ["封禁", "踢出", "记录", "禁用"] : ["Ban", "Kick", "Log", "Disabled"];
-    return typeof value === "number" ? labels[value - 1] : undefined;
+  getEnumOptionLabel: (key, value, _locale, t) => {
+    if (typeof value !== "number" || (!key.startsWith("anti_cheat_") && key !== "bad_word_policy")) return undefined;
+    return readCatalogText(t, `settings.schema.projectzomboid.${key}.option.${value}`);
   },
   buildFieldGroups: (sectionId, fields, _locale, t) =>
     buildProjectZomboidFieldGroups(sectionId, fields, t),

@@ -2,14 +2,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
-function compileTypeScript(module, filename) {
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-}
-
-require.extensions[".ts"] = compileTypeScript;
-require.extensions[".tsx"] = compileTypeScript;
+registerTypeScript({ jsx: true });
 
 const desktopRoot = path.resolve(__dirname, "..");
 const readSource = (...segments) => fs.readFileSync(path.join(desktopRoot, ...segments), "utf8");

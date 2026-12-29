@@ -198,7 +198,9 @@ impl DiscoveryFailure {
             NetworkError::Status { status, .. } | NetworkError::RetryDeferred { status, .. } => {
                 ("http", Some(status.as_u16()))
             }
-            NetworkError::BodyTooLarge { .. } => ("response", None),
+            NetworkError::BodyTooLarge { .. } | NetworkError::InvalidEncoding { .. } => {
+                ("response", None)
+            }
             NetworkError::Unrepeatable | NetworkError::InvalidSource(_) => ("request", None),
         };
         Self {

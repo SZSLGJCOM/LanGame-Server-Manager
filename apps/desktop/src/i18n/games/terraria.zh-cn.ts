@@ -257,7 +257,7 @@ export const ZH_CN_TERRARIA_MESSAGES: MessageCatalog = {
   "terraria.settings.sections.host": "主机运行态",
   "terraria.settings.sections.hostDescription": "服务器运行版本、NPC 同步、液体模拟与进程优先级。",
   "terraria.settings.sections.room": "房间身份",
-  "terraria.settings.sections.roomDescription": "世界名、存档文件、欢迎语和人数上限，决定朋友第一眼看到的 Terraria 房间是什么样。",
+  "terraria.settings.sections.roomDescription": "设置世界名称、存档文件、欢迎语和人数上限。",
   "terraria.settings.sections.journey": "Journey 权限",
   "terraria.settings.sections.journeyDescription": "只对 Journey 世界生效，用来决定这些能力是锁住、仅服主，还是所有玩家都能用。",
   "terraria.settings.sections.world": "世界创建",

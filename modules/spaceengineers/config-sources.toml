@@ -58,7 +58,7 @@ id = "save_layout"
 kind = "runtime_probe"
 path = "<data>/Saves/<world_name>"
 authority = "isolated_windows_dedicated_server"
-description = "The checkpoint Sandbox.sbc and XML sector SANDBOX_0_0_0_.sbs were required. A missing .sbsB5 cache was regenerated. A missing Sandbox_config.sbc was recreated from the checkpoint on shutdown. With only the binary cache and no XML sector, the server exited with code 0 after Sector could not be loaded. Preserve all world data including voxel files, backups and the optional world configuration. Switching to a new world and back in one profile retained both worlds. The new save matched all 16 configured session fields in both XML files. The old save kept its original settings, while A2S reported the new launch player limit."
+description = "The checkpoint Sandbox.sbc and XML sector SANDBOX_0_0_0_.sbs were required. A missing .sbsB5 cache was regenerated. With only the binary cache and no XML sector, the server exited with code 0 after Sector could not be loaded. When present, Sandbox_config.sbc overrode checkpoint settings on load. Both XML files contained a Mods element. When absent, Sandbox_config.sbc was recreated from the checkpoint on shutdown. Preserve the complete world, including voxels and backups. Switching worlds in the same profile retained both saves. The new save matched all 16 configured session fields. The old save kept its original settings, while A2S reported the new launch player limit."
 
 [[sources]]
 id = "profile_merge"
@@ -267,7 +267,7 @@ reason = "Only the default Steam IPv4 backend was exercised. Cross-platform sess
 [[exclusions]]
 source = "dedicated_config"
 key = "Plugins / AutodetectDependencies / Mods"
-reason = "No loader, workshop dependency resolution or plugin lifecycle is included in this integration."
+reason = "Preserve Plugins and AutodetectDependencies in the native profile. Keep Mod references in the saved world. LanGame does not manage Steam or mod.io subscriptions, resolve dependencies or install plugins for this server."
 
 [[exclusions]]
 source = "dedicated_config"

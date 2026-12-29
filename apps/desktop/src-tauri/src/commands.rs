@@ -333,7 +333,7 @@ use commands_mods::{
 };
 #[cfg(test)]
 use commands_mods::{
-    cleanup_downloaded_mod_source, download_modrinth_mod_sources, extract_curseforge_mod_slug,
+    download_modrinth_mod_sources, extract_curseforge_mod_slug,
     extract_curseforge_project_id_from_reference, extract_modrinth_project_reference,
     extract_thunderstore_package_reference, manual_mod_path_stats, select_modrinth_download_file,
 };
@@ -894,6 +894,8 @@ pub struct ManualModInventoryItem {
     pub file_count: usize,
     pub total_bytes: u64,
     pub modified_unix_ms: Option<u128>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub can_manage: bool,
     pub management: Option<ManagedModState>,
 }
 
@@ -1432,6 +1434,7 @@ async fn read_project_zomboid_workshop_mods_snapshot_with_storage(
     spawn_blocking_storage_context_task(operation, move || {
         read_local_project_zomboid_workshop_mods_snapshot(
             &install_root,
+            Path::new(&instance.config_file_path),
             &steamcmd_root,
             consumer_app_id,
             &ids,

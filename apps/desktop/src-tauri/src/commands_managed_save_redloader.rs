@@ -2,12 +2,13 @@
 use super::{io, payload};
 use reqwest::{Client, StatusCode, Url, header};
 use std::{collections::BTreeMap, io::Read, path::Path};
-use tokio::time::{Instant, timeout_at};
+use tokio::time::{Duration, Instant, timeout_at};
 
 const OWNER: &str = ".langame-sons-save-loader.json";
 const REDLOADER_URL: &str =
     "https://github.com/ToniMacaroni/RedLoader/releases/download/0.8.6/Redloader.zip";
 const RANGE_BYTES: usize = 512 * 1024;
+const UNITY_RANGE_BYTES: usize = 128 * 1024;
 const MAX_IN_FLIGHT: usize = 4;
 const MAX_RANGE_RESUMES: usize = 2;
 #[derive(serde::Deserialize)]
@@ -151,6 +152,31 @@ fn finish_release_download(
 struct Archive {
     name: &'static str,
     size: usize,
+    range_bytes: usize,
+}
+
+impl Archive {
+    fn for_source(url: &str, size: usize) -> Self {
+        let (name, range_bytes) = if url == REDLOADER_URL {
+            ("RedLoader", RANGE_BYTES)
+        } else {
+            ("Unity library", UNITY_RANGE_BYTES)
+        };
+        Self {
+            name,
+            size,
+            range_bytes,
+        }
+    }
+
+    fn after_first_range(mut self, elapsed: Duration) -> Self {
+        // A 128 KiB probe lets the Unity workers start earlier on slow links.
+        // At 64 KiB/s or better, finish either reviewed ZIP in four more requests.
+        if elapsed <= Duration::from_secs(2) {
+            self.range_bytes = RANGE_BYTES;
+        }
+        self
+    }
 }
 
 /// Callers supply a fixed release URL and the reviewed size and digest.
@@ -160,20 +186,20 @@ pub(super) async fn download_verified(
     sha256: &str,
 ) -> Result<Vec<u8>, DownloadFailure> {
     use crate::commands::commands_mods::mod_download;
-    let name = if url == REDLOADER_URL {
-        "RedLoader"
-    } else {
-        "Unity library"
+    let archive = Archive::for_source(url, size);
+    let init_error = || {
+        DownloadFailure::Local(format!(
+            "Cannot initialize the official {} download.",
+            archive.name
+        ))
     };
-    let init_error =
-        || DownloadFailure::Local(format!("Cannot initialize the official {name} download."));
     let url = Url::parse(url)
         .ok()
         .filter(|url| url.scheme() == "https")
         .ok_or_else(init_error)?;
     let client = mod_download::fixed_archive_client().map_err(|_| init_error())?;
     let deadline = Instant::now() + mod_download::transfer_allowance(size as u64);
-    download_archive(&client, url, Archive { name, size }, sha256, deadline).await
+    download_archive(&client, url, archive, sha256, deadline).await
 }
 
 async fn download_archive(
@@ -184,7 +210,7 @@ async fn download_archive(
     deadline: Instant,
 ) -> Result<Vec<u8>, DownloadFailure> {
     use DownloadFailure::{Local, Remote};
-    let Archive { name, size } = archive;
+    let Archive { name, size, .. } = archive;
     if size == 0 {
         return Err(Local(format!(
             "The reviewed {name} archive size is invalid."
@@ -193,7 +219,9 @@ async fn download_archive(
     let bytes = timeout_at(deadline, async {
         // A server ignoring Range has already sent the entire archive. Otherwise
         // reuse GitHub's signed redirect target only for this transfer.
+        let started = Instant::now();
         let (asset, mut bytes) = download_range(client, url, 0, archive, deadline).await?;
+        let archive = archive.after_first_range(started.elapsed());
         let mut next = bytes.len();
         bytes.resize(size, 0);
         // Dropping the set on failure, cancellation or timeout aborts all pending reads.
@@ -205,7 +233,7 @@ async fn download_archive(
                     let (_, data) = download_range(&client, url, start, archive, deadline).await?;
                     Ok::<_, DownloadFailure>((start, data))
                 });
-                next += RANGE_BYTES;
+                next += archive.range_bytes;
             }
             let Some(result) = pending.join_next().await else {
                 return Ok::<_, DownloadFailure>(bytes);
@@ -235,7 +263,7 @@ async fn download_range(
     use DownloadFailure::{Local, Remote};
     use app_network::NetworkError;
     let name = archive.name;
-    let end = (start + RANGE_BYTES).min(archive.size) - 1;
+    let end = (start + archive.range_bytes).min(archive.size) - 1;
     let mut data = Vec::new();
     let mut resumes = 0;
     loop {
@@ -304,7 +332,7 @@ fn range_length(
     archive: Archive,
 ) -> Result<usize, DownloadFailure> {
     use DownloadFailure::Remote;
-    let Archive { name, size } = archive;
+    let Archive { name, size, .. } = archive;
     if response
         .headers()
         .get_all(header::CONTENT_ENCODING)

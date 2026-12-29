@@ -8,6 +8,7 @@ type SchemaProperty = {
   default?: unknown;
   type?: string;
   enum?: readonly unknown[];
+  "x-lsgm-retained-enum"?: readonly string[];
   "x-lsgm-section"?: string;
   "x-lsgm-source-key"?: string;
 };
@@ -58,7 +59,8 @@ function accepts(field: WorldField, value: LuaScalar): boolean {
   if (!field.override && (typeof value !== "string" || value.length > 128 || !/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(value))) return false;
   const type = field.property.type;
   return (type === "integer" ? typeof value === "number" && Number.isInteger(value) : typeof value === type) &&
-    (!field.property.enum || field.property.enum.includes(value));
+    (!field.property.enum || field.property.enum.includes(value) ||
+      (typeof value === "string" && field.property["x-lsgm-retained-enum"]?.includes(value) === true));
 }
 
 function nativeValue(source: WorldSource, field: WorldField): LuaScalar | undefined {

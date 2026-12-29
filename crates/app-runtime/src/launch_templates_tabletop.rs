@@ -26,6 +26,15 @@ pub(super) fn launch_args(settings: &Value) -> Option<String> {
         }
         args.extend(["-ttsServerCountry", country]);
     }
+    let workshop = settings
+        .get("workshop_item_id")
+        .map_or(Some(""), Value::as_str)?;
+    if !workshop.is_empty() {
+        if !app_core::workshop_ids::is_canonical_id(workshop) {
+            return None;
+        }
+        args.extend(["-ttsServerWorkshopMod", workshop]);
+    }
     Some(args.join("\n"))
 }
 
@@ -41,6 +50,7 @@ mod tests {
         let settings = json!({
             "admin_steam_ids": "76561197960265729\n76561197960265730",
             "server_country": "ca",
+            "workshop_item_id": "4294967296",
             "TTS_SERVER_AUTH_TOKEN": "fixture-generated-valid-value",
         });
         assert_eq!(
@@ -50,7 +60,9 @@ mod tests {
                 "-ttsServerAdmins",
                 "76561197960265729,76561197960265730",
                 "-ttsServerCountry",
-                "ca"
+                "ca",
+                "-ttsServerWorkshopMod",
+                "4294967296"
             ]
         );
     }
@@ -64,6 +76,9 @@ mod tests {
             json!({"server_country":"FR\r\n-logFile"}),
             json!({"server_country":"-x"}),
             json!({"server_country":null}),
+            json!({"workshop_item_id":123456}),
+            json!({"workshop_item_id":"123456\n-logFile"}),
+            json!({"workshop_item_id":"18446744073709551616"}),
         ] {
             assert_eq!(launch_args(&invalid), None);
         }

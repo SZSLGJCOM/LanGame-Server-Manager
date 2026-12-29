@@ -24,6 +24,7 @@ fn resolves_items_across_game_and_independent_steamcmd_caches() {
 
     let snapshot = read_project_zomboid_workshop_mods_snapshot(
         &install_root,
+        &root.join("config/instance.json"),
         &steamcmd_root,
         108600,
         &[
@@ -61,6 +62,7 @@ fn resolves_fallback_when_game_cache_is_absent() {
 
     let snapshot = read_project_zomboid_workshop_mods_snapshot(
         &install_root,
+        &root.join("config/instance.json"),
         &steamcmd_root,
         108600,
         &[String::from("3000000001")],
@@ -110,6 +112,7 @@ fn reads_local_workshop_mod_ids_and_map_ids() {
 
     let snapshot = read_project_zomboid_workshop_mods_snapshot(
         &install_root,
+        &root.join("config/instance.json"),
         &root.join("steamcmd"),
         108600,
         &[String::from("2945221351")],
@@ -136,7 +139,7 @@ fn reads_local_workshop_mod_ids_and_map_ids() {
     );
     assert_eq!(simple_weapons_mod.mod_id.as_deref(), Some("SimpleWeapons"));
 
-    fs::remove_dir_all(root).ok();
+    fs::remove_dir_all(root).expect("remove fixture");
 }
 
 #[test]
@@ -164,6 +167,7 @@ fn decodes_gbk_mod_info_names() {
 
     let snapshot = read_project_zomboid_workshop_mods_snapshot(
         &install_root,
+        &root.join("config/instance.json"),
         &root.join("steamcmd"),
         108600,
         &[String::from("2945221351")],
@@ -174,7 +178,7 @@ fn decodes_gbk_mod_info_names() {
         Some("\u{4e2d}\u{6587}\u{5730}\u{56fe}")
     );
 
-    fs::remove_dir_all(root).ok();
+    fs::remove_dir_all(root).expect("remove fixture");
 }
 
 #[test]
@@ -208,6 +212,7 @@ fn prefers_versioned_mod_info_when_present() {
 
     let snapshot = read_project_zomboid_workshop_mods_snapshot(
         &install_root,
+        &root.join("config/instance.json"),
         &root.join("steamcmd"),
         108600,
         &[String::from("3000000000")],
@@ -223,7 +228,97 @@ fn prefers_versioned_mod_info_when_present() {
         vec![String::from("Dir42Map")]
     );
 
-    fs::remove_dir_all(root).ok();
+    fs::remove_dir_all(root).expect("remove fixture");
+}
+
+#[test]
+fn workshop_metadata_and_maps_follow_the_same_installed_build() {
+    use std::io::Write;
+
+    let root = make_temp_root("version-selection");
+    let install = root.join("server");
+    let mod_dir = install.join("steamapps/workshop/content/108600/3000000000/mods/Example");
+    let config = root.join("instance/config/instance.json");
+    let log = config
+        .parent()
+        .unwrap()
+        .join("runtime-home/Zomboid/server-console.txt");
+    fs::create_dir_all(log.parent().unwrap()).unwrap();
+    fs::create_dir_all(install.join("java")).unwrap();
+    let jar = fs::File::create(install.join("java/projectzomboid.jar")).unwrap();
+    let mut zip = zip::ZipWriter::new(jar);
+    zip.start_file(
+        "zombie/GitVersion.class",
+        zip::write::SimpleFileOptions::default(),
+    )
+    .unwrap();
+    zip.write_all(b"\x00\x0a123456abcd").unwrap();
+    zip.finish().unwrap();
+
+    for (folder, id) in [
+        ("", "Legacy"),
+        ("42", "Base"),
+        ("42.9", "Older"),
+        ("42.21", "Current"),
+        ("42.24", "Newer"),
+        ("43", "Future"),
+        ("backup", "Unrelated"),
+    ] {
+        let path = mod_dir.join(folder);
+        fs::create_dir_all(path.join("media/maps").join(id)).unwrap();
+        fs::write(path.join("mod.info"), format!("id={id}\n")).unwrap();
+    }
+    fs::create_dir_all(mod_dir.join("common/media/maps/Shared")).unwrap();
+    fs::create_dir_all(mod_dir.join("common/media/maps/current")).unwrap();
+
+    let scan = || {
+        read_project_zomboid_workshop_mods_snapshot(
+            &install,
+            &config,
+            &root.join("steamcmd"),
+            108600,
+            &["3000000000".into()],
+        )
+        .items
+        .remove(0)
+        .mods
+        .remove(0)
+    };
+    fs::write(
+        &log,
+        "LOG : General f:0> version=42.23.0 123456abcd integrity=pending demo=false\n",
+    )
+    .unwrap();
+    let current = scan();
+    assert_eq!(current.mod_id.as_deref(), Some("Current"));
+    assert_eq!(current.map_ids, ["Current", "Shared"]);
+    assert!(Path::new(&current.mod_path).ends_with("42.21"));
+
+    fs::write(&log, "LOG : General f:0> version=42.23.0 ffffffaabb\n").unwrap();
+    let stale = scan();
+    assert_eq!(stale.status, "unresolved_version");
+    assert!(stale.mod_id.is_none() && stale.map_ids.is_empty());
+
+    fs::remove_file(log).unwrap();
+    assert_eq!(scan().status, "unresolved_version");
+    fs::remove_dir_all(root).expect("remove fixture");
+}
+
+#[test]
+fn legacy_builds_do_not_load_common_or_future_version_maps() {
+    let root = make_temp_root("legacy-layout");
+    for (folder, id) in [("", "Legacy"), ("common", "Shared"), ("42.21", "Current")] {
+        let path = root.join(folder);
+        fs::create_dir_all(path.join("media/maps").join(id)).unwrap();
+        fs::write(path.join("mod.info"), format!("id={id}\n")).unwrap();
+    }
+    let legacy = read_local_mod_spec(&root, Build::parse("41.78"));
+    assert_eq!(legacy.mod_id.as_deref(), Some("Legacy"));
+    assert_eq!(legacy.map_ids, ["Legacy"]);
+    fs::remove_file(root.join("common/mod.info")).unwrap();
+    let future_only = read_local_mod_spec(&root, Build::parse("42.20"));
+    assert!(future_only.mod_id.is_none() && future_only.map_ids.is_empty());
+    fs::remove_dir_all(root).expect("remove fixture");
 }
 
 #[test]
@@ -234,6 +329,7 @@ fn reports_missing_workshop_root_and_missing_item() {
 
     let missing_root_snapshot = read_project_zomboid_workshop_mods_snapshot(
         &install_root,
+        &root.join("config/instance.json"),
         &root.join("steamcmd"),
         108600,
         &[String::from("3012345678")],
@@ -252,6 +348,7 @@ fn reports_missing_workshop_root_and_missing_item() {
     fs::create_dir_all(&workshop_root).expect("create workshop root");
     let missing_item_snapshot = read_project_zomboid_workshop_mods_snapshot(
         &install_root,
+        &root.join("config/instance.json"),
         &root.join("steamcmd"),
         108600,
         &[String::from("3012345678")],
@@ -259,5 +356,5 @@ fn reports_missing_workshop_root_and_missing_item() {
     assert!(missing_item_snapshot.workshop_root_exists);
     assert_eq!(missing_item_snapshot.items[0].status, "missing_item");
 
-    fs::remove_dir_all(root).ok();
+    fs::remove_dir_all(root).expect("remove fixture");
 }

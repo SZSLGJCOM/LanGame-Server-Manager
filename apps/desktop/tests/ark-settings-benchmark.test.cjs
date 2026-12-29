@@ -2,18 +2,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
 
-function compileTypeScript(module, filename) {
-  const source = fs.readFileSync(filename, "utf8");
-  module._compile(transpileTypeScript(source, filename), filename);
-}
-
-require.extensions[".ts"] = compileTypeScript;
-require.extensions[".tsx"] = compileTypeScript;
-require.extensions[".css"] = function compileEmptyCss(module) {
-  module._compile("module.exports = {};", module.filename);
-};
+require("./helpers/register-configuration-imports.cjs");
 
 const repositoryRoot = path.resolve(__dirname, "..", "..", "..");
 const desktopRoot = path.join(repositoryRoot, "apps", "desktop");

@@ -1,11 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
-require.extensions[".tsx"] = require.extensions[".ts"] = function compileTypeScript(module, filename) {
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-};
+registerTypeScript({ jsx: true });
 
 const { parseWorkshopManifest, inspectWorkshopManifest } = require("../src/views/servers/workshop-manifest.ts");
 

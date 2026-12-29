@@ -285,6 +285,26 @@ schema_key = "limit_cloning_chambers_in_tribe_num"
 surface = "config_file"
 
 [[sources]]
+id = "asa_server_patch_notes_v104_5"
+kind = "documentation"
+path = "GameUserSettings.ini:[ServerSettings]"
+authority = "studio_wildcard_official_server_patch_notes"
+url = "https://survivetheark.com/index.php?/forums/topic/773786-asa-server-patch-notes-server-v1045-updated-12222026/"
+description = "Studio Wildcard v104.5 (2026-12-22) documents Dragontopia shutdown controls. Zero frequency keeps Elemental Islands safe, while zero duration keeps them charged. The notes list 1 for both defaults but show frequency 1.66667 in the example. Neither key is managed until explicitly set."
+
+[[items]]
+source = "asa_server_patch_notes_v104_5"
+key = "ServerSettings.ElementalIslandShutdownFrequencyMultiplier"
+schema_key = "elemental_island_shutdown_frequency_multiplier"
+surface = "config_file"
+
+[[items]]
+source = "asa_server_patch_notes_v104_5"
+key = "ServerSettings.ElementalIslandShutdownDurationMultiplier"
+schema_key = "elemental_island_shutdown_duration_multiplier"
+surface = "config_file"
+
+[[sources]]
 id = "ark_official_server_configuration_2026_07_13"
 kind = "documentation"
 path = "docs/game-config-acceptance/sources/ark-server-configuration-2026-07-13.wikitext"

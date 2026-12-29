@@ -1252,3 +1252,50 @@
   }
 }
 ```
+
+## `2026-12-29-asa_server_patch_notes_v104_5.json`
+
+- Evidence: `best_effort_verified` at `2026-12-29` (build `Studio Wildcard v104.5 (2026-12-22), GameUserSettings.ini output only`)
+- Sources: `asa_server_patch_notes_v104_5`
+- Coverage: editable `2`, specialized `0`, derived `0`, generated `0`, excluded `0`
+
+### Settings
+
+```json
+{
+  "elemental_island_shutdown_duration_multiplier": 0,
+  "elemental_island_shutdown_frequency_multiplier": 1.66667,
+  "map_name": "Dragontopia_WP"
+}
+```
+
+### Expected outputs
+
+```json
+{
+  "files": [
+    {
+      "format": "ini",
+      "keys": {
+        "ServerSettings.ElementalIslandShutdownDurationMultiplier": "0",
+        "ServerSettings.ElementalIslandShutdownFrequencyMultiplier": "1.66667"
+      },
+      "path": "GameUserSettings.ini",
+      "root": "config"
+    },
+    {
+      "format": "ini",
+      "keys": {
+        "ServerSettings.ElementalIslandShutdownDurationMultiplier": "0",
+        "ServerSettings.ElementalIslandShutdownFrequencyMultiplier": "1.66667"
+      },
+      "path": "ShooterGame/Saved/Config/WindowsServer/GameUserSettings.ini",
+      "root": "install"
+    }
+  ],
+  "launch": {
+    "arguments": [],
+    "executable_suffix": null
+  }
+}
+```

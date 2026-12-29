@@ -3,9 +3,13 @@ import { createSurvivalDedicatedSettingsDefinition } from "./survival-dedicated"
 
 const sandbox = createSurvivalDedicatedSettingsDefinition(
   "garrysmod",
-  ["room", "world", "access", "network"],
+  ["room", "world", "workshop", "access", "network"],
   [
     { id: "world", sectionId: "world", keys: ["game_mode", "sbox_persist"] },
+    {
+      id: "workshop", sectionId: "workshop",
+      keys: ["workshop_collection_id", "workshop_item_ids", "workshop_auto_update"]
+    },
     {
       id: "players", sectionId: "world",
       keys: ["sbox_weapons", "gmod_maxammo", "gmod_suit", "sbox_godmode", "sbox_playershurtplayers", "mp_falldamage"]

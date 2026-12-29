@@ -1,6 +1,10 @@
 import type { MessageCatalog } from "../../i18n-config";
 
 export const ZH_CN_SEVEN_DAYS_TO_DIE_MESSAGES: MessageCatalog = {
+  "settings.schema.sevendaystodie.camera_restriction_mode.option.0": "允许第一和第三人称",
+  "settings.schema.sevendaystodie.camera_restriction_mode.option.1": "仅第一人称",
+  "settings.schema.sevendaystodie.camera_restriction_mode.option.2": "仅第三人称",
+  "settings.schema.sevendaystodie.allow_spawn_near_friend.option.2": "仅限位于森林区域的好友",
   "settings.7dtd.groups.join-policy.title": "加入策略",
   "settings.7dtd.groups.join-policy.description": "配置反作弊与平台处罚执行规则。",
   "settings.7dtd.groups.connectivity.title": "连接设置",

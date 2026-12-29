@@ -4,15 +4,12 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
 const root = path.resolve(__dirname, "..", "..", "..");
 const desktopRoot = path.join(root, "apps", "desktop");
 
-require.extensions[".ts"] = function compileTypeScript(module, filename) {
-  const source = fs.readFileSync(filename, "utf8");
-  const outputText = transpileTypeScript(source, filename);
-  module._compile(outputText, filename);
-};
+registerTypeScript();
 
 const { shouldUseLocalLibraryStory } = require(path.join(
   desktopRoot,

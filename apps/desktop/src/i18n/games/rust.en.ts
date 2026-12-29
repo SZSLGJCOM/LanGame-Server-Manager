@@ -44,7 +44,7 @@ export const EN_US_RUST_MESSAGES: MessageCatalog = {
   "settings.schema.rust.header_image_url.title": "Header Image URL",
   "settings.schema.rust.level.description": "Rust level name for world generation.",
   "settings.schema.rust.level.option.barren": "Barren",
-  "settings.schema.rust.level.option.hapisland": "Hapis Island",
+  "settings.schema.rust.level.option.hapisisland": "Hapis Island",
   "settings.schema.rust.level.option.procedural_map": "Procedural Map",
   "settings.schema.rust.level.option.savasisland": "Savas Island",
   "settings.schema.rust.level.title": "Map Type",

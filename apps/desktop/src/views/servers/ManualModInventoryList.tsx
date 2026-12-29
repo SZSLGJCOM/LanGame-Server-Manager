@@ -21,17 +21,12 @@ interface Props {
   onManagedDelete?: (item: ManualModInventoryItem) => void;
 }
 
-function canManageLocalMod(item: ManualModInventoryItem): boolean {
-  if (/^(?:0_tfp_harmony|bepinex|plugins|mods|config|configs|cache|core|patchers|save|saves|settings|userdata)$/i.test(item.name) || item.name.startsWith(".")) return false;
-  return item.item_type === "directory" || /\.(dll|jar|pak|lua|bundle|so|cs|smod|ucas|utoc)$/i.test(item.name);
-}
-
 /** Instance-owned files remain visible even when the game has no enablement list. */
 export function ManualModInventoryList(props: Props) {
   const { t } = useI18n();
   return <>{props.items.map((item) => {
     const title = item.display_name ?? item.name;
-    const fileControls = Boolean(props.fileManagement && (item.management || canManageLocalMod(item)));
+    const fileControls = props.fileManagement && item.can_manage;
     const enabled = item.management?.enabled !== false;
     return <div key={item.path}
     className={props.selectedPath === item.path ? "mw-entry-row mw-entry-row--active" : "mw-entry-row"}>

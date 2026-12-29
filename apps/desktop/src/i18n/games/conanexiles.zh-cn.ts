@@ -1,6 +1,8 @@
 import type { MessageCatalog } from "../../i18n-config";
 
 export const ZH_CN_CONAN_EXILES_MESSAGES: MessageCatalog = {
+  "settings.schema.conanexiles.combat_mode_modifier.option.0": "标准模式",
+  "settings.schema.conanexiles.combat_mode_modifier.option.1": "PvE 冲突模式",
   "conan.settings.sections.pvp_schedule": "PvP 与神祇召唤时段",
   "conan.settings.sections.pvp_scheduleDescription": "PvP 规则、每日建筑攻防时段，以及工作日和周末的神祇召唤时间。",
   "conan.settings.sections.followers": "随从与奴隶",

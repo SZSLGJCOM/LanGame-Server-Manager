@@ -1,19 +1,14 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
 const root = path.resolve(__dirname, "..", "..", "..");
 const desktopRoot = path.join(root, "apps", "desktop");
 
 // Model assertions do not render styles; the real-browser suite covers layout.
 require.extensions[".css"] = () => {};
-require.extensions[".tsx"] = require.extensions[".ts"] = function compileTypeScript(module, filename) {
-  const source = fs.readFileSync(filename, "utf8");
-  const outputText = transpileTypeScript(source, filename);
-  module._compile(outputText, filename);
-};
+registerTypeScript({ jsx: true });
 
 const {
   formatWorkshopByteSize,

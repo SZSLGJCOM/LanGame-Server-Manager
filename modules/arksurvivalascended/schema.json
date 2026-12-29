@@ -1048,6 +1048,30 @@
       "x-lsgm-source-surface": "config_file",
       "minimum": 0.1
     },
+    "elemental_island_shutdown_frequency_multiplier": {
+      "type": "number",
+      "minimum": 0,
+      "title": "Elemental Island shutdown frequency multiplier",
+      "description": "Controls how often Elemental Islands power down on Dragontopia. Set to 0 to keep them powered down and safe. Leave blank to omit this override.",
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 505,
+      "x-lsgm-default-source": "existing_native_configuration",
+      "x-lsgm-source": "asa_server_patch_notes_v104_5",
+      "x-lsgm-source-key": "ServerSettings.ElementalIslandShutdownFrequencyMultiplier",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "elemental_island_shutdown_duration_multiplier": {
+      "type": "number",
+      "minimum": 0,
+      "title": "Elemental Island shutdown duration multiplier",
+      "description": "Scales how long Elemental Islands stay powered down on Dragontopia. Set to 2 to double the safe period or 0 to keep them charged and dangerous. Leave blank to omit this override.",
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 506,
+      "x-lsgm-default-source": "existing_native_configuration",
+      "x-lsgm-source": "asa_server_patch_notes_v104_5",
+      "x-lsgm-source-key": "ServerSettings.ElementalIslandShutdownDurationMultiplier",
+      "x-lsgm-source-surface": "config_file"
+    },
     "xp_multiplier": {
       "type": "number",
       "title": "XP Multiplier",

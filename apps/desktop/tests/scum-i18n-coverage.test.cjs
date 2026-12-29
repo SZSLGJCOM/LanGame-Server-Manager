@@ -5,18 +5,13 @@ const path = require("node:path");
 const test = require("node:test");
 const {
   parseSource,
-  transpileTypeScript,
   visitSyntax
 } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
 const desktopRoot = path.resolve(__dirname, "..");
 const repoRoot = path.resolve(desktopRoot, "../..");
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = function compileTypeScript(module, filename) {
-    const source = fs.readFileSync(filename, "utf8");
-    module._compile(transpileTypeScript(source, filename), filename);
-  };
-}
+registerTypeScript({ jsx: true });
 
 // Register styles after source extensions so extensionless imports resolve TypeScript first.
 require.extensions[".css"] = (module) => module._compile("", module.filename);

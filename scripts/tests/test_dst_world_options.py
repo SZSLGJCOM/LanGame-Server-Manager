@@ -51,12 +51,15 @@ def write_package(root: Path, *, mutate=None) -> None:
     customize = '''
 local frequency_descriptions
 local worldgen_frequency_descriptions
+local worldgen_frequency_nolittle_descriptions
 if IsNotConsole() then
  frequency_descriptions = {{text=STRINGS.A,data="never"},{text=STRINGS.B,data="default"},{text=STRINGS.C,data="often"}}
  worldgen_frequency_descriptions = {{text=STRINGS.A,data="never"},{text=STRINGS.B,data="default"},{text=STRINGS.C,data="insane"}}
+ worldgen_frequency_nolittle_descriptions = {{text=STRINGS.B,data="default"},{text=STRINGS.C,data="insane"}}
 else
  frequency_descriptions = {{text=STRINGS.B,data="default"}}
  worldgen_frequency_descriptions = {{text=STRINGS.B,data="default"}}
+ worldgen_frequency_nolittle_descriptions = {{text=STRINGS.B,data="default"}}
 end
 local size_descriptions = nil
 if IsPS4() then
@@ -71,6 +74,7 @@ end
 local WORLDGEN_GROUP = {
  ["misc"] = {order=1,text=STRINGS.UI.MISC,desc=worldgen_frequency_descriptions,atlas="ui.xml",items={
   ["trees"] = {value="default",image="trees.tex",world={"forest","cave"}},
+  ["walrus"] = {value="default",image="camp.tex",world={"forest"},desc=worldgen_frequency_nolittle_descriptions},
   ["task_set"] = {value="default",image="map.tex",desc=tasksets.GetGenTaskLists},
   ["start_location"] = {value="default",image="map.tex",desc=startlocations.GetGenStartLocations},
   ["world_size"] = {value="default",image="map.tex",desc=size_descriptions,order=3},
@@ -225,8 +229,9 @@ class WorldOptionsTests(unittest.TestCase):
             inventory = self.module.extract_inventory(root)
         self.module.validate_inventory(inventory)
         options = {option["key"]: option for option in inventory["options"]}
-        self.assertEqual(len(options), 6)
+        self.assertEqual(len(options), 7)
         self.assertEqual(options["trees"]["values"]["forest"], ["never", "default", "insane"])
+        self.assertEqual(options["walrus"]["values"], {"forest": ["default", "insane"]})
         self.assertEqual(options["world_size"]["values"]["cave"], ["small", "default", "huge"])
         self.assertEqual(options["ocean_kelp"]["values"], {"forest": ["ocean_never", "ocean_default", "ocean_insane"]})
         self.assertEqual(options["day"]["values"]["forest"], ["never", "default", "often"])

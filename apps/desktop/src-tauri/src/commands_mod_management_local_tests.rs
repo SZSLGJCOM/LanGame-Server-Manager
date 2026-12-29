@@ -11,6 +11,7 @@ fn first_disable_records_local_payload_and_enable_accepts_the_original_name() {
         crate::commands::commands_mods::mod_inventory::read_inventory(clone_target(&target))
             .unwrap();
     assert!(scanned.items[0].management.is_none());
+    assert!(scanned.items[0].can_manage);
     assert!(!target.target_path.join(ONLINE_MOD_MANIFEST).exists());
 
     let disabled = manage_package(clone_target(&target), "Example", "disable").unwrap();
@@ -20,6 +21,7 @@ fn first_disable_records_local_payload_and_enable_accepts_the_original_name() {
         "local-Example"
     );
     assert!(!item.management.as_ref().unwrap().enabled);
+    assert!(item.can_manage);
     assert!(!target.target_path.join("Example").exists());
     assert!(!Path::new(&item.path).starts_with(&target.target_path));
     assert_eq!(fingerprint_tree(Path::new(&item.path)).unwrap(), original);
@@ -156,7 +158,7 @@ fn interrupted_first_action_recovers_files_and_final_ownership_together() {
             let paths = ManagementPaths::new(&target.target_path).unwrap();
             let mut original =
                 read_manifest(&target.target_path.join(ONLINE_MOD_MANIFEST)).unwrap();
-            let adopted = adopt_package(&target.target_path, "Example", &original).unwrap();
+            let adopted = adopt_package(&target, "Example", &original).unwrap();
             let transaction = ManagementTransaction::new(
                 "local-Example".into(),
                 action,
@@ -212,10 +214,21 @@ fn first_action_rejects_protected_or_non_mod_paths_without_recording_them() {
     let (root, target) = fixture("first-action-reject");
     write_package(&target, "0_TFP_Harmony");
     write_package(&target, "config");
+    write_package(&target, "cache");
     fs::create_dir(target.target_path.join("NotesOnly")).unwrap();
     fs::write(target.target_path.join("NotesOnly/readme.md"), b"notes").unwrap();
     let original = fingerprint_tree(&target.target_path).unwrap();
-    for name in ["0_TFP_Harmony", "config", "NotesOnly", "../outside.dll"] {
+    let inventory =
+        crate::commands::commands_mods::mod_inventory::read_inventory(target.clone()).unwrap();
+    assert_eq!(inventory.items.len(), 4);
+    assert!(inventory.items.iter().all(|item| !item.can_manage));
+    for name in [
+        "0_TFP_Harmony",
+        "config",
+        "cache",
+        "NotesOnly",
+        "../outside.dll",
+    ] {
         for action in ["enable", "disable", "delete"] {
             assert!(manage_package(clone_target(&target), name, action).is_err());
             assert_eq!(fingerprint_tree(&target.target_path).unwrap(), original);
@@ -255,7 +268,7 @@ fn first_delete_journal_validates_ownership_even_though_final_record_is_empty() 
     let (root, target) = fixture("first-delete-journal");
     write_package(&target, "Example");
     let mut original = InstalledPackages::default();
-    let mut adopted = adopt_package(&target.target_path, "Example", &original).unwrap();
+    let mut adopted = adopt_package(&target, "Example", &original).unwrap();
     adopted
         .files
         .insert("../outside.dll".into(), "0".repeat(64));

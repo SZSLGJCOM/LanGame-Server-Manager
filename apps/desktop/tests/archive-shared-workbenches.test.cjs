@@ -6,12 +6,7 @@ const test = require("node:test");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
 const { mountWorkbench, settle } = require("./helpers/runtime-workbench.cjs");
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (loaded, filename) => {
-    loaded._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-  };
-}
-require.extensions[".css"] = () => {};
+require("./helpers/register-configuration-imports.cjs");
 const t = (key, _params, fallback) => fallback || key;
 const i18n = { useI18n: () => ({ locale: "en-US", t }), selectLocaleText: (_locale, _zh, en) => en };
 

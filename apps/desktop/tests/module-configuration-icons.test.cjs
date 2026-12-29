@@ -9,12 +9,7 @@ const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs"
 
 const desktopRoot = path.resolve(__dirname, "..");
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) => {
-    module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-  };
-}
-require.extensions[".css"] = (module) => module._compile("module.exports = {};", module.filename);
+require("./helpers/register-configuration-imports.cjs");
 
 function deferred() {
   let resolve;

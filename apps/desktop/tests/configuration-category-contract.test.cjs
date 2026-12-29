@@ -78,7 +78,7 @@ const misplacedControls = {
   soulmask: ["pvp_mode_arg"],
   spaceengineers: ["game_mode", "weapons_enabled", "pause_when_empty"],
   squad: ["allow_team_changes", "enforce_team_balance", "tk_auto_kick_enabled"],
-  tabletopsimulator: ["admin_steam_ids", "server_country"],
+  tabletopsimulator: ["admin_steam_ids", "server_country", "workshop_item_id"],
   theisle: ["enable_global_chat", "enable_diets", "day_length_minutes", "spawn_ai", "enable_migration"],
   vrising: ["server_fps", "max_admins"]
 };

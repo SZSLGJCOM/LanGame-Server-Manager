@@ -1,6 +1,8 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { addGeneratedSettingsEntry, mergeModuleCatalog, parseGeneratedChunk, omitOverriddenMessages } = require("../scripts/generate_i18n_schema_catalogs.cjs");
+const {
+  addGeneratedSettingsEntry, mergeModuleCatalog, parseGeneratedChunk, collectCatalogOverrides, omitOverriddenMessages
+} = require("../scripts/generate_i18n_schema_catalogs.cjs");
 
 test("generated fallbacks omit only keys overridden later in the runtime locale", () => {
   const earlier = { shared: "Earlier catalog", earlierOnly: "Earlier help" };
@@ -12,14 +14,16 @@ test("generated fallbacks omit only keys overridden later in the runtime locale"
     import { COPY as AUTHORED } from "./authored";
     export const MESSAGES = { ...EARLIER, ...GENERATED, ...AUTHORED };
   `;
-  const fallback = omitOverriddenMessages(generated, source, "GENERATED", (file, name) => {
+  const overrides = collectCatalogOverrides(source, "GENERATED", (file, name) => {
     assert.equal(file, "./authored");
     assert.equal(name, "COPY");
     return authored;
   });
+  assert.deepEqual(Object.fromEntries(overrides), authored);
+  const fallback = omitOverriddenMessages(generated, overrides);
   assert.deepEqual(fallback, { shared: "Schema help", missing: "Fallback" });
   assert.deepEqual({ ...earlier, ...fallback, ...authored }, { ...earlier, ...generated, ...authored });
-  assert.throws(() => omitOverriddenMessages(generated, "export const MESSAGES = {};", "GENERATED", () => authored),
+  assert.throws(() => collectCatalogOverrides("export const MESSAGES = {};", "GENERATED", () => authored),
     /Missing generated catalog spread/);
 });
 
@@ -54,17 +58,16 @@ test("scoped DST generation retires obsolete workspace labels under its dst pref
 });
 
 test("missing field help does not invent a group description or discard existing authored help", () => {
-  const en = {};
-  const zh = {};
   const key = "settings.schema.arksurvivalevolved.option.description";
-  addGeneratedSettingsEntry(en, zh, key, "");
-  assert.equal(en[key], undefined);
-  assert.equal(zh[key], undefined);
-  en[key] = "Project-authored explanation.";
-  zh[key] = "项目自行编写的说明。";
-  addGeneratedSettingsEntry(en, zh, key, "");
-  assert.equal(en[key], "Project-authored explanation.");
-  assert.equal(zh[key], "项目自行编写的说明。");
+  for (const authored of ["Project-authored explanation.", "项目自行编写的说明。"]) {
+    const catalog = {};
+    addGeneratedSettingsEntry(catalog, key, "");
+    assert.equal(catalog[key], undefined);
+    catalog[key] = authored;
+    addGeneratedSettingsEntry(catalog, key, "");
+    addGeneratedSettingsEntry(catalog, key, "Fallback");
+    assert.equal(catalog[key], authored);
+  }
 });
 
 test("scoped generation rejects malformed records instead of silently dropping unrelated messages", () => {

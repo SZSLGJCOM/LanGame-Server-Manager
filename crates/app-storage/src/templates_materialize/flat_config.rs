@@ -9,13 +9,14 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 #[derive(Clone, Copy)]
-pub(super) enum Format {
+pub(super) enum Format<'a> {
     Squad,
     Bedrock,
+    ProjectZomboid { retired: &'a HashSet<String> },
 }
 
 pub(super) fn merge(
-    format: Format,
+    format: Format<'_>,
     source: &Path,
     destination: &Path,
     files: &mut ManagedConfigMutation,
@@ -23,6 +24,7 @@ pub(super) fn merge(
     let module_id = match format {
         Format::Squad => "squad",
         Format::Bedrock => "minecraftbedrock",
+        Format::ProjectZomboid { .. } => "projectzomboid",
     };
     let rendered = read_required_rendered_file(source, module_id)?;
     let original = read_optional_bytes(destination)?;
@@ -38,7 +40,11 @@ pub(super) fn merge(
     }])
 }
 
-fn merge_encoded(format: Format, existing: &[u8], rendered: &str) -> Result<Vec<u8>, &'static str> {
+fn merge_encoded(
+    format: Format<'_>,
+    existing: &[u8],
+    rendered: &str,
+) -> Result<Vec<u8>, &'static str> {
     let little_endian = if existing.starts_with(&[0xff, 0xfe]) {
         Some(true)
     } else if existing.starts_with(&[0xfe, 0xff]) {
@@ -49,6 +55,9 @@ fn merge_encoded(format: Format, existing: &[u8], rendered: &str) -> Result<Vec<
     if let Some(little_endian) = little_endian {
         if matches!(format, Format::Bedrock) {
             return Err("Bedrock server.properties must be UTF-8");
+        }
+        if matches!(format, Format::ProjectZomboid { .. }) {
+            return Err("Project Zomboid server INI must be UTF-8");
         }
         let (words, remainder) = existing[2..].as_chunks::<2>();
         if !remainder.is_empty() {
@@ -75,7 +84,7 @@ fn merge_encoded(format: Format, existing: &[u8], rendered: &str) -> Result<Vec<
     Ok(merge_assignments(format, text, rendered)?.into_bytes())
 }
 
-fn key(format: Format, line: &str) -> Option<String> {
+fn key(format: Format<'_>, line: &str) -> Option<String> {
     let (key, _) = line.split_once('=')?;
     let key = key.trim();
     if key.is_empty() {
@@ -86,6 +95,10 @@ fn key(format: Format, line: &str) -> Option<String> {
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || c == b'_')
             .then(|| key.to_ascii_lowercase()),
+        Format::ProjectZomboid { .. } => key
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'_')
+            .then(|| key.to_owned()),
         // 1.26.71.1 ignores upper-case spellings of managed properties.
         Format::Bedrock => key
             .bytes()
@@ -95,7 +108,7 @@ fn key(format: Format, line: &str) -> Option<String> {
 }
 
 fn merge_assignments(
-    format: Format,
+    format: Format<'_>,
     existing: &str,
     rendered: &str,
 ) -> Result<String, &'static str> {
@@ -132,9 +145,16 @@ fn merge_assignments(
     let mut updated = HashSet::new();
     for raw in body.split_inclusive('\n') {
         let line = raw.trim_end_matches(['\n', '\r']);
-        if let Some(name) = key(format, line)
-            && let Some(replacement) = replacements.get(name.as_str())
+        let Some(name) = key(format, line) else {
+            output.push_str(raw);
+            continue;
+        };
+        if let Format::ProjectZomboid { retired } = format
+            && retired.contains(&name)
         {
+            continue;
+        }
+        if let Some(replacement) = replacements.get(name.as_str()) {
             output.push_str(replacement);
             output.push_str(&raw[line.len()..]);
             updated.insert(name);

@@ -311,6 +311,7 @@ function seedGame(moduleId: string): string {
   const name = isWorkshop || enablement ? firstId : extension ? `FixtureMod.${extension}` : "FixtureMod";
   inventory.items = [{ ...inventory.items[0], name, path: `${inventory.target_path}\\${name}`,
     item_type: !isWorkshop && !enablement && extension ? "file" : "directory",
+    can_manage: !isWorkshop && !enablement && moduleId !== "astroneer" && moduleId !== "satisfactory",
     inferred_id: enablement ? modId : isWorkshop && moduleId !== "squad" ? firstId : null,
     ...(moduleId === "terraria" ? { tmodloader_mod_name: "FixtureRuntimeMod" } : {}) }];
   return isWorkshop || enablement || moduleId === "abioticfactor" ? modId : name;

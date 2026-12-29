@@ -1,0 +1,53 @@
+{
+  "fixture_version": 1,
+  "module_id": "projectzomboid",
+  "evidence": {
+    "status": "best_effort_verified",
+    "verified_at": "2026-12-29",
+    "build": "Windows dedicated server 42.23.0 (27379959), native option declaration and default INI",
+    "source_ids": ["native_server_options_build_27379959"]
+  },
+  "coverage": {
+    "editable": 1,
+    "specialized": 0,
+    "derived": 0,
+    "generated": 0,
+    "excluded": 0
+  },
+  "classifications": {
+    "editable": ["native_server_options_build_27379959.AntiCheatPacketRate"],
+    "specialized": [],
+    "derived": [],
+    "generated": [],
+    "excluded": []
+  },
+  "settings": {
+    "anti_cheat_packet_rate": 2,
+    "max_packets_per_second": 400
+  },
+  "initial": {
+    "files": [
+      {
+        "root": "config",
+        "path": "runtime-home/Zomboid/Server/acceptance-projectzomboid.ini",
+        "content": "AntiCheatPacketRate=3\nResetID=12345678\nServerPlayerID=12345\n"
+      }
+    ]
+  },
+  "expected": {
+    "files": [
+      {
+        "root": "config",
+        "path": "runtime-home/Zomboid/Server/acceptance-projectzomboid.ini",
+        "format": "properties",
+        "keys": {
+          "AntiCheatPacketRate": "2",
+          "MaxPacketsPerSecond": "400",
+          "ResetID": "12345678",
+          "ServerPlayerID": "12345"
+        }
+      }
+    ],
+    "launch": { "executable_suffix": null, "arguments": [] }
+  }
+}

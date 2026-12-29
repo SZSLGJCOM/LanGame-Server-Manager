@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const { buildSchemaEnumOptionKey } = require("../src/views/settings/settings-schema.ts");
 const { parseSource, transpileTypeScript } = require("./typescript_source_tools.cjs");
 const ts = require("@typescript/typescript6");
 
@@ -8,7 +9,6 @@ const WORKSPACE_ROOT = path.resolve(DESKTOP_ROOT, "../..");
 const MODULES_ROOT = path.join(WORKSPACE_ROOT, "modules");
 const OUTPUT_DIR = path.join(DESKTOP_ROOT, "src", "i18n", "games");
 const SETTINGS_REGISTRY_PATH = path.join(DESKTOP_ROOT, "src", "views", "settings", "module-registry.ts");
-const MOD_WORKSPACE_SECTIONS = require("../src/views/settings/mod-workspace-sections.json");
 const CATALOG_CHUNK_SIZE = 2500;
 const ARK_FIELD_DESCRIPTIONS = require(path.join(WORKSPACE_ROOT, "scripts", "ark_field_descriptions.json"));
 const DST_SHARD_FIELD_COPY = {
@@ -21,75 +21,6 @@ const DST_SHARD_FIELD_COPY = {
   volcano_modoverrides_lua: { title: "Advanced Volcano modoverrides.lua", description: "A complete Lua file replaces the generated Volcano Mod configuration. Structured Mod controls are disabled while this override is active." },
   islands_worldgenoverride_lua: { title: "Islands worldgenoverride.lua", description: "Leave empty to use the author's SURVIVAL_SHIPWRECKED_CLASSIC preset with a separate Volcano shard and no embedded volcano island. A complete Lua file replaces this generation configuration. Existing maps continue loading their save." },
   volcano_worldgenoverride_lua: { title: "Volcano worldgenoverride.lua", description: "Leave empty to use the author's SURVIVAL_VOLCANO_CLASSIC preset. A complete Lua file replaces this generation configuration. Existing maps continue loading their save." }
-};
-
-const SECTION_COPY = {
-  room: {
-    enTitle: "Room Settings",
-    enDescription: "Identity, join password, player capacity, listing, and world selection.",
-    zhTitle: "房间配置",
-    zhDescription: "名称、简介、加入密码、人数、列表展示与地图或世界选择。"
-  },
-  network: {
-    enTitle: "Network",
-    enDescription: "Listen and public addresses, ports, and remote control connections.",
-    zhTitle: "网络",
-    zhDescription: "监听与公开地址、端口及远程控制连接。"
-  },
-  access: {
-    enTitle: "Administration & Permissions",
-    enDescription: "Operator credentials, permission levels, and admission policies.",
-    zhTitle: "管理权限",
-    zhDescription: "管理凭据、权限等级与准入策略。"
-  },
-  runtime: {
-    enTitle: "Runtime & Advanced",
-    enDescription: "Performance, process behavior, launch arguments, and advanced native overrides.",
-    zhTitle: "运行与高级",
-    zhDescription: "性能、进程行为、启动参数与高级原生覆盖。"
-  },
-  world: {
-    enTitle: "World",
-    enDescription: "World generation, difficulty, and gameplay rules.",
-    zhTitle: "世界",
-    zhDescription: "世界生成、难度和玩法规则。"
-  },
-  mastergen: {
-    enTitle: "Overworld Generation",
-    enDescription: "Overworld layout, resources, creatures, and fresh-world generation.",
-    zhTitle: "\u5730\u8868\u4e16\u754c\u751f\u6210",
-    zhDescription: "\u5730\u8868\u5730\u56fe\u3001\u8d44\u6e90\u3001\u751f\u7269\u4e0e\u65b0\u4e16\u754c\u751f\u6210\u89c4\u5219\u3002"
-  },
-  mastersettings: {
-    enTitle: "Overworld Settings",
-    enDescription: "Overworld seasons, events, survivor rules, and regrowth.",
-    zhTitle: "\u5730\u8868\u4e16\u754c\u8bbe\u7f6e",
-    zhDescription: "\u5730\u8868\u5b63\u8282\u3001\u6d3b\u52a8\u3001\u751f\u5b58\u8005\u89c4\u5219\u4e0e\u8d44\u6e90\u518d\u751f\u8bbe\u7f6e\u3002"
-  },
-  cavesgen: {
-    enTitle: "Caves Generation",
-    enDescription: "Caves layout, resources, creatures, and fresh-world generation.",
-    zhTitle: "\u6d1e\u7a74\u4e16\u754c\u751f\u6210",
-    zhDescription: "\u6d1e\u7a74\u5730\u56fe\u3001\u8d44\u6e90\u3001\u751f\u7269\u4e0e\u65b0\u4e16\u754c\u751f\u6210\u89c4\u5219\u3002"
-  },
-  cavessettings: {
-    enTitle: "Caves Settings",
-    enDescription: "Caves day cycle, threats, giants, and regrowth.",
-    zhTitle: "\u6d1e\u7a74\u4e16\u754c\u8bbe\u7f6e",
-    zhDescription: "\u6d1e\u7a74\u65e5\u671f\u5faa\u73af\u3001\u5a01\u80c1\u3001\u5de8\u517d\u4e0e\u8d44\u6e90\u518d\u751f\u8bbe\u7f6e\u3002"
-  },
-  admin: {
-    enTitle: "Admin",
-    enDescription: "Operator credentials and management permissions.",
-    zhTitle: "管理",
-    zhDescription: "管理凭据与管理权限。"
-  },
-  advanced: {
-    enTitle: "Advanced",
-    enDescription: "Low-level launch arguments and settings that should stay explicit.",
-    zhTitle: "高级",
-    zhDescription: "需要显式展示的底层启动参数和高级设置。"
-  }
 };
 
 const EXACT_ZH_TITLES = {
@@ -399,6 +330,7 @@ const ENUM_ZH = {
   always: "始终",
   any: "任意",
   anyone: "任何人",
+  autumn: "秋季",
   banned: "封禁",
   battleye: "BattlEye",
   canbedestroyedbyplayers: "可被玩家摧毁",
@@ -406,6 +338,7 @@ const ENUM_ZH = {
   canbeseizedordestroyedbyplayers: "可夺取或摧毁",
   classic: "经典",
   competitive: "竞技",
+  continue: "继续存档",
   cooperative: "合作",
   creative: "创造",
   default: "默认",
@@ -419,18 +352,23 @@ const ENUM_ZH = {
   few: "少量",
   hard: "困难",
   hardcore: "硬核",
+  hardsurvival: "困难生存",
   hidden: "隐藏",
   high: "高",
   insane: "极高",
   lan: "局域网",
   large: "大型",
   local: "本地",
+  long: "长",
   longseason: "长季节",
+  low: "低",
   match: "匹配",
   many: "大量",
   medium: "中等",
   mostly: "很多",
   never: "从不",
+  new: "新建存档",
+  newworld: "新建世界",
   no: "否",
   normal: "普通",
   none: "无",
@@ -440,6 +378,7 @@ const ENUM_ZH = {
   often: "较多",
   on: "开启",
   online: "在线",
+  peaceful: "和平",
   pc: "PC",
   private: "私有",
   public: "公开",
@@ -447,13 +386,17 @@ const ENUM_ZH = {
   pvp: "PvP",
   pause: "暂停",
   rare: "稀少",
+  realistic: "真实",
   relaxed: "休闲",
   roleplaying: "角色扮演",
+  short: "短",
   shortseason: "短季节",
   small: "小型",
   softcore: "软核",
+  spring: "春季",
   steamlan: "Steam 局域网",
   steamonline: "Steam 在线",
+  summer: "夏季",
   survival: "生存",
   true: "是",
   uncommon: "较少",
@@ -461,6 +404,7 @@ const ENUM_ZH = {
   verylongseason: "超长季节",
   veryshortseason: "超短季节",
   veryslow: "非常慢",
+  winter: "冬季",
   xbox: "Xbox"
 };
 
@@ -503,15 +447,7 @@ function resolveWordDictionary(value) {
   const direct = String(value);
   const upper = direct.toUpperCase();
   const lower = direct.toLowerCase();
-  const extensionDictionary = typeof WORD_ZH_EXTENSIONS === "object" && WORD_ZH_EXTENSIONS !== null ? WORD_ZH_EXTENSIONS : {};
-  return (
-    WORD_ZH[direct] ??
-    extensionDictionary[direct] ??
-    WORD_ZH[upper] ??
-    extensionDictionary[upper] ??
-    WORD_ZH[lower] ??
-    extensionDictionary[lower]
-  );
+  return WORD_ZH[direct] ?? WORD_ZH[upper] ?? WORD_ZH[lower];
 }
 
 function translateWordPiece(piece) {
@@ -608,18 +544,6 @@ function humanizeKey(key) {
 
 function normalizeSourceKey(value) {
   return typeof value === "string" && value.trim() ? value.trim() : "";
-}
-
-function buildSchemaEnumOptionKey(value) {
-  const raw = String(value).trim();
-  const prefix = raw.startsWith("-") ? "minus_" : "";
-  const normalized = raw
-    .replace(/^-+/, "")
-    .replace(/[^A-Za-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .toLowerCase();
-
-  return `${prefix}${normalized || "empty"}`;
 }
 
 function humanizeEnumValue(value) {
@@ -749,8 +673,8 @@ function translateDescription(rawDescription, context) {
 
   if (sourceSurface === "config_file") {
     return sourceKey
-      ? `将“${context.title}”写入 ${context.moduleName} 配置文件中的 ${sourceKey}。`
-      : `将“${context.title}”写入 ${context.moduleName} 配置文件。`;
+      ? `对应游戏配置文件中的 ${sourceKey}。`
+      : "保存后写入游戏配置文件。";
   }
 
   if (sourceSurface === "materializer") {
@@ -786,7 +710,6 @@ function translateEnumLabel(value, label) {
 
 function addSchemaEntries(enCatalog, zhCatalog, moduleInfo, schema) {
   const properties = isRecord(schema.properties) ? schema.properties : {};
-  const sectionIds = new Set();
 
   for (const [fieldKey, property] of Object.entries(properties)) {
     if (fieldKey === "bind_ip" || !isRecord(property)) {
@@ -827,28 +750,6 @@ function addSchemaEntries(enCatalog, zhCatalog, moduleInfo, schema) {
         zhCatalog[optionKey] = translateEnumLabel(optionValue, label);
       }
     }
-
-    if (!Object.hasOwn(MOD_WORKSPACE_SECTIONS[moduleInfo.id] ?? {}, fieldKey)
-      && typeof property["x-lsgm-section"] === "string" && property["x-lsgm-section"].trim()) {
-      sectionIds.add(property["x-lsgm-section"].trim());
-    }
-  }
-
-  for (const sectionId of sectionIds) {
-    const copy = SECTION_COPY[sectionId] ?? {
-      enTitle: humanizeKey(sectionId),
-      enDescription: `${moduleInfo.displayName} ${humanizeKey(sectionId).toLowerCase()} settings.`,
-      zhTitle: translateTitle(humanizeKey(sectionId), sectionId),
-      zhDescription: `${moduleInfo.displayName} 的${translateTitle(humanizeKey(sectionId), sectionId)}设置。`
-    };
-    enCatalog[`${moduleInfo.id}.settings.sections.${sectionId}`] = copy.enTitle;
-    enCatalog[`${moduleInfo.id}.settings.sections.${sectionId}Description`] = copy.enDescription;
-    zhCatalog[`${moduleInfo.id}.settings.sections.${sectionId}`] = copy.zhTitle;
-    zhCatalog[`${moduleInfo.id}.settings.sections.${sectionId}Description`] = copy.zhDescription;
-    enCatalog[`${moduleInfo.id}.settings.groups.${sectionId}.title`] = copy.enTitle;
-    enCatalog[`${moduleInfo.id}.settings.groups.${sectionId}.description`] = copy.enDescription;
-    zhCatalog[`${moduleInfo.id}.settings.groups.${sectionId}.title`] = copy.zhTitle;
-    zhCatalog[`${moduleInfo.id}.settings.groups.${sectionId}.description`] = copy.zhDescription;
   }
 }
 
@@ -924,76 +825,17 @@ function buildGuidedFields(schema) {
   }));
 }
 
-function titleFromSettingsKey(key) {
-  const parts = String(key).split(".");
-  const last = parts.at(-1);
-  if (last === "title" || last === "description") {
-    return humanizeKey(parts.at(-2) ?? key);
-  }
-  if (last && last.endsWith("Description")) {
-    return humanizeKey(last.slice(0, -"Description".length));
-  }
-  return humanizeKey(last ?? key);
-}
-
-function exactRuntimeSectionCopy(key) {
-  const match = String(key).match(/\.settings\.sections\.(mastergen|mastersettings|cavesgen|cavessettings)(Description)?$/);
-  if (!match) return null;
-  return { copy: SECTION_COPY[match[1]], description: Boolean(match[2]) };
-}
-
-function englishSettingsFallback(key, fallback) {
-  const section = exactRuntimeSectionCopy(key);
-  if (section) {
-    return section.description ? section.copy.enDescription : section.copy.enTitle;
-  }
-  if (typeof fallback === "string" && fallback.trim()) {
-    return fallback.trim();
-  }
-  return titleFromSettingsKey(key);
-}
-
-function chineseSettingsFallback(key, fallback) {
-  const section = exactRuntimeSectionCopy(key);
-  if (section) {
-    return section.description ? section.copy.zhDescription : section.copy.zhTitle;
-  }
-  const english = englishSettingsFallback(key, fallback);
-  const title = translateTitle(
-    key.endsWith(".description") || key.endsWith("Description")
-      ? titleFromSettingsKey(key)
-      : english,
-    key
-  );
-
-  if (key.endsWith(".description") || key.endsWith("Description")) {
-    return `“${title}”分组中的设置，保存后会应用到当前游戏实例。`;
-  }
-
-  return title;
-}
-
-function addGeneratedSettingsEntry(enCatalog, zhCatalog, key, fallback) {
-  if (typeof key !== "string" || !key.includes(".")) {
-    return;
-  }
-  // A missing field description is optional help, not a group label to invent.
-  if (key.startsWith("settings.schema.") && key.endsWith(".description") &&
-      (typeof fallback !== "string" || !fallback.trim())) {
-    return;
-  }
-
-  if (enCatalog[key] === undefined) {
-    enCatalog[key] = englishSettingsFallback(key, fallback);
-  }
-  if (zhCatalog[key] === undefined) {
-    zhCatalog[key] = chineseSettingsFallback(key, fallback);
+// Settings definitions supply English labels. Other locales use their own
+// catalogs so a translated group name is never guessed from its internal ID.
+function addGeneratedSettingsEntry(catalog, key, fallback) {
+  if (typeof key === "string" && key.includes(".") && typeof fallback === "string" && fallback.trim()) {
+    catalog[key] ??= fallback.trim();
   }
 }
 
-function addRuntimeSettingsEntries(enCatalog, zhCatalog, modules, schemasByModuleId) {
-  registerTypeScriptForSettingsIntrospection();
+function addRuntimeSettingsEntries(enCatalog, zhCatalog, overrides, modules, schemasByModuleId) {
   const { resolveSettingsModuleDefinition } = require(SETTINGS_REGISTRY_PATH);
+  const chineseText = (key) => overrides.zh.get(key) ?? "";
 
   for (const moduleInfo of modules) {
     const definition = resolveSettingsModuleDefinition(moduleInfo.id);
@@ -1003,23 +845,28 @@ function addRuntimeSettingsEntries(enCatalog, zhCatalog, modules, schemasByModul
     }
 
     const t = (key, _params, fallback) => {
-      addGeneratedSettingsEntry(enCatalog, zhCatalog, key, fallback);
-      return typeof fallback === "string" ? fallback : String(key ?? "");
+      addGeneratedSettingsEntry(enCatalog, key, fallback);
+      return overrides.en.get(key) ?? fallback ?? "";
     };
-    const sections = definition.getSections ? definition.getSections(t, "zh-CN") : (definition.sections ?? []);
+    const sections = definition.getSections ? definition.getSections(t, "en-US") : (definition.sections ?? []);
     const fields = buildGuidedFields(schema);
 
     for (const section of sections) {
       const sectionFields = fields.filter((field) => field.sectionId === section.id);
       // Other workspaces render these fields themselves, so they cannot create Settings groups.
       const groupedFields = sectionFields.filter((field) => definition.fieldPresentationOverrides?.[field.key]?.owner !== "mods");
-      definition.buildFieldGroups?.(section.id, groupedFields, "zh-CN", t);
+      definition.buildFieldGroups?.(section.id, groupedFields, "en-US", t);
 
       for (const field of sectionFields) {
-        definition.getFieldCopy?.(field.key, t, "zh-CN");
+        definition.getFieldCopy?.(field.key, t, "en-US");
 
         for (const option of field.enumOptions ?? []) {
-          definition.getEnumOptionLabel?.(field.key, option.value, "zh-CN", t);
+          // Some games share labels across fields or give the same value different meanings.
+          const key = `settings.schema.${moduleInfo.id}.${field.key}.option.${buildSchemaEnumOptionKey(option.value)}`;
+          const english = definition.getEnumOptionLabel?.(field.key, option.value, "en-US", t);
+          const chinese = definition.getEnumOptionLabel?.(field.key, option.value, "zh-CN", chineseText);
+          if (english) enCatalog[key] = english;
+          if (chinese) zhCatalog[key] = chinese;
         }
       }
     }
@@ -1122,7 +969,7 @@ function parseGeneratedChunk(source) {
   return catalog;
 }
 
-function omitOverriddenMessages(catalog, indexSource, generatedName, loadCatalog) {
+function collectCatalogOverrides(indexSource, generatedName, loadCatalog) {
   const syntax = parseSource(indexSource, "catalog.ts");
   const imports = new Map();
   for (const statement of syntax.statements) {
@@ -1141,22 +988,26 @@ function omitOverriddenMessages(catalog, indexSource, generatedName, loadCatalog
       const generatedIndex = initializer.properties.findIndex((property) =>
         ts.isSpreadAssignment(property) && ts.isIdentifier(property.expression) && property.expression.text === generatedName);
       if (generatedIndex < 0) continue;
-      const overriddenKeys = new Set();
+      const overrides = new Map();
       // Follow the runtime spread order: earlier catalogs do not override this fallback.
       for (const property of initializer.properties.slice(generatedIndex + 1)) {
         const imported = ts.isSpreadAssignment(property) && ts.isIdentifier(property.expression)
           ? imports.get(property.expression.text) : undefined;
         if (!imported) throw new Error("Catalog overrides must be named imports after the generated spread.");
-        for (const key of Object.keys(loadCatalog(...imported))) overriddenKeys.add(key);
+        for (const [key, value] of Object.entries(loadCatalog(...imported))) overrides.set(key, value);
       }
-      return Object.fromEntries(Object.entries(catalog).filter(([key]) => !overriddenKeys.has(key)));
+      return overrides;
     }
   }
   throw new Error(`Missing generated catalog spread: ${generatedName}`);
 }
 
-function schemaFallbacks(catalog, locale, generatedName) {
-  return omitOverriddenMessages(catalog, read(path.join(OUTPUT_DIR, `${locale}.ts`)), generatedName,
+function omitOverriddenMessages(catalog, overrides) {
+  return Object.fromEntries(Object.entries(catalog).filter(([key]) => !overrides.has(key)));
+}
+
+function readOverrides(locale, generatedName) {
+  return collectCatalogOverrides(read(path.join(OUTPUT_DIR, `${locale}.ts`)), generatedName,
     (file, exportName) => require(path.join(OUTPUT_DIR, `${file}.ts`))[exportName]);
 }
 
@@ -1183,10 +1034,15 @@ function main() {
     addSchemaEntries(enCatalog, zhCatalog, moduleInfo, schema);
   }
 
-  addRuntimeSettingsEntries(enCatalog, zhCatalog, modules, schemasByModuleId);
+  registerTypeScriptForSettingsIntrospection();
+  const overrides = {
+    en: readOverrides("en-us", "EN_US_SCHEMA_GENERATED_MESSAGES"),
+    zh: readOverrides("zh-cn", "ZH_CN_SCHEMA_GENERATED_MESSAGES")
+  };
+  addRuntimeSettingsEntries(enCatalog, zhCatalog, overrides, modules, schemasByModuleId);
 
-  enCatalog = schemaFallbacks(enCatalog, "en-us", "EN_US_SCHEMA_GENERATED_MESSAGES");
-  zhCatalog = schemaFallbacks(zhCatalog, "zh-cn", "ZH_CN_SCHEMA_GENERATED_MESSAGES");
+  enCatalog = omitOverriddenMessages(enCatalog, overrides.en);
+  zhCatalog = omitOverriddenMessages(zhCatalog, overrides.zh);
 
   if (requestedModules.size) {
     enCatalog = mergeModuleCatalog(readGeneratedCatalog("schema-generated.en"), enCatalog, [...requestedModules]);
@@ -1201,4 +1057,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { addGeneratedSettingsEntry, mergeModuleCatalog, parseGeneratedChunk, omitOverriddenMessages };
+module.exports = { addGeneratedSettingsEntry, mergeModuleCatalog, parseGeneratedChunk, collectCatalogOverrides, omitOverriddenMessages };

@@ -1,13 +1,9 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
-require.extensions[".ts"] = function compileTypeScript(module, filename) {
-  const source = fs.readFileSync(filename, "utf8");
-  module._compile(transpileTypeScript(source, filename), filename);
-};
+registerTypeScript();
 
 const { createCatalogLoader } = require(path.resolve(__dirname, "..", "src", "i18n-catalog-loader.ts"));
 

@@ -179,7 +179,7 @@ async function fileInventoryScenario(moduleId: string, record = true) {
   inventory = { instance_id: `fixture-behavior-${moduleId}`, module_id: moduleId,
     source_label: "Fixture files", target_label: "Mod files", target_path: target, target_exists: true,
     items: [{ name: names[moduleId], path: `${target}\\${names[moduleId]}`, item_type: moduleId === "squad" ? "directory" : "file",
-      inferred_id: null, file_count: 2, total_bytes: 8192 }] };
+      can_manage: moduleId !== "squad", inferred_id: null, file_count: 2, total_bytes: 8192 }] };
   if (moduleId === "squad") {
     inventory.items.push(
       { name: ownedId, path: `${target}\\${ownedId}`, item_type: "directory",

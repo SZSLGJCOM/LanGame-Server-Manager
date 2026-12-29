@@ -2,14 +2,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
 
-function compileTypeScript(module, filename) {
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-}
-require.extensions[".ts"] = compileTypeScript;
-require.extensions[".tsx"] = compileTypeScript;
-require.extensions[".css"] = (module) => module._compile("module.exports = {};", module.filename);
+require("./helpers/register-configuration-imports.cjs");
 
 const { parseGuidedSettingsSchema, writeGuidedFieldValue } = require("../src/views/settings/guided-settings.ts");
 const { buildConfigurationWorkspaceModel } = require("../src/views/settings/configuration-workspace-model.ts");

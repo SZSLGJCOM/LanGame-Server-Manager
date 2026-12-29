@@ -39,12 +39,34 @@ fn curseforge_reference_parser_reads_project_id_and_slug() {
         Some("1346144")
     );
     assert_eq!(
-            extract_curseforge_mod_slug(
-                "https://www.curseforge.com/ark-survival-ascended/mods/devkitlivemodtesting/files/6614383"
-            )
-            .as_deref(),
-            Some("devkitlivemodtesting")
-        );
+        extract_curseforge_mod_slug(
+            "https://www.curseforge.com/ark-survival-ascended/mods/devkitlivemodtesting/files/6614383"
+        )
+        .as_deref(),
+        Some("devkitlivemodtesting")
+    );
+    let enablement = module_mods_spec_from_manifest(include_str!(
+        "../../../../modules/arksurvivalascended/module.toml"
+    ))
+    .unwrap()
+    .enablement
+    .unwrap();
+    let resolve = |reference: &str| {
+        crate::commands::commands_mods::resolve_one_manual_mod_reference(&enablement, reference)
+    };
+    let aliases =
+        normalize_manual_mod_references(vec!["cf:1346144 CurseForge:1346144".into()]).unwrap();
+    assert_eq!(aliases.len(), 2);
+    for alias in aliases {
+        assert_eq!(resolve(&alias).unwrap(), "1346144");
+    }
+    for invalid in [
+        "0",
+        "4294967296",
+        "https://www.curseforge.com/minecraft/mc-mods/example?projectId=1346144",
+    ] {
+        assert!(resolve(invalid).is_err(), "{invalid}");
+    }
 }
 
 #[test]
@@ -85,10 +107,13 @@ fn thunderstore_reference_parser_reads_package_urls() {
 
 #[test]
 fn thunderstore_mod_manager_references_keep_the_pinned_identity_and_trusted_repository() {
-    let parsed = extract_thunderstore_package_reference(
-        "ror2mm://v1/install/thunderstore.io/BepInEx/BepInExPack_V_Rising/1.733.2/",
-    )
-    .unwrap();
+    let raw = "ror2mm://v1/install/thunderstore.io/BepInEx/BepInExPack_V_Rising/1.733.2/";
+    let canonical = "https://thunderstore.io/package/BepInEx/BepInExPack_V_Rising/1.733.2/";
+    assert_eq!(
+        normalize_manual_mod_references(vec![raw.into(), canonical.into()]).unwrap(),
+        [canonical]
+    );
+    let parsed = extract_thunderstore_package_reference(raw).unwrap();
     assert_eq!(parsed.namespace, "BepInEx");
     assert_eq!(parsed.package, "BepInExPack_V_Rising");
     assert_eq!(parsed.version.as_deref(), Some("1.733.2"));
@@ -103,6 +128,10 @@ fn thunderstore_mod_manager_references_keep_the_pinned_identity_and_trusted_repo
     ] {
         assert!(
             extract_thunderstore_package_reference(invalid).is_none(),
+            "{invalid}"
+        );
+        assert!(
+            normalize_manual_mod_references(vec![invalid.into()]).is_err(),
             "{invalid}"
         );
     }
@@ -186,203 +215,4 @@ fn modrinth_download_selection_prefers_release_primary_file() {
     let (version, file) = select_modrinth_download_file(&versions).expect("selected file");
     assert_eq!(version.version_number, "1.0.0");
     assert_eq!(file.filename, "release.jar");
-}
-
-#[tokio::test]
-#[ignore]
-async fn modrinth_provider_downloads_real_primary_file_smoke() {
-    let client = reqwest::Client::builder()
-        .user_agent(concat!("LanGameServerManager/", env!("CARGO_PKG_VERSION")))
-        .timeout(Duration::from_secs(45))
-        .build()
-        .expect("modrinth smoke client");
-    let source = app_core::ModuleModSourceSpec {
-        provider: String::from("modrinth"),
-        label: String::from("Modrinth"),
-        url: String::from("https://modrinth.com/mods"),
-        loaders: vec![String::from("fabric")],
-        game_versions: vec![String::from("1.21.1")],
-        install_note: None,
-    };
-    let sources = download_modrinth_mod_sources(
-        &client,
-        &source,
-        &[String::from("https://modrinth.com/mod/fabric-api")],
-    )
-    .await
-    .expect("real Modrinth download");
-    assert_eq!(sources.len(), 1);
-    let source_path = &sources[0].path;
-    assert!(source_path.exists());
-    assert_eq!(
-        source_path
-            .extension()
-            .and_then(|extension| extension.to_str())
-            .map(str::to_ascii_lowercase)
-            .as_deref(),
-        Some("jar")
-    );
-    let stats = manual_mod_path_stats(source_path).expect("downloaded mod stats");
-    assert_eq!(stats.file_count, 1);
-    assert!(stats.total_bytes > 100 * 1024);
-    cleanup_downloaded_mod_source(source_path);
-}
-
-#[tokio::test(flavor = "current_thread")]
-#[ignore]
-async fn modrinth_provider_stages_real_file_into_minecraft_instance_smoke()
--> Result<(), Box<dyn std::error::Error>> {
-    let _guard = command_smoke_lock().lock().await;
-    let run_root = real_smoke_support::allocate_smoke_run_root("modrinth-minecraft-stage-smoke")
-        .expect("modrinth stage smoke run root");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
-    let workspace_root = workspace_root();
-    let settings = AppSettings {
-        archives_root: String::new(),
-        servers_root: run_root.join("instances").to_string_lossy().into_owned(),
-        games_root: run_root.join("games").to_string_lossy().into_owned(),
-        modules_root: workspace_root
-            .join("modules")
-            .to_string_lossy()
-            .into_owned(),
-        steamcmd_root: run_root.join("steamcmd").to_string_lossy().into_owned(),
-    };
-    let minecraft_install_root = PathBuf::from(&settings.games_root).join("minecraft");
-    fs::create_dir_all(&minecraft_install_root)?;
-    fs::write(
-        minecraft_install_root.join("server.jar"),
-        "fake minecraft server jar",
-    )?;
-    save_app_settings(settings)?;
-
-    let app = tauri::test::mock_builder()
-        .manage(DesktopState::default())
-        .build(tauri::test::mock_context(tauri::test::noop_assets()))
-        .expect("mock tauri app");
-    let provisioning = command_result(
-        create_instance_record_inner(
-            app.state::<DesktopState>(),
-            CreateInstanceInput {
-                name: String::from("Modrinth Minecraft Smoke"),
-                module_id: String::from("minecraft"),
-            },
-        )
-        .await,
-    )?;
-
-    let client = reqwest::Client::builder()
-        .user_agent(concat!("LanGameServerManager/", env!("CARGO_PKG_VERSION")))
-        .timeout(Duration::from_secs(45))
-        .build()
-        .expect("modrinth smoke client");
-    let source = app_core::ModuleModSourceSpec {
-        provider: String::from("modrinth"),
-        label: String::from("Modrinth"),
-        url: String::from("https://modrinth.com/mods"),
-        loaders: vec![String::from("fabric")],
-        game_versions: vec![String::from("1.21.1")],
-        install_note: None,
-    };
-    let sources = download_modrinth_mod_sources(
-        &client,
-        &source,
-        &[String::from("https://modrinth.com/mod/fabric-api")],
-    )
-    .await
-    .expect("real Modrinth download");
-    let source_paths = sources
-        .iter()
-        .map(|source| source.path.to_string_lossy().into_owned())
-        .collect::<Vec<_>>();
-    let stage_result = stage_manual_mod_files(
-        app.state::<DesktopState>(),
-        provisioning.summary.id.clone(),
-        source_paths,
-    )
-    .await;
-    for source in &sources {
-        cleanup_downloaded_mod_source(&source.path);
-    }
-    let stage = command_result(stage_result)?;
-
-    assert_eq!(stage.module_id, "minecraft");
-    assert_eq!(stage.target_label, "mods");
-    assert_eq!(stage.copied_file_count, 1);
-    assert!(stage.target_path.ends_with("mods"));
-    assert!(
-        stage
-            .items
-            .iter()
-            .any(|item| item.target_path.ends_with(".jar"))
-    );
-    let inventory = command_result(
-        read_manual_mod_inventory(app.state::<DesktopState>(), provisioning.summary.id).await,
-    )?;
-    assert_eq!(inventory.module_id, "minecraft");
-    assert_eq!(inventory.items.len(), 1);
-    assert!(inventory.items[0].name.ends_with(".jar"));
-    Ok(())
-}
-
-#[tokio::test(flavor = "current_thread")]
-#[ignore]
-async fn install_manual_mod_references_command_rejects_unverified_minecraft_runtime_smoke()
--> Result<(), Box<dyn std::error::Error>> {
-    let _guard = command_smoke_lock().lock().await;
-    let run_root = real_smoke_support::allocate_smoke_run_root("modrinth-reference-command-smoke")
-        .expect("modrinth command smoke run root");
-    let _env_guard = ProgramDataEnvGuard::set(&run_root.join("programdata"));
-    let workspace_root = workspace_root();
-    let settings = AppSettings {
-        archives_root: String::new(),
-        servers_root: run_root.join("instances").to_string_lossy().into_owned(),
-        games_root: run_root.join("games").to_string_lossy().into_owned(),
-        modules_root: workspace_root
-            .join("modules")
-            .to_string_lossy()
-            .into_owned(),
-        steamcmd_root: run_root.join("steamcmd").to_string_lossy().into_owned(),
-    };
-    let minecraft_install_root = PathBuf::from(&settings.games_root).join("minecraft");
-    fs::create_dir_all(&minecraft_install_root)?;
-    fs::write(
-        minecraft_install_root.join("server.jar"),
-        "fake minecraft server jar",
-    )?;
-    save_app_settings(settings)?;
-
-    let app = tauri::test::mock_builder()
-        .manage(DesktopState::default())
-        .build(tauri::test::mock_context(tauri::test::noop_assets()))
-        .expect("mock tauri app");
-    let provisioning = command_result(
-        create_instance_record_inner(
-            app.state::<DesktopState>(),
-            CreateInstanceInput {
-                name: String::from("Modrinth Reference Command Smoke"),
-                module_id: String::from("minecraft"),
-            },
-        )
-        .await,
-    )?;
-
-    let error = command_result(
-        install_manual_mod_references(
-            app.state::<DesktopState>(),
-            provisioning.summary.id.clone(),
-            vec![String::from("mr:fabric-api")],
-            None,
-        )
-        .await,
-    )
-    .unwrap_err();
-
-    let error: Value = serde_json::from_str(&error.to_string())?;
-    assert_eq!(error["code"], "mod_runtime_unverified");
-    assert_eq!(error["reason"], "minecraft_loader");
-    let inventory = command_result(
-        read_manual_mod_inventory(app.state::<DesktopState>(), provisioning.summary.id).await,
-    )?;
-    assert!(inventory.items.is_empty());
-    Ok(())
 }

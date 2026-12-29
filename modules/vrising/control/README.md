@@ -12,12 +12,11 @@ manual save only after confirming that the loader is absent or a complete owned
 installation has Doorstop explicitly disabled, and retiring the owned save
 plugin. Unknown, modified or incomplete loader files remain hard conflicts.
 
-Verified package: Steam app 1829350, build 25169871,
-1.1.15.0-r101082-b2. The IL2CPP compatibility tuple remains:
-
-- `GameAssembly.dll`: `ff366577fb0c707c42b8bde242304653aaa37f6ff0665ab9520150ceb692aed1`.
-- `VRisingServer_Data/il2cpp_data/Metadata/global-metadata.dat`:
-  `58d3cea9b9b546ad3d734ba2a7296ac3c9820491eec7bb108a03cfbcb1065f85`.
+For Steam app 1829350, the manager and the extension match `GameAssembly.dll`
+and `VRisingServer_Data/il2cpp_data/Metadata/global-metadata.dat` as a pair.
+The [build 27503232 fingerprints](../reference-fixtures/2026-12-26-native-save-27503232.json)
+identify the newer pair. The [two-cycle manual save test](../reference-fixtures/2026-10-31-managed_native_manual_save.json)
+used build 25169871 (1.1.15.0-r101082-b2), which remains supported.
 
 A Harmony postfix on `ProjectM.ServerBootstrapSystem.OnUpdate()` processes the
 closed IPC protocol on the game thread. The adapter requires an initialized

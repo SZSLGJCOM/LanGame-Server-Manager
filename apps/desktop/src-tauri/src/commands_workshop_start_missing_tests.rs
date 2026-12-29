@@ -215,6 +215,7 @@ fn identified_local_or_disabled_package_does_not_authorize_same_name_cache_adopt
         file_count: 0,
         total_bytes: 0,
         modified_unix_ms: None,
+        can_manage: false,
         management: None,
     });
     assert!(missing_names(&settings, &inventory).unwrap().is_empty());

@@ -135,6 +135,7 @@ fn external_manager_workflows_reject_mutations_without_changing_packages_or_conf
 fn additional_file_workflows_import_directly_into_the_managed_lifecycle() {
     for (module, relative, extension) in [
         ("necesse", "runtime/mods", "jar"),
+        ("left4dead2", "runtime/left4dead2/addons", "vpk"),
         ("rust", "runtime/oxide/plugins", "cs"),
         ("windrose", "runtime/R5/Content/Paks/~mods", "pak"),
         ("sonsoftheforest", "runtime/Mods", "dll"),
@@ -163,6 +164,7 @@ fn additional_file_workflows_import_directly_into_the_managed_lifecycle() {
             .find(|item| item.name == name)
             .unwrap();
         assert!(!item.management.as_ref().unwrap().enabled, "{module}");
+        assert!(item.can_manage, "{module}");
         assert!(!Path::new(&item.path).starts_with(&target_path), "{module}");
         manage_package(target(), &key, "enable").unwrap();
         assert_eq!(
@@ -187,6 +189,50 @@ fn additional_file_workflows_import_directly_into_the_managed_lifecycle() {
             fs::read(target_path.join("operator.cfg")).unwrap(),
             b"operator settings\r\n",
             "{module}"
+        );
+    }
+}
+
+#[test]
+fn left4dead2_replaces_only_owned_vpks_and_leaves_plugin_trees_alone() {
+    let fixture = Fixture::new();
+    let target = || fixture.target("left4dead2", "runtime/left4dead2/addons", &["vpk"]);
+    let addons = target().target_path;
+    for folder in ["sourcemod", "metamod", "folder.vpk"] {
+        fs::create_dir_all(addons.join(folder)).unwrap();
+        fs::write(addons.join(folder).join("plugin.dll"), b"unmanaged").unwrap();
+    }
+    fs::write(addons.join("helper.lua"), b"script").unwrap();
+    fs::write(addons.join("Campaign.VPK"), b"original").unwrap();
+    let source = fixture.0.join("Campaign.VPK");
+    fs::write(&source, b"replacement").unwrap();
+    let inventory =
+        crate::commands::commands_mods::mod_inventory::read_inventory(target()).unwrap();
+    assert_eq!(inventory.items.len(), 1);
+    assert_eq!(inventory.items[0].name, "Campaign.VPK");
+    assert!(inventory.items[0].can_manage);
+    let before = fingerprint_tree(&addons).unwrap();
+    for name in ["sourcemod", "metamod", "folder.vpk", "helper.lua"] {
+        assert!(manage_package(target(), name, "disable").is_err());
+    }
+    assert!(stage_manual_mod_sources(target(), vec![source.clone()]).is_err());
+    assert_eq!(fingerprint_tree(&addons).unwrap(), before);
+    manage_package(target(), "Campaign.VPK", "adopt").unwrap();
+    stage_manual_mod_sources(target(), vec![source.clone()]).unwrap();
+    assert_eq!(
+        fs::read(addons.join("Campaign.VPK")).unwrap(),
+        b"replacement"
+    );
+    fs::write(addons.join("Campaign.VPK"), b"operator edit").unwrap();
+    assert!(stage_manual_mod_sources(target(), vec![source]).is_err());
+    assert_eq!(
+        fs::read(addons.join("Campaign.VPK")).unwrap(),
+        b"operator edit"
+    );
+    for folder in ["sourcemod", "metamod", "folder.vpk"] {
+        assert_eq!(
+            fs::read(addons.join(folder).join("plugin.dll")).unwrap(),
+            b"unmanaged"
         );
     }
 }

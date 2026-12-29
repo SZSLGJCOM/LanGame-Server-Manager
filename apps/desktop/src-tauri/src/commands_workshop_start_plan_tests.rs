@@ -32,6 +32,7 @@ fn item(name: &str, package_name: Option<&str>) -> ManualModInventoryItem {
         file_count: 1,
         total_bytes: 3,
         modified_unix_ms: None,
+        can_manage: false,
         management: None,
     }
 }

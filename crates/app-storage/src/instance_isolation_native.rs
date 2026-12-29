@@ -21,7 +21,10 @@ pub(crate) fn configuration_paths(module_id: &str, runtime: &Path, id: &str) -> 
         ],
         "astroneer" => &["Astro/Saved/Config/WindowsServer"],
         "enshrouded" => &["enshrouded_server.json"],
-        "garrysmod" => &["garrysmod/cfg/langame.cfg"],
+        "garrysmod" => &[
+            "garrysmod/cfg/langame.cfg",
+            "garrysmod/cfg/srcds_workshop_ids.txt",
+        ],
         "humanitz" => &[
             "HumanitZServer/GameServerSettings.ini",
             "HumanitZServer/WelcomeMessage.txt",

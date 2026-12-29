@@ -8,7 +8,7 @@
 
 [Website](https://langame.cn/) · [Product page](https://langame.cn/products/langame-server-manager/) · [Documentation](docs/README.md#english) · [Hosting guides](https://langame.cn/hosting/)
 
-LanGame Server Manager is a Windows desktop app for installing, configuring, and running dedicated game servers, turning a spare laptop, an old PC, or a Windows Server machine into a game host.
+LanGame Server Manager is a Windows desktop app for installing, configuring, and running dedicated game servers on a spare laptop, desktop PC, or Windows Server machine.
 
 > ⭐ If LanGame Server Manager makes hosting easier for you, consider giving it a Star to support continued development!
 
@@ -18,22 +18,29 @@ LanGame Server Manager is a Windows desktop app for installing, configuring, and
 
 ## Features
 
-- One-click server installation with managed SteamCMD and required runtimes
-- Native per-game settings with isolated instances
-- Mod installation, updates, and management
+- Server installation, file verification, and updates with managed SteamCMD and required runtimes
+- Native game settings, per-instance ports, and [automatic startup](docs/server-configuration.md#automatic-instance-startup)
+- [Mod installation, updates, and management](docs/server-configuration.md#mod-support-by-game) for supported games
 - LanGameCMD runs servers in the background without opening a separate console window
 - Resource and instance status monitoring
-- Player management, plus GM tools for supported games
-- Save import, backup, and recovery
+- [Player management](docs/player-center-capability-matrix.md#english-summary) and GM tools for supported games
+- [Save import](docs/game-save-import.md#english), [backups, recovery, and instance archiving](docs/runtime-lifecycle.md#saving-shutdown-and-retained-data)
 - Optional LAN AI assistant (bring your own model service)
 
-Supports [42 games](docs/games.md#english).
+The current source supports [42 games](docs/games.md#english). Game availability in the installer depends on the release.
 
 ## Download and get started
 
-Download the Windows installer from [GitHub Releases](https://github.com/SZSLGJCOM/LanGame-Server-Manager/releases), install it, and add a server in the app. Runs on Windows 10 / 11 and Windows Server.
+Download a Windows x64 installer from [GitHub Releases](https://github.com/SZSLGJCOM/LanGame-Server-Manager/releases). The app runs on Windows 10, Windows 11, and Windows Server.
 
-Players on the same LAN can join directly, or you can pair it with networking tools such as Radmin VPN or Hamachi. On startup, the app tries to configure Windows Firewall and may request administrator approval. If the server starts but players cannot connect, check firewall warnings and port settings. For public hosting, configure port forwarding on your router. See the [networking guide](https://langame.cn/networking/).
+- **Online** `_x64-setup.exe` is smaller and downloads WebView2 from Microsoft if needed.
+- **Offline** `_x64-offline-setup.exe` includes the full WebView2 installer. Both editions download game server files separately.
+
+1. In **Library**, select a game and click **Install server files**. Some games require a Steam account with access to the server tool.
+2. Once installed, enter a name and click **Create instance**. Before running multiple instances, check how the game [handles ports, program files, and saves](docs/server-configuration.md#instance-isolation).
+3. Select the instance in **Servers**. Check the [first launch requirements](docs/server-configuration.md#first-launch-requirements) for configuration files or host tokens, save your settings, and click **Start**.
+
+Games that support direct connections can use your LAN or a virtual network such as Radmin VPN or Hamachi. The app may request administrator approval to configure Windows Firewall. If players cannot connect, check firewall warnings and port settings. Public connections may also require port forwarding on your router. See the [networking guide](https://langame.cn/networking/).
 
 ## Development
 

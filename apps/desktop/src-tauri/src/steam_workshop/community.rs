@@ -129,40 +129,36 @@ pub(super) async fn read(
     max_bytes: usize,
     preference: SourcePreference,
 ) -> Result<PublicBytes, NetworkError> {
-    let is_community = supports(&request);
     let routes = routes(request, preference)?;
-    if is_community {
-        return COMMUNITY_GATE
-            .read(budget, |remaining| {
-                read_routes(
-                    client,
-                    routes,
-                    remaining,
-                    max_bytes,
-                    preference,
-                    &CONNECTION_HEALTH,
-                )
-            })
-            .await;
+    let community = routes.iter().any(|route| route.connection.is_some());
+    let read = |remaining| {
+        read_routes(
+            client,
+            routes,
+            remaining,
+            max_bytes,
+            preference,
+            &CONNECTION_HEALTH,
+        )
+    };
+    if community {
+        COMMUNITY_GATE.read(budget, read).await
+    } else {
+        read(budget).await
     }
-    read_routes(
-        client,
-        routes,
-        budget,
-        max_bytes,
-        preference,
-        &CONNECTION_HEALTH,
-    )
-    .await
 }
 
-fn routes(request: Request, preference: SourcePreference) -> Result<Vec<Route>, NetworkError> {
+fn routes(mut request: Request, preference: SourcePreference) -> Result<Vec<Route>, NetworkError> {
     if !supports(&request) {
         return Ok(vec![Route {
             request,
             connection: None,
         }]);
     }
+    request.headers_mut().insert(
+        reqwest::header::ACCEPT_ENCODING,
+        reqwest::header::HeaderValue::from_static("gzip"),
+    );
     let mut cdn = request.try_clone().ok_or(NetworkError::Unrepeatable)?;
     cdn.url_mut()
         .set_host(Some(COMMUNITY_CDN))

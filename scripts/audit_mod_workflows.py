@@ -26,6 +26,8 @@ NOT_MODELLED_NOTES = {
     "runescapedragonwilds": "The catalog notes Shockbyte-hosted Mod management, but LanGame has no self-hosted mod installation contract. The Mod workspace is hidden.",
 }
 
+WORKFLOW_KINDS = ("steam_workshop", "community_packages", "native_workshop", "not_modelled")
+
 
 def read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8-sig")
@@ -245,10 +247,23 @@ def audit_rows() -> list[dict[str, str]]:
                 if module_id == "astroneer"
                 else "Inventory and directory access only. Use SMM/ficsit-cli for extracted .uplugin and GameFeature layouts; generic mutations are blocked."
             )
-        if status == "not_modelled":
-            note = NOT_MODELLED_NOTES.get(module_id, note)
-        workflow_kind = "not_modelled" if status == "not_modelled" else "steam_workshop" if workshop else "community_packages"
+        # Some dedicated servers consume Workshop IDs directly from settings.
+        # They have no package inventory or independent download action in LanGame.
+        native_workshop = {
+            key for key in fields if schema_properties[key].get("x-lsgm-section") == "workshop"
+        }
         package_installation = "none"
+        if status == "not_modelled" and not has_manifest and native_workshop:
+            workflow_kind = "native_workshop"
+            status = "native_settings"
+            package_installation = "game_startup"
+            enablement = ";".join(sorted(native_workshop))
+            note = "The game loads Workshop content at startup. Check the native log for download and loading errors."
+        elif status == "not_modelled":
+            workflow_kind = "not_modelled"
+            note = NOT_MODELLED_NOTES.get(module_id, note)
+        else:
+            workflow_kind = "steam_workshop" if workshop else "community_packages"
         if status == "external_manager":
             package_installation = "external_manager"
         if frontend_apply:
@@ -271,7 +286,10 @@ def audit_rows() -> list[dict[str, str]]:
                 "frontend_apply": str(frontend_apply),
                 "frontend_guardrail": str(frontend_guardrail),
                 "package_installation": package_installation,
-                "collections": str(workflow_kind == "steam_workshop" and frontend_apply),
+                "collections": str(
+                    (workflow_kind == "steam_workshop" and frontend_apply)
+                    or (workflow_kind == "native_workshop" and "workshop_collection_id" in native_workshop)
+                ),
                 "workshop": workshop,
                 "source": source,
                 "manual_staging": staging,
@@ -326,13 +344,14 @@ def write_markdown(rows: list[dict[str, str]]) -> None:
         "- managed_files: local file import, inventory and managed file enablement/removal with configuration preservation; some providers also support verified package links. This does not establish loader compatibility or real game loading.",
         "- external_manager: inventory and directory access are available; package integration or loader layout requires the game's external manager, and generic mutations are blocked.",
         "- partial: some Mod surface exists, but a required link is missing.",
-        "- not_modelled: no LanGame Mod/Workshop install or enablement workflow is declared; modules may still expose a guardrail panel that explains why LanGame will not write mod state.",
+        "- native_settings: the game receives Workshop IDs from server settings and handles loading itself.",
+        "- not_modelled: LanGame does not manage server packages for this game.",
         "",
         "Summary:",
         f"- modules: {len(rows)}",
         *[f"- {status}: {counts[status]}" for status in sorted(counts)],
         *[f"- {kind}: {sum(row['workflow_kind'] == kind for row in rows)}"
-          for kind in ("steam_workshop", "community_packages", "not_modelled")],
+          for kind in WORKFLOW_KINDS],
         "",
         "| # | Module | Status | UI | Package installation | Source / target | Enablement | Collections | Boundary |",
         "|---:|---|---|---|---|---|---|---|---|",
@@ -343,6 +362,8 @@ def write_markdown(rows: list[dict[str, str]]) -> None:
         enablement = row["enablement"] or "-"
         target = row["manual_staging"] or "-"
         ui = "disabled tab" if row["frontend_guardrail"] == "True" else "workspace" if row["frontend_tab"] == "True" else "hidden"
+        if row["status"] == "native_settings":
+            ui = "settings"
         lines.append(
             f"| {index} | `{row['module_id']}` | {row['status']} | {ui} | {row['package_installation']} | {source}<br>{target} | {enablement} | {row['collections']} | {row['note']} |"
         )
@@ -356,7 +377,7 @@ def main() -> None:
     args = parser.parse_args()
     rows = audit_rows()
     if args.check:
-        for kind in ("steam_workshop", "community_packages", "not_modelled"):
+        for kind in WORKFLOW_KINDS:
             print(f"{kind}: {sum(row['workflow_kind'] == kind for row in rows)}")
         partial = [row["module_id"] for row in rows if row["status"] == "partial"]
         print(f"checked {len(rows)} modules; partial: {', '.join(partial) or 'none'}")

@@ -34,7 +34,9 @@ async fn read_request(stream: &mut TcpStream) {
     }
 }
 
-async fn fixture(responses: Vec<&'static str>) -> (String, tokio::task::JoinHandle<usize>) {
+async fn fixture(
+    responses: Vec<impl AsRef<[u8]> + Send + 'static>,
+) -> (String, tokio::task::JoinHandle<usize>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/resource?test=1", listener.local_addr().unwrap());
     let server = tokio::spawn(async move {
@@ -45,7 +47,7 @@ async fn fixture(responses: Vec<&'static str>) -> (String, tokio::task::JoinHand
                 .unwrap()
                 .unwrap();
             read_request(&mut stream).await;
-            stream.write_all(response.as_bytes()).await.unwrap();
+            stream.write_all(response.as_ref()).await.unwrap();
             count += 1;
         }
         count
@@ -63,6 +65,67 @@ fn client() -> Client {
 const OK: &str = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok";
 const UNAVAILABLE: &str =
     "HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nRetry-After: 0\r\nConnection: close\r\n\r\n";
+
+#[tokio::test]
+async fn public_metadata_only_decodes_requested_gzip_and_bounds_the_expanded_body() {
+    use flate2::{Compression, write::GzEncoder};
+    use std::io::Write;
+
+    let page = b"Steam Workshop ".repeat(512);
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::fast());
+    encoder.write_all(&page).unwrap();
+    let compressed = encoder.finish().unwrap();
+    let client = client();
+    let read = |body: Vec<u8>, gzip: bool, limit: usize| {
+        let client = client.clone();
+        async move {
+            let mut response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            ).into_bytes();
+            response.extend_from_slice(&body);
+            let (url, server) = fixture(vec![response]).await;
+            let encoding = if gzip { "gzip" } else { "identity" };
+            let request = client
+                .get(url)
+                .header("Accept-Encoding", encoding)
+                .build()
+                .unwrap();
+            let result =
+                read_public_bytes_from_source(&client, request, Duration::from_secs(2), limit)
+                    .await;
+            server.await.unwrap();
+            result
+        }
+    };
+    assert_eq!(
+        read(compressed.clone(), true, page.len())
+            .await
+            .unwrap()
+            .bytes,
+        page
+    );
+    assert_eq!(
+        read(compressed.clone(), false, page.len())
+            .await
+            .unwrap()
+            .bytes,
+        compressed
+    );
+    assert!(matches!(
+        read(compressed.clone(), true, page.len() - 1).await,
+        Err(NetworkError::BodyTooLarge { .. })
+    ));
+    assert!(matches!(
+        read(
+            compressed[..compressed.len() - 1].to_vec(),
+            true,
+            page.len()
+        )
+        .await,
+        Err(NetworkError::InvalidEncoding { .. })
+    ));
+}
 
 #[tokio::test]
 async fn transient_get_retries_once_and_returns_the_real_response() {

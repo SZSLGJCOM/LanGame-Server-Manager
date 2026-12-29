@@ -1,6 +1,8 @@
 import type { MessageCatalog } from "../../i18n-config";
 
 export const ZH_CN_RETURN_TO_MORIA_MESSAGES: MessageCatalog = {
+  "settings.schema.returntomoria.game_mode.option.sandbox": "沙盒",
+  "settings.schema.returntomoria.difficulty_preset.option.story": "剧情",
   "returntomoria.settings.sections.network": "网络设置",
   "returntomoria.settings.sections.networkDescription": "公开连接地址与重连时序。",
   "returntomoria.settings.sections.runtime": "运行设置",

@@ -6,6 +6,7 @@ license-file.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+flate2 = "=1.1.10"
 httpdate = "=1.0.4"
 reqwest.workspace = true
 serde.workspace = true

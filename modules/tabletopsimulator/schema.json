@@ -13,6 +13,19 @@
       "x-lsgm-source-key": "-ttsServerPrivate",
       "x-lsgm-source-surface": "launch_arg"
     },
+    "workshop_item_id": {
+      "type": "string",
+      "title": "Workshop game ID",
+      "description": "Enter one public Steam Workshop item ID to load when the table opens. Leave blank to skip. Hosting can succeed before the game loads. Check logs/TabletopSimulator.log for loading errors.",
+      "default": "",
+      "maxLength": 20,
+      "pattern": "^(?:[1-9][0-9]{5,19})?$",
+      "x-lsgm-section": "workshop",
+      "x-lsgm-order": 0,
+      "x-lsgm-source": "launch",
+      "x-lsgm-source-key": "-ttsServerWorkshopMod",
+      "x-lsgm-source-surface": "launch_arg"
+    },
     "admin_steam_ids": {
       "type": "string",
       "title": "Administrator Steam IDs",

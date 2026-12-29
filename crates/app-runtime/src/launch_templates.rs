@@ -263,6 +263,9 @@ pub(super) fn resolve_token(token: &str, context: &TemplateContext<'_>) -> Optio
         "paths.data_dir" => Some(context.data_dir.to_string_lossy().into_owned()),
         "paths.logs_dir" => Some(context.logs_dir.to_string_lossy().into_owned()),
         "paths.saves_dir" => Some(context.saves_dir.to_string_lossy().into_owned()),
+        "garrysmod.workshop_args" if context.instance.summary.module_id == "garrysmod" => {
+            garrysmod_workshop_args(context.settings)
+        }
         "tabletopsimulator.launch_args"
             if context.instance.summary.module_id == "tabletopsimulator" =>
         {
@@ -322,6 +325,26 @@ pub(super) fn resolve_token(token: &str, context: &TemplateContext<'_>) -> Optio
             }
         }
     }
+}
+
+fn garrysmod_workshop_args(settings: &Value) -> Option<String> {
+    let mut args = Vec::new();
+    if !settings
+        .get("workshop_auto_update")
+        .map_or(Some(true), Value::as_bool)?
+    {
+        args.extend(["+host_workshop_autoupdate", "0"]);
+    }
+    let collection = settings
+        .get("workshop_collection_id")
+        .map_or(Some(""), Value::as_str)?;
+    if !collection.is_empty() {
+        if !app_core::workshop_ids::is_canonical_id(collection) {
+            return None;
+        }
+        args.extend(["+host_workshop_collection", collection]);
+    }
+    Some(args.join("\n"))
 }
 
 pub(super) fn lookup_dontstarve_launch_token(

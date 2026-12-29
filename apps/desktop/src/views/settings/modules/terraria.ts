@@ -1,5 +1,6 @@
 import type { TranslateFn } from "../../../i18n";
 import type { SettingsModuleDefinition, SettingsModuleFieldGroup } from "../module-types";
+import { buildSchemaEnumOptionKey } from "../settings-schema";
 import type { GuidedFieldCopy, GuidedSettingsField, GuidedSettingsSection } from "../settings-schema";
 import { terrariaReadBoolean, terrariaReadString } from "./terraria-helpers";
 
@@ -8,18 +9,6 @@ const WORLD_FILE_PATTERN = /^[^\\/]+\.wld$/i;
 function readCatalogText(t: TranslateFn, key: string): string | undefined {
   const value = t(key, undefined, "");
   return value.trim() ? value : undefined;
-}
-
-function buildSchemaEnumOptionKey(value: unknown): string {
-  const raw = String(value).trim();
-  const prefix = raw.startsWith("-") ? "minus_" : "";
-  const normalized = raw
-    .replace(/^-+/, "")
-    .replace(/[^A-Za-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .toLowerCase();
-
-  return `${prefix}${normalized || "empty"}`;
 }
 
 function buildTerrariaFieldCopy(key: string, t: TranslateFn): GuidedFieldCopy | undefined {

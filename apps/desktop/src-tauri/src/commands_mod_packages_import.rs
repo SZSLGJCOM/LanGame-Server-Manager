@@ -18,6 +18,7 @@ pub(in crate::commands::commands_mod_staging) fn manages_local_imports(
             target.module_id.as_str(),
             "abioticfactor"
                 | "sevendaystodie"
+                | "left4dead2"
                 | "humanitz"
                 | "enshrouded"
                 | "valheim"
@@ -27,8 +28,6 @@ pub(in crate::commands::commands_mod_staging) fn manages_local_imports(
                 | "necesse"
                 | "rust"
                 | "windrose"
-                | "satisfactory"
-                | "astroneer"
                 | "sonsoftheforest"
         )
 }

@@ -135,6 +135,7 @@ const DST_FIELD_ENUM_KEYS: Record<string, Record<string, string>> = {
   master_wanderingtrader_enabled: DST_ENABLED_ENUM_KEYS,
   world_basicresource_regrowth: DST_ENABLED_ENUM_KEYS,
   caves_acidrain_enabled: DST_ENABLED_ENUM_KEYS,
+  caves_shadowthrall_centipede: { never: "disabled", default: "enabled" },
   world_resettime: {
     none: "reset.disabled", slow: "reset.slow", default: "reset.default",
     fast: "reset.fast", always: "reset.instant"

@@ -1,4 +1,5 @@
 import type { SteamWorkshopInstallationSnapshot, SteamWorkshopLookupItem } from "../../types";
+import { isWorkshopId } from "../../domain/workshop-id";
 import { isClientOnlyDstWorkshopItem } from "./mod-workbench-model";
 
 const MAX_MANIFEST_BYTES = 1024 * 1024;
@@ -6,7 +7,6 @@ const MAX_MANIFEST_ITEMS = 8192;
 const LOOKUP_BATCH_SIZE = 64;
 const LOOKUP_CONCURRENCY = 4;
 const MAX_COLLECTION_DEPTH = 32;
-const MAX_WORKSHOP_ID = 18446744073709551615n;
 
 export interface ParsedWorkshopManifest {
   ids: string[];
@@ -44,13 +44,9 @@ export interface WorkshopManifestDependencies {
   isCurrent: () => boolean;
 }
 
-function validWorkshopId(value: string): boolean {
-  return /^[1-9]\d{5,19}$/.test(value) && BigInt(value) <= MAX_WORKSHOP_ID;
-}
-
 function tokenWorkshopId(token: string): string | null {
   const plainId = token.replace(/^workshop-/i, "");
-  if (validWorkshopId(plainId)) return plainId;
+  if (isWorkshopId(plainId)) return plainId;
   const urlText = /^(?:www\.)?steamcommunity\.com\//i.test(token) ? `https://${token}` : token;
   let url: URL;
   try {
@@ -65,7 +61,7 @@ function tokenWorkshopId(token: string): string | null {
     return null;
   }
   const ids = url.searchParams.getAll("id");
-  return ids.length === 1 && validWorkshopId(ids[0]) ? ids[0] : null;
+  return ids.length === 1 && isWorkshopId(ids[0]) ? ids[0] : null;
 }
 
 export function parseWorkshopManifest(text: string): ParsedWorkshopManifest {
@@ -145,7 +141,7 @@ export async function inspectWorkshopManifest(
   if (!Number.isSafeInteger(appId) || appId <= 0) throw new RangeError("A valid Steam app ID is required");
   const manifestIds = [...new Set(ids)];
   const explicitIds = new Set(manifestIds);
-  if (manifestIds.length > MAX_MANIFEST_ITEMS || manifestIds.some((id) => !validWorkshopId(id))) {
+  if (manifestIds.length > MAX_MANIFEST_ITEMS || manifestIds.some((id) => !isWorkshopId(id))) {
     throw new RangeError("Workshop manifest IDs are invalid or exceed the 8192-item limit");
   }
   ensureCurrent(dependencies);
@@ -190,7 +186,7 @@ export async function inspectWorkshopManifest(
         const childParents = parents.get(child.id) ?? new Set<string>();
         childParents.add(id);
         parents.set(child.id, childParents);
-        if (!validWorkshopId(child.id)) {
+        if (!isWorkshopId(child.id)) {
           addIssue(child.id, "unresolved");
         } else if (!seen.has(child.id)) {
           if (seen.size === MAX_MANIFEST_ITEMS) throw new RangeError("Workshop collection expansion exceeds the 8192-item inspection limit");

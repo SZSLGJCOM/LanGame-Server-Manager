@@ -25,7 +25,7 @@ export const ZH_CN_ENSHROUDED_MESSAGES: MessageCatalog = {
   "enshrouded.settings.sections.survival": "生存规则",
   "enshrouded.settings.sections.survivalDescription": "耐久、饥饿、食物增益、滑翔湍流、死亡处理和诅咒压力。",
   "enshrouded.settings.sections.visitor_role": "参观者角色",
-  "enshrouded.settings.sections.visitor_roleDescription": "用于观光或活动的访问，编辑表面最小。",
+  "enshrouded.settings.sections.visitor_roleDescription": "为参观或参加活动的玩家设置访问权限，限制他们可以修改的内容。",
   "enshrouded.settings.sections.world": "世界节奏",
   "enshrouded.settings.sections.worldDescription": "难度预设、天气与昼夜时长。",
   "enshrouded.settings.tags.BaseBuilding": "基地建造",

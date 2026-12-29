@@ -14,7 +14,7 @@ fn fixture(label: &str) -> (PathBuf, ResolvedManualModTarget) {
     fs::create_dir_all(&target_path).unwrap();
     let target = ResolvedManualModTarget {
         instance_id: "management-test".into(),
-        module_id: "7daystodie".into(),
+        module_id: "sevendaystodie".into(),
         source_label: "local".into(),
         target_label: "Mods".into(),
         target_path,

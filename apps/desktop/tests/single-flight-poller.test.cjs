@@ -4,6 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
 const desktopRoot = path.resolve(__dirname, "..");
 
@@ -17,10 +18,7 @@ function loadSourceModule(relativePath, imports, globals = {}) {
   return exports;
 }
 
-require.extensions[".ts"] = function compileTypeScript(module, filename) {
-  const source = fs.readFileSync(filename, "utf8");
-  module._compile(transpileTypeScript(source, filename), filename);
-};
+registerTypeScript();
 
 const { SingleFlightPoller } = require(path.join(
   desktopRoot,

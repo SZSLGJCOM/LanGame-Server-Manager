@@ -29,7 +29,7 @@ const SECTION_COPY: Record<string, { title: string; description: string }> = {
   },
   advanced: {
     title: "Advanced",
-    description: "Low-level launch arguments and settings that should stay explicit."
+    description: "Additional launch arguments and server options."
   }
 };
 

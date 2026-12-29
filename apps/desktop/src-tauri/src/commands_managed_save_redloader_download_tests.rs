@@ -1,9 +1,11 @@
 use super::*;
-use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 
+const UNITY_URL: &str = "https://unity.bepinex.dev/libraries/2022.2.16.zip";
+
 async fn fetch(
+    source: &str,
     expected: &[u8],
     reply: impl Fn(&str) -> (&'static str, Vec<u8>),
 ) -> (Result<Vec<u8>, DownloadFailure>, usize) {
@@ -36,10 +38,7 @@ async fn fetch(
         }
     };
     let deadline = Instant::now() + Duration::from_secs(10);
-    let archive = Archive {
-        name: "Unity library",
-        size: expected.len(),
-    };
+    let archive = Archive::for_source(source, expected.len());
     let sha256 = io::digest(expected);
     let result = tokio::select! {
         result = download_archive(&client, url, archive, &sha256, deadline) => result,
@@ -51,7 +50,7 @@ async fn fetch(
 #[tokio::test]
 async fn resumes_an_interrupted_worker_without_crossing_the_next_range() {
     let expected = [vec![1; 524_288], vec![2; 4096], vec![3; 520_192], vec![4]].concat();
-    let (result, calls) = fetch(&expected, |range| match range {
+    let (result, calls) = fetch(REDLOADER_URL, &expected, |range| match range {
         "bytes=0-524287" => (
             "206 Partial Content\r\nContent-Range: bytes 0-524287/1048577",
             vec![1; 524_288],
@@ -91,7 +90,7 @@ async fn interrupted_range_never_appends_a_full_response_or_retries_a_stalled_of
         ),
         ("429 Too Many Requests", vec![], "429"),
     ] {
-        let (result, calls) = fetch(b"abc", |range| match range {
+        let (result, calls) = fetch(UNITY_URL, b"abc", |range| match range {
             "bytes=0-2" => (
                 "206 Partial Content\r\nContent-Range: bytes 0-2/3\r\nContent-Length: 3",
                 vec![0],
@@ -112,13 +111,51 @@ async fn interrupted_range_never_appends_a_full_response_or_retries_a_stalled_of
 #[tokio::test]
 async fn uses_the_first_full_response_without_restarting() {
     let expected = vec![7; 524_289];
-    let (result, calls) = fetch(&expected, |range| {
-        assert_eq!(range, "bytes=0-524287");
-        ("200 OK", vec![7; 524_289])
+    for (source, first) in [
+        (REDLOADER_URL, "bytes=0-524287"),
+        (UNITY_URL, "bytes=0-131071"),
+    ] {
+        let (result, calls) = fetch(source, &expected, |range| {
+            assert_eq!(range, first);
+            ("200 OK", expected.clone())
+        })
+        .await;
+        assert!(result.unwrap() == expected);
+        assert_eq!(calls, 1);
+    }
+}
+
+#[tokio::test]
+async fn unity_resumes_the_probe_before_fetching_the_remaining_bytes() {
+    let expected = [vec![1; 4096], vec![2; 126_976], vec![3; 7]].concat();
+    let (result, calls) = fetch(UNITY_URL, &expected, |range| match range {
+        "bytes=0-131071" => (
+            "206 Partial Content\r\nContent-Range: bytes 0-131071/131079\r\nContent-Length: 131072",
+            vec![1; 4096],
+        ),
+        "bytes=4096-131071" => (
+            "206 Partial Content\r\nContent-Range: bytes 4096-131071/131079",
+            vec![2; 126_976],
+        ),
+        "bytes=131072-131078" => (
+            "206 Partial Content\r\nContent-Range: bytes 131072-131078/131079",
+            vec![3; 7],
+        ),
+        _ => panic!("unexpected range {range}"),
     })
     .await;
     assert!(result.unwrap() == expected);
-    assert_eq!(calls, 1);
+    assert_eq!(calls, 3);
+}
+
+#[test]
+fn only_slow_unity_transfers_keep_short_ranges() {
+    let unity = Archive::for_source(UNITY_URL, 1_866_648);
+    let loader = Archive::for_source(REDLOADER_URL, 36_770_854);
+    let slow = Duration::from_secs(5);
+    assert_eq!(unity.after_first_range(slow).range_bytes, 131_072);
+    assert_eq!(unity.after_first_range(Duration::ZERO).range_bytes, 524_288);
+    assert_eq!(loader.after_first_range(slow).range_bytes, 524_288);
 }
 
 #[tokio::test]
@@ -147,7 +184,7 @@ async fn rejects_mismatched_ranges_lengths_hashes_and_throttling_without_a_fallb
         ("200 OK", 3, "does not match the reviewed release"),
         ("429 Too Many Requests", 0, "429"),
     ] {
-        let (result, calls) = fetch(b"abc", |_| (headers, vec![0; bytes])).await;
+        let (result, calls) = fetch(UNITY_URL, b"abc", |_| (headers, vec![0; bytes])).await;
         let Err(DownloadFailure::Remote(error)) = result else {
             panic!("unexpected result {result:?}");
         };

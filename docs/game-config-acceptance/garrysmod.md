@@ -8,8 +8,8 @@
 ## `2026-12-29-windows_27128718.json`
 
 - Evidence: `best_effort_verified` at `2026-12-29` (build `Windows Steam public 27128718`)
-- Sources: `setup`, `console`, `launch`, `accounts`, `server_cfg`, `sandbox`, `persist`, `player_data`, `windows_27128718`
-- Coverage: editable `39`, specialized `0`, derived `0`, generated `0`, excluded `12`
+- Sources: `setup`, `console`, `launch`, `workshop`, `accounts`, `server_cfg`, `sandbox`, `persist`, `player_data`, `windows_27128718`
+- Coverage: editable `42`, specialized `0`, derived `0`, generated `0`, excluded `12`
 
 ### Initial native files
 
@@ -29,7 +29,7 @@
 
 ```json
 {
-  "pre_start": "Materialize the dedicated configuration under the instance game directory and preserve the existing server.cfg.",
+  "pre_start": "Write the dedicated configuration and Workshop list for the instance, preserving the original server.cfg. The fixture checks the files and arguments, not Steam downloads or addon loading.",
   "save_stage": "Render the managed langame.cfg template from validated instance settings."
 }
 ```
@@ -76,7 +76,10 @@
   "sbox_weapons": false,
   "server_name": "Sandbox Friends",
   "server_password": "acceptance-pass",
-  "voice_chat": false
+  "voice_chat": false,
+  "workshop_auto_update": false,
+  "workshop_collection_id": "157384458",
+  "workshop_item_ids": "123277559\n111412589"
 }
 ```
 
@@ -85,6 +88,16 @@
 ```json
 {
   "files": [
+    {
+      "format": "text",
+      "fragments": [
+        "\"my_workshop_addons\"\n{\n",
+        "\"1\" { \"wsid\" \"123277559\" }",
+        "\"2\" { \"wsid\" \"111412589\" }"
+      ],
+      "path": "garrysmod/cfg/srcds_workshop_ids.txt",
+      "root": "install"
+    },
     {
       "format": "text",
       "fragments": [
@@ -157,6 +170,10 @@
       "langame.cfg",
       "+maxplayers",
       "12",
+      "+host_workshop_autoupdate",
+      "0",
+      "+host_workshop_collection",
+      "157384458",
       "+gamemode",
       "sandbox",
       "+sbox_persist",

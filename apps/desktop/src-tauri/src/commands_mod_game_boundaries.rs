@@ -1,6 +1,24 @@
 //! Some games derive their loaded Mod set from more than the imported files.
 use super::*;
 
+impl ResolvedManualModTarget {
+    // SourceMod, Metamod and loose scripts can share this folder with VPKs.
+    // Moving one of those directories would disable unrelated plug-ins.
+    pub(in crate::commands) fn allows_inventory_entry(
+        &self,
+        path: &Path,
+        metadata: &fs::Metadata,
+    ) -> bool {
+        self.module_id != "left4dead2"
+            || (metadata.is_file()
+                && path.extension().is_some_and(|extension| {
+                    self.accepts
+                        .iter()
+                        .any(|kind| extension.eq_ignore_ascii_case(kind))
+                }))
+    }
+}
+
 pub(in crate::commands) fn validate_game_mod_mutation(module_id: &str) -> Result<(), String> {
     let (code, message, documentation_url) = match module_id {
         "astroneer" => (
@@ -67,6 +85,7 @@ mod tests {
         for module_id in [
             "abioticfactor",
             "sevendaystodie",
+            "left4dead2",
             "humanitz",
             "enshrouded",
             "valheim",

@@ -63,7 +63,7 @@ import { useNexusWebsiteLogin } from "./use-nexus-website-login";
 import { nexusErrorText, nexusText } from "./nexus-mods-messages";
 import { nexusReferencesFromDrop, nexusReferencesFromText } from "./nexus-mod-reference";
 import { parseEvolvedModIds } from "./ark-evolved-mod-ids";
-import { arkModFields, arkModCompatibilityDiffers, arkModUnionSettings, arkModEnabledCounts, applyArkSharedModAction, type ArkModChange } from "./ark-map-mods";
+import { arkModFields, arkModWorkbenchSummary, applyArkSharedModAction, type ArkModChange } from "./ark-map-mods";
 import { WorkshopCollectionLibrary } from "./WorkshopCollectionLibrary";
 import { WorkshopCollectionRemovalDialog } from "./WorkshopCollectionRemovalDialog";
 import { useWorkshopCollectionRemoval } from "./useWorkshopCollectionRemoval";
@@ -202,12 +202,11 @@ function InstanceModWorkbench(props: ModWorkbenchProps) {
   );
   const isArk = arkModFields(moduleId).length > 0;
   const arkProjection = useMemo(() => {
-    try { return { settings: arkModUnionSettings(settings, moduleId),
-      differs: isArk && arkModCompatibilityDiffers(settings, moduleId), error: false }; }
-    catch { return { settings, differs: false, error: true }; }
+    const empty = { settings, differs: false, counts: new Map<string, number>(), total: 0 };
+    if (!isArk) return { ...empty, error: false };
+    try { return { ...arkModWorkbenchSummary(settings, moduleId), error: false }; }
+    catch { return { ...empty, error: true }; }
   }, [settings, moduleId, isArk]);
-  const arkMapCounts = useMemo(() => isArk && !arkProjection.error ? arkModEnabledCounts(settings, moduleId)
-    : { counts: new Map<string, number>(), total: 0 }, [isArk, arkProjection.error, settings, moduleId]);
   const workflow = MOD_WORKFLOW_CATALOG[moduleId] ?? {
     moduleId,
     provider: workflowProviderFromModuleDetails(props.moduleDetails),
@@ -238,8 +237,8 @@ function InstanceModWorkbench(props: ModWorkbenchProps) {
   const [manualInventory, setManualInventory] = useState<ManualModInventoryResult | null>(null);
   const instanceInventory = manualInventory?.instance_id === props.details.summary.id ? manualInventory : null;
   const configuredEntries = useMemo(
-    () => buildConfiguredEntries(moduleId, isArk ? arkProjection.settings : settings, props.moduleDetails, collectionMemberIds, instanceInventory?.items),
-    [moduleId, props.moduleDetails, settings, collectionMemberIds, isArk, arkProjection.settings, instanceInventory]
+    () => buildConfiguredEntries(moduleId, arkProjection.settings, props.moduleDetails, collectionMemberIds, instanceInventory?.items),
+    [moduleId, props.moduleDetails, collectionMemberIds, arkProjection.settings, instanceInventory]
   );
   const configurableEntries = useMemo(
     () => buildConfigurableEntries(moduleId, configuredEntries),
@@ -1840,7 +1839,7 @@ function InstanceModWorkbench(props: ModWorkbenchProps) {
                     {official ? <span>{t(isAbioticOfficialModId(id) ? "abiotic.settings.mods.nextStart"
                       : "servers.mods.lifecycle.needs-configuration")}</span> : null}
                     {isArk ? <><span className="ark-mod-default-label">{sharedArkMember ? locale === "zh-CN" ? "共用默认" : "Shared defaults"
-                      : locale === "zh-CN" ? "仅地图配置" : "Map configuration"}</span><span data-ark-mod-map-count>{arkMapCounts.counts.get(row.id) ?? 0}/{arkMapCounts.total}{locale === "zh-CN" ? " 地图" : " maps"}</span></> : null}
+                      : locale === "zh-CN" ? "仅地图配置" : "Map configuration"}</span><span data-ark-mod-map-count>{arkProjection.counts.get(row.id) ?? 0}/{arkProjection.total}{locale === "zh-CN" ? " 地图" : " maps"}</span></> : null}
                   </span>
                 </span>
               </button>}

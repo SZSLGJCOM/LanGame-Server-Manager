@@ -7,12 +7,7 @@ const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) => {
-    module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-  };
-}
-require.extensions[".css"] = (module) => module._compile("module.exports = {};", module.filename);
+require("./helpers/register-configuration-imports.cjs");
 require.extensions[".png"] = (module, filename) => { module.exports = filename; };
 
 const root = path.resolve(__dirname, "../../..");
@@ -417,7 +412,7 @@ test("survival modules keep gameplay, operator credentials and network controls 
     sonsoftheforest: { game_mode: "world", save_mode: "world", idle_day_cycle_speed: "world" },
     soulmask: { pvp_mode_arg: "world", admin_password: "access" },
     spaceengineers: { game_mode: "world", welder_speed: "world", destructible_blocks: "world", pause_when_empty: "performance" },
-    tabletopsimulator: { server_country: "network" },
+    tabletopsimulator: { server_country: "network", workshop_item_id: "workshop" },
     squad: { enforce_team_balance: "world", tk_auto_kick_enabled: "world", reserved_slots: "access", public_queue_limit: "access", joining_player_timeout_seconds: "network", remote_admin_hosts: "access", remote_ban_hosts: "access", excluded_factions: "world", excluded_layers: "world", excluded_levels: "world" },
     terraria: { upnp: "network", steam: "network", seed: "world", disableannouncementbox: "world", announcementboxrange: "world" },
     theforest: { admin_password: "access", allow_cheats: "access" },

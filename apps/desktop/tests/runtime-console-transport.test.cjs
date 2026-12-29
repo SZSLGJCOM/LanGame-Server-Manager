@@ -74,7 +74,7 @@ test("all current modules select their declared text channel without sending act
     sonsoftheforest: "stdin", soulmask: "source_rcon", squad: "source_rcon", terraria: "stdin",
     theforest: "stdin", unturned: "stdin", valheim: "stdin", vrising: "source_rcon", windrose: null
   };
-  assert.equal(Object.keys(expected).length, 42);
+  assert.deepEqual(Object.keys(expected).sort(), require("../../../scripts/game-module-ids.json"));
   for (const [id, transport] of Object.entries(expected)) {
     const result = resolve(actualModule(id), remoteSettings);
     assert.equal(result.available, transport !== null, id);

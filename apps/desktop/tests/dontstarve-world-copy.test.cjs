@@ -2,14 +2,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (module, filename) => {
-    module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-  };
-}
-require.extensions[".css"] = (module) => module._compile("module.exports = {};", module.filename);
+require("./helpers/register-configuration-imports.cjs");
 
 const { parseGuidedSettingsSchema } = require("../src/views/settings/guided-settings.ts");
 const { EN_US_MESSAGES } = require("../src/i18n-messages.ts");
@@ -36,17 +30,22 @@ const reviewedCopyFields = [
   "backup_log_count", "backup_log_period", "caves_acidrain_enabled",
   "caves_atriumgate", "caves_bat_boss", "caves_berrybush", "caves_boons",
   "caves_cavelight", "caves_chest_mimics", "caves_daywalker",
-  "caves_evergreen_regrowth", "caves_itemmimics", "caves_moon_spider",
+  "caves_evergreen_regrowth", "caves_gelblobs", "caves_ghosts",
+  "caves_ink_blights", "caves_itemmimics", "caves_moon_spider",
   "caves_mutated_birds", "caves_mutated_merm", "caves_mutated_spiderqueen",
-  "caves_prefabswaps_start", "caves_reeds_regrowth", "caves_rifts_enabled",
-  "caves_rifts_frequency", "caves_rocky_boss", "caves_start_location", "caves_task_set",
+  "caves_prefabswaps_start", "caves_rabbits_setting", "caves_reeds_regrowth",
+  "caves_rifts_enabled", "caves_rifts_frequency", "caves_rocky_boss",
+  "caves_shadowthrall_centipede", "caves_shadowthrall_parasites",
+  "caves_start_location", "caves_tallbirds_setting", "caves_task_set",
   "caves_touchstone", "caves_tree_rock", "caves_tree_rock_regrowth",
-  "caves_twiggytrees_regrowth", "caves_wormattacks_boss", "master_alternatehunt",
+  "caves_twiggytrees_regrowth", "caves_vent_mite", "caves_wormattacks_boss",
+  "master_alternatehunt",
   "master_antliontribute", "master_balatro", "master_bananabush_portalrate",
-  "master_boons", "master_cactus_regrowth", "master_daywalker2",
-  "master_eyeofterror", "master_frograin", "master_frogs",
+  "master_boons", "master_buzzard_setting", "master_cactus_regrowth", "master_daywalker2",
+  "master_eyeofterror", "master_frograin", "master_frogs", "master_ghosts",
   "master_hound_mounds", "master_hunt", "master_junkyard",
-  "master_lightcrab_portalrate", "master_lunarhail_frequency", "master_monkeytail_portalrate",
+  "master_lightcrab_portalrate", "master_lightninggoat_setting", "master_lunarhail_frequency",
+  "master_lunarthrall_plants", "master_monkeytail_portalrate",
   "master_mutated_bearger", "master_mutated_bird_gestalt", "master_mutated_birds",
   "master_mutated_buzzard_gestalt", "master_mutated_deerclops", "master_mutated_merm",
   "master_mutated_spiderqueen", "master_mutated_warg", "master_ocean_otterdens",
@@ -55,7 +54,7 @@ const reviewedCopyFields = [
   "master_portal_spawnrate", "master_powder_monkey_portalrate", "master_rabbits_setting",
   "master_reeds_regrowth", "master_rifts_enabled", "master_rifts_frequency",
   "master_sharkboi", "master_spiders_setting", "master_stageplays",
-  "master_summerhounds", "master_terrariumchest", "master_walrus_setting",
+  "master_summerhounds", "master_tallbirds_setting", "master_terrariumchest", "master_walrus_setting",
   "master_wanderingtrader_enabled", "master_winterhounds", "world_basicresource_regrowth",
   "world_crow_carnival", "world_ghostenabled", "world_ghostsanitydrain",
   "world_hallowed_nights", "world_lessdamagetaken", "world_portalresurection",
@@ -89,6 +88,7 @@ test("DST reviewed fields show meaningful bilingual names and descriptions", () 
   assert.equal(zh.get("caves_rifts_enabled").title, "暗影裂隙");
   assert.equal(zh.get("caves_bat_boss").title, "猎犬蝙蝠");
   assert.equal(zh.get("caves_rocky_boss").title, "岩石大师");
+  assert.deepEqual(labels(zh, "caves_shadowthrall_centipede"), { never: "禁用", default: "启用" });
   const en = fieldsFor("en-US", EN_US_MESSAGES);
   assert.equal(en.get("caves_bat_boss").title, "Hound Batilisks");
   assert.equal(en.get("caves_rocky_boss").title, "Rock Masters");

@@ -7,12 +7,7 @@ const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = (loaded, filename) => {
-    loaded._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-  };
-}
-require.extensions[".css"] = () => {};
+require("./helpers/register-configuration-imports.cjs");
 const t = (key) => key;
 
 function load(relative, mocks = {}) {

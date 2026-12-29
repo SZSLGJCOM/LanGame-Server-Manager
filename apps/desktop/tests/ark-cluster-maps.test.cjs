@@ -2,11 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
-for (const extension of [".ts", ".tsx"]) require.extensions[extension] = (loaded, filename) => {
-  loaded._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-};
-require.extensions[".css"] = (loaded) => loaded._compile("module.exports = {};", loaded.filename);
+require("./helpers/register-configuration-imports.cjs");
 const { ARK_ADDITIONAL_MAP_LIMIT, readAdditionalArkMaps, validateAdditionalArkMaps, readArkMapSuggestions,
   buildArkMapSelectionPatch, mergeArkMapSuggestions, newArkMapId, getArkMapSettingsValidationIssues, buildArkMapPortGroups } = require("../src/views/settings/ark-cluster-maps.ts");
 const { parseInstanceArkMapAvailability } = require("../src/ark-map-availability.ts");

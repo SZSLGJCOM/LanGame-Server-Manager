@@ -345,6 +345,8 @@ export const ARK_ASA_FOUNDATION_GROUPS: Record<string, ArkGroupSpec[]> = {
       fallbackTitle: "Map environment and landmarks",
       layoutClass: "ark-world-environment",
       keys: [
+        "elemental_island_shutdown_frequency_multiplier",
+        "elemental_island_shutdown_duration_multiplier",
         "valguero_memorial_entries"
       ]
     }

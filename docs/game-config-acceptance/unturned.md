@@ -724,3 +724,57 @@
   }
 }
 ```
+
+## `2026-12-29-native_config_3_26_3_17.json`
+
+- Evidence: `best_effort_verified` at `2026-12-29` (build `Official U3-SDK 3.26.3.17 (b54458bcf01237de3a2bb26845faa16a229e3c09)`)
+- Sources: `native_config_3_26_3_17`
+- Coverage: editable `1`, specialized `0`, derived `0`, generated `0`, excluded `0`
+
+### Initial native files
+
+```json
+{
+  "files": [
+    {
+      "content": "Version 1\nServer\n{\n\tDisable_ICE true // Steam\n\tFuture_Value 99\n}\n",
+      "path": "Servers/acceptance-unturned/Config.txt",
+      "root": "install"
+    }
+  ]
+}
+```
+
+### Settings
+
+```json
+{
+  "native_server_disable_ice": false
+}
+```
+
+### Expected outputs
+
+```json
+{
+  "files": [
+    {
+      "format": "text",
+      "fragments": [
+        "Server\n{\n\tDisable_ICE false // Steam\n\tFuture_Value 99"
+      ],
+      "path": "Servers/acceptance-unturned/Config.txt",
+      "root": "install"
+    }
+  ],
+  "launch": {
+    "arguments": [
+      "-batchmode",
+      "-nographics",
+      "-Port/27015",
+      "+InternetServer/acceptance-unturned"
+    ],
+    "executable_suffix": "Unturned.exe"
+  }
+}
+```

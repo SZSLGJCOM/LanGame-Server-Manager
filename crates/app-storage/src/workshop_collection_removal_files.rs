@@ -4,11 +4,12 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use app_core::workshop_ids::is_canonical_id;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use super::{failure, valid_id};
+use super::failure;
 use crate::StorageError;
 use crate::atomic_file::{compare_and_swap_optional_file_atomically, write_file_atomically};
 
@@ -160,7 +161,7 @@ pub(crate) fn recover(root: &Path, active: bool) -> Result<(), StorageError> {
         || canonical_uuid.as_deref() != Some(&journal.operation_id)
         || journal.members.len() > 8192
         || ids.len() != journal.members.len()
-        || journal.members.iter().any(|id| !valid_id(id))
+        || journal.members.iter().any(|id| !is_canonical_id(id))
         || !valid_digest(&journal.original_sha256)
         || !valid_digest(&journal.replacement_sha256)
     {

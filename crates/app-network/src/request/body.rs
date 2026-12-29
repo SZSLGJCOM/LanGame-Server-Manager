@@ -1,6 +1,7 @@
+use std::io::Read;
 use std::time::Duration;
 
-use reqwest::{Client, Request, Url};
+use reqwest::{Client, Request, Url, header};
 use tokio::time::{Instant, timeout_at};
 
 use super::{NetworkError, request_candidates, send_with_retry};
@@ -16,6 +17,7 @@ pub struct PublicBytes {
 /// Read public metadata under one deadline covering headers, retries and body.
 /// The caller must use a Client without default credentials/cookies and validate
 /// the payload before recording source health. An incomplete body is discarded.
+/// With explicit `Accept-Encoding: gzip`, both wire and decoded bytes are bounded.
 pub async fn read_public_bytes(
     client: &Client,
     request: Request,
@@ -52,6 +54,10 @@ pub(super) async fn read_from_sources(
     resolve: impl FnOnce(&str) -> Vec<String>,
 ) -> Result<PublicBytes, NetworkError> {
     let deadline = Instant::now() + budget;
+    let accept_gzip = request
+        .headers()
+        .get(header::ACCEPT_ENCODING)
+        .is_some_and(|value| value.as_bytes().eq_ignore_ascii_case(b"gzip"));
     let values = request_candidates(&request, resolve);
     let mut last_error = None;
     for (index, value) in values.iter().enumerate() {
@@ -102,6 +108,9 @@ pub(super) async fn read_from_sources(
                 }
                 bytes.extend_from_slice(&chunk);
             }
+            if accept_gzip {
+                bytes = decode_metadata(response.headers(), bytes, max_bytes, &origin)?;
+            }
             if Instant::now() >= source_deadline {
                 return Err(NetworkError::Deadline {
                     attempts: index + 1,
@@ -136,4 +145,42 @@ pub(super) async fn read_from_sources(
         attempts: 0,
         origin: request.url().origin().ascii_serialization(),
     }))
+}
+
+// Archive and range transfers rely on the exact representation. Only a metadata
+// caller that requested gzip gets decoding, without enabling it on every client.
+fn decode_metadata(
+    headers: &header::HeaderMap,
+    bytes: Vec<u8>,
+    limit: usize,
+    origin: &str,
+) -> Result<Vec<u8>, NetworkError> {
+    let invalid = || NetworkError::InvalidEncoding {
+        origin: origin.to_owned(),
+    };
+    let mut encodings = headers.get_all(header::CONTENT_ENCODING).iter();
+    let Some(encoding) = encodings.next() else {
+        return Ok(bytes);
+    };
+    if encodings.next().is_some() {
+        return Err(invalid());
+    }
+    if encoding.as_bytes().eq_ignore_ascii_case(b"identity") {
+        return Ok(bytes);
+    }
+    if !encoding.as_bytes().eq_ignore_ascii_case(b"gzip") {
+        return Err(invalid());
+    }
+    let mut decoded = Vec::new();
+    flate2::read::MultiGzDecoder::new(bytes.as_slice())
+        .take(limit.saturating_add(1) as u64)
+        .read_to_end(&mut decoded)
+        .map_err(|_| invalid())?;
+    if decoded.len() > limit {
+        return Err(NetworkError::BodyTooLarge {
+            max_bytes: limit,
+            origin: origin.to_owned(),
+        });
+    }
+    Ok(decoded)
 }

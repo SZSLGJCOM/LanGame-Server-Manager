@@ -24,7 +24,9 @@ fn cdn_preserves_the_query_and_selects_community_without_changing_tls_identity()
             reqwest::Url::parse(BROWSE).unwrap().query()
         );
         assert_eq!(cdn.headers()[reqwest::header::HOST], COMMUNITY_HOST);
+        assert_eq!(cdn.headers()[reqwest::header::ACCEPT_ENCODING], "gzip");
         let direct = &requests[1 - cdn_index].request;
+        assert_eq!(direct.headers()[reqwest::header::ACCEPT_ENCODING], "gzip");
         assert_eq!(direct.url().as_str(), BROWSE);
         assert!(!direct.headers().contains_key(reqwest::header::HOST));
     }

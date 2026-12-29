@@ -64,6 +64,12 @@ key = "-ttsServerCountry"
 schema_key = "server_country"
 surface = "launch_arg"
 
+[[items]]
+source = "launch"
+key = "-ttsServerWorkshopMod"
+schema_key = "workshop_item_id"
+surface = "launch_arg"
+
 [[exclusions]]
 source = "setup"
 key = "TTS_SERVER_LOGIN_TOKEN, TTS_SERVER_AUTH_TOKEN"
@@ -86,8 +92,8 @@ reason = "Use the game's new six-digit code on each private launch. A fixed code
 
 [[exclusions]]
 source = "launch"
-key = "-ttsServerWorkshopMod, load_workshop"
-reason = "Workshop content needs a separate download, load and failure check after Steam hosting. No Workshop management or table-load readiness is declared."
+key = "load_workshop"
+reason = "The host accepts one public Workshop item on startup. Loading a replacement at runtime requires a separate CLI command. Hosting readiness does not confirm content loading."
 
 [[exclusions]]
 source = "launch"

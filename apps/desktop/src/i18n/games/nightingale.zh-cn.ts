@@ -2,7 +2,8 @@ import type { MessageCatalog } from "../../i18n-config";
 
 export const ZH_CN_NIGHTINGALE_MESSAGES: MessageCatalog = {
   "nightingale.settings.sections.world": "界域",
-  "nightingale.settings.sections.worldDescription": "来自精确安装包配置的起始界域难度。",
+  "nightingale.settings.sections.worldDescription": "选择新角色进入起始界域时的难度。",
+  "settings.schema.nightingale.starting_difficulty.option.extreme": "极难",
   "nightingale.settings.sections.network": "状态服务",
   "nightingale.settings.sections.networkDescription": "可选 HTTP 状态端点和监听地址。",
   "nightingale.settings.sections.access": "访问",

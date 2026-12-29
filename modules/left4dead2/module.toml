@@ -91,6 +91,7 @@ runtime_copy_exclusions = [
   "left4dead2/cfg/autoexec.cfg",
   "left4dead2/cfg/banned_user.cfg",
   "left4dead2/cfg/banned_ip.cfg",
+  "left4dead2/addonlist.txt",
   "left4dead2/addons",
   "left4dead2/logs",
   "left4dead2/console.log"
@@ -102,5 +103,17 @@ retained_paths = [
   "left4dead2/cfg/autoexec.cfg",
   "left4dead2/cfg/banned_user.cfg",
   "left4dead2/cfg/banned_ip.cfg",
+  "left4dead2/addonlist.txt",
   "left4dead2/addons"
 ]
+
+[mods.source]
+provider = "manual"
+label = "Left 4 Dead 2 Workshop"
+url = "https://steamcommunity.com/app/550/workshop/"
+install_note = "Extract the .vpk from any archive before importing it. Use a server-compatible add-on. For a custom campaign, select its starting map and have players install the same version."
+
+[mods.manual_staging]
+target_template = "{{paths.install_root}}/left4dead2/addons"
+target_label = "left4dead2/addons"
+accepts = ["vpk"]

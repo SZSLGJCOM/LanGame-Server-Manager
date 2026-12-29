@@ -103,6 +103,17 @@ pub(crate) fn validate_settings_against_schema(
                     .into(),
         });
     }
+    if descriptor.summary.id == "tabletopsimulator"
+        && let Some(item) = settings.get("workshop_item_id").and_then(Value::as_str)
+        && !item.is_empty()
+        && !app_core::workshop_ids::is_canonical_id(item)
+    {
+        return Err(StorageError::InvalidModuleSetting {
+            module_id: descriptor.summary.id.clone(),
+            field: "workshop_item_id".into(),
+            message: "Enter the numeric ID of a single public Workshop game.".into(),
+        });
+    }
     let save_names: &[&str] = match descriptor.summary.id.as_str() {
         "bellwright" => &["world_save_name"],
         "icarus" => &["load_prospect"],
@@ -314,6 +325,7 @@ fn collect_value_diagnostics(
         && !allowed_values
             .iter()
             .any(|allowed| schema_enum_value_matches(allowed, value))
+        && !is_retained_enum_value(schema, value)
     {
         let rendered = allowed_values
             .iter()
@@ -624,6 +636,15 @@ fn json_number_is_integer(number: &serde_json::Number) -> bool {
     number.as_i64().is_some()
         || number.as_u64().is_some()
         || number.as_f64().is_some_and(|value| value.fract() == 0.0)
+}
+
+/// Older server values may remain valid in files after a game removes them from its menu.
+pub(crate) fn is_retained_enum_value(schema: &Map<String, Value>, value: &Value) -> bool {
+    value.is_string()
+        && schema
+            .get("x-lsgm-retained-enum")
+            .and_then(Value::as_array)
+            .is_some_and(|retained| retained.contains(value))
 }
 
 fn schema_enum_value_matches(allowed: &Value, actual: &Value) -> bool {

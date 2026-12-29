@@ -4,14 +4,10 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 const { programCleanupDetails, emptyProgramCleanup } = require("./helpers/program-cleanup-fixture.cjs");
 
-function compileTypeScript(module, filename) {
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-}
-
-require.extensions[".ts"] = compileTypeScript;
-require.extensions[".tsx"] = compileTypeScript;
+registerTypeScript({ jsx: true });
 
 const {
   LibraryInstallationReader,

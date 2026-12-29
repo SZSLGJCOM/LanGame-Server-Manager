@@ -214,7 +214,7 @@ export const ZH_CN_EXTRA_MESSAGES: MessageCatalog = {
   "servers.mods.steamAccount.status.cancelling": "正在取消登录…",
   "servers.mods.asaManifest.input": "CurseForge 项目 ID",
   "servers.mods.asaManifest.placeholder": "1346144\n1346145",
-  "servers.mods.asaManifest.help": "这里就是服务器的 MOD ID 清单：按加载顺序填写服务器要加载的数字 CurseForge 项目 ID，每行一个（也支持逗号、分号分隔）。修改会自动保存；删除某个 ID 即从清单移除，该 MOD 仍保留在「我的 Mod」中。ASA 会在下次开服时下载并加载清单中的 MOD；被动加载、地图设置和 MOD 参数保持不变。单个 MOD 的开关请在「我的 Mod」中操作。",
+  "servers.mods.asaManifest.help": "按加载顺序填写数字形式的 CurseForge 项目 ID，每行一个，也可用逗号或分号分隔。清单自动保存，ASA 下次开服时下载并加载这些 Mod。移除 ID 后，Mod 仍保留在「我的 Mod」中，可在该页单独启停。被动加载、地图设置和 Mod 参数保持不变。",
   "servers.mods.asaManifest.saving": "正在保存…",
   "servers.mods.asaManifest.saved": "已保存。下次开服时 ASA 将按此清单加载。",
   "servers.mods.asaManifest.saveFailed": "清单未保存：{message}",

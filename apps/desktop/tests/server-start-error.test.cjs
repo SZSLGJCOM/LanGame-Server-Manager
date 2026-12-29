@@ -4,12 +4,9 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
-function compile(module, filename) {
-  module._compile(transpileTypeScript(fs.readFileSync(filename, "utf8"), filename), filename);
-}
-require.extensions[".ts"] = compile;
-require.extensions[".tsx"] = compile;
+registerTypeScript({ jsx: true });
 const errors = require("../src/server-start-error.ts");
 const stopErrors = require("../src/server-stop-error.ts");
 const { resolveUiMessage } = require("../src/app-ui.ts");

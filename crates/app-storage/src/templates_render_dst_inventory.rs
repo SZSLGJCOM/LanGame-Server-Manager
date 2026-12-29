@@ -333,6 +333,15 @@ pub(super) const DST_MASTER_OVERRIDE_ENTRIES: &[DstOverrideEntry] = &[
         "default",
     ),
     ("master_reeds_regrowth", "reeds_regrowth", "default"),
+    ("master_lunarthrall_plants", "lunarthrall_plants", "default"),
+    ("master_buzzard_setting", "buzzard_setting", "default"),
+    (
+        "master_lightninggoat_setting",
+        "lightninggoat_setting",
+        "default",
+    ),
+    ("master_ghosts", "ghosts", "default"),
+    ("master_tallbirds_setting", "tallbirds_setting", "default"),
 ];
 
 pub(super) const DST_CAVES_OVERRIDE_ENTRIES: &[DstOverrideEntry] = &[
@@ -444,6 +453,22 @@ pub(super) const DST_CAVES_OVERRIDE_ENTRIES: &[DstOverrideEntry] = &[
         "twiggytrees_regrowth",
         "default",
     ),
+    ("caves_ink_blights", "ink_blights", "default"),
+    ("caves_rabbits_setting", "rabbits_setting", "default"),
+    (
+        "caves_shadowthrall_centipede",
+        "shadowthrall_centipede",
+        "default",
+    ),
+    ("caves_vent_mite", "cave_vent_mite", "default"),
+    ("caves_gelblobs", "gelblobs", "default"),
+    ("caves_ghosts", "ghosts", "default"),
+    (
+        "caves_shadowthrall_parasites",
+        "shadowthrall_parasites",
+        "default",
+    ),
+    ("caves_tallbirds_setting", "tallbirds_setting", "default"),
 ];
 
 pub(super) fn dst_shard_override_entries(shard: &str) -> &'static [DstOverrideEntry] {

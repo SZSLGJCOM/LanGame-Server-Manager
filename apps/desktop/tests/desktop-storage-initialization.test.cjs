@@ -4,17 +4,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
-const { parseSource, sourceText, transpileTypeScript, visitSyntax } = require("../scripts/typescript_source_tools.cjs");
+const { parseSource, sourceText, visitSyntax } = require("../scripts/typescript_source_tools.cjs");
+const { registerTypeScript } = require("./helpers/register-typescript.cjs");
 
 const desktopRoot = path.resolve(__dirname, "..");
 
-function compileTypeScript(module, filename) {
-  const source = fs.readFileSync(filename, "utf8");
-  module._compile(transpileTypeScript(source, filename), filename);
-}
-
-require.extensions[".ts"] = compileTypeScript;
-require.extensions[".tsx"] = compileTypeScript;
+registerTypeScript({ jsx: true });
 
 function deferred() {
   let resolve;

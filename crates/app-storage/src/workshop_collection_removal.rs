@@ -2,6 +2,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use app_core::workshop_ids::is_canonical_id;
 use app_core::{InstanceDetails, InstanceProgramMode, InstanceStatus, UpdateInstanceInput};
 use serde_json::Value;
 
@@ -140,7 +141,7 @@ fn validate_removal(
     requested: &[String],
     retain_collection: bool,
 ) -> Result<Vec<String>, StorageError> {
-    if !valid_id(collection_id)
+    if !is_canonical_id(collection_id)
         || requested.is_empty()
         || requested.len() > 8192
         || (retain_collection && requested.len() != 1)
@@ -161,7 +162,7 @@ fn validate_removal(
         let id = record
             .get("id")
             .and_then(Value::as_str)
-            .filter(|id| valid_id(id))
+            .filter(|id| is_canonical_id(id))
             .ok_or_else(|| invalid("invalid saved collection ID"))?;
         if !ids.insert(id) {
             return Err(invalid("duplicate saved collection ID"));
@@ -180,7 +181,7 @@ fn validate_removal(
             .map(|value| {
                 value
                     .as_str()
-                    .filter(|id| valid_id(id))
+                    .filter(|id| is_canonical_id(id))
                     .map(str::to_owned)
                     .ok_or_else(|| invalid("invalid saved member ID"))
             })
@@ -209,7 +210,7 @@ fn validate_removal(
     };
     let requested_set = requested
         .iter()
-        .filter(|id| valid_id(id))
+        .filter(|id| is_canonical_id(id))
         .cloned()
         .collect::<BTreeSet<_>>();
     if requested_set.len() != requested.len() || !requested_set.is_subset(&removable) {
@@ -227,13 +228,6 @@ fn validate_removal(
         ));
     }
     Ok(requested_set.into_iter().collect())
-}
-
-fn valid_id(id: &str) -> bool {
-    (6..=20).contains(&id.len())
-        && !id.starts_with('0')
-        && id.bytes().all(|byte| byte.is_ascii_digit())
-        && id.parse::<u64>().is_ok()
 }
 
 fn invalid(message: impl Into<String>) -> StorageError {

@@ -66,12 +66,19 @@ export function projectArkModSettings(settings: Readonly<SettingsObject>, module
   if (!arkModFields(moduleId).length || map === null) return { ...settings };
   const overrides = readArkModMapOverrides(settings, moduleId);
   if (!readArkModScopes(settings, "").some((entry) => entry.key === map)) throw new ArkModScopeError("scope");
-  const entry = overrides[map];
+  return applyMapOverride(settings, moduleId, overrides[map]);
+}
+
+function applyMapOverride(settings: Readonly<SettingsObject>, moduleId: string, entry: ArkModMapOverride | undefined): SettingsObject {
   if (!entry) return { ...settings };
-  const result = { ...settings }, asa = moduleId === "arksurvivalascended", shared = readAsaModMembership(settings);
-  const active = asa ? shared.active : parseEvolvedModIds(settings.active_mod_ids);
-  result[asa ? "mod_ids_csv" : "active_mod_ids"] = orderedMembership(active, entry.mods, "active", entry.active_order).join("\n");
-  if (!asa) return result;
+  const result = { ...settings };
+  if (moduleId === "arksurvivalevolved") {
+    const active = parseEvolvedModIds(settings.active_mod_ids);
+    result.active_mod_ids = orderedMembership(active, entry.mods, "active", entry.active_order).join("\n");
+    return result;
+  }
+  const shared = readAsaModMembership(settings);
+  result.mod_ids_csv = orderedMembership(shared.active, entry.mods, "active", entry.active_order).join("\n");
   result.passive_mod_ids_csv = orderedMembership(shared.passive, entry.mods, "passive", entry.passive_order).join("\n");
   for (const [key, field] of [["disabled_active", "curseforge_disabled_mod_ids"], ["disabled_passive", "curseforge_disabled_passive_mod_ids"], ["removed", "curseforge_removed_mod_ids"]] as const) {
     const ids = new Set(markerIds(settings, field));
@@ -91,15 +98,28 @@ export function projectArkModSettings(settings: Readonly<SettingsObject>, module
   result.asa_mod_configurations = configurations;
   return result;
 }
-/** This projection is for the instance list only. Never persist its union as shared membership. */
-export function arkModUnionSettings(settings: Readonly<SettingsObject>, moduleId: string): SettingsObject {
-  if (!arkModFields(moduleId).length) return { ...settings };
-  const maps = readArkModScopes(settings, "").map((map) => projectArkModSettings(settings, moduleId, map.key));
-  if (moduleId === "arksurvivalevolved") return { ...settings,
-    active_mod_ids: unique([...parseEvolvedModIds(settings.active_mod_ids), ...maps.flatMap((map) => parseEvolvedModIds(map.active_mod_ids))]).join("\n"),
-    auto_managed_mod_ids: unique([...parseEvolvedModIds(settings.auto_managed_mod_ids), ...maps.flatMap((map) => parseEvolvedModIds(map.active_mod_ids)),
-      ...Object.values(readArkModMapOverrides(settings, moduleId)).flatMap((map) => Object.entries(map.mods).filter(([, mod]) => mod.active !== undefined).map(([id]) => id))]).join("\n") };
-  const states = [readAsaModMembership(settings), ...maps.map(readAsaModMembership)], owned = new Set(states.flatMap((state) => [...state.owned]));
+
+function projectArkMaps(settings: Readonly<SettingsObject>, moduleId: string, overrides: ArkModMapOverrides) {
+  return readArkModScopes(settings, "").map((scope) => {
+    const effective = applyMapOverride(settings, moduleId, overrides[scope.key]);
+    const asa = moduleId === "arksurvivalascended" ? readAsaModMembership(effective) : null;
+    const active = asa?.active ?? parseEvolvedModIds(effective.active_mod_ids);
+    return { scope, effective, asa, active };
+  });
+}
+type ProjectedArkMap = ReturnType<typeof projectArkMaps>[number];
+
+function unionSettings(settings: Readonly<SettingsObject>, moduleId: string, overrides: ArkModMapOverrides, maps: ProjectedArkMap[]): SettingsObject {
+  if (moduleId === "arksurvivalevolved") {
+    const active = maps.flatMap((map) => map.active);
+    const assigned = Object.values(overrides).flatMap((map) =>
+      Object.entries(map.mods).filter(([, mod]) => mod.active !== undefined).map(([id]) => id));
+    return { ...settings,
+      active_mod_ids: unique([...parseEvolvedModIds(settings.active_mod_ids), ...active]).join("\n"),
+      auto_managed_mod_ids: unique([...parseEvolvedModIds(settings.auto_managed_mod_ids), ...active, ...assigned]).join("\n") };
+  }
+  const states = [readAsaModMembership(settings), ...maps.flatMap(({ asa }) => asa ? [asa] : [])];
+  const owned = new Set(states.flatMap((state) => [...state.owned]));
   return { ...settings, mod_ids_csv: unique(states.flatMap((state) => state.active)).join("\n"),
     passive_mod_ids_csv: unique(states.flatMap((state) => state.passive)).join("\n"),
     curseforge_disabled_mod_ids: unique(states.flatMap((state) => state.disabledActive)),
@@ -107,19 +127,35 @@ export function arkModUnionSettings(settings: Readonly<SettingsObject>, moduleId
     curseforge_removed_mod_ids: unique(states.flatMap((state) => [...state.removed])).filter((id) => !owned.has(id)) };
 }
 export function arkModEnabledMaps(settings: Readonly<SettingsObject>, moduleId: string, modId: string): string[] {
-  return readArkModScopes(settings, "").filter((map) => {
-    const effective = projectArkModSettings(settings, moduleId, map.key);
-    return moduleId === "arksurvivalascended" ? readAsaModMembership(effective).enabled.has(modId) : parseEvolvedModIds(effective.active_mod_ids).includes(modId);
-  }).map((map) => map.key);
+  const maps = projectArkMaps(settings, moduleId, readArkModMapOverrides(settings, moduleId));
+  return maps.filter(({ asa, active }) => asa ? asa.enabled.has(modId) : active.includes(modId)).map(({ scope }) => scope.key);
 }
-export function arkModEnabledCounts(settings: Readonly<SettingsObject>, moduleId: string): { counts: Map<string, number>; total: number } {
-  const maps = readArkModScopes(settings, ""), counts = new Map<string, number>();
-  for (const map of maps) {
-    const effective = projectArkModSettings(settings, moduleId, map.key);
-    const ids = moduleId === "arksurvivalascended" ? [...readAsaModMembership(effective).enabled] : parseEvolvedModIds(effective.active_mod_ids);
+
+function compatibilitySignature({ effective, asa, active }: ProjectedArkMap): string {
+  if (!asa) return stable(active);
+  const configurations = Object.fromEntries(Object.entries(readAsaModConfigurations(effective))
+    .filter(([id]) => asa.enabled.has(id))
+    .map(([id, config]) => [id, Object.fromEntries(Object.entries(config).map(([file, text]) =>
+      [file, parseAsaModIni(text).entries.map(({ section, key, value }) => [section, key, value])]))]));
+  return stable([active, asa.passive, configurations]);
+}
+
+/** Counts include paused maps. Only enabled maps can cause a compatibility warning.
+ * The list combines all maps' Mods and must never be persisted as shared membership. */
+export function arkModWorkbenchSummary(settings: Readonly<SettingsObject>, moduleId: string) {
+  const overrides = readArkModMapOverrides(settings, moduleId);
+  const maps = projectArkMaps(settings, moduleId, overrides);
+  const counts = new Map<string, number>();
+  for (const { asa, active } of maps) {
+    const ids = asa?.enabled ?? active;
     for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
   }
-  return { counts, total: maps.length };
+  const signatures = maps.filter(({ scope }) => scope.enabled).map(compatibilitySignature);
+  return {
+    settings: unionSettings(settings, moduleId, overrides, maps),
+    differs: signatures.some((signature) => signature !== signatures[0]),
+    counts, total: maps.length
+  };
 }
 function storeOverrides(settings: Readonly<SettingsObject>, overrides: ArkModMapOverrides): SettingsObject {
   for (const [map, entry] of Object.entries(overrides)) {
@@ -134,7 +170,9 @@ export function applyArkModChange(settings: Readonly<SettingsObject>, moduleId: 
   if (canonicalAsaModId(change.modId) !== change.modId || (moduleId === "arksurvivalevolved" && change.modId.length < 6)) throw new ArkModScopeError("shape");
   if (moduleId !== "arksurvivalascended" && (change.kind === "configuration" || change.kind === "inherit-configuration")) throw new ArkModScopeError("shape");
   if (moduleId === "arksurvivalascended" && hasAsaRawModFlags(settings)) throw new ArkModScopeError("raw-flags");
-  const maps = readArkModScopes(settings, "").map((map) => map.key), overrides = structuredClone(readArkModMapOverrides(settings, moduleId));
+  const maps = readArkModScopes(settings, "").map((map) => map.key);
+  const previous = readArkModMapOverrides(settings, moduleId);
+  const overrides = structuredClone(previous);
   const targets = change.kind === "membership" || change.kind === "inherit-membership" ? maps : change.maps;
   if (targets?.some((map) => !maps.includes(map)) || (change.kind === "membership" && change.maps.some((map) => !maps.includes(map)))) throw new ArkModScopeError("scope");
   if (change.kind === "configuration" && change.maps === null) {
@@ -146,7 +184,7 @@ export function applyArkModChange(settings: Readonly<SettingsObject>, moduleId: 
     const entry = overrides[map] ??= { mods: {} }, mod = entry.mods[change.modId] ??= {};
     if (change.kind === "inherit-membership") for (const key of membershipKeys) delete mod[key];
     else if (change.kind === "membership") {
-      const effective = projectArkModSettings(settings, moduleId, map), state = readAsaModMembership(effective), shared = readAsaModMembership(settings);
+      const effective = applyMapOverride(settings, moduleId, previous[map]), state = readAsaModMembership(effective), shared = readAsaModMembership(settings);
       const selected = change.maps.includes(map), passive = state.passive.includes(change.modId) || state.disabledPassive.includes(change.modId)
         || (!state.active.includes(change.modId) && !state.disabledActive.includes(change.modId) && shared.passive.includes(change.modId));
       const active = moduleId !== "arksurvivalascended" || state.active.includes(change.modId) || state.disabledActive.includes(change.modId) || !passive;
@@ -162,22 +200,35 @@ export function arkModHasMembershipOverrides(settings: Readonly<SettingsObject>,
   return Object.values(readArkModMapOverrides(settings, moduleId)).some((map) => membershipKeys.some((key) => map.mods[modId]?.[key] !== undefined));
 }
 export function applyArkSharedModAction(settings: Readonly<SettingsObject>, moduleId: string, ids: string[], action: AsaModAction, inventory: string[] = []): SettingsObject {
-  const unionOwned = moduleId === "arksurvivalascended" ? readAsaModMembership(arkModUnionSettings(settings, moduleId)).owned : new Set<string>();
-  const sharedBase = action === "remove" ? { ...settings, curseforge_removed_mod_ids: markerIds(settings, "curseforge_removed_mod_ids")
-    .filter((id) => !ids.includes(id) || !unionOwned.has(id)) } : settings;
-  let next = moduleId === "arksurvivalascended" ? buildAsaModPlan(sharedBase, ids, action,
-    unique([...inventory, ...(action === "remove" ? ids.filter((id) => unionOwned.has(id)) : [])])) : { ...settings };
-  if (action !== "remove") return next;
-  const overrides = structuredClone(readArkModMapOverrides(settings, moduleId));
-  for (const entry of Object.values(overrides)) for (const id of ids) {
-    const mod = entry.mods[id];
-    if (mod) for (const key of membershipKeys) delete mod[key];
-    if (entry.active_order) entry.active_order = entry.active_order.filter((value) => value !== id);
-    if (entry.passive_order) entry.passive_order = entry.passive_order.filter((value) => value !== id);
+  const asa = moduleId === "arksurvivalascended";
+  if (!asa && action !== "remove") return { ...settings };
+  const previous = readArkModMapOverrides(settings, moduleId);
+  if (action !== "remove") {
+    // Map overrides inherit their INI files from this shared configuration.
+    if (Object.keys(previous).length) readAsaModConfigurations(settings);
+    return buildAsaModPlan(settings, ids, action, inventory);
   }
-  if (moduleId === "arksurvivalevolved") {
-    next.active_mod_ids = parseEvolvedModIds(settings.active_mod_ids).filter((id) => !ids.includes(id)).join("\n");
-    next.auto_managed_mod_ids = parseEvolvedModIds(settings.auto_managed_mod_ids).filter((id) => !ids.includes(id)).join("\n");
+  const removed = new Set(ids);
+  const keep = (id: string) => !removed.has(id);
+  let next = { ...settings };
+  if (asa) {
+    const maps = projectArkMaps(settings, moduleId, previous);
+    const owned = readAsaModMembership(unionSettings(settings, moduleId, previous, maps)).owned;
+    const sharedBase = { ...settings, curseforge_removed_mod_ids: markerIds(settings, "curseforge_removed_mod_ids")
+      .filter((id) => keep(id) || !owned.has(id)) };
+    next = buildAsaModPlan(sharedBase, ids, action, [...inventory, ...ids.filter((id) => owned.has(id))]);
+  } else if (moduleId === "arksurvivalevolved") {
+    next.active_mod_ids = parseEvolvedModIds(settings.active_mod_ids).filter(keep).join("\n");
+    next.auto_managed_mod_ids = parseEvolvedModIds(settings.auto_managed_mod_ids).filter(keep).join("\n");
+  }
+  const overrides = structuredClone(previous);
+  for (const entry of Object.values(overrides)) {
+    for (const id of removed) {
+      const mod = entry.mods[id];
+      if (mod) for (const key of membershipKeys) delete mod[key];
+    }
+    if (entry.active_order) entry.active_order = entry.active_order.filter(keep);
+    if (entry.passive_order) entry.passive_order = entry.passive_order.filter(keep);
   }
   return storeOverrides(next, overrides);
 }
@@ -201,14 +252,4 @@ export function assertArkModChangeBase(base: Readonly<SettingsObject>, current: 
   if (base.custom_launch_flags !== current.custom_launch_flags || stable(targets === null ? signature(base, null) : targets.map((map) => signature(base, map)))
     !== stable(targets === null ? signature(current, null) : targets.map((map) => signature(current, map)))) throw new ArkModScopeError("changed");
   if ((change.kind === "membership" || change.kind === "inherit-membership") && stable(readArkModScopes(base, "").map((map) => map.key)) !== stable(readArkModScopes(current, "").map((map) => map.key))) throw new ArkModScopeError("changed");
-}
-export function arkModCompatibilityDiffers(settings: Readonly<SettingsObject>, moduleId: string): boolean {
-  const signatures = readArkModScopes(settings, "").filter((map) => map.enabled).map((map) => {
-    const effective = projectArkModSettings(settings, moduleId, map.key), state = readAsaModMembership(effective);
-    const ids = moduleId === "arksurvivalascended" ? [state.active, state.passive] : [parseEvolvedModIds(effective.active_mod_ids)];
-    const configurations = moduleId === "arksurvivalascended" ? Object.fromEntries(Object.entries(readAsaModConfigurations(effective)).filter(([id]) => state.enabled.has(id))
-      .map(([id, config]) => [id, Object.fromEntries(Object.entries(config).map(([file, text]) => [file, parseAsaModIni(text).entries.map(({ section, key, value }) => [section, key, value])]))])) : {};
-    return stable([ids, configurations]);
-  });
-  return signatures.some((signature) => signature !== signatures[0]);
 }

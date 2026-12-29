@@ -2,7 +2,6 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { transpileTypeScript } = require("../scripts/typescript_source_tools.cjs");
 
 const desktopRoot = path.resolve(__dirname, "..");
 const serversViewPath = path.join(desktopRoot, "src", "views", "ServersView.tsx");
@@ -23,15 +22,7 @@ const workspaceSource = fs.readFileSync(workspacePath, "utf8");
 const workspaceCssSource = fs.readFileSync(workspaceCssPath, "utf8");
 const guidedSettingsCssSource = fs.readFileSync(guidedSettingsCssPath, "utf8");
 
-for (const extension of [".ts", ".tsx"]) {
-  require.extensions[extension] = function compileTypeScript(module, filename) {
-    const source = fs.readFileSync(filename, "utf8");
-    module._compile(transpileTypeScript(source, filename), filename);
-  };
-}
-require.extensions[".css"] = function compileEmptyCss(module) {
-  module._compile("module.exports = {};", module.filename);
-};
+require("./helpers/register-configuration-imports.cjs");
 require.extensions[".png"] = function compileImageAsset(module, filename) {
   module._compile(`module.exports = ${JSON.stringify(filename)};`, filename);
 };

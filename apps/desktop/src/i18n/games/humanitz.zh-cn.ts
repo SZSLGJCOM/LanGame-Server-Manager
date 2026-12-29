@@ -1,6 +1,8 @@
 import type { MessageCatalog } from "../../i18n-config";
 
 export const ZH_CN_HUMANITZ_MESSAGES: MessageCatalog = {
+  "humanitz.settings.groups.weather.title": "天气权重",
+  "humanitz.settings.groups.weather.description": "调整各种天气出现的相对概率。",
   "humanitz.settings.groups.voice.description": "游戏内语音通信。",
   "humanitz.settings.groups.voice.title": "语音聊天",
   "humanitz.settings.groups.spawn-grids.description": "物品与载具生成使用的世界网格尺寸。",

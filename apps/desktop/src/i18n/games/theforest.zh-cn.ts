@@ -1,6 +1,20 @@
 import type { MessageCatalog } from "../../i18n-config";
 
 export const ZH_CN_THE_FOREST_MESSAGES: MessageCatalog = {
+  "theforest.settings.sections.room": "房间配置",
+  "theforest.settings.sections.roomDescription": "配置服务器名称、人数上限和加入密码。",
+  "theforest.settings.sections.access": "管理权限",
+  "theforest.settings.sections.accessDescription": "设置管理员密码、作弊控制台和 Steam 验证。",
+  "theforest.settings.sections.world": "世界规则",
+  "theforest.settings.sections.worldDescription": "选择世界难度、启动方式和自动保存间隔。",
+  "theforest.settings.sections.advanced": "高级设置",
+  "theforest.settings.sections.advancedDescription": "调整日志、帧率和额外启动参数。",
+  "theforest.settings.groups.access.title": "管理员与游戏验证",
+  "theforest.settings.groups.access.description": "配置管理权限、Steam 登录令牌和 VAC 反作弊。",
+  "theforest.settings.groups.world.title": "世界与存档",
+  "theforest.settings.groups.world.description": "配置敌人出现时间、树木再生、建筑破坏和玩家伤害。",
+  "theforest.settings.groups.advanced.title": "服务器运行",
+  "theforest.settings.groups.advanced.description": "设置服务器空闲或有玩家时的帧率上限、日志和启动参数。",
   "settings.schema.theforest.server_name.title": "服务器名称",
   "settings.schema.theforest.server_name.description": "显示在服务器列表中的名称。",
   "settings.schema.theforest.max_players.title": "玩家人数上限",

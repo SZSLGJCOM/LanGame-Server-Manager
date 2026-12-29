@@ -13,6 +13,10 @@ export const ZH_CN_TABLETOP_SIMULATOR_MESSAGES: MessageCatalog = {
   "tabletopsimulator.settings.sections.networkDescription": "设置公开桌的显示地区。玩家通过 Steam 中继连接。",
   "tabletopsimulator.settings.groups.room.title": "桌子可见性",
   "tabletopsimulator.settings.groups.room.description": "请私下分享服务器的 Steam ID 和本次开服的加入码。",
+  "tabletopsimulator.settings.sections.workshop": "创意工坊",
+  "tabletopsimulator.settings.sections.workshopDescription": "专服先开桌，再加载指定的桌游。",
+  "tabletopsimulator.settings.groups.workshop.title": "开桌时加载",
+  "tabletopsimulator.settings.groups.workshop.description": "创意工坊桌游可能运行脚本，请只选择信任的公开物品。",
   "tabletopsimulator.settings.groups.access.title": "桌子管理员",
   "tabletopsimulator.settings.groups.access.description": "管理员名单修改后，重启服务器生效。",
   "tabletopsimulator.settings.groups.network.title": "服务器列表",
@@ -21,6 +25,8 @@ export const ZH_CN_TABLETOP_SIMULATOR_MESSAGES: MessageCatalog = {
   "settings.schema.tabletopsimulator.private_server.description": "开启后，桌子不会出现在服务器列表中。关闭后会公开列出桌子。在实例的 logs/TabletopSimulator.log 中查看 Hosting on server 和 Server Passcode。只向受邀者私下分享服务器 Steam ID 和六位加入码。每次重启都会生成新码。请勿分享完整日志或 tts-api.json。",
   "settings.schema.tabletopsimulator.admin_steam_ids.title": "管理员 Steam ID",
   "settings.schema.tabletopsimulator.admin_steam_ids.description": "最多填写 24 个个人账号的 SteamID64，每行一个，或用英文逗号分隔，不要加空格。重启时 LanGame 会将名单写入 -ttsServerAdmins 启动参数。请让玩家加入后在游戏内核对权限。",
+  "settings.schema.tabletopsimulator.workshop_item_id.title": "创意工坊桌游 ID",
+  "settings.schema.tabletopsimulator.workshop_item_id.description": "填写一个公开桌游的 Steam 创意工坊数字 ID，留空则跳过。专服开桌后才加载桌游。如果桌面内容不对，请查看实例日志 logs/TabletopSimulator.log。",
   "settings.schema.tabletopsimulator.server_country.title": "服务器列表地区",
   "settings.schema.tabletopsimulator.server_country.description": "为公开桌填写两位英文字母的国家或地区代码，例如 US 或 DE。留空使用服务器默认值。"
 };
