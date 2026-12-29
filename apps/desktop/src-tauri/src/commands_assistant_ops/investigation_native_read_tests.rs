@@ -4,20 +4,8 @@ use super::*;
 
 #[tokio::test(flavor = "current_thread")]
 async fn native_investigation_reads_settings_and_launch_preview_without_starting() {
-    let (_lock, _environment, app, isolated) =
+    let (_lock, _environment, app, _isolated) =
         crate::commands::tests::assistant_assessment_fixture().await;
-    let root = isolated.paths.app_data_root.parent().unwrap().to_path_buf();
-    assert!(
-        root.file_name()
-            .unwrap()
-            .to_string_lossy()
-            .starts_with("lg-test-assessment-")
-    );
-    assert!(
-        fs::canonicalize(&root)
-            .unwrap()
-            .starts_with(fs::canonicalize(std::env::temp_dir()).unwrap())
-    );
 
     // The assessment fixture's fourth value deliberately points at an unopened
     // store. Production launch preview bootstraps storage, so use that same
@@ -152,6 +140,4 @@ async fn native_investigation_reads_settings_and_launch_preview_without_starting
             .is_empty()
     );
     assert_eq!(fs::read(&original_program).unwrap(), original_bytes);
-    drop(app);
-    fs::remove_dir_all(root).unwrap();
 }

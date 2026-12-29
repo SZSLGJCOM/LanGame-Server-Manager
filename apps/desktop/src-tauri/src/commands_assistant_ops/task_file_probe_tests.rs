@@ -64,11 +64,6 @@ impl Drop for FileProbeFixture {
                 errors.push(error.to_string());
             }
         }
-        if let Err(error) = fs::remove_dir_all(&self.root)
-            && error.kind() != std::io::ErrorKind::NotFound
-        {
-            errors.push(error.to_string());
-        }
         if !errors.is_empty() {
             if std::thread::panicking() {
                 eprintln!("Native probe fixture cleanup failed: {}", errors.join("; "));
@@ -91,17 +86,6 @@ async fn assistant_task_rechecks_patched_file_after_waiting_for_native_mod_probe
             .paths
             .app_data_root
             .ends_with("uninitialized-assessment")
-    );
-    assert!(
-        root.file_name()
-            .unwrap()
-            .to_string_lossy()
-            .starts_with("lg-test-assessment-")
-    );
-    assert!(
-        fs::canonicalize(&root)
-            .unwrap()
-            .starts_with(fs::canonicalize(std::env::temp_dir()).unwrap())
     );
     let mut fixture = FileProbeFixture {
         root,

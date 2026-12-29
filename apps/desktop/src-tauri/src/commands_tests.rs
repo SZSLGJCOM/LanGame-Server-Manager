@@ -395,6 +395,17 @@ pub(super) async fn assistant_assessment_fixture() -> (
 ) {
     let lock = command_smoke_lock().lock().await;
     let (environment, root) = ProgramDataEnvGuard::temporary("assessment");
+    assert!(
+        root.file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("lg-test-assessment-")
+    );
+    assert!(
+        fs::canonicalize(&root)
+            .unwrap()
+            .starts_with(fs::canonicalize(std::env::temp_dir()).unwrap())
+    );
     isolated_smoke_app_settings(&root).expect("isolated assessment settings");
     let app = tauri::test::mock_builder()
         .manage(DesktopState::from_storage(

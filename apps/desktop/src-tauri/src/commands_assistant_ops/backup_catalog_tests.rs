@@ -4,20 +4,9 @@ use super::*;
 
 #[tokio::test(flavor = "current_thread")]
 async fn assistant_backup_catalog_does_not_reconcile_stale_running_records() {
-    let (_lock, _environment, app, isolated) =
+    let (_lock, environment, app, isolated) =
         crate::commands::tests::assistant_assessment_fixture().await;
     let root = isolated.paths.app_data_root.parent().unwrap().to_path_buf();
-    assert!(
-        root.file_name()
-            .unwrap()
-            .to_string_lossy()
-            .starts_with("lg-test-assessment-")
-    );
-    assert!(
-        fs::canonicalize(&root)
-            .unwrap()
-            .starts_with(fs::canonicalize(std::env::temp_dir()).unwrap())
-    );
     let state = app.state::<DesktopState>();
     let storage = bootstrap_storage().unwrap();
     initialize_database(&storage.paths).await.unwrap();
@@ -113,5 +102,6 @@ async fn assistant_backup_catalog_does_not_reconcile_stale_running_records() {
     );
     drop(transition);
     drop(app);
-    fs::remove_dir_all(root).unwrap();
+    drop(environment);
+    assert!(!root.try_exists().unwrap());
 }
