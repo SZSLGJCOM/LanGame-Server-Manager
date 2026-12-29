@@ -7,6 +7,7 @@ import tomllib
 from functools import cache
 from pathlib import Path
 
+from game_module_catalog import CANONICAL_MODULE_IDS
 from verify_module_setting_coverage_constants import *
 from verify_module_setting_coverage_world_save import (
     NATIVE_WORLD_SAVE_TRANSPORTS,
@@ -1298,9 +1299,6 @@ def validate_player_management_contract(
     has_online_list = module_has_online_player_list(module_toml)
     has_mutating_actions = module_has_runtime_player_mutating_action(module_toml)
     player_management = module_toml.get("player_management")
-
-    if player_management is None and module_id not in TARGET_MODULE_IDS:
-        return failures
 
     if not isinstance(player_management, dict):
         return [
@@ -2736,28 +2734,18 @@ def main() -> int:
     failures.extend(validate_json_account_roster_rendering())
     failures.extend(validate_terraria_vrising_text_roster_rendering())
     failures.extend(validate_barotrauma_roster_rendering())
-    module_manifest_cache: dict[str, tuple[dict, str]] = {}
-    for module_id in sorted(TARGET_MODULE_IDS):
+    for module_id in CANONICAL_MODULE_IDS:
         module_root = MODULES_DIR / module_id
-        if not (module_root / "module.toml").exists():
+        if not (module_root / "module.toml").is_file():
+            failures.append(f"{module_id}: missing module.toml")
+            continue
+        if not (module_root / "schema.json").is_file():
+            failures.append(f"{module_id}: missing schema.json")
             continue
         module_toml = read_module_toml(module_id)
         module_tomls[module_id] = module_toml
         surface_text = read_rendered_surfaces(module_id)
-        module_manifest_cache[module_id] = (module_toml, surface_text)
         failures.extend(validate_target_module_manifest(module_id, module_toml, surface_text))
-
-    for module_id in sorted(SCHEMA_COVERAGE_MODULE_IDS):
-        module_root = MODULES_DIR / module_id
-        if not (module_root / "module.toml").exists():
-            failures.append(f"{module_id}: missing module.toml")
-            continue
-
-        module_toml, surface_text = module_manifest_cache.get(module_id) or (
-            read_module_toml(module_id),
-            read_rendered_surfaces(module_id),
-        )
-        module_tomls.setdefault(module_id, module_toml)
         property_defs = read_schema_property_defs(module_id)
         properties = set(property_defs)
         refs, unknown_module_tokens = referenced_settings(module_id, surface_text, properties)
@@ -2768,9 +2756,8 @@ def main() -> int:
         unreferenced_properties = sorted(properties - refs)
         missing_ports = sorted(port_refs - port_names)
 
-        if module_id in STRICT_MODULE_IDS:
-            failures.extend(validate_schema_ui_metadata(module_id, property_defs))
-            failures.extend(validate_strict_frontend_schema_authority(module_id))
+        failures.extend(validate_schema_ui_metadata(module_id, property_defs))
+        failures.extend(validate_strict_frontend_schema_authority(module_id))
         failures.extend(validate_player_access_metadata(module_id, property_defs))
         failures.extend(validate_player_access_i18n_descriptions(module_id, property_defs))
         failures.extend(validate_player_roster_materialization(module_id, property_defs, refs))
@@ -2800,9 +2787,7 @@ def main() -> int:
     pending_suffix = f"; pending modules: {', '.join(pending_modules)}" if pending_modules else ""
 
     print(
-        f"module setting coverage verified for {len(STRICT_MODULE_IDS)} strict modules; "
-        f"schema coverage verified for {len(SCHEMA_COVERAGE_MODULE_IDS)} modules; "
-        f"manifest and frontend coverage verified for {len(TARGET_MODULE_IDS)} target games; "
+        f"manifest, schema and frontend settings verified for {len(module_tomls)} modules; "
         f"player management coverage: {player_management_counts['runtime_actions']} runtime action modules, "
         f"{player_management_counts['persistent_roster']} persistent roster modules, "
         f"{player_management_counts['pending_adapter']} pending adapters; "

@@ -1484,7 +1484,7 @@ class WorldSaveCoverageTests(unittest.TestCase):
         return module
 
     def test_current_world_action_manifests_pass_runtime_validation(self) -> None:
-        for module_id in sorted(verifier.TARGET_MODULE_IDS):
+        for module_id in verifier.CANONICAL_MODULE_IDS:
             module = verifier.read_module_toml(module_id)
             if not self.world_actions(module):
                 continue

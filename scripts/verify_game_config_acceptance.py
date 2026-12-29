@@ -13,19 +13,10 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 from game_config_acceptance_fixture import normalize_relative_path, validate_initial_files, validate_lifecycle
+from game_module_catalog import CANONICAL_MODULE_IDS, discover_module_ids
 
 ROOT = Path(__file__).resolve().parents[1]
 CATEGORIES = ("editable", "specialized", "derived", "generated", "excluded")
-CANONICAL_MODULE_IDS = (
-    "abioticfactor", "arksurvivalascended", "arksurvivalevolved", "armareforger",
-    "astroneer", "barotrauma", "bellwright", "conanexiles", "corekeeper",
-    "dontstarve", "enshrouded", "garrysmod", "humanitz", "icarus", "left4dead2",
-    "minecraft", "minecraftbedrock", "necesse", "nightingale", "palworld",
-    "projectzomboid", "returntomoria", "rimworld", "romestead",
-    "runescapedragonwilds", "rust", "satisfactory", "scum", "sevendaystodie",
-    "sonsoftheforest", "soulmask", "spaceengineers", "squad", "starrupture",
-    "tabletopsimulator", "terraria", "theforest", "theisle", "unturned", "valheim", "vrising", "windrose",
-)
 VALID_EVIDENCE_STATUSES = {
     "exhaustive_verified",
     "best_effort_verified",
@@ -41,16 +32,6 @@ def object_value(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 def list_value(value: Any) -> list[Any]:
     return value if isinstance(value, list) else []
-def discover_module_ids(modules_dir: Path) -> set[str]:
-    if not modules_dir.is_dir():
-        return set()
-    return {
-        path.name
-        for path in modules_dir.iterdir()
-        if path.is_dir()
-        and (path / "module.toml").is_file()
-        and (path / "schema.json").is_file()
-    }
 def discover_fixture_module_ids(modules_dir: Path) -> list[str]:
     return sorted(
         module_id

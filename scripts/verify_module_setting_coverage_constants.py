@@ -2,55 +2,6 @@ from __future__ import annotations
 
 import re
 
-TARGET_MODULE_IDS = {
-    "abioticfactor",
-    "arksurvivalascended",
-    "arksurvivalevolved",
-    "armareforger",
-    "astroneer",
-    "barotrauma",
-    "bellwright",
-    "conanexiles",
-    "corekeeper",
-    "dontstarve",
-    "enshrouded",
-    "garrysmod",
-    "humanitz",
-    "icarus",
-    "left4dead2",
-    "minecraft",
-    "minecraftbedrock",
-    "necesse",
-    "nightingale",
-    "palworld",
-    "projectzomboid",
-    "returntomoria",
-    "rimworld",
-    "romestead",
-    "runescapedragonwilds",
-    "rust",
-    "satisfactory",
-    "scum",
-    "sevendaystodie",
-    "sonsoftheforest",
-    "soulmask",
-    "spaceengineers",
-    "squad",
-    "starrupture",
-    "tabletopsimulator",
-    "terraria",
-    "theforest",
-    "theisle",
-    "unturned",
-    "valheim",
-    "vrising",
-    "windrose",
-}
-
-NEW_MODULE_IDS = TARGET_MODULE_IDS
-STRICT_MODULE_IDS = TARGET_MODULE_IDS
-SCHEMA_COVERAGE_MODULE_IDS = TARGET_MODULE_IDS
-
 SETTING_TOKEN_RE = re.compile(
     r"(?:^|[\s\"'=])(?:(?:json|xml|bit)\.)?settings\.([A-Za-z0-9_]+)(?:$|[\s\"'])"
 )
@@ -747,10 +698,6 @@ PLAYER_ACTION_MUTATING_PREFIXES = (
     "whitelist_",
 )
 __all__ = [
-    "NEW_MODULE_IDS",
-    "STRICT_MODULE_IDS",
-    "SCHEMA_COVERAGE_MODULE_IDS",
-    "TARGET_MODULE_IDS",
     "SETTING_TOKEN_RE",
     "PORT_TOKEN_RE",
     "TEMPLATE_TOKEN_RE",
