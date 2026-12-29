@@ -90,8 +90,7 @@ impl SessionKind {
                     && state.online_session.is_none()
                     && state.engine_initialized.is_none()
                     && state.fatal.as_ref().is_none_or(|line| {
-                        !crate::runtime_fatal_log_lines("dontstarve", std::slice::from_ref(line))
-                            .is_empty()
+                        crate::runtime_log_diagnostics::fatal_log_line("dontstarve", line)
                     })
                     && state
                         .dst_generation_failure
@@ -352,7 +351,7 @@ impl SessionKind {
                     Self::Rust => "rust",
                     _ => "satisfactory",
                 };
-                if !crate::runtime_fatal_log_lines(module, &[line.to_owned()]).is_empty() {
+                if crate::runtime_log_diagnostics::fatal_log_line(module, line) {
                     Some(true)
                 } else {
                     super::startup_readiness::simple_ready_signal(module, line).then_some(false)

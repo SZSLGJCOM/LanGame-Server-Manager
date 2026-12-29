@@ -1007,6 +1007,51 @@ pub async fn read_instance_log_document_from_storage(
     })
 }
 
+pub(super) enum InstanceChange {
+    Created,
+    Settings,
+    Autostart,
+}
+
+/// Publish only the fields owned by this commit while its worker still holds
+/// the mutation lease. Replacing the list could discard a peer's newer status.
+pub(super) fn cache_committed_instance(
+    cache: &std::sync::RwLock<AppState>,
+    storage: &StorageBootstrap,
+    summary: &InstanceSummary,
+    change: InstanceChange,
+) {
+    let Ok(mut app) = cache.write() else {
+        append_desktop_app_log(
+            storage,
+            "warn",
+            "instance.cache.update_failed",
+            "Instance saved, but the desktop state lock is poisoned.",
+            json!({ "instance_id": summary.id }),
+        );
+        return;
+    };
+    if let Some(row) = app.instances.iter_mut().find(|row| row.id == summary.id) {
+        match change {
+            // Reconciliation may already have observed this new instance.
+            InstanceChange::Created => {}
+            InstanceChange::Settings => {
+                row.bind_ip.clone_from(&summary.bind_ip);
+                row.port_count = summary.port_count;
+            }
+            InstanceChange::Autostart => row.autostart = summary.autostart,
+        }
+    } else {
+        let index = app
+            .instances
+            .partition_point(|row| row.name <= summary.name);
+        if matches!(summary.status, InstanceStatus::Running) {
+            app.snapshot.running_instances += 1;
+        }
+        app.instances.insert(index, summary.clone());
+    }
+}
+
 #[tauri::command]
 pub async fn create_instance_record(
     state: tauri::State<'_, DesktopState>,
@@ -1195,6 +1240,7 @@ async fn create_instance_record_with_program_mode(
             output_excerpt: None,
         },
     )?;
+    let cache = Arc::clone(&state.app_state);
     let provisioning = spawn_storage_context_task(&storage_context_operation, async move {
         // A dropped IPC waiter must not unlock while this owned task still writes.
         let lifecycle_guard = lifecycle_guard;
@@ -1255,7 +1301,15 @@ async fn create_instance_record_with_program_mode(
             }
             result = &mut work => result,
         };
-        creation_job.update(|job| match &result {
+        if let Ok(created) = &result {
+            cache_committed_instance(
+                &cache,
+                &creation_storage,
+                &created.summary,
+                InstanceChange::Created,
+            );
+        }
+        if let Err(message) = creation_job.update(|job| match &result {
             Ok(_) => {
                 complete_install_progress(job);
                 job.detail = Some("服务器创建完成".into());
@@ -1267,7 +1321,15 @@ async fn create_instance_record_with_program_mode(
                 }
                 job.detail = Some(error.clone());
             }
-        })?;
+        }) {
+            append_desktop_app_log(
+                &creation_storage,
+                "warn",
+                "instance.create.job_update_failed",
+                &message,
+                json!({ "module_id": creation_descriptor.summary.id }),
+            );
+        }
         result
     })
     .await
@@ -1292,35 +1354,6 @@ async fn create_instance_record_with_program_mode(
             logged_error_message(&storage, message)
         }
     })?;
-    let instances = list_instances(&storage.paths).await.map_err(|error| {
-        let message = error.to_string();
-        append_desktop_app_log(
-            &storage,
-            "error",
-            "instance.create.reload_failed",
-            &message,
-            json!({
-                "request": request_context.clone(),
-                "instance_id": provisioning.summary.id.clone(),
-            }),
-        );
-        logged_error_message(&storage, message)
-    })?;
-
-    update_state_instances(&state, instances).map_err(|message| {
-        append_desktop_app_log(
-            &storage,
-            "error",
-            "instance.create.state_write_failed",
-            &message,
-            json!({
-                "request": request_context.clone(),
-                "instance_id": provisioning.summary.id.clone(),
-            }),
-        );
-        logged_error_message(&storage, message)
-    })?;
-
     append_desktop_app_log(
         &storage,
         "info",
@@ -1425,14 +1458,24 @@ async fn update_instance_record_with_precondition(
         &input.settings_json,
     )
     .await?;
-    let update_paths = storage.paths.clone();
+    let update_storage = storage.clone();
+    let cache = Arc::clone(&state.app_state);
     let (update_result, instance_lock) =
         spawn_storage_context_task(&storage_context_operation, async move {
             let _program_policy_guard = program_policy_guard;
+            let paths = &update_storage.paths;
             let result = match expected_settings_json {
-                Some(expected) => update_instance_if_current(&update_paths, input, &expected).await,
-                None => update_instance(&update_paths, input).await,
+                Some(expected) => update_instance_if_current(paths, input, &expected).await,
+                None => update_instance(paths, input).await,
             };
+            if let Ok(details) = &result {
+                cache_committed_instance(
+                    &cache,
+                    &update_storage,
+                    &details.summary,
+                    InstanceChange::Settings,
+                );
+            }
             (result, instance_lock)
         })
         .await
@@ -1466,29 +1509,6 @@ async fn update_instance_record_with_precondition(
     if details.summary.module_id == "unturned" {
         super::commands_managed_save::invalidate_instance_policy(&state);
     }
-    let instances = list_instances(&storage.paths).await.map_err(|error| {
-        let message = error.to_string();
-        append_desktop_app_log(
-            &storage,
-            "error",
-            "instance.update.list_failed",
-            &message,
-            request_context.clone(),
-        );
-        logged_error_message(&storage, message)
-    })?;
-
-    update_state_instances(&state, instances).map_err(|message| {
-        append_desktop_app_log(
-            &storage,
-            "error",
-            "instance.update.state_write_failed",
-            &message,
-            request_context.clone(),
-        );
-        logged_error_message(&storage, message)
-    })?;
-
     append_desktop_app_log(
         &storage,
         "info",

@@ -326,11 +326,7 @@ async fn tabletop_simulator_rejects_save_backups_and_restore_without_blocking_co
 #[tokio::test]
 async fn save_policy_updates_persist_for_all_games_and_materialize_native_configuration() {
     let fixture = SavePolicyFixture::new().await;
-    assert_eq!(
-        fixture.modules.len(),
-        42,
-        "review save-policy coverage when the catalog changes"
-    );
+    crate::catalog_test_support::assert_complete(&fixture.modules);
     let mut native_modules = 0;
     let mut native_fields = 0;
     for module in &fixture.modules {

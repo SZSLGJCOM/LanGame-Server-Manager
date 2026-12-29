@@ -228,11 +228,7 @@ async fn instance_deletion_damaged_runtime_uses_registered_owned_tree() {
 #[tokio::test]
 async fn instance_archive_and_delete_all_repo_modules_preserve_worlds_until_explicit_deletion() {
     let descriptors = repo_descriptors();
-    assert_eq!(
-        descriptors.len(),
-        42,
-        "update the fixture matrix for catalog changes"
-    );
+    crate::catalog_test_support::assert_complete(&descriptors);
     for descriptor in descriptors {
         let fixture = DeletionFixture::new(&descriptor).await;
         // Exercise actual catalog templates, schema defaults and storage APIs.
@@ -439,7 +435,7 @@ async fn instance_archive_and_delete_all_repo_modules_preserve_worlds_until_expl
 #[tokio::test]
 async fn instance_deletion_all_repo_modules_removes_owned_data_and_preserves_library_and_peer() {
     let descriptors = repo_descriptors();
-    assert_eq!(descriptors.len(), 42);
+    crate::catalog_test_support::assert_complete(&descriptors);
     for descriptor in descriptors {
         let fixture = DeletionFixture::new(&descriptor).await;
         let removed = fixture.create("Delete owned server").await;

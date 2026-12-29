@@ -112,7 +112,7 @@ fn steam_update_retention_uses_package_exclusions_and_dst_workshop_data() {
     let mut fixture = Fixture::new();
     fixture.descriptor.summary.id = "dontstarve".into();
     fixture.descriptor.storage.runtime_copy_exclusions =
-        vec!["mods/dedicated_server_mods_setup.lua".into()];
+        vec![r"MoDs\dedicated_server_mods_setup.lua".into()];
     fixture.descriptor.storage.retained_paths = vec!["config.json".into()];
     let root = fixture.source();
     for path in [
@@ -141,8 +141,25 @@ fn steam_update_retention_uses_package_exclusions_and_dst_workshop_data() {
     }
     assert_eq!(paths.len(), 5);
     let package = program_package_path_filter(&fixture.descriptor).unwrap();
-    assert!(!package("mods/workshop-123/modmain.lua"));
-    assert!(package("mods/native.lua"));
+    for path in [
+        "mods/workshop-123/modmain.lua",
+        "MODS/Workshop-private/自定义.lua",
+        "mods/dedicated_server_mods_setup.lua",
+        "STEAMAPPS/WORKSHOP",
+        "saved/玩家.bin",
+        "assets/.LanGame-metadata",
+    ] {
+        assert!(!package(path), "{path}");
+    }
+    for path in [
+        "mods/native.lua",
+        "mods/workshop",
+        "savedata/official.bin",
+        "steamapps/workshopfiles",
+        "assets/not.langame-metadata",
+    ] {
+        assert!(package(path), "{path}");
+    }
     assert!(
         !paths
             .iter()
@@ -570,7 +587,12 @@ fn corrupt_or_unsafe_clean_manifests_do_not_publish_a_seed() {
         fs::write(&path, serde_json::to_vec(&manifest).unwrap()).unwrap();
         assert!(fixture.seed(&source).is_err());
     }
-    for key in ["SERVER.BIN", "ASSETS", "server.bin/child"] {
+    for key in [
+        "SERVER.BIN",
+        "ASSETS",
+        "server.bin/child",
+        "SERVER.BIN/child",
+    ] {
         let mut manifest = original.clone();
         manifest["files"][key] = "a".repeat(64).into();
         fs::write(&path, serde_json::to_vec(&manifest).unwrap()).unwrap();
@@ -579,6 +601,15 @@ fn corrupt_or_unsafe_clean_manifests_do_not_publish_a_seed() {
             "accepted conflicting entry {key}"
         );
     }
+    let mut spelling: CleanPackage = serde_json::from_value(original.clone()).unwrap();
+    spelling
+        .files
+        .insert("地图/Custom/one".into(), "a".repeat(64));
+    validate_manifest(&spelling, &source).unwrap();
+    spelling
+        .files
+        .insert("地图/custom/two".into(), "b".repeat(64));
+    assert!(validate_manifest(&spelling, &source).is_err());
     let mut manifest = original;
     manifest["source"] = "old_instance_snapshot".into();
     fs::write(&path, serde_json::to_vec(&manifest).unwrap()).unwrap();

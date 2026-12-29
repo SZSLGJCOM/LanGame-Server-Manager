@@ -231,29 +231,25 @@ pub(super) fn satisfactory(
     source: &Path,
     tree: &io::Inventory,
 ) -> Result<ServerScope, StorageError> {
-    let server = actual(tree, Path::new("server"))
-        .filter(|path| tree.entries.get(*path).is_some_and(Option::is_none));
     let mut mappings = Vec::new();
-    for path in tree.entries.keys() {
+    let mut targets = HashSet::new();
+    for (path, entry) in &tree.entries {
         let parent = path.parent().unwrap_or(Path::new(""));
-        let allowed_parent = server
-            .is_some_and(|directory| io::same_relative_path(parent, directory))
-            || parent.as_os_str().is_empty();
+        let allowed_parent =
+            parent.as_os_str().is_empty() || io::same_relative_path(parent, Path::new("server"));
         let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
             continue;
         };
+        let lower = name.to_ascii_lowercase();
         if allowed_parent
-            && file(tree, path)
-            && name.to_ascii_lowercase().ends_with(".sav")
-            && !name.to_ascii_lowercase().starts_with("serversettings")
+            && entry.as_ref().is_some_and(|(length, _)| *length > 0)
+            && lower.ends_with(".sav")
+            && !lower.starts_with("serversettings")
         {
             // Native dedicated sessions live in SaveGames/server, including
             // when the user directly selects that source subdirectory.
             let target = Path::new("server").join(name);
-            if mappings
-                .iter()
-                .any(|existing: &ServerMapping| io::same_relative_path(&existing.target, &target))
-            {
+            if !targets.insert(io::path_key(&target)) {
                 return Err(invalid(
                     source,
                     "Ambiguous Satisfactory save names exist at both the root and server/. Select only the original server subdirectory.",

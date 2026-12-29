@@ -127,6 +127,9 @@ mod instance_runtime_recovery;
 mod workshop_collection_removal;
 pub use workshop_collection_removal::remove_instance_workshop_collection;
 #[cfg(test)]
+#[path = "../../catalog_test_support.rs"]
+mod catalog_test_support;
+#[cfg(test)]
 mod test_file_snapshot;
 pub use instance_isolation::{
     InstanceIsolationReport, InstancePathConflict, read_instance_isolation,

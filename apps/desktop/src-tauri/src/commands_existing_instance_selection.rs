@@ -45,13 +45,17 @@ impl Options {
             .iter()
             .map(|item| item.summary.id.clone())
             .collect();
-        if actual.len() != 42
+        if descriptors.len() != actual.len()
+            || !actual
+                .iter()
+                .map(String::as_str)
+                .eq(crate::catalog_test_support::ids())
             || self.expected_modules.is_empty()
             || !self.expected_modules.is_subset(&actual)
             || self.instance_ids.len() != self.expected_modules.len()
         {
             return Err(
-                "explicit selection must identify one instance per selected module in the current 42-module catalog".into(),
+                "explicit selection must identify one instance per selected module in the supported game catalog".into(),
             );
         }
         if !self.output_root.is_absolute()

@@ -6,6 +6,9 @@ mod assistant;
 mod assistant_sessions;
 mod astroneer_console;
 mod astroneer_public_ip;
+#[cfg(test)]
+#[path = "../../../../crates/catalog_test_support.rs"]
+mod catalog_test_support;
 mod command_registry;
 mod commands;
 mod commands_assistant_connection;

@@ -42,6 +42,7 @@ async fn instances_schema_contains_only_local_runtime_fields() {
             .await
             .unwrap();
     pool.close().await;
+    cleanup_root(&root);
 
     assert_eq!(
         columns.iter().map(String::as_str).collect::<Vec<_>>(),

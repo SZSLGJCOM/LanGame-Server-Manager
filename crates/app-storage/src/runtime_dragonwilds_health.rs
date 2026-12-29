@@ -12,7 +12,7 @@ pub(super) fn event(line: &str) -> Option<Event> {
     if trimmed.starts_with("[LanGame ") || trimmed.starts_with("[LanGame]") {
         return None;
     }
-    if !crate::runtime_fatal_log_lines("runescapedragonwilds", &[line.to_owned()]).is_empty() {
+    if crate::runtime_log_diagnostics::fatal_log_line("runescapedragonwilds", line) {
         return Some(Event::Fatal);
     }
 

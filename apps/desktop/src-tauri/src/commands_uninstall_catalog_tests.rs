@@ -7,8 +7,7 @@ use super::*;
 async fn every_catalog_module_uninstalls_and_reinstalls_without_losing_instance_data()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("uninstall-all");
-    let _env_guard = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_env_guard, root) = ProgramDataEnvGuard::temporary("uninstall-all");
     save_app_settings(AppSettings {
         archives_root: String::new(),
         servers_root: root.join("instances").to_string_lossy().into_owned(),
@@ -22,11 +21,7 @@ async fn every_catalog_module_uninstalls_and_reinstalls_without_losing_instance_
     let storage = bootstrap_storage()?;
     initialize_database(&storage.paths).await?;
     let descriptors = discover_modules(&storage.paths.modules_root)?;
-    assert_eq!(
-        descriptors.len(),
-        42,
-        "update the lifecycle matrix when the catalog changes"
-    );
+    crate::catalog_test_support::assert_complete(&descriptors);
     sync_modules(&storage.paths, &descriptors).await?;
     let app = tauri::test::mock_builder()
         .manage(DesktopState::from_storage(&storage))

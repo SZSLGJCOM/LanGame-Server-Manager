@@ -58,11 +58,8 @@ fn selected(
     Ok(name)
 }
 
-fn entry<'a>(tree: &'a io::Inventory, path: &Path) -> Option<&'a Option<(u64, String)>> {
-    tree.entries
-        .iter()
-        .find(|(candidate, _)| io::same_relative_path(candidate, path))
-        .map(|(_, value)| value)
+fn entry<'a>(tree: &'a io::Inventory, path: &Path) -> Option<&'a io::Entry> {
+    tree.lookup(path).map(|(_, value)| value)
 }
 
 fn has_file(tree: &io::Inventory, path: impl AsRef<Path>) -> bool {
@@ -114,7 +111,7 @@ pub(super) fn validate(
         native_files
             .push(Path::new(&selected(settings, "world_name", source)?).join("worldSettings.cfg"));
     }
-    io::reject_non_save_entries(tree, source, &native_files)?;
+    io::reject_non_save_entries(tree, source, &native_files, |_| true)?;
     match module {
         "armareforger" => {
             if settings.get("load_session_save").and_then(Value::as_bool) != Some(true) {

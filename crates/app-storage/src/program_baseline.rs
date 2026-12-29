@@ -8,9 +8,9 @@ use app_modules::ModuleDescriptor;
 
 use super::verification::{self, PackageVerifier, VerifiedProgramFiles};
 use super::{
-    CLEAN_PACKAGE, CleanPackage, INITIAL_PACKAGE, checked_relative, excluded, invalid,
-    package_exclusions, read_manifest, read_named_manifest, validate_manifest, write_manifest,
-    write_named_manifest,
+    CLEAN_PACKAGE, CleanPackage, INITIAL_PACKAGE, checked_relative, invalid,
+    program_package_path_filter, read_manifest, read_named_manifest, validate_manifest,
+    write_manifest, write_named_manifest,
 };
 use crate::StorageError;
 use crate::instance_creation_io::check_creation_cancelled;
@@ -208,31 +208,12 @@ fn publish_baseline(
     cancellation: Option<&AtomicBool>,
     on_progress: &mut dyn FnMut(InstallVerificationProgress),
 ) -> Result<(), StorageError> {
-    let mut exclusions = package_exclusions(descriptor)?;
-    // The runtime scanner intentionally recognizes only numeric Workshop
-    // IDs. A clean seed must also omit manually named workshop-* directories.
+    check_creation_cancelled(cancellation)?;
+    let keep = program_package_path_filter(descriptor)?;
+    // The filter excludes every mods/workshop-* path, including nonnumeric
+    // names. Still reject a redirected mods directory before recording a seed.
     if descriptor.summary.id == "dontstarve" && root.join("mods").is_dir() {
         normalize_path(&root.join("mods"))?;
-        for entry in
-            fs::read_dir(root.join("mods")).map_err(|source| StorageError::ReadDirectory {
-                path: root.join("mods"),
-                source,
-            })?
-        {
-            check_creation_cancelled(cancellation)?;
-            let entry = entry.map_err(|source| StorageError::ReadDirectory {
-                path: root.join("mods"),
-                source,
-            })?;
-            if entry
-                .file_name()
-                .to_string_lossy()
-                .to_ascii_lowercase()
-                .starts_with("workshop-")
-            {
-                exclusions.insert(format!("mods/{}", entry.file_name().to_string_lossy()));
-            }
-        }
     }
     // Keep certified shipped defaults in the original inventory for first-use
     // ownership. Only the filtered clean inventory feeds copies to other instances.
@@ -245,19 +226,19 @@ fn publish_baseline(
         files: initial
             .files
             .iter()
-            .filter(|(key, _)| !excluded(key, &exclusions, descriptor.summary.id == "dontstarve"))
+            .filter(|(key, _)| keep(key))
             .map(|(key, hash)| (key.clone(), hash.clone()))
             .collect(),
         directories: initial
             .directories
             .iter()
-            .filter(|key| !excluded(key, &exclusions, descriptor.summary.id == "dontstarve"))
+            .filter(|key| keep(key))
             .cloned()
             .collect(),
         verified_files: initial
             .verified_files
             .iter()
-            .filter(|(key, _)| !excluded(key, &exclusions, descriptor.summary.id == "dontstarve"))
+            .filter(|(key, _)| keep(key))
             .map(|(key, cached)| (key.clone(), cached.clone()))
             .collect(),
     };

@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 
@@ -43,28 +44,64 @@ fn new_destination(path: &Path) -> Result<Destination, StorageError> {
     })
 }
 
+/// Directories have no payload. Files retain their length and SHA-256.
+pub(super) type Entry = Option<(u64, String)>;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Inventory {
     pub digest: String,
     pub files: u64,
     pub bytes: u64,
-    pub entries: BTreeMap<PathBuf, Option<(u64, String)>>,
+    pub entries: BTreeMap<PathBuf, Entry>,
+}
+
+fn is_preserved(path: &Path, names: &[&str]) -> bool {
+    names
+        .iter()
+        .any(|name| same_relative_path(path, Path::new(name)))
 }
 
 impl Inventory {
+    pub(super) fn lookup(&self, path: &Path) -> Option<(&PathBuf, &Entry)> {
+        let entry = self.entries.get_key_value(path);
+        #[cfg(windows)]
+        let entry = entry.or_else(|| {
+            self.entries
+                .iter()
+                .find(|(candidate, _)| same_relative_path(candidate, path))
+        });
+        entry
+    }
+
+    pub(super) fn payload_totals(&self, preserved: &[&str]) -> (u64, u64) {
+        if preserved.is_empty() {
+            return (self.files, self.bytes);
+        }
+        let (mut files, mut bytes) = (0, 0);
+        for (path, entry) in &self.entries {
+            if let Some((size, _)) = entry
+                && !is_preserved(path, preserved)
+            {
+                files += 1;
+                bytes += size;
+            }
+        }
+        (files, bytes)
+    }
+
     pub(super) fn with_preserved_files(
         &self,
         current: Option<&Self>,
         paths: &[&str],
-    ) -> Result<Self, StorageError> {
+    ) -> Result<Cow<'_, Self>, StorageError> {
+        if paths.is_empty() {
+            return Ok(Cow::Borrowed(self));
+        }
         let mut entries = self.entries.clone();
+        entries.retain(|path, _| !is_preserved(path, paths));
         for preserved in paths {
-            entries.retain(|path, _| !same_relative_path(path, Path::new(preserved)));
-            if let Some((path, value)) = current.and_then(|tree| {
-                tree.entries
-                    .iter()
-                    .find(|(path, _)| same_relative_path(path, Path::new(preserved)))
-            }) {
+            if let Some((path, value)) = current.and_then(|tree| tree.lookup(Path::new(preserved)))
+            {
                 if value.is_none() {
                     return Err(invalid(
                         path,
@@ -76,20 +113,28 @@ impl Inventory {
         }
         let files = entries.values().filter(|entry| entry.is_some()).count() as u64;
         let bytes = entries.values().flatten().map(|(bytes, _)| bytes).sum();
-        Ok(Self {
+        Ok(Cow::Owned(Self {
             digest: digest(serde_json::to_vec(&entries)?),
             files,
             bytes,
             entries,
-        })
+        }))
+    }
+}
+
+pub(super) fn path_key(path: &Path) -> String {
+    let text = path.to_string_lossy().replace('\\', "/");
+    if cfg!(windows) {
+        text.to_lowercase()
+    } else {
+        text
     }
 }
 
 pub(super) fn same_relative_path(left: &Path, right: &Path) -> bool {
     #[cfg(windows)]
     {
-        left.to_string_lossy().replace('\\', "/").to_lowercase()
-            == right.to_string_lossy().replace('\\', "/").to_lowercase()
+        path_key(left) == path_key(right)
     }
     #[cfg(not(windows))]
     {
@@ -189,11 +234,7 @@ pub(super) fn inventory_with_filter(
             let mut source = native::open_verified_file(&path, false)
                 .map_err(|error| invalid(&path, error.to_string()))?;
             let mut target = copy_to
-                .filter(|_| {
-                    !preserved
-                        .iter()
-                        .any(|name| same_relative_path(&relative, Path::new(name)))
-                })
+                .filter(|_| !is_preserved(&relative, preserved))
                 .map(|destination| {
                     let target = destination.join(&relative);
                     new_destination(&target)
@@ -269,11 +310,7 @@ pub(super) fn preserve_target_files(
     let _destination_guard = native::open(destination, true, false)
         .map_err(|error| invalid(destination, error.to_string()))?;
     for name in preserved {
-        let Some((relative, _)) = current.and_then(|tree| {
-            tree.entries
-                .iter()
-                .find(|(path, _)| same_relative_path(path, Path::new(name)))
-        }) else {
+        let Some((relative, _)) = current.and_then(|tree| tree.lookup(Path::new(name))) else {
             continue;
         };
         let path = source.join(relative);
@@ -328,15 +365,14 @@ pub(super) fn reject_non_save_entries(
     tree: &Inventory,
     source: &Path,
     native_files: &[PathBuf],
+    selected: impl Fn(&Path) -> bool,
 ) -> Result<(), StorageError> {
-    for relative in tree.entries.keys() {
-        if tree
-            .entries
-            .get(relative)
-            .is_some_and(|entry| entry.is_some())
-            && native_files
-                .iter()
-                .any(|path| same_relative_path(relative, path))
+    for (relative, entry) in &tree.entries {
+        if !selected(relative)
+            || (entry.is_some()
+                && native_files
+                    .iter()
+                    .any(|path| same_relative_path(relative, path)))
         {
             continue;
         }

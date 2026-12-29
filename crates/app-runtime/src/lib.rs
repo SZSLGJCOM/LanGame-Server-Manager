@@ -2542,7 +2542,3 @@ mod native_launch_parameter_tests;
 #[cfg(test)]
 #[path = "../../config_acceptance_test_support.rs"]
 mod config_acceptance_test_support;
-
-#[cfg(test)]
-#[path = "runtime_acceptance_fixture_selection_tests.rs"]
-mod runtime_acceptance_fixture_selection_tests;

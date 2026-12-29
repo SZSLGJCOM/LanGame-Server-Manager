@@ -272,8 +272,7 @@ fn scan(segments: &mut [ManagedLogSegment], state: &mut Checkpoint, end: u64) ->
                         && !line.trim_start().starts_with('{')
                     {
                         state.failed |=
-                            !crate::runtime_fatal_log_lines("valheim", &[line.to_string()])
-                                .is_empty();
+                            crate::runtime_log_diagnostics::fatal_log_line("valheim", &line);
                         state.readiness.observe_line(&line);
                     }
                 }

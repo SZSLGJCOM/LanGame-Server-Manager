@@ -552,7 +552,7 @@ pub fn program_update_retained_paths(
     }
     crate::program_library_cleanup::retained_tree_paths(root, |entry| {
         let key = entry.key.to_string_lossy().replace('\\', "/");
-        Ok(!metadata_path(&key) && excluded(&key, &exclusions, dst))
+        Ok(!metadata_path(&key) && operator_path(&key, &exclusions, dst))
     })
 }
 
@@ -586,21 +586,25 @@ pub(super) fn package_exclusions(
 }
 
 pub(super) fn excluded(key: &str, exclusions: &BTreeSet<String>, dst: bool) -> bool {
-    let key = key.to_ascii_lowercase();
-    metadata_path(&key)
+    metadata_path(key) || operator_path(key, exclusions, dst)
+}
+
+fn operator_path(key: &str, exclusions: &BTreeSet<String>, dst: bool) -> bool {
+    (dst && starts_with_ignore_ascii_case(key, "mods/workshop-"))
         || exclusions.iter().any(|root| {
-            let root = root.to_ascii_lowercase();
-            key == root || key.starts_with(&(root + "/"))
+            (key.len() == root.len() || key.as_bytes().get(root.len()) == Some(&b'/'))
+                && starts_with_ignore_ascii_case(key, root)
         })
-        || (dst
-            && key
-                .strip_prefix("mods/")
-                .is_some_and(|tail| tail.starts_with("workshop-")))
+}
+
+fn starts_with_ignore_ascii_case(key: &str, prefix: &str) -> bool {
+    key.get(..prefix.len())
+        .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
 }
 
 fn metadata_path(key: &str) -> bool {
     key.split('/')
-        .any(|part| part.to_ascii_lowercase().starts_with(".langame-"))
+        .any(|part| starts_with_ignore_ascii_case(part, ".langame-"))
 }
 
 pub(super) fn read_manifest(root: &Path) -> Result<Option<CleanPackage>, StorageError> {
@@ -654,44 +658,39 @@ pub(crate) fn validate_manifest(manifest: &CleanPackage, root: &Path) -> Result<
             "unsupported or untrusted clean package manifest",
         ));
     }
-    let mut folded = BTreeSet::new();
-    let mut prefixes = BTreeMap::new();
-    let file_keys = manifest
-        .files
-        .keys()
-        .map(|key| key.to_ascii_lowercase())
-        .collect::<BTreeSet<_>>();
-    for key in manifest.files.keys().chain(&manifest.directories) {
+    let mut entries = BTreeMap::new();
+    let files = manifest.files.keys().map(|key| (key, true));
+    let directories = manifest.directories.iter().map(|key| (key, false));
+    for (key, is_file) in files.chain(directories) {
         checked_relative(key)?;
-        if metadata_path(key) || !folded.insert(key.to_ascii_lowercase()) {
+        if metadata_path(key)
+            || entries
+                .insert(key.to_ascii_lowercase(), (key.as_str(), is_file))
+                .is_some()
+        {
             return Err(invalid(root, "unsafe or conflicting clean package paths"));
         }
-        let mut prefix = String::new();
-        for component in key.split('/') {
-            if !prefix.is_empty() {
-                prefix.push('/');
-            }
-            prefix.push_str(component);
-            if let Some(previous) = prefixes.insert(prefix.to_ascii_lowercase(), prefix.clone())
-                && previous != prefix
-            {
+    }
+    // Manifests need not list every parent directory. Track their spellings
+    // even when implicit. ASCII folding preserves the byte offsets of '/'.
+    let mut implicit = BTreeMap::new();
+    for (folded, &(key, _)) in &entries {
+        for (end, _) in key.match_indices('/') {
+            let parent = &key[..end];
+            let lookup = &folded[..end];
+            let previous = match entries.get(lookup) {
+                Some((_, true)) => {
+                    return Err(invalid(
+                        root,
+                        "clean package file is also a directory ancestor",
+                    ));
+                }
+                Some((path, false)) => Some(*path),
+                None => implicit.insert(lookup, parent),
+            };
+            if previous.is_some_and(|name| name != parent) {
                 return Err(invalid(root, "clean package path spellings conflict"));
             }
-        }
-        let mut ancestor = Path::new(key).parent();
-        while let Some(parent) = ancestor {
-            if file_keys.contains(
-                &parent
-                    .to_string_lossy()
-                    .replace('\\', "/")
-                    .to_ascii_lowercase(),
-            ) {
-                return Err(invalid(
-                    root,
-                    "clean package file is also a directory ancestor",
-                ));
-            }
-            ancestor = parent.parent();
         }
     }
     if manifest.files.values().any(|hash| {

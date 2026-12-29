@@ -239,6 +239,24 @@ const READY_LINES: [(&str, &[&str]); 39] = [
 ];
 
 #[test]
+fn space_engineers_reports_the_native_address_error_for_this_launch_only() {
+    let mut state = StartupLogReadiness::new("spaceengineers").unwrap();
+    for line in [
+        "Error: No IP assigned.",
+        "2026-12-29 20:17:11.008 - Thread:   1 ->     Server name: Error: No IP assigned.",
+        "2026-12-29 20:16:37.267 - Thread:   1 ->     Bind IP : 127.0.0.1:29617",
+    ] {
+        state.observe(line);
+    }
+    assert_eq!(state.terminal_error(), None);
+    state.observe("2026-12-29 20:17:11.008 - Thread:   1 ->     Error: No IP assigned.");
+    assert!(state.terminal_error().unwrap().contains("No IP assigned"));
+    state.reset();
+    state.observe("2026-12-29 20:28:03.123 - Thread:   1 ->  Game ready...");
+    assert!(state.is_ready());
+}
+
+#[test]
 fn terraria_console_prompt_preserves_the_exact_ready_message_boundary() {
     // Captured from Terraria 1.4.5.8 running in the managed ConPTY console.
     for line in ["Server started", ": Server started"] {

@@ -6,8 +6,7 @@ use super::*;
 async fn instance_retirement_commands_block_active_run_then_archive_restore_and_delete()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("delete-command");
-    let _env_guard = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_env_guard, root) = ProgramDataEnvGuard::temporary("delete-command");
     save_app_settings(AppSettings {
         archives_root: String::new(),
         servers_root: root.join("instances").to_string_lossy().into_owned(),
@@ -389,8 +388,7 @@ async fn instance_retirement_commands_block_active_run_then_archive_restore_and_
 async fn instance_deletion_preserves_probed_library_install_state_for_all_repo_modules()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = command_smoke_lock().lock().await;
-    let root = temp_test_dir("delete-probe");
-    let _env_guard = ProgramDataEnvGuard::set(&root.join("programdata"));
+    let (_env_guard, root) = ProgramDataEnvGuard::temporary("delete-probe");
     save_app_settings(AppSettings {
         archives_root: String::new(),
         servers_root: root.join("instances").to_string_lossy().into_owned(),
@@ -404,7 +402,7 @@ async fn instance_deletion_preserves_probed_library_install_state_for_all_repo_m
     let storage = bootstrap_storage()?;
     initialize_database(&storage.paths).await?;
     let descriptors = discover_modules(&storage.paths.modules_root)?;
-    assert_eq!(descriptors.len(), 42, "update the catalog fixture matrix");
+    crate::catalog_test_support::assert_complete(&descriptors);
     sync_modules(&storage.paths, &descriptors).await?;
     let app = tauri::test::mock_builder()
         .manage(DesktopState::default())

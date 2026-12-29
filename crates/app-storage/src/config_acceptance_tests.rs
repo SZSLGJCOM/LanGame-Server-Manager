@@ -99,7 +99,7 @@ fn fixture_selection_rejects_duplicate_unknown_and_fixtureless_ids() {
 }
 
 #[test]
-fn repository_discovery_requires_storage_fixture_for_every_module() {
+fn repository_discovery_requires_a_config_fixture_for_every_module() {
     let modules_root = repository_root().join("modules");
     let modules =
         app_modules::discover_modules(&modules_root).expect("discover repository modules");
@@ -109,11 +109,11 @@ fn repository_discovery_requires_storage_fixture_for_every_module() {
         .collect::<BTreeSet<_>>();
     let fixtures = discover_fixture_paths(&modules).expect("discover repository fixtures");
 
-    assert_eq!(known.len(), 42);
+    crate::catalog_test_support::assert_complete(&modules);
     assert_eq!(
         fixtures.keys().cloned().collect::<BTreeSet<_>>(),
         known,
-        "every discovered module must have storage acceptance fixtures"
+        "every discovered module must have configuration acceptance fixtures"
     );
     assert_eq!(
         resolve_fixture_selection(&known, &fixtures, None).unwrap(),

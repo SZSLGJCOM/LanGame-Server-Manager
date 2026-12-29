@@ -9,15 +9,6 @@ type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 type FileTree = BTreeMap<PathBuf, Vec<u8>>;
 const FIRST_MARKER: &str = "first-instance-only-fixture";
 
-struct FixtureRoot(PathBuf);
-
-impl Drop for FixtureRoot {
-    fn drop(&mut self) {
-        assert_eq!(self.0.parent(), Some(env::temp_dir().as_path()));
-        fs::remove_dir_all(&self.0).expect("remove owned creation fixture");
-    }
-}
-
 fn check(condition: bool, message: &str) -> TestResult {
     if condition {
         Ok(())
@@ -176,20 +167,17 @@ async fn verify_module(
     descriptor: &ModuleDescriptor,
     mode: app_core::InstanceProgramMode,
 ) -> TestResult {
-    let root = FixtureRoot(temp_test_dir(&format!(
-        "creation-catalog-{}",
-        descriptor.summary.id
-    )));
-    let _environment = ProgramDataEnvGuard::set(&root.0.join("programdata"));
+    let (_environment, root) =
+        ProgramDataEnvGuard::temporary(&format!("creation-catalog-{}", descriptor.summary.id));
     save_app_settings(AppSettings {
         archives_root: String::new(),
-        servers_root: root.0.join("instances").to_string_lossy().into_owned(),
-        games_root: root.0.join("games").to_string_lossy().into_owned(),
+        servers_root: root.join("instances").to_string_lossy().into_owned(),
+        games_root: root.join("games").to_string_lossy().into_owned(),
         modules_root: workspace_root()
             .join("modules")
             .to_string_lossy()
             .into_owned(),
-        steamcmd_root: root.0.join("steamcmd").to_string_lossy().into_owned(),
+        steamcmd_root: root.join("steamcmd").to_string_lossy().into_owned(),
     })?;
     let storage = bootstrap_storage()?;
     initialize_database(&storage.paths).await?;
@@ -234,17 +222,17 @@ async fn verify_module(
         .ok_or("missing first program owner")?;
     let save_relative = Path::new("nested/isolation-world.sav");
     write_marker(
-        &root.0,
+        &root,
         &Path::new(&first.saves_path).join(save_relative),
         FIRST_MARKER.as_bytes(),
     )?;
     write_marker(
-        &root.0,
+        &root,
         &first_root.join("config/first-only.cfg"),
         FIRST_MARKER.as_bytes(),
     )?;
     write_marker(
-        &root.0,
+        &root,
         &first_root.join("logs/first-only.log"),
         FIRST_MARKER.as_bytes(),
     )?;
@@ -259,7 +247,7 @@ async fn verify_module(
         )
         .await?;
         write_marker(
-            &root.0,
+            &root,
             &target
                 .target_path
                 .join("first-only-mod/isolation-marker.bin"),
@@ -381,7 +369,7 @@ async fn verify_module(
 
     customize(&second_app, &storage, descriptor, &second, false).await?;
     write_marker(
-        &root.0,
+        &root,
         &Path::new(&second.saves_path).join(save_relative),
         b"second world bytes",
     )?;
@@ -432,10 +420,7 @@ async fn all_catalog_modules_create_clean_second_instances_after_first_configura
 -> TestResult {
     let _serial = command_smoke_lock().lock().await;
     let descriptors = discover_modules(workspace_root().join("modules"))?;
-    check(
-        descriptors.len() == 42,
-        "update creation matrix when catalog changes",
-    )?;
+    crate::catalog_test_support::assert_complete(&descriptors);
     let mut failures = Vec::new();
     let mut cases = 0;
     for descriptor in &descriptors {

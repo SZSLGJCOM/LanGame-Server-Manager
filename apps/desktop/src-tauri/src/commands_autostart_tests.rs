@@ -408,6 +408,73 @@ async fn enabled_instance(fixture: &Fixture, module_id: &str) -> InstanceDetails
 }
 
 #[tokio::test]
+async fn saving_autostart_preserves_runtime_state_and_other_instances() {
+    let fixture = Fixture::new();
+    let enabled = enabled_instance(&fixture, "minecraft").await;
+    let id = enabled.summary.id.clone();
+    let app = fixture.app();
+    let state = app.state::<DesktopState>();
+    let operation = state
+        .begin_storage_context_operation("autostart cache fixture")
+        .unwrap();
+    let mut running = enabled.summary;
+    running.status = InstanceStatus::Running;
+    running.active_process_count = 2;
+    let peer = instance("peer", true, InstanceStatus::Starting);
+    update_state_instances(&state, vec![running, peer]).unwrap();
+
+    let saved =
+        update_instance_autostart_with(&state, &fixture.storage, &operation, id.clone(), false)
+            .await
+            .unwrap();
+    assert!(!saved.summary.autostart);
+    let cached = state.app_state.read().unwrap();
+    assert_eq!(cached.instances.len(), 2);
+    assert_eq!(cached.instances[0].id, id);
+    assert!(!cached.instances[0].autostart);
+    assert!(matches!(
+        cached.instances[0].status,
+        InstanceStatus::Running
+    ));
+    assert_eq!(cached.instances[0].active_process_count, 2);
+    assert_eq!(cached.snapshot.running_instances, 1);
+    assert_eq!(cached.instances[1].id, "peer");
+    assert!(cached.instances[1].autostart);
+    assert!(matches!(
+        cached.instances[1].status,
+        InstanceStatus::Starting
+    ));
+}
+
+#[tokio::test]
+async fn committed_autostart_is_returned_when_the_desktop_cache_is_unavailable() {
+    let fixture = Fixture::new();
+    let id = enabled_instance(&fixture, "minecraft").await.summary.id;
+    let app = fixture.app();
+    let state = app.state::<DesktopState>();
+    let operation = state
+        .begin_storage_context_operation("autostart cache fixture")
+        .unwrap();
+    let cache = Arc::clone(&state.app_state);
+    let _ = std::panic::catch_unwind(|| {
+        let _guard = cache.write().unwrap();
+        panic!("poison only the fixture's desktop cache");
+    });
+    assert!(cache.is_poisoned());
+    let saved =
+        update_instance_autostart_with(&state, &fixture.storage, &operation, id.clone(), false)
+            .await
+            .unwrap();
+    assert!(!saved.summary.autostart);
+    let stored = read_instance_details(&fixture.storage.paths, &id)
+        .await
+        .unwrap();
+    assert!(!stored.summary.autostart);
+    let log = fs::read_to_string(desktop_app_log_path(&fixture.storage)).unwrap();
+    assert!(log.contains("instance.cache.update_failed"));
+}
+
+#[tokio::test]
 async fn autostart_rechecks_disabled_preference_under_the_runtime_mutation_lock() {
     let fixture = Fixture::new();
     let enabled = enabled_instance(&fixture, "minecraft").await;
@@ -550,11 +617,7 @@ async fn autostart_persists_and_dispatches_every_repository_game() {
     let fixture = Fixture::new();
     initialize_database(&fixture.storage.paths).await.unwrap();
     let descriptors = discover_modules(&fixture.storage.paths.modules_root).unwrap();
-    assert_eq!(
-        descriptors.len(),
-        42,
-        "verify the complete supported catalog"
-    );
+    crate::catalog_test_support::assert_complete(&descriptors);
     sync_modules(&fixture.storage.paths, &descriptors)
         .await
         .unwrap();

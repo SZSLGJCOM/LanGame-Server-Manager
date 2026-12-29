@@ -177,6 +177,7 @@ fn save_import_valheim_preserves_target_access_lists_and_ignores_source_lists() 
     )
     .unwrap();
     fs::write(fixture.source.join("worlds_local/World.db"), b"world data").unwrap();
+    let world = fixture.preview();
     fs::write(
         fixture.source.join("adminlist.txt"),
         b"source administrator",
@@ -193,7 +194,12 @@ fn save_import_valheim_preserves_target_access_lists_and_ignores_source_lists() 
         b"target allowed user",
     )
     .unwrap();
-    fixture.import(&fixture.preview().fingerprint).unwrap();
+    let preview = fixture.preview();
+    assert_eq!(preview.file_count, world.file_count);
+    assert_eq!(preview.total_bytes, world.total_bytes);
+    let imported = fixture.import(&preview.fingerprint).unwrap();
+    assert_eq!(imported.copied_file_count, world.file_count);
+    assert_eq!(imported.copied_total_bytes, world.total_bytes);
     assert_eq!(
         fs::read(fixture.context.target.join("adminlist.txt")).unwrap(),
         b"target administrator"

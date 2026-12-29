@@ -56,19 +56,15 @@ impl Drop for ReleaseWorkerOnDrop {
     }
 }
 
-struct TestRoot(PathBuf);
-
-impl Drop for TestRoot {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
 async fn prepare_fixture() -> Result<
-    (TestRoot, ProgramDataEnvGuard, app_storage::StorageBootstrap),
+    (
+        TestDirectory,
+        ProgramDataEnvGuard,
+        app_storage::StorageBootstrap,
+    ),
     Box<dyn std::error::Error>,
 > {
-    let root = TestRoot(temp_test_dir("create-lifecycle"));
+    let root = TestDirectory::new("create-lifecycle");
     let environment = ProgramDataEnvGuard::set(&root.0.join("programdata"));
     save_app_settings(AppSettings {
         archives_root: String::new(),
@@ -500,6 +496,12 @@ async fn creation_lifecycle_worker_keeps_lock_after_request_cancellation()
         1,
         "the owned worker completes after its caller stops waiting"
     );
+    {
+        let state = app.state::<DesktopState>();
+        let cache = state.app_state.read().unwrap();
+        assert_eq!(cache.instances.len(), 1);
+        assert_eq!(cache.instances[0].id, instances[0].id);
+    }
     let instance = read_instance_details(&storage.paths, &instances[0].id).await?;
     assert!(Path::new(&instance.config_file_path).is_file());
     let instance_root = super::super::commands_program_storage::instance_root(&instance)?;

@@ -653,6 +653,33 @@ async fn save_import_starrupture_accepts_a_pending_pin_but_requires_the_pair_at_
     assert_eq!(config["LoadSavedGame"], "true");
     assert_eq!(config["SaveGameName"], "A.sav");
 
+    // Only the live listing identifies the selected StarRupture session.
+    let live = crate::list_instance_save_files(&paths, id, None)
+        .await
+        .unwrap();
+    assert!(
+        live.slots
+            .iter()
+            .any(|slot| slot.name == "LanGame" && slot.current)
+    );
+    let backup = crate::create_instance_backup(&paths, id).await.unwrap();
+    let listing = crate::list_instance_save_files(&paths, id, Some(&backup.backup_id))
+        .await
+        .unwrap();
+    assert_eq!(listing.slot_model, "fallback");
+    assert!(
+        listing
+            .slots
+            .iter()
+            .all(|slot| !slot.current && slot.kind != "native")
+    );
+    assert!(
+        listing
+            .entries
+            .iter()
+            .any(|entry| entry.relative_path == "saves/LanGame/A.sav")
+    );
+
     // The other complete pair must not become a fallback if the pin breaks.
     fs::remove_file(target.join("A.met")).unwrap();
     missing_pair(start().await.unwrap_err());

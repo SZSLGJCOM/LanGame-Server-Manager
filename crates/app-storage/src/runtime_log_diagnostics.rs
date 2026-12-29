@@ -2,16 +2,13 @@
 pub fn runtime_fatal_log_lines(module_id: &str, lines: &[String]) -> Vec<String> {
     let module_id = module_id.trim();
     let is_dst = module_id.eq_ignore_ascii_case("dontstarve");
-    let is_enshrouded = module_id.eq_ignore_ascii_case("enshrouded");
     let is_vrising = module_id.eq_ignore_ascii_case("vrising");
     let recovered_mono = if module_id.eq_ignore_ascii_case("corekeeper") && lines.len() > 1 {
         CoreKeeperStartup::recovered_line(lines)
     } else {
         None
     };
-    let unreal = ["bellwright", "icarus", "starrupture", "theisle"]
-        .iter()
-        .any(|id| module_id.eq_ignore_ascii_case(id));
+    let format = LogFormat::for_module(module_id);
     let mut generation_completed = false;
     let mut completed_retry = false;
     let mut steam_connected_later = false;
@@ -44,48 +41,83 @@ pub fn runtime_fatal_log_lines(module_id: &str, lines: &[String]) -> Vec<String>
                 _ => {}
             }
         }
-        // A failed StarRupture load can still advertise the online session.
-        if module_id.eq_ignore_ascii_case("starrupture")
-            && crate::runtime::unreal_message(line.trim()).is_some_and(|message| {
-                message.starts_with("LogTemp: Error: UCrDedicatedServerSettingsComp::")
-            })
-        {
-            failures.push(line.clone());
-            continue;
-        }
-        let diagnostic = if unreal {
-            // The UE command line, bootstrap and map travel logs repeat user
-            // input (including server names and save paths) as normal text.
-            let message = crate::runtime::unreal_message(line.trim()).unwrap_or(line);
-            if let Some((category, body)) = message.split_once(": ")
-                && category.starts_with("Log")
-                && category
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b == b'_')
-            {
-                let body = body.trim_start();
-                if !body.starts_with("Error:") && !unreal_crash_prefix(body) {
-                    continue;
-                }
-                body
-            } else {
-                message
-            }
-        } else if is_enshrouded {
-            enshrouded_after_steam_lock_delay(line).unwrap_or(line)
-        } else {
-            line
-        };
-        let normalized = diagnostic.to_ascii_lowercase();
-        if FATAL_PATTERNS
-            .iter()
-            .any(|pattern| normalized.contains(pattern))
-        {
+        if format.is_fatal(line) {
             failures.push(line.clone());
         }
     }
     failures.reverse();
     failures
+}
+
+/// Single-line consumers track recovery in their own readiness state.
+pub(crate) fn fatal_log_line(module_id: &str, line: &str) -> bool {
+    LogFormat::for_module(module_id).is_fatal(line)
+}
+
+enum LogFormat {
+    Plain,
+    Enshrouded,
+    Unreal,
+    StarRupture,
+}
+
+impl LogFormat {
+    fn for_module(id: &str) -> Self {
+        if id.eq_ignore_ascii_case("enshrouded") {
+            Self::Enshrouded
+        } else if id.eq_ignore_ascii_case("starrupture") {
+            Self::StarRupture
+        } else if ["bellwright", "icarus", "theisle"]
+            .iter()
+            .any(|name| id.eq_ignore_ascii_case(name))
+        {
+            Self::Unreal
+        } else {
+            Self::Plain
+        }
+    }
+
+    fn is_fatal(&self, line: &str) -> bool {
+        let diagnostic = match self {
+            Self::Plain => line,
+            Self::Enshrouded => enshrouded_after_steam_lock_delay(line).unwrap_or(line),
+            Self::Unreal | Self::StarRupture => {
+                let native = crate::runtime::unreal_message(line.trim());
+                // A failed load can still advertise an online session.
+                if matches!(self, Self::StarRupture)
+                    && native.is_some_and(|s| {
+                        s.starts_with("LogTemp: Error: UCrDedicatedServerSettingsComp::")
+                    })
+                {
+                    return true;
+                }
+                // UE command lines and map travel records repeat user input.
+                let message = native.unwrap_or(line);
+                if let Some((category, body)) = message.split_once(": ")
+                    && category.starts_with("Log")
+                    && category
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                {
+                    let body = body.trim_start();
+                    if !body.starts_with("Error:") && !unreal_crash_prefix(body) {
+                        return false;
+                    }
+                    body
+                } else {
+                    message
+                }
+            }
+        };
+        static FATAL: std::sync::LazyLock<regex::bytes::Regex> = std::sync::LazyLock::new(|| {
+            regex::bytes::RegexBuilder::new(&FATAL_PATTERNS.join("|"))
+                .unicode(false)
+                .case_insensitive(true)
+                .build()
+                .expect("static ASCII diagnostic patterns")
+        });
+        FATAL.is_match(diagnostic.as_bytes())
+    }
 }
 
 // Core Keeper 1.3.1.3 reports UNKNOWN at different points in ECS startup.

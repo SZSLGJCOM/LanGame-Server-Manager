@@ -39,6 +39,7 @@ pub struct StartupLogReadiness {
 enum StartupFailure {
     Diagnostic,
     CoreKeeperMono,
+    SpaceEngineersAddress,
     StarRuptureLoad,
     TabletopHost,
     TheIslePlatform,
@@ -162,8 +163,15 @@ impl StartupLogReadiness {
             })
         {
             self.failure = Some(StartupFailure::StarRuptureLoad);
+        } else if self.module_id == "spaceengineers"
+            && line
+                .strip_suffix(" - Thread:   1 ->     Error: No IP assigned.")
+                .is_some_and(|stamp| local_timestamp_millis(stamp, '.'))
+        {
+            self.failure = Some(StartupFailure::SpaceEngineersAddress);
         } else if check_diagnostics
-            && !crate::runtime_fatal_log_lines(self.module_id, &[line.to_owned()]).is_empty()
+            && !matches!(self.module_id, "sonsoftheforest" | "runescapedragonwilds")
+            && crate::runtime_log_diagnostics::fatal_log_line(self.module_id, line)
         {
             self.failure = Some(StartupFailure::Diagnostic);
         }
@@ -295,6 +303,9 @@ impl StartupLogReadiness {
     /// diagnostics may still be superseded by a new log generation.
     pub fn terminal_error(&self) -> Option<&'static str> {
         match self.failure {
+            Some(StartupFailure::SpaceEngineersAddress) => Some(
+                "Space Engineers reported No IP assigned. Check the instance IPv4 address and Steam connectivity, then retry.",
+            ),
             Some(StartupFailure::TabletopHost) => Some(
                 "Tabletop Simulator could not host the table. Check both dedicated server credentials and the launch settings.",
             ),

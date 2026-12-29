@@ -93,48 +93,29 @@ fn lists_nested_files_with_sizes_in_name_order() {
 }
 
 #[test]
-fn missing_root_is_reported_as_absent_not_as_an_error() {
+fn missing_save_root_serializes_an_empty_listing() {
     let root = temp_root("missing");
-    let listing = list_directory_tree(&root.join("saves"), 10).unwrap();
-    assert!(!listing.exists && listing.entries.is_empty());
-    fs::remove_dir_all(root).unwrap();
-}
-
-#[test]
-fn entry_cap_truncates_with_a_stable_prefix() {
-    let root = temp_root("cap");
     let saves = root.join("saves");
-    fs::create_dir_all(&saves).unwrap();
-    for index in 0..5 {
-        fs::write(saves.join(format!("{index}.sav")), b"s").unwrap();
-    }
-    let listing = list_directory_tree(&saves, 3).unwrap();
-    assert!(listing.truncated);
-    assert_eq!(relative_paths(&listing), ["0.sav", "1.sav", "2.sav"]);
-    let exact = list_directory_tree(&saves, 5).unwrap();
-    assert!(!exact.truncated && exact.entries.len() == 5);
+    let listing = list_directory_tree(&saves, 10).unwrap();
+    assert_eq!(
+        serde_json::to_value(&listing).unwrap(),
+        serde_json::json!({
+            "instance_id": "",
+            "backup_id": null,
+            "root_path": saves,
+            "exists": false,
+            "entries": [],
+            "truncated": false,
+            "skipped_links": [],
+            "slot_model": "fallback",
+            "slots": [],
+        })
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
-fn links_and_junctions_inside_the_root_are_never_followed() {
-    let root = temp_root("link-inside");
-    let saves = root.join("saves");
-    let outside = root.join("outside");
-    fs::create_dir_all(&saves).unwrap();
-    fs::create_dir_all(&outside).unwrap();
-    fs::write(outside.join("secret.db"), b"outside").unwrap();
-    fs::write(saves.join("world.db"), b"world").unwrap();
-    create_directory_link(&saves.join("escape"), &outside);
-
-    let listing = list_directory_tree(&saves, 100).unwrap();
-    assert_eq!(relative_paths(&listing), ["world.db"]);
-    assert_eq!(listing.skipped_links, ["escape"]);
-    fs::remove_dir_all(root).unwrap();
-}
-
-#[test]
-fn skipped_links_share_the_entry_budget() {
+fn links_and_junctions_count_toward_the_budget_without_being_followed() {
     let root = temp_root("link-cap");
     let saves = root.join("saves");
     let outside = root.join("outside");
@@ -152,7 +133,8 @@ fn skipped_links_share_the_entry_budget() {
     let exact = list_directory_tree(&saves, 4).unwrap();
     assert!(!exact.truncated);
     assert_eq!(relative_paths(&exact), ["world.db"]);
-    assert_eq!(exact.skipped_links.len(), 3);
+    assert_eq!(exact.skipped_links, ["link-0", "link-1", "link-2"]);
+    assert_eq!(list_directory_tree(&saves, 100).unwrap(), exact);
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -175,6 +157,9 @@ fn wide_directories_retain_only_the_requested_name_prefix() {
     assert_eq!(relative_paths(&listing), ["000.sav", "001.sav", "002.sav"]);
     let empty = list_directory_tree(&root, 0).unwrap();
     assert!(empty.truncated && empty.entries.is_empty());
+    let exact = list_directory_tree(&root, 256).unwrap();
+    assert!(!exact.truncated);
+    assert_eq!(exact.entries.len(), 256);
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -266,27 +251,4 @@ fn slots_are_built_only_from_the_confined_capped_listing() {
         "capped totals cover listed entries only"
     );
     fs::remove_dir_all(root).unwrap();
-}
-
-#[test]
-fn serialized_listing_always_carries_every_collection_and_the_slot_model() {
-    let root = temp_root("contract");
-    let listing = list_directory_tree(&root.join("missing"), 10).unwrap();
-    let value = serde_json::to_value(&listing).unwrap();
-    for key in ["entries", "skipped_links", "slots"] {
-        assert_eq!(
-            value[key],
-            serde_json::json!([]),
-            "{key} must serialize as an empty array"
-        );
-    }
-    assert_eq!(value["slot_model"], "fallback");
-    let keys: Vec<_> = value
-        .as_object()
-        .unwrap()
-        .keys()
-        .map(String::as_str)
-        .collect();
-    assert_eq!(keys.len(), 9, "{keys:?}");
-    fs::remove_dir_all(root).ok();
 }

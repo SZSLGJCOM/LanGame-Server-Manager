@@ -277,7 +277,7 @@ where
         };
         append_desktop_app_log(
             &storage,
-            "info",
+            if refreshed.is_ok() { "info" } else { "warn" },
             "instance.archive.restored",
             "Instance archive restored",
             json!({ "archive_id": result.archive_id, "instance_id": result.instance_id,
@@ -286,9 +286,6 @@ where
         );
         cancelled.map_err(|error| {
             format!("Instance archive restored, but cancelling automatic starts failed: {error}")
-        })?;
-        refreshed.map_err(|error| {
-            format!("Instance archive restored, but refreshing the server list failed: {error}")
         })?;
         Ok(result)
     })

@@ -72,7 +72,12 @@ pub(super) fn plan(
         ),
         _ => return Ok(None),
     };
-    validate_payload(source, tree, &scope.mappings, native_config)?;
+    server_plan::validate_payload(
+        source,
+        tree,
+        std::slice::from_ref(&scope),
+        native_config.as_slice(),
+    )?;
     Ok(Some(ServerPlan::new(vec![scope], vec![warning.into()])))
 }
 
@@ -111,15 +116,13 @@ fn inside(path: &Path, prefix: &Path) -> bool {
 }
 
 fn item(tree: &io::Inventory, name: impl AsRef<Path>, file: bool) -> Option<PathBuf> {
-    tree.entries.iter().find_map(|(path, value)| {
-        (io::same_relative_path(path, name.as_ref())
-            && if file {
-                value.as_ref().is_some_and(|(size, _)| *size > 0)
-            } else {
-                value.is_none()
-            })
-        .then(|| path.clone())
-    })
+    let (path, value) = tree.lookup(name.as_ref())?;
+    let matches = if file {
+        value.as_ref().is_some_and(|(size, _)| *size > 0)
+    } else {
+        value.is_none()
+    };
+    matches.then(|| path.clone())
 }
 
 fn required(
@@ -181,20 +184,6 @@ fn mapping(source: PathBuf, target: impl Into<PathBuf>, replace: bool) -> Server
 
 fn scope(context: &Context, mappings: Vec<ServerMapping>) -> ServerScope {
     ServerScope::new(context.target.clone(), mappings)
-}
-
-fn validate_payload(
-    source: &Path,
-    tree: &io::Inventory,
-    mappings: &[ServerMapping],
-    native_config: Option<PathBuf>,
-) -> Result<(), StorageError> {
-    let mut payload = tree.clone();
-    payload
-        .entries
-        .retain(|path, _| mappings.iter().any(|mapping| inside(path, &mapping.source)));
-    let allowed: Vec<_> = native_config.into_iter().collect();
-    io::reject_non_save_entries(&payload, source, &allowed)
 }
 
 fn sqlite(tree: &io::Inventory, source: &Path, path: &Path) -> Result<PathBuf, StorageError> {

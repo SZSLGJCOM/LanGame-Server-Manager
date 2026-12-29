@@ -8,7 +8,7 @@ pub(super) enum Event {
 }
 
 pub(super) fn event(line: &str) -> Option<Event> {
-    if !crate::runtime_fatal_log_lines("sonsoftheforest", &[line.to_owned()]).is_empty() {
+    if crate::runtime_log_diagnostics::fatal_log_line("sonsoftheforest", line) {
         return Some(Event::Fatal);
     }
     // A2S starts answering before this build finishes loading the world.

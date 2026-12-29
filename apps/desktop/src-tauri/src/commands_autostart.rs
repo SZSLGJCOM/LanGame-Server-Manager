@@ -190,27 +190,31 @@ async fn update_instance_autostart_with(
         .await
         .map_err(|error| error.to_string())?;
     let instance_lock = state.acquire_instance_mutation(&instance_id).await;
-    let paths = storage.paths.clone();
-    let update_id = instance_id.clone();
-    let details = spawn_storage_context_task(operation, async move {
+    let cache = Arc::clone(&state.app_state);
+    let storage = storage.clone();
+    spawn_storage_context_task(operation, async move {
         let _instance_lock = instance_lock;
-        app_storage::update_instance_autostart(&paths, &update_id, autostart).await
+        let details =
+            app_storage::update_instance_autostart(&storage.paths, &instance_id, autostart)
+                .await
+                .map_err(|error| logged_error_message(&storage, error.to_string()))?;
+        commands_storage::cache_committed_instance(
+            &cache,
+            &storage,
+            &details.summary,
+            commands_storage::InstanceChange::Autostart,
+        );
+        append_desktop_app_log(
+            &storage,
+            "info",
+            "instance.autostart.updated",
+            "Instance autostart preference saved",
+            json!({ "instance_id": instance_id, "autostart": autostart }),
+        );
+        Ok(details)
     })
     .await
     .map_err(|error| format!("autostart update task failed: {error}"))?
-    .map_err(|error| logged_error_message(storage, error.to_string()))?;
-    let instances = list_instances(&storage.paths)
-        .await
-        .map_err(|error| error.to_string())?;
-    update_state_instances(state, instances)?;
-    append_desktop_app_log(
-        storage,
-        "info",
-        "instance.autostart.updated",
-        "Instance autostart preference saved",
-        json!({ "instance_id": instance_id, "autostart": autostart }),
-    );
-    Ok(details)
 }
 
 #[cfg(test)]

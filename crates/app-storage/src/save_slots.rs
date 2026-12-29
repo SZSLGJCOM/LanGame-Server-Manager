@@ -10,7 +10,7 @@
 use super::SaveFileEntry;
 use serde::Serialize;
 use serde_json::{Map, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct SaveSlotLabel {
@@ -511,6 +511,10 @@ fn claim(
     None
 }
 
+pub(super) fn group_fallback_files(entries: &[SaveFileEntry]) -> Vec<SaveSlot> {
+    group_files(entries, vec![None; entries.len()], None)
+}
+
 /// Groups `entries` (as produced by the bounded listing) into slots.
 pub(crate) fn group_save_slots(
     module_id: &str,
@@ -518,12 +522,15 @@ pub(crate) fn group_save_slots(
     entries: &[SaveFileEntry],
 ) -> (bool, Vec<SaveSlot>) {
     let layouts = layouts(module_id);
-    let directories: std::collections::HashSet<&str> = entries
+    if layouts.is_empty() {
+        return (false, group_fallback_files(entries));
+    }
+    let directories: HashSet<&str> = entries
         .iter()
         .filter(|entry| entry.is_directory)
         .map(|entry| entry.relative_path.as_str())
         .collect();
-    let files: std::collections::HashSet<&str> = entries
+    let files: HashSet<&str> = entries
         .iter()
         .filter(|entry| !entry.is_directory)
         .map(|entry| entry.relative_path.as_str())
@@ -539,6 +546,17 @@ pub(crate) fn group_save_slots(
         .iter()
         .map(|entry| claim(layouts, &directories, &has_marker, entry))
         .collect();
+    (
+        true,
+        group_files(entries, claims, current_slot(module_id, settings)),
+    )
+}
+
+fn group_files(
+    entries: &[SaveFileEntry],
+    claims: Vec<Option<Claim>>,
+    current: Option<Current>,
+) -> Vec<SaveSlot> {
     let native_roots: std::collections::BTreeSet<String> = claims
         .iter()
         .filter_map(|claim| claim.as_ref())
@@ -552,6 +570,7 @@ pub(crate) fn group_save_slots(
             .is_some_and(|root| root.starts_with(&prefix))
     };
     let mut drafts: BTreeMap<String, Draft> = BTreeMap::new();
+    let mut covered = HashSet::new();
     for (entry, claimed) in entries.iter().zip(claims) {
         let parts: Vec<&str> = entry.relative_path.split('/').collect();
         if claimed.is_none() && entry.is_directory && contains_native(&entry.relative_path) {
@@ -593,17 +612,18 @@ pub(crate) fn group_save_slots(
             paths: Vec::new(),
             totals: Totals::default(),
         });
-        if !draft.paths.contains(&path)
-            && !draft
-                .paths
-                .iter()
-                .any(|root| path.starts_with(&format!("{root}/")))
+        // Parents precede descendants. Check only path boundaries, preserving
+        // the listing order even when thousands of loose files share a row.
+        if !covered.contains(path.as_str())
+            && !path
+                .match_indices('/')
+                .any(|(end, _)| covered.contains(&path[..end]))
         {
+            covered.insert(path.clone());
             draft.paths.push(path);
         }
         draft.totals.add(entry);
     }
-    let current = current_slot(module_id, settings);
     let mut slots: Vec<SaveSlot> = drafts
         .into_iter()
         .map(|(id, draft)| SaveSlot {
@@ -633,7 +653,7 @@ pub(crate) fn group_save_slots(
             .then_with(|| right.modified_at_unix_ms.cmp(&left.modified_at_unix_ms))
             .then_with(|| left.name.cmp(&right.name))
     });
-    (!layouts.is_empty(), slots)
+    slots
 }
 
 /// The value shown beside a label: slot numbers without padding, otherwise the name.

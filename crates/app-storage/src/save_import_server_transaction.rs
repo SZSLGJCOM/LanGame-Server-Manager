@@ -133,6 +133,34 @@ struct Stage {
     published: bool,
 }
 
+fn matches_safeguard(
+    record: &StoredInstanceRecord,
+    target: &Path,
+    original: &io::Inventory,
+    backup: &io::Inventory,
+) -> Result<bool, StorageError> {
+    let Some(relative) = transient_backup_file(&record.summary.module_id, false) else {
+        return Ok(original == backup);
+    };
+    // Use the same file identity as backup creation. The WAL and identically
+    // named files elsewhere remain part of the content comparison.
+    let root = canonical_plain_directory(target, target)?;
+    let Some(omitted) = resolve_transient_file(&root, Some(relative))? else {
+        return Ok(original == backup);
+    };
+    let omitted = omitted.strip_prefix(&root).map_err(|_| {
+        invalid(
+            &omitted,
+            "The transient index is outside this save directory.",
+        )
+    })?;
+    Ok(original
+        .entries
+        .iter()
+        .filter(|(path, entry)| entry.is_none() || path.as_path() != omitted)
+        .eq(backup.entries.iter()))
+}
+
 fn compensate(stages: &mut [Stage]) -> Vec<String> {
     let mut failures = Vec::new();
     for stage in stages.iter_mut().rev().filter(|stage| stage.moved) {
@@ -198,20 +226,20 @@ pub(super) fn import(
                 "Current saves changed while preparing the import.",
             ));
         }
-        ensure_plain_directory(&scope.target)?;
-        let original = io::inventory(&scope.target, None)?;
-        let expected_original = scope.original.unwrap_or_else(|| io::Inventory {
-            digest: io::digest(b"{}"),
-            files: 0,
-            bytes: 0,
-            entries: Default::default(),
-        });
-        if original != expected_original {
-            return Err(invalid(
-                &scope.target,
-                "Current saves changed after preview; inspect the import again.",
-            ));
-        }
+        let original = match scope.original {
+            Some(tree) => tree,
+            None => {
+                ensure_plain_directory(&scope.target)?;
+                let tree = io::inventory(&scope.target, None)?;
+                if !tree.entries.is_empty() {
+                    return Err(invalid(
+                        &scope.target,
+                        "Current saves changed after preview; inspect the import again.",
+                    ));
+                }
+                tree
+            }
+        };
         let backup = create_instance_backup_with_prefix(
             &context.record,
             &scope.target,
@@ -223,7 +251,8 @@ pub(super) fn import(
             },
             InstanceBackupKind::PreRestore,
         )?;
-        if io::inventory(&Path::new(&backup.backup_path).join("saves"), None)? != original
+        let saved = io::inventory(&Path::new(&backup.backup_path).join("saves"), None)?;
+        if !matches_safeguard(&context.record, &scope.target, &original, &saved)?
             || io::inventory(&scope.target, None)? != original
         {
             return Err(invalid(

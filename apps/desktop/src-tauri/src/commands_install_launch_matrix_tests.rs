@@ -7,15 +7,6 @@ use app_storage::{
 
 type MatrixResult<T> = Result<T, Box<dyn std::error::Error>>;
 
-struct MatrixRoot(PathBuf);
-
-impl Drop for MatrixRoot {
-    fn drop(&mut self) {
-        assert_eq!(self.0.parent(), Some(env::temp_dir().as_path()));
-        fs::remove_dir_all(&self.0).expect("remove owned lifecycle matrix fixture");
-    }
-}
-
 /// Files model package layout only. They are never executed or downloaded, and
 /// their existence must not be reported as a successful real-game installation.
 pub(super) fn seed_installed_package(
@@ -574,19 +565,14 @@ async fn exercise_module(
 #[tokio::test]
 async fn all_catalog_modules_preserve_instance_isolation_with_declared_program_ownership() {
     let _lock = command_smoke_lock().lock().await;
-    let root = MatrixRoot(temp_test_dir("modulematrix"));
-    let _environment = ProgramDataEnvGuard::set(&root.0.join("programdata"));
-    let storage = bootstrap_storage_with_paths(matrix_paths(&root.0)).expect("matrix storage");
+    let (_environment, root) = ProgramDataEnvGuard::temporary("modulematrix");
+    let storage = bootstrap_storage_with_paths(matrix_paths(&root)).expect("matrix storage");
     initialize_database(&storage.paths)
         .await
         .expect("matrix database");
     let descriptors =
         discover_modules(&storage.paths.modules_root).expect("repository module catalog");
-    assert_eq!(
-        descriptors.len(),
-        42,
-        "review lifecycle coverage when catalog changes"
-    );
+    crate::catalog_test_support::assert_complete(&descriptors);
     app_storage::sync_modules(&storage.paths, &descriptors)
         .await
         .expect("sync catalog");

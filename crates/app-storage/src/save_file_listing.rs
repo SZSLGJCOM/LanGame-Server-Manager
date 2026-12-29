@@ -49,47 +49,32 @@ pub async fn list_instance_save_files(
     instance_id: &str,
     backup_id: Option<&str>,
 ) -> Result<SaveFileListing, StorageError> {
-    let pool = connect_pool(paths).await?;
-    let record = fetch_instance_record(&pool, instance_id).await?;
-    pool.close().await;
-    let descriptor = load_module_descriptor(paths, &record.summary.module_id)?;
-    let saves_dir = match backup_id {
-        Some(_) => None,
-        None => {
-            let install_root = effective_instance_install_root(&record)?;
-            Some(effective_instance_saves_dir(
-                descriptor.as_ref(),
-                &install_root,
-                &record,
-            )?)
-        }
-    };
-    // Only the live saves can be "current"; a backup keeps its own layout.
-    let settings = match backup_id {
-        Some(_) => serde_json::Map::new(),
-        None => save_import::effective_instance_settings(descriptor.as_ref(), &record)?.0,
-    };
-    let module_id = record.summary.module_id.clone();
-
+    let record = load_backup_instance(paths, instance_id).await?;
+    let paths = paths.clone();
     let instance_id = String::from(instance_id);
     let backup_id = backup_id.map(String::from);
     run_instance_transaction(instance_root(&record), move || {
-        let root = match (&backup_id, saves_dir) {
-            (Some(backup_id), _) => {
-                let path = validated_backup_path(&record, backup_id)?;
-                load_instance_backup_for_instance(&path, &instance_id, backup_id)?;
-                path
-            }
-            (None, Some(saves_dir)) => {
-                recovery::ensure_record_ready(&record, &saves_dir)?;
-                saves_dir
-            }
-            (None, None) => unreachable!("saves directory is resolved when no backup is requested"),
+        let mut listing = if let Some(backup_id) = &backup_id {
+            let root = validated_backup_path(&record, backup_id)?;
+            load_instance_backup_for_instance(&root, &instance_id, backup_id)?;
+            // Native worlds sit below the backup's top-level saves/ container.
+            let mut listing = list_directory_tree(&root, MAX_SAVE_FILE_LISTING_ENTRIES)?;
+            listing.slots = slots::group_fallback_files(&listing.entries);
+            listing
+        } else {
+            let module_id = &record.summary.module_id;
+            let descriptor = load_module_descriptor(&paths, module_id)?;
+            let install = effective_instance_install_root(&record)?;
+            let root = effective_instance_saves_dir(descriptor.as_ref(), &install, &record)?;
+            recovery::ensure_record_ready(&record, &root)?;
+            let (settings, _) =
+                save_import::effective_instance_settings(descriptor.as_ref(), &record)?;
+            let mut listing = list_directory_tree(&root, MAX_SAVE_FILE_LISTING_ENTRIES)?;
+            let (native, slots) = slots::group_save_slots(module_id, &settings, &listing.entries);
+            listing.slot_model = if native { "native" } else { "fallback" };
+            listing.slots = slots;
+            listing
         };
-        let mut listing = list_directory_tree(&root, MAX_SAVE_FILE_LISTING_ENTRIES)?;
-        let (native, slots) = slots::group_save_slots(&module_id, &settings, &listing.entries);
-        listing.slot_model = if native { "native" } else { "fallback" };
-        listing.slots = slots;
         listing.instance_id = instance_id;
         listing.backup_id = backup_id;
         Ok(listing)

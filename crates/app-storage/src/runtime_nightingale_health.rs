@@ -77,7 +77,7 @@ pub(super) fn is_fatal(line: &str) -> bool {
     !line.starts_with("[LanGame ")
         && !line.starts_with("[LanGame]")
         && !line.starts_with('{')
-        && !crate::runtime_fatal_log_lines("nightingale", &[line.to_owned()]).is_empty()
+        && crate::runtime_log_diagnostics::fatal_log_line("nightingale", line)
 }
 
 #[derive(Clone, Copy)]

@@ -435,6 +435,45 @@ fn scum_and_soulmask_keep_only_the_native_world_scopes() {
 }
 
 #[test]
+fn scum_import_safeguard_preserves_wal_and_excludes_only_the_native_index() {
+    let fixture = fixture("scum", json!({}));
+    put(&fixture.source, "SaveFiles/SCUM.db", SQLITE);
+    let folder = if cfg!(windows) {
+        "savefiles"
+    } else {
+        "SaveFiles"
+    };
+    let previous = fixture.context.target.join(folder);
+    put(&previous, "SCUM.db", b"old world");
+    put(&previous, "SCUM.db-shm", b"transient index");
+    put(&previous, "SCUM.db-wal", b"committed changes");
+    put(&previous, "nested/SCUM.db-shm", b"unrelated");
+    let checked = fixture.preview();
+    put(&previous, "SCUM.db-wal", b"later changes");
+    assert!(fixture.import(&checked.fingerprint).is_err());
+    assert_eq!(fs::read(previous.join("SCUM.db")).unwrap(), b"old world");
+
+    let imported = fixture.import(&fixture.preview().fingerprint).unwrap();
+    let saved = Path::new(&imported.safeguard_backup_path)
+        .join("saves")
+        .join(folder);
+    assert_eq!(fs::read(saved.join("SCUM.db")).unwrap(), b"old world");
+    assert_eq!(
+        fs::read(saved.join("SCUM.db-wal")).unwrap(),
+        b"later changes"
+    );
+    assert_eq!(
+        fs::read(saved.join("nested/SCUM.db-shm")).unwrap(),
+        b"unrelated"
+    );
+    assert!(!saved.join("SCUM.db-shm").exists());
+    let live = fixture.context.target.join("SaveFiles");
+    assert_eq!(fs::read(live.join("SCUM.db")).unwrap(), SQLITE);
+    assert!(!live.join("SCUM.db-wal").exists());
+    assert!(!live.join("SCUM.db-shm").exists());
+}
+
+#[test]
 fn theisle_rejects_incomplete_databases_and_never_enters_server_configuration() {
     let fixture = fixture("theisle", json!({}));
     let inspect = || preview(&fixture.context, &fixture.source);

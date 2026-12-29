@@ -54,18 +54,30 @@ pub(super) struct Projection {
 #[derive(Clone)]
 struct Node {
     path: PathBuf,
-    value: Option<(u64, String)>,
+    value: io::Entry,
     origin: PathBuf,
     imported: bool,
 }
 
-fn key(path: &Path) -> String {
-    let text = path.to_string_lossy().replace('\\', "/");
-    if cfg!(windows) {
-        text.to_lowercase()
-    } else {
-        text
-    }
+/// Validate only selected payloads. A server root may contain unrelated
+/// configuration, while a populated ARK save can map one file per player.
+pub(super) fn validate_payload(
+    source: &Path,
+    tree: &io::Inventory,
+    scopes: &[ServerScope],
+    native_files: &[PathBuf],
+) -> Result<(), StorageError> {
+    let roots: HashSet<_> = scopes
+        .iter()
+        .flat_map(|scope| &scope.mappings)
+        .map(|mapping| io::path_key(&mapping.source))
+        .collect();
+    let all = roots.contains("");
+    io::reject_non_save_entries(tree, source, native_files, |path| {
+        all || path
+            .ancestors()
+            .any(|ancestor| roots.contains(&io::path_key(ancestor)))
+    })
 }
 
 fn relative(path: &Path) -> bool {
@@ -75,7 +87,7 @@ fn relative(path: &Path) -> bool {
 }
 
 fn remove(nodes: &mut BTreeMap<String, Node>, prefix: &Path) {
-    let name = key(prefix);
+    let name = io::path_key(prefix);
     if name.is_empty() {
         nodes.clear();
         return;
@@ -102,7 +114,7 @@ fn index(
         if !relative(path)
             || nodes
                 .insert(
-                    key(path),
+                    io::path_key(path),
                     Node {
                         path: path.clone(),
                         value: value.clone(),
@@ -196,7 +208,7 @@ pub(super) fn project(
         remove(&mut nodes, path);
     }
     for mapping in &scope.mappings {
-        let source_key = key(&mapping.source);
+        let source_key = io::path_key(&mapping.source);
         let root = source_nodes.get(&source_key);
         if !mapping.source.as_os_str().is_empty() && root.is_none() {
             return Err(invalid(
@@ -214,7 +226,7 @@ pub(super) fn project(
         // overwrite a sibling metadata file with the same name.
         if root.is_none()
             && nodes
-                .get(&key(&mapping.target))
+                .get(&io::path_key(&mapping.target))
                 .is_some_and(|node| node.value.is_some())
         {
             return Err(invalid(
@@ -240,7 +252,7 @@ pub(super) fn project(
         };
         if root.is_none() && !mapping.target.as_os_str().is_empty() {
             nodes.insert(
-                key(&mapping.target),
+                io::path_key(&mapping.target),
                 Node {
                     path: mapping.target.clone(),
                     value: None,
@@ -282,7 +294,7 @@ pub(super) fn project(
                     return Err(invalid(&node.origin, "Executable files are not save data."));
                 }
             }
-            let name = key(&path);
+            let name = io::path_key(&path);
             if nodes
                 .get(&name)
                 .is_some_and(|old| old.imported && old.value != node.value)
@@ -312,7 +324,7 @@ pub(super) fn project(
             .skip(1)
             .filter(|path| !path.as_os_str().is_empty())
         {
-            let name = key(parent);
+            let name = io::path_key(parent);
             if nodes.get(&name).is_some_and(|node| node.value.is_some()) {
                 return Err(invalid(
                     parent,
@@ -351,7 +363,7 @@ pub(super) fn project(
         for component in node.path.components() {
             prefix.push(component);
             let name = nodes
-                .get(&key(&prefix))
+                .get(&io::path_key(&prefix))
                 .and_then(|node| node.path.file_name())
                 .unwrap_or(component.as_os_str());
             path.push(name);

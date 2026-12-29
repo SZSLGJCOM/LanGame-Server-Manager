@@ -128,24 +128,33 @@ where
         let result = retire(paths, worker_id, install).await;
         let state = worker_app.state::<DesktopState>();
 
-        // Filesystem cleanup can fail after the active record is removed. Reflect
-        // that committed state, so the UI can show its pending deletion for retry.
+        // Cleanup can fail after removing the active row. Only that ambiguous
+        // case needs another storage read before retiring the cached instance.
         state.live_player_registry.invalidate_instance(&instance_id);
-        let instances = list_instances(&storage.paths).await;
+        let removed = if result.is_ok() {
+            Ok(true)
+        } else {
+            list_instances(&storage.paths)
+                .await
+                .map(|rows| !rows.iter().any(|row| row.id == instance_id))
+        };
         // Restoration reuses the ID. Revoke work owned by the old instance
         // before releasing its mutation lock, including an already claimed retry.
-        let cancelled = if result.is_ok()
-            || instances
-                .as_ref()
-                .is_ok_and(|rows| !rows.iter().any(|row| row.id == instance_id))
-        {
-            cancel_retired_starts(&state, &instance_id)
-        } else {
-            Ok(())
-        };
-        let refreshed = match instances {
-            Ok(instances) => update_state_instances(&state, instances),
-            Err(error) => Err(error.to_string()),
+        let (cancelled, refreshed) = match removed {
+            Ok(true) => {
+                let cancelled = cancel_retired_starts(&state, &instance_id);
+                let refreshed = mutate_app_state(&state, |app| {
+                    app.instances.retain(|row| row.id != instance_id);
+                    app.snapshot.running_instances = app
+                        .instances
+                        .iter()
+                        .filter(|row| matches!(row.status, InstanceStatus::Running))
+                        .count();
+                });
+                (cancelled, refreshed)
+            }
+            Ok(false) => (Ok(()), Ok(())),
+            Err(error) => (Ok(()), Err(error.to_string())),
         };
         let result = result.map_err(|error| {
             let message = error.to_string();
@@ -161,21 +170,16 @@ where
         })?;
         append_desktop_app_log(
             &storage,
-            "info",
+            if refreshed.is_ok() { "info" } else { "warn" },
             &format!("{event}.success"),
             "Instance retirement completed",
             json!({ "instance_id": instance_id, "result": result,
+                "refresh_error": refreshed.as_ref().err(),
                 "cancellation_error": cancelled.as_ref().err() }),
         );
         cancelled.map_err(|error| {
             format!(
                 "Instance {} completed, but cancelling automatic starts failed: {error}",
-                action.name()
-            )
-        })?;
-        refreshed.map_err(|error| {
-            format!(
-                "Instance {} completed, but refreshing the server list failed: {error}",
                 action.name()
             )
         })?;

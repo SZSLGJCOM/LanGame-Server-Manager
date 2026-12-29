@@ -256,22 +256,22 @@ fn preview(context: &Context, source: &Path) -> Result<InstanceSaveImportPreview
     }
     let warnings = profiles::validate(context, &source, &tree)?;
     let current = io::current_inventory(&context.target)?;
-    let payload = tree.with_preserved_files(None, profiles::preserved_paths(context))?;
+    let (file_count, total_bytes) = tree.payload_totals(profiles::preserved_paths(context));
     Ok(InstanceSaveImportPreview {
         instance_id: context.record.summary.id.clone(),
         module_id: context.record.summary.module_id.clone(),
         source_path: source.to_string_lossy().into_owned(),
         target_path: context.target.to_string_lossy().into_owned(),
-        file_count: payload.files,
-        total_bytes: payload.bytes,
+        file_count,
+        total_bytes,
         existing_file_count: current.as_ref().map_or(0, |tree| tree.files),
         existing_total_bytes: current.as_ref().map_or(0, |tree| tree.bytes),
         fingerprint: fingerprint(context, &source, &tree, &current)?,
         warnings,
         changes: vec![InstanceSaveImportChange {
             path: context.target.to_string_lossy().into_owned(),
-            file_count: payload.files,
-            total_bytes: payload.bytes,
+            file_count,
+            total_bytes,
         }],
     })
 }
@@ -401,7 +401,7 @@ fn import_transaction(
         preserved,
     )?;
     if copied != original_source
-        || io::inventory(&staging, None)? != staged_expected
+        || io::inventory(&staging, None)? != *staged_expected
         || io::inventory(&source, None)? != original_source
     {
         return Err(invalid(
@@ -421,7 +421,7 @@ fn import_transaction(
     )?;
     let backed_up = io::inventory(&Path::new(&safeguard.backup_path).join("saves"), None)?;
     let current = io::inventory(&context.target, None)?;
-    let expected_target = original_target.clone().unwrap_or_else(|| io::Inventory {
+    let expected_target = original_target.unwrap_or_else(|| io::Inventory {
         digest: io::digest(b"{}"),
         files: 0,
         bytes: 0,
@@ -435,7 +435,7 @@ fn import_transaction(
     }
     let stamp = publication::Stamp::capture(&[context.target.clone(), staging.clone()])?;
     if io::inventory(&source, None)? != original_source
-        || io::inventory(&staging, None)? != staged_expected
+        || io::inventory(&staging, None)? != *staged_expected
         || io::inventory(&context.target, None)? != expected_target
     {
         return Err(invalid(
@@ -466,7 +466,7 @@ fn import_transaction(
             // The instance lease still owns these bytes. Release the database
             // writer before hashing, and retain rollback until readback succeeds.
             match io::inventory(&context.target, None) {
-                Ok(actual) if actual == staged_expected => Ok(()),
+                Ok(actual) if actual == *staged_expected => Ok(()),
                 result => {
                     let reason = match result {
                         Err(error) => error.to_string(),
@@ -512,14 +512,14 @@ fn import_transaction(
     if let Err(error) = remove_managed_directory(&rollback, parent) {
         warnings.push(format!("Import succeeded, but removing the redundant recovery directory failed: {} ({error}). The standard safeguard backup is retained.", rollback.display()));
     }
-    let payload = original_source.with_preserved_files(None, preserved)?;
+    let (copied_file_count, copied_total_bytes) = original_source.payload_totals(preserved);
     let safeguard_backup_paths = vec![safeguard.backup_path.clone()];
     Ok(InstanceSaveImportResult {
         instance_id: context.record.summary.id.clone(),
         saves_path: context.target.to_string_lossy().into_owned(),
         safeguard_backup_path: safeguard.backup_path,
-        copied_file_count: payload.files,
-        copied_total_bytes: payload.bytes,
+        copied_file_count,
+        copied_total_bytes,
         warnings,
         safeguard_backup_paths,
     })

@@ -163,21 +163,7 @@ pub(super) fn plan(
         ),
         _ => return Ok(None),
     };
-    // Mixed source roots may legitimately contain host configuration. Inspect
-    // only copied payloads; unmapped source configuration is never published.
-    let roots: std::collections::BTreeSet<_> = scopes
-        .iter()
-        .flat_map(|scope| &scope.mappings)
-        .map(|map| path_key(&map.source))
-        .collect();
-    let mut payload = tree.clone();
-    payload.entries.retain(|path, _| {
-        roots.contains(&String::new())
-            || path
-                .ancestors()
-                .any(|parent| roots.contains(&path_key(parent)))
-    });
-    io::reject_non_save_entries(&payload, source, &[])?;
+    server_plan::validate_payload(source, tree, &scopes, &[])?;
     let mut plan = ServerPlan::new(scopes, vec![warning.into()]);
     if context.record.summary.module_id == "windrose" {
         plan.guards
@@ -202,14 +188,7 @@ fn within(path: &Path, root: &Path) -> bool {
 }
 
 fn actual<'a>(tree: &'a io::Inventory, path: &Path) -> Option<&'a PathBuf> {
-    tree.entries
-        .get_key_value(path)
-        .map(|(path, _)| path)
-        .or_else(|| {
-            tree.entries
-                .keys()
-                .find(|candidate| io::same_relative_path(candidate, path))
-        })
+    tree.lookup(path).map(|(path, _)| path)
 }
 
 /// Both Minecraft editions have level.dat. Bedrock prefixes its little-endian
@@ -230,19 +209,8 @@ pub(super) fn has_bedrock_level(source: &Path, tree: &io::Inventory) -> Result<b
 }
 
 fn file(tree: &io::Inventory, path: impl AsRef<Path>) -> bool {
-    tree.entries
-        .get(path.as_ref())
-        .or_else(|| actual(tree, path.as_ref()).and_then(|path| tree.entries.get(path)))
-        .is_some_and(|value| value.as_ref().is_some_and(|(size, _)| *size > 0))
-}
-
-fn path_key(path: &Path) -> String {
-    let key = path.to_string_lossy().replace('\\', "/");
-    if cfg!(windows) {
-        key.to_ascii_lowercase()
-    } else {
-        key
-    }
+    tree.lookup(path.as_ref())
+        .is_some_and(|(_, value)| value.as_ref().is_some_and(|(size, _)| *size > 0))
 }
 
 fn require_native_path<'a>(
@@ -281,9 +249,9 @@ fn require_directory(
     source: &Path,
     path: impl AsRef<Path>,
 ) -> Result<PathBuf, StorageError> {
-    actual(tree, path.as_ref())
-        .filter(|path| tree.entries.get(*path).is_some_and(Option::is_none))
-        .cloned()
+    tree.lookup(path.as_ref())
+        .filter(|(_, value)| value.is_none())
+        .map(|(path, _)| path.clone())
         .ok_or_else(|| {
             invalid(
                 source,

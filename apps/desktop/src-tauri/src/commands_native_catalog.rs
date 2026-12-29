@@ -37,17 +37,12 @@ fn parse(
     let ids = ids
         .to_str()
         .ok_or("native module IDs must be valid Unicode")?;
-    let ids = if batch {
-        ids.split(',').take(43).collect::<Vec<_>>()
-    } else {
-        vec![ids]
-    };
-    if ids.len() > 42 {
-        return Err("native catalog is limited to 42 modules".into());
+    if !batch && ids.contains(',') {
+        return Err("select one native module or use the batch inputs".into());
     }
     let mut seen = HashSet::new();
     let mut selected = Vec::new();
-    for id in ids {
+    for id in ids.split(',') {
         let id = id.trim();
         if id.is_empty() || !seen.insert(id) {
             return Err("native module IDs must be nonempty and unique".into());
@@ -183,17 +178,16 @@ mod tests {
             )
             .is_err()
         );
-        let too_many = (0..43).map(|_| "rimworld").collect::<Vec<_>>().join(",");
         assert!(
             parse(
                 &descriptors,
+                Some("rimworld,other".into()),
+                Some(root.clone().into_os_string()),
                 None,
                 None,
-                Some(too_many.into()),
-                Some(root.clone().into_os_string())
             )
             .unwrap_err()
-            .contains("42 modules")
+            .contains("batch inputs")
         );
         fs::remove_dir_all(root).unwrap();
     }

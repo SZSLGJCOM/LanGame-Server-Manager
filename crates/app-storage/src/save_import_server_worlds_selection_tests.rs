@@ -41,16 +41,31 @@ fn save_import_spaceengineers_preserves_other_worlds_and_all_native_files() {
         .context
         .settings
         .insert("world_name".into(), json!("Station & Ship"));
-    put(&fixture.source, "Sandbox_config.sbc", b"<ServerSettings />");
-    assert!(preview(&fixture.context, &fixture.source).is_err());
+    for invalid in ["", "<ServerSettings />"] {
+        put(&fixture.source, "Sandbox_config.sbc", invalid);
+        assert!(preview(&fixture.context, &fixture.source).is_err());
+    }
     put(
         &fixture.source,
         "Sandbox_config.sbc",
-        b"<MyObjectBuilder_WorldConfiguration />",
+        concat!(
+            "<MyObjectBuilder_WorldConfiguration><Mods>",
+            "<ModItem><PublishedFileId>42</PublishedFileId><PublishedServiceName>Steam</PublishedServiceName></ModItem>",
+            "<ModItem><PublishedFileId>17</PublishedFileId><PublishedServiceName>mod.io</PublishedServiceName></ModItem>",
+            "</Mods></MyObjectBuilder_WorldConfiguration>"
+        ),
     );
+    let previous =
+        b"<MyObjectBuilder_WorldConfiguration><Mods /></MyObjectBuilder_WorldConfiguration>";
+    put(target, "Station & Ship/Sandbox_config.sbc", previous);
     let original = io::inventory(&fixture.source, None).unwrap();
     let checked = fixture.preview();
-    fixture.import(&checked.fingerprint).unwrap();
+    let result = fixture.import(&checked.fingerprint).unwrap();
+    let backup = Path::new(&result.safeguard_backup_path).join("saves/Station & Ship");
+    assert_eq!(
+        fs::read(backup.join("Sandbox_config.sbc")).unwrap(),
+        previous
+    );
     assert_eq!(
         io::inventory(&target.join("Station & Ship"), None).unwrap(),
         original
@@ -175,15 +190,43 @@ fn save_import_bedrock_replaces_only_the_configured_world_and_preserves_the_sour
     let fixture = fixture("minecraftbedrock", json!({"level_name":"Bedrock level"}));
     bedrock_world(&fixture.source);
     put(&fixture.source, "levelname.txt", b"External world");
-    put(&fixture.source, "resource_packs/local/manifest.json", b"{}");
+    for (kind, id) in [
+        ("resource_packs", "900e17a7-f76e-412b-ae72-78721a760c70"),
+        ("behavior_packs", "af8995b0-524f-4bb7-98e7-69490e14c12e"),
+    ] {
+        let manifest = format!("{kind}/local/manifest.json");
+        put(
+            &fixture.source,
+            &manifest,
+            json!({"header":{"uuid":id,"version":[1,0,0]}}).to_string(),
+        );
+        put(
+            &fixture.source,
+            format!("world_{kind}.json"),
+            json!([{"pack_id":id,"version":[1,0,0]}]).to_string(),
+        );
+        put(&fixture.context.install, &manifest, b"server-wide pack");
+    }
+    put(
+        &fixture.source,
+        "behavior_packs/local/scripts/main.js",
+        b"export {};",
+    );
     let worlds = &fixture.context.target;
     put(worlds, "Bedrock level/db/000009.ldb", b"old world");
+    put(
+        worlds,
+        "Bedrock level/behavior_packs/old/manifest.json",
+        b"old pack",
+    );
+    let previous = io::inventory(&worlds.join("Bedrock level"), None).unwrap();
     put(worlds, "Keep/db/000003.log", b"another world");
     put(
         &fixture.context.install,
         "permissions.json",
         b"target permissions",
     );
+    let server = io::inventory(&fixture.context.install, None).unwrap();
     let before = io::inventory(&fixture.source, None).unwrap();
     let preview = fixture.preview();
     assert_eq!(preview.changes.len(), 1);
@@ -203,16 +246,11 @@ fn save_import_bedrock_replaces_only_the_configured_world_and_preserves_the_sour
         b"another world"
     );
     assert_eq!(
-        fs::read(fixture.context.install.join("permissions.json")).unwrap(),
-        b"target permissions"
+        io::inventory(&fixture.context.install, None).unwrap(),
+        server
     );
-    assert_eq!(
-        fs::read(
-            Path::new(&result.safeguard_backup_path).join("saves/Bedrock level/db/000009.ldb")
-        )
-        .unwrap(),
-        b"old world"
-    );
+    let backup = Path::new(&result.safeguard_backup_path).join("saves/Bedrock level");
+    assert_eq!(io::inventory(&backup, None).unwrap(), previous);
 }
 
 #[test]

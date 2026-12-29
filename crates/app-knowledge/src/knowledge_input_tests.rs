@@ -10,13 +10,16 @@ use crate::sources::{Source, public_url};
 fn every_packaged_game_has_a_valid_bounded_source_catalog() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../modules");
     let catalogs = crate::sources::load_all(&root).unwrap();
-    let games = std::fs::read_dir(&root)
-        .unwrap()
-        .filter_map(|entry| entry.ok())
-        .filter(|entry| entry.path().join("module.toml").is_file())
-        .count();
-    assert_eq!(catalogs.len(), games);
-    assert_eq!(catalogs.len(), 42);
+    let expected: Vec<&str> =
+        serde_json::from_str(include_str!("../../../scripts/game-module-ids.json")).unwrap();
+    let actual: Vec<_> = catalogs
+        .iter()
+        .map(|item| item.module_id.as_str())
+        .collect();
+    assert_eq!(actual, expected);
+    for id in actual {
+        assert!(root.join(id).join("module.toml").is_file(), "{id}");
+    }
 }
 
 #[test]
