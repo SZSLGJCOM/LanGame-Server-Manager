@@ -1,0 +1,325 @@
+{
+  "type": "object",
+  "title": "Space Engineers Dedicated Server",
+  "properties": {
+    "server_name": {
+      "type": "string",
+      "title": "Server Name",
+      "description": "Name shown in the server browser.",
+      "default": "Space Engineers Server",
+      "x-lsgm-default-source": "instance_name",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\\uFFFE\\uFFFF]*[^\\s\\x00-\\x1f\\x7f-\\x9f\\uFFFE\\uFFFF][^\\x00-\\x1f\\x7f-\\x9f\\uFFFE\\uFFFF]*$",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 0,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "ServerName",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "max_players": {
+      "type": "integer",
+      "title": "Max Players",
+      "description": "Maximum simultaneous players. LanGame also passes the limit at launch when loading a saved world.",
+      "default": 8,
+      "minimum": 2,
+      "maximum": 16,
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 10,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "SessionSettings.MaxPlayers",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "world_name": {
+      "type": "string",
+      "title": "World Name",
+      "description": "Choose a folder under Saves. A new name creates a separate world and leaves previous worlds in place.",
+      "default": "LanGame World",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[^<>:\"\\/\\\\\\|?*\\s\\x00-\\x1f\\x7f-\\x9f\\uFFFE\\uFFFF](?:[^<>:\"\\/\\\\\\|?*\\x00-\\x1f\\x7f-\\x9f\\uFFFE\\uFFFF]*[^<>:\"\\/\\\\\\|?*\\s\\x00-\\x1f\\x7f-\\x9f\\uFFFE\\uFFFF])?$",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 20,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "WorldName",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "scenario": {
+      "type": "string",
+      "title": "Starting Scenario",
+      "description": "Select the built-in scenario for a new world. Existing saves keep their map.",
+      "default": "Star System",
+      "enum": [
+        "Star System",
+        "Empty World",
+        "Crashed Red Ship",
+        "Asteroid Armory",
+        "Lone Survivor",
+        "Green Station"
+      ],
+      "enum_labels": [
+        "Star System",
+        "Empty World",
+        "Crashed Red Ship",
+        "Asteroid Armory",
+        "Lone Survivor",
+        "Green Station"
+      ],
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 30,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "PremadeCheckpointPath",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "pause_when_empty": {
+      "type": "boolean",
+      "title": "Pause When Empty",
+      "description": "Pause the simulation when no players are connected.",
+      "default": true,
+      "x-lsgm-section": "performance",
+      "x-lsgm-order": 40,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "PauseGameWhenEmpty",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "game_mode": {
+      "type": "string",
+      "title": "Game Mode",
+      "description": "Choose Survival for resource gathering or Creative for unrestricted building in a new world.",
+      "default": "Survival",
+      "enum": [
+        "Survival",
+        "Creative"
+      ],
+      "enum_labels": [
+        "Survival",
+        "Creative"
+      ],
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 50,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "SessionSettings.GameMode",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "autosave_minutes": {
+      "type": "integer",
+      "title": "Autosave Interval",
+      "description": "Minutes between automatic saves in a new world. Set zero to turn off automatic saves.",
+      "default": 5,
+      "minimum": 0,
+      "maximum": 60,
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 60,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "SessionSettings.AutoSaveInMinutes",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "max_backup_saves": {
+      "type": "integer",
+      "title": "World Backup Count",
+      "description": "Number of previous saves the game keeps for a new world. LanGame manages its own backups separately.",
+      "default": 5,
+      "minimum": 0,
+      "maximum": 1000,
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 70,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "SessionSettings.MaxBackupSaves",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "inventory_size": {
+      "type": "integer",
+      "title": "Inventory Size",
+      "description": "Multiply the carrying capacity of characters in a new world.",
+      "default": 3,
+      "enum": [
+        1,
+        3,
+        5,
+        10
+      ],
+      "enum_labels": [
+        "1×",
+        "3×",
+        "5×",
+        "10×"
+      ],
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 80,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "SessionSettings.InventorySizeMultiplier",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "assembler_speed": {
+      "type": "integer",
+      "title": "Assembler Speed",
+      "description": "Multiply component assembly speed in a new world.",
+      "default": 1,
+      "enum": [
+        1,
+        3,
+        10
+      ],
+      "enum_labels": [
+        "1×",
+        "3×",
+        "10×"
+      ],
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 90,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "SessionSettings.AssemblerSpeedMultiplier",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "assembler_efficiency": {
+      "type": "integer",
+      "title": "Assembler Efficiency",
+      "description": "Increase component output for the same amount of ingots in a new world.",
+      "default": 1,
+      "enum": [
+        1,
+        3,
+        10
+      ],
+      "enum_labels": [
+        "1×",
+        "3×",
+        "10×"
+      ],
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 100,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "SessionSettings.AssemblerEfficiencyMultiplier",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "refinery_speed": {
+      "type": "integer",
+      "title": "Refinery Speed",
+      "description": "Multiply ore processing speed in a new world.",
+      "default": 1,
+      "enum": [
+        1,
+        3,
+        10
+      ],
+      "enum_labels": [
+        "1×",
+        "3×",
+        "10×"
+      ],
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 110,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "SessionSettings.RefinerySpeedMultiplier",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "welder_speed": {
+      "type": "integer",
+      "title": "Welder Speed",
+      "description": "Multiply welding speed in a new world.",
+      "default": 1,
+      "enum": [
+        1,
+        2,
+        5
+      ],
+      "enum_labels": [
+        "1×",
+        "2×",
+        "5×"
+      ],
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 120,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "SessionSettings.WelderSpeedMultiplier",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "grinder_speed": {
+      "type": "integer",
+      "title": "Grinder Speed",
+      "description": "Multiply dismantling speed in a new world.",
+      "default": 1,
+      "enum": [
+        1,
+        2,
+        5
+      ],
+      "enum_labels": [
+        "1×",
+        "2×",
+        "5×"
+      ],
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 130,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "SessionSettings.GrinderSpeedMultiplier",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "auto_healing": {
+      "type": "boolean",
+      "title": "Automatic Healing",
+      "description": "Allow injured characters to recover health over time in a new world.",
+      "default": true,
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 140,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "SessionSettings.AutoHealing",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "weapons_enabled": {
+      "type": "boolean",
+      "title": "Weapons",
+      "description": "Allow players to fire weapons in a new world.",
+      "default": true,
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 150,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "SessionSettings.WeaponsEnabled",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "thruster_damage": {
+      "type": "boolean",
+      "title": "Thruster Damage",
+      "description": "Let thruster exhaust damage nearby blocks in a new world.",
+      "default": true,
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 160,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "SessionSettings.ThrusterDamage",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "destructible_blocks": {
+      "type": "boolean",
+      "title": "Destructible Blocks",
+      "description": "Allow blocks to take damage in a new world.",
+      "default": true,
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 170,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "SessionSettings.DestructibleBlocks",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "enable_jetpack": {
+      "type": "boolean",
+      "title": "Jetpacks",
+      "description": "Allow characters to fly using their jetpacks in a new world.",
+      "default": true,
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 180,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "SessionSettings.EnableJetpack",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "show_player_names": {
+      "type": "boolean",
+      "title": "Player Names on HUD",
+      "description": "Show player names on the heads-up display in a new world.",
+      "default": true,
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 190,
+      "x-lsgm-source": "dedicated_config",
+      "x-lsgm-source-key": "SessionSettings.ShowPlayerNamesOnHud",
+      "x-lsgm-source-surface": "config_file"
+    }
+  }
+}

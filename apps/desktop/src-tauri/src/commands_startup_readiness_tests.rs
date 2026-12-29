@@ -96,6 +96,65 @@ fn theforest_uses_its_owned_query_only_when_the_control_is_unavailable() {
 }
 
 #[test]
+fn tabletop_hosting_observation_never_publishes_a_private_join_log() {
+    let fixture = Fixture::new();
+    let mut target = fixture.target("main", "tabletopsimulator");
+    if let Evidence::Log { managed, .. } = &mut target.evidence {
+        *managed = false;
+    }
+    let (receipt, _writer) =
+        app_storage::startup_sessions::begin(&fixture.0, "test", "private-host", 10).unwrap();
+    fixture.append(
+        "main",
+        "Hosting on server 85568392920039425\nServer Passcode: fixture-only\n",
+    );
+    let path = Path::new(&receipt.source_path);
+    assert!(
+        poll_targets_with_transcript(&mut [target], |_| Ok(true), || false, Some(path))
+            .unwrap()
+            .ready
+    );
+    let preview = app_storage::read_log_path_snapshot(receipt.source_path, 400);
+    assert!(
+        !preview
+            .lines
+            .iter()
+            .any(|s| s.contains("fixture-only") || s.contains("Hosting on server"))
+    );
+    let saved = app_storage::startup_sessions::read_latest(&fixture.0, "test")
+        .unwrap()
+        .unwrap();
+    assert!(saved.native_sources.is_empty());
+}
+
+#[test]
+fn dedicated_profile_readiness_ignores_stale_logs_and_reads_the_new_file_from_zero() {
+    let fixture = Fixture::new();
+    let ready = "2026-12-29 11:38:47.504 - Thread:   1 ->  Game ready... \r\n";
+    fixture.append("SpaceEngineersDedicated_20261229_113747685", ready);
+    let mut target = fixture.target("main", "spaceengineers");
+    if let Evidence::Log {
+        managed, cursor, ..
+    } = &mut target.evidence
+    {
+        *managed = false;
+        **cursor = StartupLogCursor::capture_new_log(fixture.0.clone()).unwrap();
+    }
+    let mut targets = [target];
+    let poll =
+        |targets: &mut [Target]| poll_targets(targets, |_| Ok(true), || false).unwrap().ready;
+    assert!(!poll(&mut targets));
+    let name = "SpaceEngineersDedicated_20261229_11382839";
+    fixture.append(
+        name,
+        "2026-12-29 11:38:46.747 - Thread:   1 ->     Session loaded\r\n",
+    );
+    assert!(!poll(&mut targets));
+    fixture.append(name, ready);
+    assert!(poll(&mut targets));
+}
+
+#[test]
 fn native_startup_transcript_keeps_repeated_rows_and_complete_byte_boundary() {
     let fixture = Fixture::new();
     fixture.append("main", "previous startup\n");

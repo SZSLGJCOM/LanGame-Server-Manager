@@ -165,7 +165,7 @@ enum SourceRconCompletion {
     ResponseValue,
     PlayerList,
     Rust,
-    ArkShutdownFirstResponse,
+    ShutdownFirstResponse,
     VRising,
 }
 
@@ -218,7 +218,7 @@ fn source_rcon_exchange_with_delivery<S: Read + Write>(
         // read-only command supplies their ordered response boundary.
         SourceRconCompletion::PlayerList => (2, "ListPlayers"),
         // Native single-response modes return before writing any marker.
-        SourceRconCompletion::ArkShutdownFirstResponse | SourceRconCompletion::VRising => (0, ""),
+        SourceRconCompletion::ShutdownFirstResponse | SourceRconCompletion::VRising => (0, ""),
     };
     // Minecraft treats one socket read as one request. Wait for its first reply
     // before sending the marker so the two requests cannot be read together.
@@ -265,7 +265,7 @@ fn source_rcon_exchange_with_delivery<S: Read + Write>(
             eprintln!("NATIVE_ARK_RCON module={} command={} elapsed_ms={} first_response_id={EXEC_ID} first_response_type=0 response_bytes={} response_class={} body=omitted", trace.module, trace.command, trace.started.elapsed().as_millis(), response.len(), native_ark_response_class(&response));
         }
     });
-    if matches!(completion, SourceRconCompletion::ArkShutdownFirstResponse) {
+    if matches!(completion, SourceRconCompletion::ShutdownFirstResponse) {
         return String::from_utf8(response)
             .map_err(|_| String::from("RCON command response contains invalid UTF-8"));
     }

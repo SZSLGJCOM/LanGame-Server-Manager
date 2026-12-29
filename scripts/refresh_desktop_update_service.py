@@ -11,13 +11,14 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import re
+import subprocess
+import tempfile
 import time
 from typing import Callable, Iterator
-from urllib.error import HTTPError, URLError
-from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 import uuid
 
 if __package__:
@@ -30,10 +31,9 @@ else:
     )
 
 
-# The documented raw API serves JSON bytes; the website's raw preview rejects
-# this release pointer with HTTP 403 even when the file is publicly readable.
-POINTER_URL = ("https://api.gitcode.com/api/v5/repos/SZSLGJCOM/LanGame-Server-Manager-Releases"
-               "/raw/updates/server-manager/release.json?ref=main")
+GITCODE_REPOSITORY = "https://gitcode.com/SZSLGJCOM/LanGame-Server-Manager-Releases.git"
+POINTER_PATH = "updates/server-manager/release.json"
+COMMIT_CACHE = ".gitcode-main"
 GITHUB_REPOSITORY = "SZSLGJCOM/LanGame-Server-Manager"
 MAX_POINTER_BYTES = 256 * 1024
 HEX_SHA256 = re.compile(r"[0-9a-f]{64}\Z")
@@ -120,38 +120,71 @@ def validate_release_pointer(pointer: dict, public_key: str) -> ValidatedRelease
                             raw_manifest, json_bytes(cn))
 
 
-class NoRedirects(HTTPRedirectHandler):
-    def redirect_request(self, request, response, code, message, headers, new_url):
-        raise ValueError("public metadata redirects are not allowed; retain the last verified pointer")
+def commit_record(commit: str, release: ValidatedRelease) -> bytes:
+    return f"{commit} {release.identity}\n".encode("ascii")
 
 
-def fetch_pointer() -> bytes:
-    """One anonymous, bounded request; no environment proxy or alternate URL."""
-    opener = build_opener(ProxyHandler({}), NoRedirects())
-    request = Request(POINTER_URL, headers={"Accept": "application/json, text/plain",
-                      "Accept-Encoding": "identity", "User-Agent": "LGSM-metadata-refresh/1"})
-    deadline = time.monotonic() + 30
-    with opener.open(request, timeout=15) as response:
-        if response.status != 200:
-            raise ValueError("public metadata must return HTTP 200")
-        length = response.headers.get("Content-Length")
-        if length is not None and not 0 < int(length) <= MAX_POINTER_BYTES:
-            raise ValueError("public metadata Content-Length exceeds 256 KiB or is empty")
-        chunks = []
-        total = 0
-        while True:
-            if time.monotonic() >= deadline:
-                raise TimeoutError("public metadata exceeded its download deadline")
-            # read1 returns after one buffered/socket read, so a peer sending
-            # occasional bytes cannot hide the overall deadline inside read(n).
-            chunk = response.read1(min(16 * 1024, MAX_POINTER_BYTES + 1 - total))
-            if not chunk:
-                break
-            chunks.append(chunk)
-            total += len(chunk)
-            if total > MAX_POINTER_BYTES:
-                raise ValueError("public metadata body exceeds 256 KiB")
-    return b"".join(chunks)
+def cached_commit(root: Path, commit: str, current: ValidatedRelease) -> bool:
+    path = root / COMMIT_CACHE
+    expected = commit_record(commit, current)
+    try:
+        if path.is_file() and not path.is_symlink():
+            return bounded_read(path, len(expected)) == expected
+    except (OSError, ValueError):
+        pass  # An unavailable or malformed cache just costs one fetch.
+    return False
+
+
+def remember_commit(root: Path, commit: str, release: ValidatedRelease) -> None:
+    try:
+        with tempfile.TemporaryDirectory(dir=root) as stage:
+            marker = Path(stage) / COMMIT_CACHE
+            marker.write_bytes(commit_record(commit, release))
+            marker.replace(root / COMMIT_CACHE)
+    except OSError as error:
+        logging.warning("Release %s is active, but caching the GitCode commit failed: %s", release.version, error)
+
+
+def fetch_pointer(state_root: Path, current: ValidatedRelease | None) -> tuple[str, bytes | None]:
+    """Read the published blob over HTTPS Git, independent of the shared anonymous REST quota."""
+    deadline = time.monotonic() + 40
+    with tempfile.TemporaryDirectory(prefix="lgsm-metadata-") as work:
+        env = {key: os.environ[key] for key in ("PATH", "SYSTEMROOT") if key in os.environ}
+        env.update(HOME=work, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
+                   GIT_TERMINAL_PROMPT="0", GIT_ALLOW_PROTOCOL="https")
+
+        def git(*args: str) -> bytes:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("GitCode metadata deadline exceeded")
+            return subprocess.run(
+                ["git", "-c", "http.followRedirects=false", *args], cwd=work, env=env,
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                check=True, timeout=remaining,
+            ).stdout
+
+        head = git("ls-remote", "--exit-code", GITCODE_REPOSITORY, "refs/heads/main")
+        match = re.fullmatch(rb"([0-9a-f]{40})\trefs/heads/main\n", head)
+        if not match:
+            raise ValueError("expected exactly one GitCode main commit")
+        commit = match[1].decode("ascii")
+        if current and cached_commit(state_root, commit, current):
+            return commit, None
+
+        # The same repository hosts large game artwork. Fetch only trees and
+        # materialize the release blob on demand, without a working tree.
+        git("clone", "--quiet", "--bare", "--template=", "--no-tags", "--single-branch",
+            "--branch=main", "--depth=1", "--filter=blob:none", GITCODE_REPOSITORY, "mirror")
+        if git("-C", "mirror", "rev-parse", "refs/heads/main").strip() != match[1]:
+            raise ValueError("GitCode main moved during refresh")
+        obj = f"{commit}:{POINTER_PATH}"
+        size = int(git("-C", "mirror", "cat-file", "-s", obj))
+        if not 0 < size <= MAX_POINTER_BYTES:
+            raise ValueError("GitCode release pointer must be 1..256 KiB")
+        raw = git("-C", "mirror", "cat-file", "blob", obj)
+        if len(raw) != size:
+            raise ValueError("incomplete GitCode release pointer")
+        return commit, raw
 
 
 @contextmanager
@@ -245,28 +278,37 @@ def publish_release(root: Path, release: ValidatedRelease) -> None:
 
 
 def refresh_once(state_root: Path, public_key: str,
-                 fetch: Callable[[], bytes] = fetch_pointer) -> dict:
+                 fetch: Callable[[], bytes] | None = None) -> dict:
     if state_root.is_symlink():
         raise ValueError("state directory cannot be a symlink")
     root = state_root.resolve()
     root.mkdir(parents=True, exist_ok=True)
     with refresh_lock(root):
-        raw = fetch()
+        current = current_release(root, public_key)
+        if fetch is None:
+            commit, raw = fetch_pointer(root, current)
+            if raw is None:
+                return {"status": "unchanged", "version": current.version, "identity": current.identity}
+        else:
+            commit, raw = None, fetch()
         if len(raw) > MAX_POINTER_BYTES:
             raise ValueError("release pointer exceeds 256 KiB")
         release = validate_release_pointer(read_json(raw), public_key)
-        current = current_release(root, public_key)
         if current is not None:
             old = tuple(int(part) for part in current.version.split("."))
             new = tuple(int(part) for part in release.version.split("."))
             if new < old:
                 raise ValueError("refusing a release version downgrade")
-            if new == old:
-                if current.identity != release.identity:
-                    raise ValueError("same version has a different release identity")
-                return {"status": "unchanged", "version": release.version, "identity": release.identity}
-        publish_release(root, release)
-        return {"status": "published", "version": release.version, "identity": release.identity}
+            if new == old and current.identity != release.identity:
+                raise ValueError("same version has a different release identity")
+        changed = current is None or current.identity != release.identity
+        if changed:
+            publish_release(root, release)
+        if commit:
+            # Only a fully verified, active revision may satisfy a future poll.
+            remember_commit(root, commit, release)
+        return {"status": "published" if changed else "unchanged",
+                "version": release.version, "identity": release.identity}
 
 
 def main() -> None:
@@ -278,7 +320,7 @@ def main() -> None:
     try:
         public_key = bounded_read(args.public_key_file, 16384).decode("utf-8-sig").strip()
         result = refresh_once(args.state_dir, public_key)
-    except (OSError, ValueError, KeyError, TypeError, HTTPError, URLError) as error:
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         parser.exit(1, f"update metadata refresh failed; current retained: {error}\n")
     print(json.dumps(result))
 

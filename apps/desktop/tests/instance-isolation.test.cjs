@@ -117,6 +117,19 @@ function harness(read = async (id) => report(id)) {
   return { props, calls, opened, render, get writes() { return writes; }, unmount() { for (const hook of hooks) hook?.cleanup?.(); } };
 }
 
+test("Tabletop diagnostics omit the empty instance save path and never navigate to shared Windows documents", async () => {
+  const ui = harness();
+  ui.props.moduleId = "tabletopsimulator";
+  ui.render();
+  await settle();
+  const result = ui.render();
+  assert.match(result.html, /servers\.tabletopsimulator\.sharedSaves/);
+  assert.ok(!result.html.includes(report().saves_path));
+  assert.ok(result.html.includes(report().backups_path));
+  for (const button of result.open) button.props.onClick();
+  assert.deepEqual(ui.opened, [report().runtime_path, report().data_path, report().config_path, report().backups_path]);
+});
+
 test("independent-instance diagnostics show actual paths without conversion controls", async () => {
   const state = harness();
   assert.match(state.render().html, /servers.isolation.loading/);

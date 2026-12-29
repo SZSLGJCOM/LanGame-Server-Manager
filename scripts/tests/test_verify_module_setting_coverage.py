@@ -16,6 +16,35 @@ from scripts import verify_module_setting_coverage_world_save as world_verifier
 from verify_module_setting_coverage_dst import DST_NATIVE_SHARDS, dst_aggregate_token_settings
 
 
+class DedicatedSectionTests(unittest.TestCase):
+    def test_only_literal_factory_sections_count(self) -> None:
+        source = """
+        // createSurvivalDedicatedSettingsDefinition("other", ["comment"])
+        const sample = 'createSurvivalDedicatedSettingsDefinition("other", ["example"])';
+        export const definition = createSurvivalDedicatedSettingsDefinition(
+          "theisle", ["room", 'gameplay', "world"],
+          [{ id: "wildlife", sectionId: "world", keys: ["spawn_ai"] }]
+        );
+        """
+        self.assertEqual(
+            verifier.module_settings_section_ids_from_source(source),
+            {"room", "gameplay", "world"},
+        )
+
+
+class SteamRelayManifestTests(unittest.TestCase):
+    def test_tabletop_disallows_shared_profile_backups_and_direct_ip(self) -> None:
+        module_id = "tabletopsimulator"
+        manifest = verifier.read_module_toml(module_id)
+        self.assertEqual(verifier.validate_target_module_manifest(module_id, manifest, ""), [])
+        manifest["storage"] = {"saves_path_template": "{{paths.data_dir}}/Saves"}
+        manifest["default_ports"] = [{"name": "game", "protocol": "udp", "port": 27015}]
+        manifest["runtime"]["port_roles"] = [{"role": "player", "port_names": ["game"]}]
+        failures = verifier.validate_target_module_manifest(module_id, manifest, "")
+        self.assertTrue(any("shared profile saves" in failure for failure in failures))
+        self.assertTrue(any("Steam relay host" in failure for failure in failures))
+
+
 class UnsignedAccountHashMetadataTests(unittest.TestCase):
     def property(self) -> dict:
         return {
@@ -136,6 +165,15 @@ class PlayerActionTargetDescriptionTests(unittest.TestCase):
 
 
 class NativeTemplateTokenCoverageVerifierTests(unittest.TestCase):
+    def test_source_switches_are_native_writer_references(self) -> None:
+        referenced, unknown = verifier.referenced_settings(
+            "garrysmod",
+            'sv_lan "{{bit.settings.lan_only}}"',
+            {"lan_only", "unused"},
+        )
+        self.assertEqual(referenced, {"lan_only"})
+        self.assertEqual(unknown, set())
+
     def test_counts_xml_escaped_setting_tokens_as_native_writer_references(self) -> None:
         referenced, unknown = verifier.referenced_settings(
             "barotrauma",

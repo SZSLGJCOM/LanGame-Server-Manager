@@ -12,6 +12,7 @@ export interface LibraryCatalogAlignmentInput {
 
 export interface LibraryCatalogStoreSearchEntry {
   storeName?: string | null;
+  searchTitles?: readonly string[];
   shortDescription?: string | null;
   genres?: string[] | null;
 }
@@ -20,6 +21,10 @@ export type LibraryCatalogStoreResolver = (moduleId: string) => LibraryCatalogSt
 
 export function normalizeLibraryCatalogSearch(value: string) {
   return value.trim().toLowerCase();
+}
+
+function compactTitle(value: string) {
+  return value.toLowerCase().replace(/[\s'’]/gu, "");
 }
 
 export function filterLibraryCatalogModules(
@@ -32,10 +37,11 @@ export function filterLibraryCatalogModules(
     return modules;
   }
 
+  const titleSearch = compactTitle(normalizedSearch);
   return modules.filter((module) => {
     const storeEntry = resolveStoreEntry(module.id);
 
-    return [
+    const metadataMatch = [
       module.name,
       module.id,
       module.description ?? "",
@@ -44,6 +50,9 @@ export function filterLibraryCatalogModules(
       storeEntry?.shortDescription ?? "",
       storeEntry?.genres?.join(" ") ?? ""
     ].some((value) => value.toLowerCase().includes(normalizedSearch));
+    return metadataMatch || Boolean(titleSearch && storeEntry?.searchTitles?.some((title) =>
+      compactTitle(title).includes(titleSearch)
+    ));
   });
 }
 

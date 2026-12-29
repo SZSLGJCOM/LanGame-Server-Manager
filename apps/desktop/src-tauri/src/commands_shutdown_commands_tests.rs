@@ -111,7 +111,7 @@ async fn soulmask_shutdown_is_unavailable_through_ordinary_runtime_transport() {
 
 #[tokio::test]
 async fn unreal_console_supported_modules_reach_runtime_ownership_validation() {
-    for module_id in ["windrose", "runescapedragonwilds", "starrupture"] {
+    for module_id in ["windrose", "runescapedragonwilds", "starrupture", "theisle"] {
         let details = unreal_console_details(module_id);
         let error = dispatch_instance_runtime_transport(
             &DesktopState::default(),
@@ -144,7 +144,7 @@ async fn unreal_console_rejects_every_other_catalog_module_before_runtime_dispat
         let module_id = module.summary.id;
         if matches!(
             module_id.as_str(),
-            "windrose" | "runescapedragonwilds" | "starrupture"
+            "windrose" | "runescapedragonwilds" | "starrupture" | "theisle"
         ) {
             continue;
         }
@@ -169,27 +169,32 @@ async fn unreal_console_rejects_every_other_catalog_module_before_runtime_dispat
         );
         rejected += 1;
     }
-    assert_eq!(rejected, 33);
+    assert_eq!(rejected, 38);
 }
 
 #[tokio::test]
-async fn starrupture_unreal_console_only_accepts_the_verified_quit_command() {
-    for command in ["save", "quit\nplayers", "quit; players"] {
-        let error = dispatch_instance_runtime_transport(
-            &DesktopState::default(),
-            &unreal_console_details("starrupture"),
-            &RuntimeTransportRequest {
-                command,
-                transport: "unreal_console",
-                process_key: None,
-                port_name: None,
-                password_setting_key: None,
-                enabled_setting_key: None,
-            },
-        )
-        .await
-        .expect_err("unverified console commands must fail before dispatch");
-        assert_eq!(error, "StarRupture console transport only accepts quit");
+async fn shutdown_only_unreal_consoles_reject_other_commands() {
+    for (module_id, title) in [("starrupture", "StarRupture"), ("theisle", "The Isle")] {
+        for command in ["save", "quit\nplayers", "quit; players", "quit "] {
+            let error = dispatch_instance_runtime_transport(
+                &DesktopState::default(),
+                &unreal_console_details(module_id),
+                &RuntimeTransportRequest {
+                    command,
+                    transport: "unreal_console",
+                    process_key: None,
+                    port_name: None,
+                    password_setting_key: None,
+                    enabled_setting_key: None,
+                },
+            )
+            .await
+            .expect_err("unverified console commands must fail before dispatch");
+            assert_eq!(
+                error,
+                format!("{title} console transport only accepts quit")
+            );
+        }
     }
 }
 

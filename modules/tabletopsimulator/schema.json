@@ -1,0 +1,53 @@
+{
+  "type": "object",
+  "title": "Tabletop Simulator Dedicated Server",
+  "properties": {
+    "private_server": {
+      "type": "boolean",
+      "title": "Private Table",
+      "description": "Keep the table out of the server browser. Share the server Steam ID and the current six-digit passcode privately. Restarting generates a new passcode. Turn this off to list the table publicly.",
+      "default": true,
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 0,
+      "x-lsgm-source": "launch",
+      "x-lsgm-source-key": "-ttsServerPrivate",
+      "x-lsgm-source-surface": "launch_arg"
+    },
+    "admin_steam_ids": {
+      "type": "string",
+      "title": "Administrator Steam IDs",
+      "description": "Enter up to 24 individual SteamID64 values, one per line or separated by commas without spaces. LanGame writes the list to the -ttsServerAdmins launch argument on restart. Have each player check their permissions in the game.",
+      "default": "",
+      "format": "textarea",
+      "maxLength": 454,
+      "pattern": "^(?:[0-9]{17}(?:(?:,|\\r?\\n)[0-9]{17}){0,23})?$",
+      "x-lsgm-section": "access",
+      "x-lsgm-order": 10,
+      "x-lsgm-player-access-kind": "admin",
+      "x-lsgm-player-access-codec": "steam64",
+      "x-lsgm-player-access-entry-separators": [
+        "newline",
+        "comma"
+      ],
+      "x-lsgm-player-access-sync": {
+        "mode": "restart"
+      },
+      "x-lsgm-source": "launch",
+      "x-lsgm-source-key": "-ttsServerAdmins",
+      "x-lsgm-source-surface": "launch_arg"
+    },
+    "server_country": {
+      "type": "string",
+      "title": "Server Browser Region",
+      "description": "Set a two-letter country code for the public server browser, such as US or DE. Leave blank to use the server default.",
+      "default": "",
+      "maxLength": 2,
+      "pattern": "^(?:[A-Za-z]{2})?$",
+      "x-lsgm-section": "network",
+      "x-lsgm-order": 20,
+      "x-lsgm-source": "launch",
+      "x-lsgm-source-key": "-ttsServerCountry",
+      "x-lsgm-source-surface": "launch_arg"
+    }
+  }
+}

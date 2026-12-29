@@ -17,9 +17,12 @@ import { conanExilesSettingsDefinition } from "./modules/conanexiles";
 import { coreKeeperSettingsDefinition } from "./modules/corekeeper";
 import { dontStarveSettingsDefinition } from "./modules/dontstarve";
 import { enshroudedSettingsDefinition } from "./modules/enshrouded";
+import { garrysModSettingsDefinition } from "./modules/garrysmod";
 import { humanitzSettingsDefinition } from "./modules/humanitz";
 import { icarusSettingsDefinition } from "./modules/icarus";
+import { left4Dead2SettingsDefinition } from "./modules/left4dead2";
 import { minecraftSettingsDefinition } from "./modules/minecraft";
+import { minecraftBedrockSettingsDefinition } from "./modules/minecraftbedrock";
 import { necesseSettingsDefinition } from "./modules/necesse";
 import { nightingaleSettingsDefinition } from "./modules/nightingale";
 import { palworldSettingsDefinition } from "./modules/palworld";
@@ -34,10 +37,13 @@ import { scumSettingsDefinition } from "./modules/scum";
 import { sevenDaysToDieSettingsDefinition } from "./modules/sevendaystodie";
 import { soulmaskSettingsDefinition } from "./modules/soulmask";
 import { sonsOfTheForestSettingsDefinition } from "./modules/sonsoftheforest";
+import { spaceEngineersSettingsDefinition } from "./modules/spaceengineers";
 import { squadSettingsDefinition } from "./modules/squad";
 import { starRuptureSettingsDefinition } from "./modules/starrupture";
+import { tabletopSimulatorSettingsDefinition } from "./modules/tabletopsimulator";
 import { terrariaSettingsDefinition } from "./modules/terraria";
 import { theforestSettingsDefinition } from "./modules/theforest";
+import { theIsleSettingsDefinition } from "./modules/theisle";
 import { unturnedSettingsDefinition } from "./modules/unturned";
 import { valheimSettingsDefinition } from "./modules/valheim";
 import { vrisingSettingsDefinition } from "./modules/vrising";
@@ -55,8 +61,10 @@ const SECRET_FIELD_KEYS_BY_MODULE: Readonly<Record<string, readonly string[]>> =
   corekeeper: ["join_password"],
   dontstarve: ["cluster_password", "cluster_token"],
   enshrouded: ["admin_password", "friend_password", "guest_password", "visitor_password"],
+  garrysmod: ["server_password"],
   humanitz: ["server_password", "admin_password", "rcon_password"],
   icarus: ["server_password", "admin_password"],
+  left4dead2: ["server_password", "rcon_password"],
   minecraft: ["rcon_password", "management_server_secret", "management_server_tls_keystore_password"],
   necesse: ["password"],
   nightingale: ["server_password", "admin_password"],
@@ -72,6 +80,7 @@ const SECRET_FIELD_KEYS_BY_MODULE: Readonly<Record<string, readonly string[]>> =
   squad: ["rcon_password"],
   terraria: ["password"],
   theforest: ["server_password", "admin_password", "steam_account_token"],
+  theisle: ["server_password"],
   unturned: ["password", "game_server_login_token"],
   valheim: ["server_password"],
   vrising: ["server_password", "rcon_password"],
@@ -329,9 +338,12 @@ const BASE_SETTINGS_MODULE_DEFINITIONS: Record<string, SettingsModuleDefinition>
   [coreKeeperSettingsDefinition.id]: coreKeeperSettingsDefinition,
   [dontStarvePresentation.id]: dontStarvePresentation,
   [enshroudedSettingsDefinition.id]: enshroudedSettingsDefinition,
+  [garrysModSettingsDefinition.id]: garrysModSettingsDefinition,
   [humanitzSettingsDefinition.id]: humanitzSettingsDefinition,
   [icarusSettingsDefinition.id]: icarusSettingsDefinition,
+  [left4Dead2SettingsDefinition.id]: left4Dead2SettingsDefinition,
   [minecraftSettingsDefinition.id]: minecraftSettingsDefinition,
+  [minecraftBedrockSettingsDefinition.id]: minecraftBedrockSettingsDefinition,
   [necesseSettingsDefinition.id]: necesseSettingsDefinition,
   [nightingaleSettingsDefinition.id]: nightingaleSettingsDefinition,
   [palworldPresentation.id]: palworldPresentation,
@@ -353,10 +365,13 @@ const BASE_SETTINGS_MODULE_DEFINITIONS: Record<string, SettingsModuleDefinition>
   [sevenDaysToDieSettingsDefinition.id]: sevenDaysToDieSettingsDefinition,
   [soulmaskPresentation.id]: soulmaskPresentation,
   [sonsOfTheForestSettingsDefinition.id]: sonsOfTheForestSettingsDefinition,
+  [spaceEngineersSettingsDefinition.id]: spaceEngineersSettingsDefinition,
   [squadSettingsDefinition.id]: squadSettingsDefinition,
   [starRuptureSettingsDefinition.id]: starRuptureSettingsDefinition,
+  [tabletopSimulatorSettingsDefinition.id]: tabletopSimulatorSettingsDefinition,
   [terrariaSettingsDefinition.id]: terrariaSettingsDefinition,
   [theforestSettingsDefinition.id]: theforestSettingsDefinition,
+  [theIsleSettingsDefinition.id]: theIsleSettingsDefinition,
   [unturnedPresentation.id]: unturnedPresentation,
   [valheimSettingsDefinition.id]: valheimSettingsDefinition,
   [vrisingSettingsDefinition.id]: vrisingSettingsDefinition,

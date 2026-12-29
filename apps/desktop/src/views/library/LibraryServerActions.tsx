@@ -7,6 +7,7 @@ import { useI18n } from "../../i18n";
 import type { CreateInstanceInput, InstanceProgramMode, ModuleDetails, ModuleSummary, SteamCmdStatus } from "../../types";
 import { moduleRequiresSteamCmd, steamCmdInstallBlockReason } from "../../module-installation-dependency";
 import { ConfigurationHelp } from "../settings/ConfigurationFieldHelp";
+import { ConfigurationFieldResourceLink } from "../settings/ConfigurationFieldResourceLink";
 import { suggestedName, type LibraryInstallTone } from "./library-shared";
 import { LibraryProgramInventory, useModuleProgramInventory } from "./LibraryProgramInventory";
 
@@ -38,8 +39,16 @@ export function LibraryServerActions(props: LibraryServerActionsProps) {
     : "independent";
   const installState = String(props.selected.install_state ?? "").toLowerCase();
   const libraryInstalled = installState === "installed";
+  const moduleId = props.selected.id;
+  const terms = !libraryInstalled && (moduleId === "minecraftbedrock" || moduleId === "spaceengineers") ? moduleId : null;
+  const [confirmedFor, setConfirmedFor] = useState<string | null>(null);
+  useEffect(() => { setConfirmedFor(null); }, [terms]);
+  const needsConfirmation = terms !== null && confirmedFor !== terms;
+  const confirmationHint = needsConfirmation ? t("library.detail.confirmDownloadTerms") : undefined;
   const programInventory = useModuleProgramInventory(props.selected, programMode, "verified", props.installBusy);
   const creationReady = programInventory.data?.creation.can_create === true && !programInventory.loading;
+  // Creating from an incomplete program or an archive can also fetch missing files.
+  const canCreate = creationReady && !props.installBusy && !props.creating && !needsConfirmation;
   const installSource = props.selectedModuleDetails?.install?.source;
   const dependencyBlock = moduleRequiresSteamCmd(props.selected, props.selectedModuleDetails?.install)
     ? steamCmdInstallBlockReason(props.steamCmdStatus, props.steamCmdBusy) : null;
@@ -54,8 +63,9 @@ export function LibraryServerActions(props: LibraryServerActionsProps) {
       ? t("library.detail.installServerFiles")
       : t("library.detail.installSourceMissing");
   const installActionHint = !libraryInstalled && !hasManagedInstallSource ? t("library.detail.installSourceMissingHint") : undefined;
-  const canInstall = !props.creating && !props.installBusy && !libraryInstalled && hasManagedInstallSource && !dependencyBlock;
-  const canCheckUpdates = !props.creating && !props.installBusy && installState !== "notinstalled" && hasManagedInstallSource && !dependencyBlock;
+  const canAcquire = !props.creating && !props.installBusy && hasManagedInstallSource && !dependencyBlock && !needsConfirmation;
+  const canInstall = !libraryInstalled && canAcquire;
+  const canCheckUpdates = installState !== "notinstalled" && canAcquire;
   const hasLibraryPrograms = programInventory.data?.installations.some((installation) =>
     installation.scope === "library" && (installation.pending_removal
       || String(installation.install_state).toLowerCase() !== "notinstalled"))
@@ -69,12 +79,15 @@ export function LibraryServerActions(props: LibraryServerActionsProps) {
       : undefined;
   const createHint = programInventory.loading ? t("library.programs.loading")
     : programInventory.error ? t("library.programs.readFailed", { message: programInventory.error })
-      : !creationReady ? programInventory.data?.creation.reason ?? t("library.programs.creationBlocked") : t("library.detail.cleanCreationHint");
+      : !creationReady ? programInventory.data?.creation.reason ?? t("library.programs.creationBlocked")
+        : confirmationHint ?? t("library.detail.cleanCreationHint");
 
   return (
     <div className="library-sidebar-server-actions">
+      {terms && <DownloadTerms key={terms} moduleId={terms} checked={!needsConfirmation}
+        disabled={props.installBusy || props.creating} onChange={(checked) => setConfirmedFor(checked ? terms : null)} />}
       <div className="library-sidebar-maintenance-row">
-        <LibraryActionHint hint={!libraryInstalled ? dependencyHint ?? installActionHint : undefined} label={installActionLabel} disabled={!canInstall}>
+        <LibraryActionHint hint={!libraryInstalled ? dependencyHint ?? installActionHint ?? confirmationHint : undefined} label={installActionLabel} disabled={!canInstall}>
           <button
             type="button"
             className={`primary-button library-install-state-button ${libraryInstalled ? "is-installed" : ""} ${props.installStatusClass}`.trim()}
@@ -88,7 +101,7 @@ export function LibraryServerActions(props: LibraryServerActionsProps) {
             {installActionLabel}
           </button>
         </LibraryActionHint>
-        <LibraryActionHint hint={dependencyHint ?? checkUpdatesHint ?? t("library.detail.validateInstall")} label={t("library.detail.validateInstall")} disabled={!canCheckUpdates}>
+        <LibraryActionHint hint={dependencyHint ?? checkUpdatesHint ?? confirmationHint ?? t("library.detail.validateInstall")} label={t("library.detail.validateInstall")} disabled={!canCheckUpdates}>
           <button type="button" className="secondary-button library-maintenance-icon" aria-label={t("library.detail.validateInstall")}
             onClick={() => { if (canCheckUpdates) props.onInstall(props.selected.id, true); }} disabled={!canCheckUpdates}>
             <ShellIcon name="refresh" aria-hidden="true" />
@@ -113,7 +126,7 @@ export function LibraryServerActions(props: LibraryServerActionsProps) {
         aria-busy={props.creating}
         onSubmit={(event) => {
           event.preventDefault();
-          if (!creationReady || props.installBusy || props.creating) return;
+          if (!canCreate) return;
           void props.onCreateServer({
             name: props.instanceName.trim() || suggestedName(props.selected.name),
             module_id: props.selected.id,
@@ -145,8 +158,8 @@ export function LibraryServerActions(props: LibraryServerActionsProps) {
         <LibraryProgramInventory module={props.selected} data={programInventory.data} loading={programInventory.loading}
           error={programInventory.error} onRetry={programInventory.refresh} />
         <div className="button-row library-create-submit">
-          <LibraryActionHint hint={createHint} label={t("library.detail.createServer")} disabled={!creationReady || props.installBusy || props.creating}>
-            <button type="submit" className="primary-button" disabled={!creationReady || props.installBusy || props.creating}>
+          <LibraryActionHint hint={createHint} label={t("library.detail.createServer")} disabled={!canCreate}>
+            <button type="submit" className="primary-button" disabled={!canCreate}>
               {t(props.creating ? "library.detail.creatingServer" : "library.detail.createServer")}
             </button>
           </LibraryActionHint>
@@ -155,6 +168,36 @@ export function LibraryServerActions(props: LibraryServerActionsProps) {
       </form>
     </div>
   );
+}
+
+function DownloadTerms({ moduleId, checked, disabled, onChange }: {
+  moduleId: "minecraftbedrock" | "spaceengineers";
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const { t } = useI18n();
+  const id = useId();
+  const bedrock = moduleId === "minecraftbedrock";
+  return <div className="library-install-terms">
+    <label>
+      <input type="checkbox" checked={checked} disabled={disabled} aria-describedby={id}
+        onChange={(event) => onChange(event.target.checked)} />
+      {t(bedrock ? "library.detail.bedrockConsent" : "library.detail.spaceEngineersLicense")}
+    </label>
+    <div id={id}>
+      {bedrock ? <>
+        <ConfigurationFieldResourceLink id={`${id}-eula`} t={t} url="https://www.minecraft.net/en-us/eula">
+          {t("library.detail.minecraftEula")}
+        </ConfigurationFieldResourceLink>
+        <ConfigurationFieldResourceLink id={`${id}-services`} t={t} url="https://www.microsoft.com/servicesagreement">
+          {t("library.detail.microsoftServicesAgreement")}
+        </ConfigurationFieldResourceLink>
+      </> : <ConfigurationFieldResourceLink id={`${id}-dedicated`} t={t} url="https://www.spaceengineersgame.com/dedicated-servers/">
+        {t("library.detail.spaceEngineersRequirements")}
+      </ConfigurationFieldResourceLink>}
+    </div>
+  </div>;
 }
 
 function LibraryActionHint({ hint, label, disabled, children }: { hint?: string; label: string; disabled: boolean; children: ReactNode }) {

@@ -26,3 +26,20 @@
 .library-program-choices .text-input { width: 100%; min-width: 0; }
 .library-action-hint { display: block; min-width: 0; }
 .library-create-submit > .library-action-hint { width: 100%; }
+
+.library-install-terms {
+  display: grid;
+  gap: 4px;
+  color: var(--text);
+  font-size: var(--text-secondary);
+  line-height: var(--leading-body);
+}
+.library-install-terms label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  cursor: pointer;
+}
+.library-install-terms input { margin: 0; accent-color: var(--accent); }
+.library-install-terms > div { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.library-install-terms .configuration-field-resource-link { font-size: inherit; }

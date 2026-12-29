@@ -53,6 +53,7 @@ fn operator_path(fixture: &Fixture) -> PathBuf {
             fixture.instance.summary.id
         )),
         "rimworld" => fixture.program.join("Configs/Server.json"),
+        "minecraftbedrock" => fixture.program.join("server.properties"),
         "minecraft" => crate::commands::commands_program_storage::instance_root(&fixture.instance)
             .unwrap()
             .join("server.properties"),
@@ -178,13 +179,18 @@ impl Drop for LocalSource {
 }
 
 impl LocalSource {
-    async fn new(native: &[u8]) -> TestResult<Self> {
+    async fn new(native: &[u8], module_id: &str) -> TestResult<Self> {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
         let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let (program, config) = match module_id {
+            "minecraftbedrock" => ("bedrock_server.exe", "server.properties"),
+            "rimworld" | "minecraft" => ("RTServer.exe", "Configs/Server.json"),
+            _ => panic!("unexpected download fixture {module_id}"),
+        };
         for (path, bytes) in [
-            ("RTServer.exe", PAYLOAD),
-            ("Configs/Server.json", b"installer default".as_slice()),
+            (program, PAYLOAD),
+            (config, b"installer default".as_slice()),
         ] {
             zip.start_file(path, zip::write::SimpleFileOptions::default())?;
             zip.write_all(bytes)?;
@@ -818,13 +824,13 @@ fn shipped_catalog_allows_repairable_states_for_all_managed_sources() -> TestRes
     let descriptors = discover_modules(workspace().join("modules"))?;
     let settings = app_core::AppSettings::default();
     let absent_root = std::env::temp_dir().join(format!("cross-catalog-{}", uuid::Uuid::new_v4()));
-    assert_eq!(descriptors.len(), 36);
+    assert_eq!(descriptors.len(), 42);
     assert_eq!(
         descriptors
             .iter()
             .filter(|module| module.summary.steam_app_id.is_some())
             .count(),
-        33
+        38
     );
     for descriptor in descriptors {
         let mut module = map_module_details_with_install_state(
@@ -896,7 +902,7 @@ async fn archive_and_minecraft_repair_through_real_downloads_without_losing_user
 {
     let _serial = crate::commands::tests::command_smoke_lock().lock().await;
     let native = native_provider().await?;
-    for module in ["rimworld", "minecraft"] {
+    for module in ["rimworld", "minecraft", "minecraftbedrock"] {
         for (damage, pinned, reject) in [
             (Damage::Healthy, false, false),
             (Damage::Missing, false, false),
@@ -905,7 +911,7 @@ async fn archive_and_minecraft_repair_through_real_downloads_without_losing_user
             (Damage::Missing, true, false),
             (Damage::Missing, false, true),
         ] {
-            let source = LocalSource::new(&native).await?;
+            let source = LocalSource::new(&native, module).await?;
             source.fail_download.store(reject, Ordering::Release);
             let mut fixture = Fixture::for_module(module, false, &native, Some(&source)).await?;
             source
@@ -948,7 +954,7 @@ async fn minecraft_reuses_the_current_jre_after_repair_and_replaces_unusable_run
 {
     let _serial = crate::commands::tests::command_smoke_lock().lock().await;
     let native = native_provider().await?;
-    let source = LocalSource::new(&native).await?;
+    let source = LocalSource::new(&native, "minecraft").await?;
     let mut fixture = Fixture::for_module("minecraft", false, &native, Some(&source)).await?;
     source
         .with_java_package(exercise(&mut fixture, Damage::Missing, false, false))
@@ -1009,7 +1015,7 @@ async fn minecraft_reuses_the_current_jre_after_repair_and_replaces_unusable_run
 async fn check_legacy_minecraft_inventory_repair(damage_kind: Damage) -> TestResult {
     let _serial = crate::commands::tests::command_smoke_lock().lock().await;
     let native = native_provider().await?;
-    let source = LocalSource::new(&native).await?;
+    let source = LocalSource::new(&native, "minecraft").await?;
     let mut fixture = Fixture::for_module("minecraft", false, &native, Some(&source)).await?;
     let mut library_before = Vec::new();
     for relative in [

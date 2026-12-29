@@ -108,6 +108,22 @@ def ts_section_ids_from_array_block(array_block: str) -> set[str]:
 def module_settings_section_ids_from_source(source: str) -> set[str]:
     section_ids: set[str] = set()
 
+    # This factory receives section IDs as its second argument. Its third
+    # argument contains groups and field keys, which are not section IDs.
+    factory = "createSurvivalDedicatedSettingsDefinition"
+    if factory in source:
+        executable = ts_executable_source(source)
+        for match in re.finditer(
+            rf"""\b{factory}\s*\(\s*["'][\w-]+["']\s*,\s*\[""", source
+        ):
+            if not executable.startswith(factory, match.start()):
+                continue
+            block = extract_ts_bracket_block(source, match.end() - 1)
+            for item in block[1:-1].split(","):
+                literal = re.fullmatch(r"""\s*(["'])([A-Za-z0-9_-]+)\1\s*""", item)
+                if literal:
+                    section_ids.add(literal.group(2))
+
     for match in re.finditer(
         r"\bconst\s+[A-Za-z0-9_]*SECTIONS\b[^=]*=\s*\[", source
     ):

@@ -9,7 +9,7 @@ for (const extension of [".ts", ".tsx"]) {
   };
 }
 const { resolveInstanceConnection, readPreferredJoinAddress } = require("../src/instance-connections.ts");
-const { buildShareEndpoints, buildJoinEndpoint, buildInviteText, valheimCrossplayJoinGuidance } = require("../src/view-models.ts");
+const { buildShareEndpoints, buildJoinEndpoint, buildInviteText, relayJoinGuidance } = require("../src/view-models.ts");
 const t = (key, _params, fallback) => fallback ?? key;
 const candidates = [
   { address: "0.0.0.0", kind: "all" },
@@ -62,16 +62,70 @@ test("Valheim direct mode keeps adapter addresses and crossplay guidance is loca
   const direct = details({ settings_json: '{"crossplay_enabled":false}' });
   assert.deepEqual(buildShareEndpoints(direct, candidates, "zh-CN", t), buildShareEndpoints(details(), candidates, "zh-CN", t));
   assert.equal(resolve(direct, candidates, "198.51.100.4").endpoint, "198.51.100.4:28000");
-  assert.equal(valheimCrossplayJoinGuidance(direct, t), null);
+  assert.equal(relayJoinGuidance(direct, t), null);
   const catalogs = [require("../src/i18n/games/valheim.zh-cn.ts").ZH_CN_VALHEIM_MESSAGES,
     require("../src/i18n/games/valheim.en.ts").EN_US_VALHEIM_MESSAGES];
   for (const [index, catalog] of catalogs.entries()) {
-    const guidance = valheimCrossplayJoinGuidance(details({ settings_json: '{"crossplay_enabled":true}' }),
+    const guidance = relayJoinGuidance(details({ settings_json: '{"crossplay_enabled":true}' }),
       (key, _params, fallback) => catalog[key] ?? fallback ?? key);
     assert.ok(guidance);
     assert.match(guidance.summary, index === 0 ? /跨平台.*加入码/ : /Crossplay: join code/);
     assert.match(guidance.instructions, index === 0 ? /本次启动日志.*跨平台服务器列表/ : /current startup log.*crossplay server list/);
     assert.match(guidance.instructions, /Radmin/);
+  }
+});
+
+test("Tabletop Simulator uses localized relay instructions and never shares a local adapter, admin list or passcode", () => {
+  const table = details({
+    summary: { id: "table", name: "Card night", module_id: "tabletopsimulator", bind_ip: "192.0.2.42" },
+    ports: [], settings_json: '{"private_server":true,"admin_steam_ids":"76561197960265729","passcode":"920461"}'
+  });
+  assert.equal(resolve(table, candidates, "192.0.2.42"), null);
+  assert.deepEqual(buildShareEndpoints(table, candidates, "en-US", t), []);
+  assert.equal(buildJoinEndpoint(table, candidates, "en-US", t), "");
+  assert.equal(relayJoinGuidance({ ...table, ports: details().ports }, t), null);
+  assert.equal(relayJoinGuidance(details({ ports: [] }), t), null);
+  for (const [locale, catalog] of [
+    ["zh-CN", require("../src/i18n/games/tabletopsimulator.zh-cn.ts").ZH_CN_TABLETOP_SIMULATOR_MESSAGES],
+    ["en-US", require("../src/i18n/games/tabletopsimulator.en.ts").EN_US_TABLETOP_SIMULATOR_MESSAGES]
+  ]) {
+    const translate = (key) => catalog[key] ?? key;
+    const guidance = relayJoinGuidance(table, translate);
+    assert.equal(guidance.summary, locale === "zh-CN" ? "Steam 中继" : "Steam relay");
+    assert.match(guidance.instructions, locale === "zh-CN" ? /服务器列表.*Steam ID.*六位加入码/ : /server browser.*Steam ID.*six-digit passcode/);
+    const invitation = buildInviteText(table, [], locale, translate, candidates);
+    assert.ok(invitation.includes(guidance.instructions));
+    assert.ok(invitation.includes('connect SERVER_ID "" PASSCODE'));
+    assert.match(invitation, locale === "zh-CN" ? /相同的游戏版本.*没有额外密码.*反引号键.*System Console/ : /same game version.*no extra password.*backtick key.*System Console/);
+    assert.doesNotMatch(invitation, /192\.0\.2\.42|pendingPort|76561197960265729|920461|TabletopSimulator\.log|tts-api\.json/);
+    const hostHelp = catalog["settings.schema.tabletopsimulator.private_server.description"];
+    assert.match(hostHelp, /logs\/TabletopSimulator\.log.*Hosting on server.*Server Passcode|Hosting on server.*Server Passcode.*logs\/TabletopSimulator\.log/);
+    assert.match(hostHelp, /tts-api\.json/);
+  }
+});
+
+test("The Isle invites use the saved Evrima browser name without sharing ports or credentials", () => {
+  const island = details({
+    summary: { id: "island", name: "Local label", module_id: "theisle", bind_ip: "192.0.2.42" },
+    settings_json: '{"server_name":"Fern Valley","server_password":"fixture-server-password"}'
+  });
+  for (const [locale, catalog] of [
+    ["zh-CN", require("../src/i18n/games/theisle.zh-cn.ts").ZH_CN_THE_ISLE_MESSAGES],
+    ["en-US", require("../src/i18n/games/theisle.en.ts").EN_US_THE_ISLE_MESSAGES]
+  ]) {
+    const translate = key => catalog[key] ?? key;
+    const guidance = relayJoinGuidance(island, translate);
+    assert.equal(guidance.summary, locale === "zh-CN" ? "游戏内服务器列表" : "Server browser");
+    assert.match(guidance.instructions, /Evrima.*Legacy/);
+    for (const stored of [island, { ...island, settings_json: "{" }, { ...island, ports: [] }]) {
+      assert.deepEqual(buildShareEndpoints(stored, candidates, locale, translate), []);
+      assert.equal(resolve(stored, candidates, "192.0.2.42"), null);
+      assert.equal(buildJoinEndpoint(stored, candidates, locale, translate), "");
+      const invite = buildInviteText(stored, [], locale, translate, candidates);
+      assert.ok(invite.includes(stored.settings_json === "{" ? "Local label" : "Fern Valley"));
+      assert.ok(invite.includes(guidance.instructions));
+      assert.doesNotMatch(invite, /192\.0\.2\.42|28000|28001|pendingPort|fixture-server-password/);
+    }
   }
 });
 

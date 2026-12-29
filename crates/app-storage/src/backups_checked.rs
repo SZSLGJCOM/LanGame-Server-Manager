@@ -71,6 +71,7 @@ pub async fn prepare_instance_backup_restore(
     backup_id: &str,
 ) -> Result<PreparedInstanceBackupRestore, StorageError> {
     let record = load_backup_instance(paths, instance_id).await?;
+    require_instance_save_backups(&record.summary.module_id)?;
     let (_, saves_dir) = resolve_backup_roots(paths, &record)?;
     let instance_id = instance_id.to_owned();
     let backup_id = backup_id.to_owned();

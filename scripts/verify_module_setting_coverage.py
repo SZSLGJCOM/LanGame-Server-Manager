@@ -461,7 +461,7 @@ def referenced_settings(
     direct_refs = {
         token.rsplit(".", 1)[-1]
         for token in template_tokens
-        if token.startswith(("settings.", "json.settings.", "xml.settings."))
+        if token.startswith(("settings.", "json.settings.", "xml.settings.", "bit.settings."))
     }
     direct_refs.update(token for token in template_tokens if token in schema_properties)
     direct_refs.update(SETTING_TOKEN_RE.findall(surface_text))
@@ -2633,7 +2633,12 @@ def validate_target_module_manifest(module_id: str, module_toml: dict, surface_t
             failures.append(f"{module_id}: process.host_notes must explain the Windows hosting surface")
 
     storage = module_toml.get("storage", {})
-    if not isinstance(storage, dict) or not str(storage.get("saves_path_template") or "").strip():
+    # The Tabletop host reads the Windows user's shared game directory. It has
+    # neither a per-instance save root nor a direct-IP player endpoint.
+    if module_id == "tabletopsimulator":
+        if not isinstance(storage, dict) or "saves_path_template" in storage:
+            failures.append(f"{module_id}: shared profile saves must not be routed to instance backups")
+    elif not isinstance(storage, dict) or not str(storage.get("saves_path_template") or "").strip():
         failures.append(f"{module_id}: storage.saves_path_template is required for instance backup routing")
 
     ports_seen: set[str] = set()
@@ -2664,7 +2669,10 @@ def validate_target_module_manifest(module_id: str, module_toml: dict, surface_t
 
     runtime = module_toml.get("runtime", {})
     port_roles = runtime.get("port_roles", []) if isinstance(runtime, dict) else []
-    if not port_roles:
+    if module_id == "tabletopsimulator":
+        if ports_seen or port_roles or runtime.get("bind_address") or runtime.get("join"):
+            failures.append(f"{module_id}: the Steam relay host cannot declare direct ports or a join endpoint")
+    elif not port_roles:
         failures.append(f"{module_id}: runtime.port_roles must classify every default port")
     else:
         roles_seen: set[str] = set()

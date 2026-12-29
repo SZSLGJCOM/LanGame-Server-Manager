@@ -353,8 +353,11 @@ const roomInventories = {
   conanexiles: ["server_name", "server_message_of_the_day", "excluded_regions", "max_players", "server_region", "public_server", "server_password", "show_online_players"],
   corekeeper: ["server_name", "game_id", "max_players", "world_index", "join_password"],
   enshrouded: ["server_name", "max_players", "admin_password", "friend_password", "guest_password", "visitor_password", "server_tags"],
+  garrysmod: ["server_name", "max_players", "server_password", "map"],
   humanitz: ["server_name", "max_players", "search_id", "welcome_message", "server_password", "save_name"],
+  left4dead2: ["server_name", "server_password", "map"],
   minecraft: ["motd", "max_players", "enable_status", "hide_online_players", "level_name", "bug_report_link"],
+  minecraftbedrock: ["server_name", "max_players", "level_name"],
   necesse: ["world_name", "max_slots", "motd", "password", "language"],
   nightingale: ["server_password", "max_players"],
   palworld: ["server_name", "server_description", "max_players", "server_password", "community_server", "region", "show_player_list"],
@@ -367,9 +370,12 @@ const roomInventories = {
   satisfactory: ["max_players", "native_room"],
   sonsoftheforest: ["server_name", "max_players", "server_password", "lan_only", "save_slot"],
   soulmask: ["server_name", "server_password", "max_players"],
+  spaceengineers: ["server_name", "max_players", "world_name", "scenario"],
+  tabletopsimulator: ["private_server"],
   squad: ["server_name", "max_players", "advertise", "lan_only", "map_rotation", "layer_rotation", "level_rotation", "motd_cfg", "server_message", "server_tags", "server_rules", "server_message_interval_seconds"],
   terraria: ["world_name", "world_file", "motd", "max_players", "password", "lobby", "language"],
   theforest: ["server_name", "max_players", "server_password", "save_slot"],
+  theisle: ["server_name", "max_players", "server_password"],
   unturned: ["server_name", "internet_server", "map", "max_players", "password", "welcome_message", "browser_icon_url", "browser_desc_hint", "browser_desc_full", "browser_links_json", "native_browser_desc_server_list", "native_browser_monetization", "native_browser_thumbnail"],
   valheim: ["server_name", "world_name", "server_password", "public_server"],
   vrising: ["server_name", "server_description", "max_players", "server_password", "list_on_eos", "save_name", "list_on_steam", "safe_reconnect_slots", "safe_reconnect_time"],
@@ -393,8 +399,11 @@ test("survival modules keep gameplay, operator credentials and network controls 
     barotrauma: { tick_rate: "runtime", lines_per_log_file: "runtime", randomize_seed: "round", kill_disconnected_time: "round", despawn_disconnected_permadeath_time: "round", max_transport_time: "round", allow_remote_campaign_interactions: "campaign", karma_enabled: "gameplay", allow_spectating: "gameplay" },
     corekeeper: { world_seed: "world", world_mode: "world", allowed_platform_code: "access" },
     enshrouded: { voice_chat_mode: "communication", enable_voice_chat: "communication", enable_text_chat: "communication", game_settings_preset: "world" },
+    garrysmod: { sbox_persist: "world", sbox_maxprops: "limits", sbox_noclip: "access", voice_chat: "network" },
     humanitz: { pvp_enabled: "world", limited_spawns: "world", no_death_feedback: "world", no_join_feedback: "world", map_segment_0: "world", map_segment_1: "world", map_segment_2: "world", voip_enabled: "network" },
+    left4dead2: { game_mode: "world", difficulty: "world", lobby_only: "access", voice_chat: "network", rcon_password: "network" },
     minecraft: { log_ips: "advanced", allow_flight: "access", chat_spam_threshold_seconds: "access", command_spam_threshold_seconds: "access", text_filtering_config: "access", text_filtering_version: "access", initial_enabled_packs: "world", initial_disabled_packs: "world", resource_pack: "world", resource_pack_id: "world", resource_pack_sha1: "world", resource_pack_prompt: "world", require_resource_pack: "world" },
+    minecraftbedrock: { level_seed: "world", allow_list: "access", online_mode: "access", enable_lan_visibility: "network", tick_distance: "performance", content_log_level: "advanced" },
     necesse: { ignore_seasons: "world", strict_server_authority: "access", max_client_latency_seconds: "network", unload_levels_cooldown: "host", unload_settlements: "host", max_settlements_per_player: "world", world_border_size: "world" },
     nightingale: { admin_password: "access", enable_cheats: "access" },
     palworld: { base_camp_max_num: "world", base_camp_max_num_in_guild: "world", base_camp_worker_max_num: "world", guild_player_max_num: "world", guild_rejoin_cooldown_minutes: "world", max_building_limit_num: "world", max_building_limit_num_per_player: "world", drop_item_alive_max_hours: "world", join_left_message: "world", enable_building_player_uid_display: "world", chat_post_limit_per_minute: "access", enable_voice_chat: "network", voice_chat_max_volume_distance: "network", voice_chat_zero_volume_distance: "network" },
@@ -407,9 +416,13 @@ test("survival modules keep gameplay, operator credentials and network controls 
     satisfactory: { disable_seasonal_events: "world", net_connection_timeout_seconds: "network", net_initial_connect_timeout_seconds: "network", net_max_client_rate: "network", net_max_internet_client_rate: "network" },
     sonsoftheforest: { game_mode: "world", save_mode: "world", idle_day_cycle_speed: "world" },
     soulmask: { pvp_mode_arg: "world", admin_password: "access" },
+    spaceengineers: { game_mode: "world", welder_speed: "world", destructible_blocks: "world", pause_when_empty: "performance" },
+    tabletopsimulator: { server_country: "network" },
     squad: { enforce_team_balance: "world", tk_auto_kick_enabled: "world", reserved_slots: "access", public_queue_limit: "access", joining_player_timeout_seconds: "network", remote_admin_hosts: "access", remote_ban_hosts: "access", excluded_factions: "world", excluded_layers: "world", excluded_levels: "world" },
     terraria: { upnp: "network", steam: "network", seed: "world", disableannouncementbox: "world", announcementboxrange: "world" },
     theforest: { admin_password: "access", allow_cheats: "access" },
+    theisle: { allow_recording_replay: "gameplay", growth_multiplier: "gameplay", night_length_minutes: "world",
+      plant_spawn_multiplier: "world", ai_density: "world", enable_mass_migration: "world", enable_patrol_zones: "world" },
     unturned: { timeout_seconds: "network", max_ping: "network" },
     valheim: { crossplay_enabled: "network", instance_id: "network", custom_launch_flags: "advanced", log_file: "advanced" },
     vrising: { max_admins: "access", server_fps: "advanced", hide_ip_address: "network", admin_only_debug_events: "access", api_enabled: "network" },
@@ -432,6 +445,75 @@ test("survival modules keep gameplay, operator credentials and network controls 
   }
   const terrariaSections = resolveSettingsModuleDefinition("terraria").getSections((key, _params, fallback) => fallback ?? key);
   assert.equal(terrariaSections.find((section) => section.id === "journey")?.parentId, "access");
+});
+
+test("Source map suggestions stay editable and translated difficulty labels retain their native codes", () => {
+  for (const locale of ["en-US", "zh-CN"]) {
+    const zh = locale === "zh-CN";
+    for (const [moduleId, map, label] of [
+      ["garrysmod", "gm_construct", zh ? "构造场" : "Construct"],
+      ["left4dead2", "c1m1_hotel", zh ? "死亡中心" : "Dead Center"]
+    ]) {
+      const schema = schemaFor(moduleId, locale);
+      const field = schema.fields.find((entry) => entry.key === "map");
+      assert.equal(field.suggestions.find((entry) => entry.value === map).label, label);
+      const issues = (map) => validateGuidedSettingsObject(schema, { map }).filter((issue) => issue.fieldKey === "map");
+      assert.deepEqual(issues("custom-map_42"), []);
+      for (const value of ["maps/custom.bsp", "custom;map", "custom.bsp"]) assert.ok(issues(value).length, value);
+    }
+    const { enumOptions } = schemaFor("left4dead2", locale).fields.find((entry) => entry.key === "difficulty");
+    assert.deepEqual(enumOptions.map(({ value, label }) => [value, label]), [
+      ["Easy", zh ? "简单" : "Easy"], ["Normal", zh ? "普通" : "Normal"],
+      ["Hard", zh ? "高级" : "Advanced"], ["Impossible", zh ? "专家" : "Expert"]
+    ]);
+  }
+});
+
+test("The Isle opens with Evrima compatibility guidance and keeps migration controls independent", () => {
+  const definition = resolveSettingsModuleDefinition("theisle");
+  const notice = definition.specializedRenderers["theisle-first-start"];
+  assert.equal(notice.sectionId, "room");
+  assert.equal(notice.placement, "before-fields");
+  for (const [locale, catalog] of [["en-US", EN_US_MESSAGES], ["zh-CN", ZH_CN_MESSAGES]]) {
+    const markup = renderToStaticMarkup(React.createElement(I18nContext.Provider, {
+      value: { locale, setLocale() {}, t: key => catalog[key] ?? key }
+    }, React.createElement(notice.Renderer)));
+    assert.match(markup, /role="note"/);
+    assert.match(markup, /evrima.*Legacy/);
+    assert.match(markup, locale === "zh-CN" ? /服务器列表/ : /server browser/);
+    assert.match(markup, /EOS_NotConfigured/);
+    assert.match(markup, /\[EpicOnlineServices\]/);
+    assert.match(markup, /<code>data\/Engine\.ini<\/code>/);
+    assert.match(markup, /UTF-8/);
+    assert.match(markup, locale === "zh-CN" ? /运行副本.*不要随存档分享/ : /working copy.*Never share the original with saves/);
+    for (const key of ["servers.tabs.maintenance", "servers.maintenance.run", "servers.maintenance.directoriesGroup", "servers.isolation.dataPath"]) {
+      assert.ok(markup.includes(catalog[key]), key);
+    }
+    assert.match(markup, /href="https:\/\/steamcommunity\.com\/app\/376210\/discussions\/17\/5315953514596839550\/"/);
+    assert.doesNotMatch(markup, /<input|<textarea/);
+    const { fields } = schemaFor("theisle", locale);
+    const disabled = settings => fields.filter(field => definition.isFieldDisabled(field, settings)).map(field => field.key).sort();
+    assert.deepEqual(disabled({ spawn_plants: false }), ["plant_spawn_multiplier"]);
+    assert.deepEqual(disabled({ spawn_ai: false }), ["ai_density", "ai_spawn_interval"]);
+    assert.deepEqual(disabled({ enable_migration: false, enable_mass_migration: false }), []);
+  }
+});
+
+test("Bedrock admission help and Space Engineers world creation distinguish new and existing servers", () => {
+  for (const locale of ["en-US", "zh-CN"]) {
+    const zh = locale === "zh-CN";
+    const bedrock = schemaFor("minecraftbedrock", locale);
+    const allowList = bedrock.fields.find((entry) => entry.key === "allow_list");
+    assert.equal(allowList.defaultValue, true);
+    assert.match(allowList.description, zh ? /初始.*为空/ : /empty/i);
+    assert.match(allowList.description, /allowlist add "/);
+    const engineers = schemaFor("spaceengineers", locale);
+    const scenario = engineers.fields.find((entry) => entry.key === "scenario");
+    assert.match(scenario.description, zh ? /已有存档.*保留/ : /existing saves keep/i);
+    assert.equal(scenario.enumOptions.find((entry) => entry.value === "Empty World").label, zh ? "空世界" : "Empty World");
+    const inventory = engineers.fields.find((entry) => entry.key === "inventory_size");
+    assert.deepEqual(inventory.enumOptions.map((entry) => entry.value), [1, 3, 5, 10]);
+  }
 });
 
 test("Conan keeps its stop channel locked while other RCON settings can be staged", () => {

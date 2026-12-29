@@ -938,15 +938,18 @@ where
     Ok(rows.iter().map(map_port_binding).collect())
 }
 fn map_stored_instance(row: &SqliteRow) -> StoredInstanceRecord {
+    let summary = map_instance_summary(row);
+    let auto_backup_on_stop = row.try_get::<i64, _>("auto_backup_on_stop").unwrap_or(0) != 0
+        && crate::supports_instance_save_backups(&summary.module_id);
     StoredInstanceRecord {
-        summary: map_instance_summary(row),
+        summary,
         config_dir: PathBuf::from(row.get::<String, _>("config_path")),
         saves_dir: PathBuf::from(row.get::<String, _>("saves_path")),
         runtime_mode: row.get("runtime_mode"),
         program_install_root: row
             .get::<Option<String>, _>("program_install_root")
             .map(PathBuf::from),
-        auto_backup_on_stop: row.try_get::<i64, _>("auto_backup_on_stop").unwrap_or(0) != 0,
+        auto_backup_on_stop,
         backup_retention_count: row
             .try_get::<i64, _>("backup_retention_count")
             .unwrap_or(10)

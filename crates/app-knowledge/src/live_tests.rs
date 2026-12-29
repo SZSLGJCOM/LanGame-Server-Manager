@@ -158,7 +158,7 @@ async fn real_official_corpus_sync_and_retrieval() -> Result<()> {
         .as_deref()
         .map(|value| value.split(',').map(str::trim).collect())
         .unwrap_or_default();
-    assert!(games.len() <= 36 && games.iter().all(|game| !game.is_empty()));
+    assert!(games.len() <= 42 && games.iter().all(|game| !game.is_empty()));
     let progress = Arc::new(|progress: crate::SyncProgress| {
         if progress.phase != "model_download"
             || progress.downloaded_bytes == progress.total_download_bytes
@@ -220,6 +220,12 @@ async fn real_official_corpus_sync_and_retrieval() -> Result<()> {
             "minecraft",
             "怎样限制陌生玩家加入我的服务器，只允许朋友进入？",
         ),
+        ("minecraftbedrock", "基岩版专服的允许名单怎么添加玩家？"),
+        ("garrysmod", "服务器怎么在启动时加载工坊合集？"),
+        ("left4dead2", "Windows 专服的启动参数和配置文件在哪里设置？"),
+        ("spaceengineers", "如何给专用服务器分配管理员？"),
+        ("tabletopsimulator", "专服和玩家客户端需要使用相同版本吗？"),
+        ("theisle", "Evrima 的 Game.ini 里如何启用满服排队和白名单？"),
         ("vrising", "换电脑之前应该备份服务器的哪些文件？"),
         (
             "unturned",

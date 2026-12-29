@@ -303,15 +303,14 @@ fn format_command_failure_excerpt_reports_exit_code_without_output() {
     );
 }
 
-#[test]
-fn steamcmd_install_script_for_windows_modules_forces_windows_depots() {
-    let module = ModuleDetails {
+fn windows_steam_module(app_id: u32, source: Option<InstallSource>) -> ModuleDetails {
+    ModuleDetails {
         summary: app_core::ModuleSummary {
-            id: String::from("runescapedragonwilds"),
-            name: String::from("RuneScape: Dragonwilds Dedicated Server"),
+            id: String::from("fixture"),
+            name: String::from("Steam server"),
             version: String::from("0.1.0"),
             description: None,
-            steam_app_id: Some(4_019_830),
+            steam_app_id: Some(app_id),
             install_state: InstallState::NotInstalled,
             instance_program_count: 0,
             archived_program_count: 0,
@@ -319,13 +318,24 @@ fn steamcmd_install_script_for_windows_modules_forces_windows_depots() {
         },
         schema_json: None,
         default_ports: vec![],
-        install: None,
+        install: Some(InstallSpec {
+            shared_game_dir: String::from("fixture"),
+            download_url_windows: None,
+            download_integrity_windows: None,
+            source,
+            verification_path: Some(String::from("server.exe")),
+            minecraft: None,
+        }),
         process: None,
         workshop: None,
         mods: None,
         runtime: app_core::ModuleRuntimeSpec::default(),
-    };
+    }
+}
 
+#[test]
+fn steamcmd_install_script_for_windows_modules_forces_windows_depots() {
+    let module = windows_steam_module(4_019_830, None);
     for (account, login) in [
         (None, "login anonymous"),
         (Some("operator"), "login operator"),
@@ -365,6 +375,114 @@ fn steamcmd_install_script_for_windows_modules_forces_windows_depots() {
             );
         }
     }
+}
+
+#[test]
+fn steamcmd_pinned_branch_survives_validation_and_account_login() {
+    let module = windows_steam_module(412680, Some(InstallSource::SteamEvrima));
+    for (account, login) in [
+        (None, "login anonymous"),
+        (Some("operator"), "login operator"),
+    ] {
+        for (validate, update) in [
+            (false, "app_update 412680 -beta evrima"),
+            (true, "app_update 412680 -beta evrima validate"),
+        ] {
+            let script = module_install::steamcmd_install_script_lines_with_login(
+                &module,
+                412680,
+                Path::new("D:/Games/The Isle"),
+                validate,
+                account,
+            );
+            assert_eq!(
+                &script[4..],
+                [
+                    "force_install_dir \"D:/Games/The Isle\"",
+                    login,
+                    "app_info_update 1",
+                    "app_info_print 412680",
+                    update,
+                    "quit",
+                ]
+            );
+        }
+    }
+}
+
+#[test]
+fn pinned_install_cannot_reuse_a_public_or_partially_switched_manifest() {
+    let root = unique_test_root();
+    let settings = settings_with_steamcmd_root(&root);
+    let install_root = root.join("games/fixture");
+    fs::create_dir_all(install_root.join("steamapps")).unwrap();
+    fs::write(install_root.join("server.exe"), b"server").unwrap();
+    let manifest = install_root.join("steamapps/appmanifest_412680.acf");
+    let module = windows_steam_module(412680, Some(InstallSource::SteamEvrima));
+    let probe = || {
+        probe_module_install_state(
+            &settings,
+            "fixture",
+            module.summary.steam_app_id,
+            module.install.as_ref(),
+            module.process.as_ref(),
+        )
+    };
+    assert_eq!(probe().install_state, InstallState::Incomplete);
+    // Installation identity fields from the isolated Windows SteamCMD run
+    // on 2026-12-29. Volatile timestamps and local paths are omitted.
+    let acf = r#""AppState" {
+        "appid" "412680"
+        "StateFlags" "4"
+        "buildid" "27525464"
+        "TargetBuildID" "27525464"
+        "SizeOnDisk" "1646582613"
+        "InstalledDepots" {
+            "412681" { "manifest" "1895199362328253515" "size" "1646582613" }
+        }
+        "UserConfig" { "BetaKey" "evrima" }
+        "MountedConfig" { "BetaKey" "evrima" }
+    }"#;
+    fs::write(&manifest, acf).unwrap();
+    assert_eq!(probe().install_state, InstallState::Installed);
+    assert_eq!(probe().current_version.as_deref(), Some("27525464"));
+    let version = SteamStartupVersion::installed(&module, &install_root).unwrap();
+    assert_eq!(version.build(), 27525464);
+    assert!(version.is_installed_at(&install_root));
+    for stale in [
+        acf.replace("\"BetaKey\" \"evrima\"", ""),
+        acf.replace("\"evrima\"", "\"public\""),
+        acf.replacen("\"evrima\"", "\"public\"", 1),
+        acf.replace("\"UserConfig\"", "\"OldConfig\""),
+        acf.replace("\"MountedConfig\"", "\"OldConfig\""),
+        acf.replace("\"412681\"", "\"412682\""),
+        acf.replace("\"1895199362328253515\"", "\"0\""),
+        acf.replace("\"27525464\"", "\"0\""),
+        acf.replace(
+            "\"TargetBuildID\" \"27525464\"",
+            "\"TargetBuildID\" \"27525465\"",
+        ),
+        acf.replace("\"SizeOnDisk\" \"1646582613\"", "\"UpdateResult\" \"1\""),
+        acf.replace(
+            "\"SizeOnDisk\" \"1646582613\"",
+            "\"StagedDepots\" { \"412681\" \"1\" }",
+        ),
+    ] {
+        fs::write(&manifest, &stale).unwrap();
+        let observed = probe();
+        assert_eq!(observed.install_state, InstallState::Incomplete, "{stale}");
+        assert!(observed.current_version.is_none());
+        assert!(!observed.steam_manifest.unwrap().complete);
+        assert!(
+            observed
+                .diagnostics
+                .iter()
+                .any(|text| text.contains("evrima"))
+        );
+        assert!(SteamStartupVersion::installed(&module, &install_root).is_none());
+        assert!(!version.is_installed_at(&install_root));
+    }
+    fs::remove_dir_all(root).unwrap();
 }
 
 #[test]

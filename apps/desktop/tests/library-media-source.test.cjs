@@ -75,6 +75,21 @@ test("store metadata contains factual fields and remote media references only", 
   }
 });
 
+test("portrait catalog artwork keeps the wide image as the fallback and server cover", () => {
+  for (const id of ["garrysmod", "left4dead2", "minecraftbedrock", "spaceengineers", "tabletopsimulator", "theisle"]) {
+    const entry = getLocalizedModuleStoreData(id, "zh-CN");
+    assert.ok(entry.catalogCoverUrl, id);
+    assert.equal(resolveStoreMediaUrl(entry.catalogCoverUrl), entry.catalogCoverUrl);
+    assert.equal(resolveModuleCoverSrc(id, "server-list"), entry.coverUrl);
+    assert.notEqual(entry.catalogCoverUrl, entry.coverUrl);
+    const sources = resolveModuleMediaFallbackSources(id, entry.catalogCoverUrl);
+    assert.equal(sources[0], entry.catalogCoverUrl);
+    assert.ok(sources.includes(entry.coverUrl));
+    assert.ok(buildModuleMediaItems(id, entry, "zh-CN", (key) => key)
+      .every((item) => item.imageSrc !== entry.catalogCoverUrl));
+  }
+});
+
 test("Minecraft prioritizes Xbox artwork and retains the local cover as its final fallback", () => {
   const terraria = getModuleStoreData("terraria");
   const minecraft = getModuleStoreData("minecraft");

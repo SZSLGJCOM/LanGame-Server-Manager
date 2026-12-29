@@ -9,6 +9,10 @@ struct Fixture {
 }
 impl Fixture {
     async fn new() -> Self {
+        Self::with_module("fixture").await
+    }
+
+    async fn with_module(module: &str) -> Self {
         let root = std::env::temp_dir().join(format!("lg-daily-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).unwrap();
         let paths = StoragePaths {
@@ -17,11 +21,12 @@ impl Fixture {
             ..StoragePaths::default()
         };
         let pool = connect_pool(&paths).await.unwrap();
-        sqlx::query("INSERT INTO modules(id,name,version) VALUES('fixture','fixture','1')")
+        sqlx::query("INSERT INTO modules(id,name,version) VALUES(?1,'fixture','1')")
+            .bind(module)
             .execute(&pool)
             .await
             .unwrap();
-        sqlx::query("INSERT INTO instances(id,name,module_id,data_path,config_path,logs_path,saves_path) VALUES('server','server','fixture','data','config','logs','saves')").execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO instances(id,name,module_id,data_path,config_path,logs_path,saves_path) VALUES('server','server',?1,'data','config','logs','saves')").bind(module).execute(&pool).await.unwrap();
         pool.close().await;
         Self { root, paths }
     }
@@ -54,6 +59,49 @@ impl Drop for Fixture {
     fn drop(&mut self) {
         std::fs::remove_dir_all(&self.root).unwrap();
     }
+}
+
+#[tokio::test]
+async fn tabletop_simulator_rejects_backup_schedules_and_keeps_restart_independent() {
+    let fixture = Fixture::with_module("tabletopsimulator").await;
+    let paths = &fixture.paths;
+    let mut input = UpdateDailyMaintenanceScheduleInput {
+        instance_id: "server".into(),
+        action: DailyMaintenanceAction::Backup,
+        enabled: true,
+        time_local: "04:00".into(),
+        expected_revision: 0,
+    };
+    assert!(matches!(
+        update_daily_maintenance_schedule(paths, &input).await,
+        Err(MaintenanceScheduleError::Storage(
+            StorageError::UnmanagedTabletopSaves
+        ))
+    ));
+    let initial = read_daily_maintenance_schedule(paths, "server", input.action)
+        .await
+        .unwrap();
+    assert!(!initial.enabled);
+    assert_eq!(initial.revision, 0);
+    input.enabled = false;
+    let disabled = update_daily_maintenance_schedule(paths, &input)
+        .await
+        .unwrap();
+    assert!(!disabled.enabled);
+    let pool = connect_pool(paths).await.unwrap();
+    sqlx::query("UPDATE instance_maintenance_schedules SET enabled=1 WHERE instance_id='server' AND action='backup'")
+        .execute(&pool).await.unwrap();
+    pool.close().await;
+    let restart = fixture.enable(DailyMaintenanceAction::Restart).await;
+    let claims = fixture.claim("2026-10-18", &["04:00"], "owner").await;
+    assert_eq!(claims.len(), 1);
+    assert_eq!(claims[0].schedule, restart);
+    assert_eq!(
+        read_daily_maintenance_schedule(paths, "server", input.action)
+            .await
+            .unwrap(),
+        disabled
+    );
 }
 
 #[tokio::test]

@@ -14,6 +14,35 @@ const catalogs = {
   "en-US": require("../src/i18n-messages.ts").EN_US_MESSAGES
 };
 const translator = (locale) => (key, params, fallback) => translate(locale, key, params, fallback, catalogs);
+test("The Isle explains how to fix missing private hosting configuration in either language", () => {
+  const fields = { code: "theisle_host_configuration_required", message: "raw diagnostic" };
+  for (const locale of ["zh-CN", "en-US"]) {
+    const text = formatDesktopError(translator(locale), new Error(JSON.stringify(fields)));
+    assert.match(text, locale === "zh-CN" ? /房间配置/ : /Room settings/);
+    assert.match(text, /data\/Engine\.ini/);
+    assert.match(text, /\[EpicOnlineServices\]/);
+    assert.match(text, /UTF-8/);
+    assert.doesNotMatch(text, /raw diagnostic/);
+  }
+});
+
+test("Tabletop hosting shows the exact missing Windows addresses in each language", () => {
+  const suffix = ".LanGame.ServerManager.TabletopSimulator.table-123";
+  const login = "TTS_SERVER_LOGIN_TOKEN" + suffix;
+  const auth = "TTS_SERVER_AUTH_TOKEN" + suffix;
+  for (const locale of ["zh-CN", "en-US"]) {
+    for (const [login_target, auth_target] of [[login, auth], [login, null], [null, auth]]) {
+      const fields = { code: "tabletop_host_credentials_required", message: "raw", login_target, auth_target };
+      const text = formatDesktopError(translator(locale), new Error(JSON.stringify(fields)));
+      assert.match(text, locale === "zh-CN" ? /添加普通凭据/ : /Add a generic credential/);
+      assert.equal(text.includes(login), Boolean(login_target));
+      assert.equal(text.includes("286160"), Boolean(login_target));
+      assert.equal(text.includes(auth), Boolean(auth_target));
+      assert.equal(text.includes("tts.exe server token"), Boolean(auth_target));
+    }
+  }
+});
+
 const creationErrors = [
   ["服务器程序尚未下载完成，请先在游戏库完成安装或校验，再创建实例；本次没有启动下载。", /download is incomplete.*No download was started/s, "commands_program_creation.rs"],
   ["本地服务器程序不完整，请先在游戏库安装或校验；已有文件已保留，本次没有启动下载。", /program is incomplete.*Existing files were preserved.*no download was started/s, "commands_program_creation.rs"],

@@ -154,6 +154,7 @@ function parseMockMinecraftDistributionsFromModuleToml(moduleId: string): Module
 export function parseMockInstallFromModuleToml(moduleId: string): ModuleDetails["install"] {
   const toml = mockModuleTomlById[moduleId];
   const table = toml ? readMockTomlTable(toml, "install") : "";
+  const steamBranch = readMockTomlString(table, "steam_branch");
   const minecraftTable = toml ? readMockTomlTable(toml, "install.minecraft") : "";
   const integrityTable = toml ? readMockTomlTable(toml, "install.download_integrity_windows") : "";
   const sha256 = readMockTomlString(integrityTable, "sha256");
@@ -166,7 +167,7 @@ export function parseMockInstallFromModuleToml(moduleId: string): ModuleDetails[
     shared_game_dir: readMockTomlString(table, "shared_game_dir") ?? moduleId,
     download_url_windows: readMockTomlString(table, "download_url_windows"),
     download_integrity_windows: sha256 && size != null ? { sha256, size } : null,
-    source: readMockTomlString(table, "source"),
+    source: readMockTomlString(table, "source") ?? (steamBranch === "evrima" ? "steam_evrima" : null),
     verification_path: readMockTomlString(table, "verification_path"),
     minecraft: minecraftTable
       ? {

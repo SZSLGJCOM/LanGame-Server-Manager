@@ -14,9 +14,12 @@ TARGET_MODULE_IDS = {
     "corekeeper",
     "dontstarve",
     "enshrouded",
+    "garrysmod",
     "humanitz",
     "icarus",
+    "left4dead2",
     "minecraft",
+    "minecraftbedrock",
     "necesse",
     "nightingale",
     "palworld",
@@ -31,10 +34,13 @@ TARGET_MODULE_IDS = {
     "sevendaystodie",
     "sonsoftheforest",
     "soulmask",
+    "spaceengineers",
     "squad",
     "starrupture",
+    "tabletopsimulator",
     "terraria",
     "theforest",
+    "theisle",
     "unturned",
     "valheim",
     "vrising",
@@ -46,7 +52,7 @@ STRICT_MODULE_IDS = TARGET_MODULE_IDS
 SCHEMA_COVERAGE_MODULE_IDS = TARGET_MODULE_IDS
 
 SETTING_TOKEN_RE = re.compile(
-    r"(?:^|[\s\"'=])(?:(?:json|xml)\.)?settings\.([A-Za-z0-9_]+)(?:$|[\s\"'])"
+    r"(?:^|[\s\"'=])(?:(?:json|xml|bit)\.)?settings\.([A-Za-z0-9_]+)(?:$|[\s\"'])"
 )
 PORT_TOKEN_RE = re.compile(r"(?:^|[\s\"'=])ports\.([A-Za-z0-9_]+)\.port(?:$|[\s\"'])")
 TEMPLATE_TOKEN_RE = re.compile(r"\{\{\s*([^}]+?)\s*\}\}")
@@ -408,6 +414,8 @@ DERIVED_TOKEN_SETTING_COVERAGE: dict[tuple[str, str], set[str]] = {
     ("vrising", "bind_address_flag"): set(),
     ("vrising", "bind_address_value"): set(),
     ("starrupture", "startup_settings"): {"session_name", "save_game_name"},
+    ("tabletopsimulator", "launch_args"): {"private_server", "admin_steam_ids", "server_country"},
+    ("theisle", "is_password_protected"): {"server_password"},
     ("windrose", "direct_connection_proxy_address_json"): {"direct_connection_proxy_address"},
     ("windrose", "is_password_protected"): {"server_password"},
     ("windrose", "p2p_proxy_address_json"): {"p2p_proxy_address"},
@@ -688,7 +696,7 @@ PLAYER_ROSTER_MATERIALIZATION_DESCRIPTION_RE = re.compile(
     re.I,
 )
 PLAYER_ROSTER_TARGET_DESCRIPTION_RE = re.compile(
-    r"(\.(?:cfg|dat|ini|json|lua|properties|txt|xml)\b|-owner\b|"
+    r"(\.(?:cfg|dat|ini|json|lua|properties|txt|xml)\b|-owner\b|-ttsServerAdmins\b|"
     r"bannedAccounts|bans\s*(?:array|数组)|Commands\.dat|serveradmin|serverconfig)",
     re.I,
 )
@@ -714,7 +722,9 @@ PLAYER_ACTION_READ_IDS = {
 PLAYER_ACTION_NON_MUTATING_IDS = PLAYER_ACTION_READ_IDS
 # toggle_mod_bypass: RimWorld Together `togglemodbypass` flips and saves AllowAllMods,
 # which disables login Mod checks, so it is targetless yet must ask for confirmation.
-PLAYER_ACTION_TARGETLESS_MUTATING_IDS = {"reload_banlist", "writecfg", "save_world", "toggle_mod_bypass"}
+PLAYER_ACTION_TARGETLESS_MUTATING_IDS = {
+    "reload_banlist", "reload_whitelist", "reload_permissions", "writecfg", "save_world", "toggle_mod_bypass",
+}
 PLAYER_ACTION_MUTATING_PREFIXES = (
     "add_",
     "allow_",

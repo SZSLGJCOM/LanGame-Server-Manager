@@ -40,24 +40,52 @@ export interface ShareEndpoint {
   label: string;
 }
 
-function isValheimCrossplayEnabled(
-  details: Pick<InstanceDetails, "summary" | "settings_json"> | null | undefined
-): boolean {
-  if (details?.summary.module_id !== "valheim") return false;
+function joinSetting(settingsJson: string, key: "crossplay_enabled" | "server_name"): unknown {
   try {
-    const settings: unknown = JSON.parse(details.settings_json);
-    return typeof settings === "object" && settings !== null
-      && "crossplay_enabled" in settings && settings.crossplay_enabled === true;
+    const settings: unknown = JSON.parse(settingsJson);
+    return typeof settings === "object" && settings !== null && Object.prototype.hasOwnProperty.call(settings, key)
+      ? (settings as Record<string, unknown>)[key] : undefined;
   } catch {
-    return false;
+    return undefined;
   }
 }
 
-export function valheimCrossplayJoinGuidance(
-  details: Pick<InstanceDetails, "summary" | "settings_json"> | null | undefined,
+type JoinDetails = Pick<InstanceDetails, "summary" | "ports" | "settings_json">;
+
+export function usesTabletopSteamRelay(details: JoinDetails | null | undefined): boolean {
+  return details?.summary.module_id === "tabletopsimulator" && details.ports.length === 0;
+}
+
+function joinWithoutAddress(details: JoinDetails | null | undefined) {
+  if (details?.summary.module_id === "theisle") return "theisle";
+  if (usesTabletopSteamRelay(details)) return "tabletopsimulator";
+  if (details?.summary.module_id === "valheim" && joinSetting(details.settings_json, "crossplay_enabled") === true) return "valheim";
+  return null;
+}
+
+export function relayJoinGuidance(
+  details: JoinDetails | null | undefined,
   t: TranslateFn
 ): { summary: string; instructions: string } | null {
-  if (!isValheimCrossplayEnabled(details)) return null;
+  const mode = joinWithoutAddress(details);
+  if (mode === "theisle") {
+    return {
+      summary: t("servers.theisle.browserSummary", undefined, "Server browser"),
+      instructions: t("servers.theisle.browserInstructions", undefined,
+        "Use The Isle’s Evrima branch and search for the server name in the in-game server browser. Legacy clients cannot join.")
+    };
+  }
+  if (mode === "tabletopsimulator") {
+    return {
+      summary: t("servers.tabletopsimulator.relaySummary", undefined, "Steam relay"),
+      instructions: t(
+        "servers.tabletopsimulator.relayInstructions",
+        undefined,
+        "Use the same game version as the server. Find public tables in the in-game server browser. For a private table, ask the host privately for the server Steam ID and current six-digit passcode. If there is no extra password, press the backtick key at the main menu to open System Console and enter connect SERVER_ID \"\" PASSCODE."
+      )
+    };
+  }
+  if (!mode) return null;
   return {
     summary: t("servers.valheim.crossplayJoinSummary", undefined, "Crossplay: join code or server list"),
     instructions: t(
@@ -212,12 +240,12 @@ function resolveShareCandidates(
 }
 
 export function buildShareEndpoints(
-  details: Pick<InstanceDetails, "summary" | "ports" | "settings_json"> | null | undefined,
+  details: JoinDetails | null | undefined,
   bindAddressCandidates: BindAddressCandidate[],
   locale: LocaleCode,
   t: TranslateFn
 ): ShareEndpoint[] {
-  if (isValheimCrossplayEnabled(details)) return [];
+  if (joinWithoutAddress(details)) return [];
 
   if (details?.summary.module_id === "astroneer") {
     const address = readAstroneerAdvertisedAddress(details.settings_json);
@@ -357,8 +385,13 @@ export function buildInviteText(
   const port = primaryPort(details);
   const shareEndpoints = buildShareEndpoints(details, bindAddressCandidates, locale, t);
   const game = moduleNameFromId(details.summary.module_id, modules);
-  const crossplay = valheimCrossplayJoinGuidance(details, t);
-  if (crossplay) return [`${game}: ${details.summary.name}`, crossplay.instructions].join("\n");
+  const guidance = relayJoinGuidance(details, t);
+  if (guidance) {
+    const configuredName = details.summary.module_id === "theisle" ? joinSetting(details.settings_json, "server_name") : null;
+    const name = typeof configuredName === "string" && configuredName.trim() && !/[\r\n]/.test(configuredName)
+      ? configuredName.trim() : details.summary.name;
+    return [`${game}: ${name}`, guidance.instructions].join("\n");
+  }
 
   if (details.summary.module_id === "astroneer" && shareEndpoints.length === 0) {
     return [`${game}: ${details.summary.name}`, t("astroneer.network.share.pending", undefined,
@@ -398,7 +431,7 @@ export function buildJoinEndpoint(
   locale: LocaleCode,
   t: TranslateFn
 ): string {
-  if (isValheimCrossplayEnabled(details)) return "";
+  if (joinWithoutAddress(details)) return "";
 
   const primaryEndpoint = buildShareEndpoints(details, bindAddressCandidates, locale, t)[0];
   if (primaryEndpoint) {

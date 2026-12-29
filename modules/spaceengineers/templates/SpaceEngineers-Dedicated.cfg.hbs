@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MyConfigDedicated xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <SessionSettings>
+    <GameMode>{{xml.settings.game_mode}}</GameMode>
+    <InventorySizeMultiplier>{{xml.settings.inventory_size}}</InventorySizeMultiplier>
+    <AssemblerSpeedMultiplier>{{xml.settings.assembler_speed}}</AssemblerSpeedMultiplier>
+    <AssemblerEfficiencyMultiplier>{{xml.settings.assembler_efficiency}}</AssemblerEfficiencyMultiplier>
+    <RefinerySpeedMultiplier>{{xml.settings.refinery_speed}}</RefinerySpeedMultiplier>
+    <OnlineMode>PRIVATE</OnlineMode>
+    <EnableCopyPaste>false</EnableCopyPaste>
+    <EnableIngameScripts>false</EnableIngameScripts>
+    <EnableOxygen>true</EnableOxygen>
+    <EnableOxygenPressurization>true</EnableOxygenPressurization>
+    <EnableRespawnShips>true</EnableRespawnShips>
+    <EnableResearch>true</EnableResearch>
+    <BlockLimitsEnabled>GLOBALLY</BlockLimitsEnabled>
+    <TotalPCU>100000</TotalPCU>
+    <ProceduralDensity>0.35</ProceduralDensity>
+    <MaxPlayers>{{xml.settings.max_players}}</MaxPlayers>
+    <MaxBackupSaves>{{xml.settings.max_backup_saves}}</MaxBackupSaves>
+    <AutoHealing>{{xml.settings.auto_healing}}</AutoHealing>
+    <WeaponsEnabled>{{xml.settings.weapons_enabled}}</WeaponsEnabled>
+    <ShowPlayerNamesOnHud>{{xml.settings.show_player_names}}</ShowPlayerNamesOnHud>
+    <ThrusterDamage>{{xml.settings.thruster_damage}}</ThrusterDamage>
+    <WelderSpeedMultiplier>{{xml.settings.welder_speed}}</WelderSpeedMultiplier>
+    <GrinderSpeedMultiplier>{{xml.settings.grinder_speed}}</GrinderSpeedMultiplier>
+    <AutoSaveInMinutes>{{xml.settings.autosave_minutes}}</AutoSaveInMinutes>
+    <DestructibleBlocks>{{xml.settings.destructible_blocks}}</DestructibleBlocks>
+    <EnableJetpack>{{xml.settings.enable_jetpack}}</EnableJetpack>
+  </SessionSettings>
+  <LoadWorld />
+  <IP>{{instance.bind_ip}}</IP>
+  <ServerPort>{{ports.game.port}}</ServerPort>
+  <ServerName>{{xml.settings.server_name}}</ServerName>
+  <WorldName>{{xml.settings.world_name}}</WorldName>
+  <PauseGameWhenEmpty>{{xml.settings.pause_when_empty}}</PauseGameWhenEmpty>
+  <AutoRestartEnabled>false</AutoRestartEnabled>
+  <AutoUpdateEnabled>false</AutoUpdateEnabled>
+  <RemoteApiEnabled>false</RemoteApiEnabled>
+  <PremadeCheckpointPath>{{xml.settings.scenario}}</PremadeCheckpointPath>
+</MyConfigDedicated>

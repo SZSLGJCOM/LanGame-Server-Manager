@@ -1,0 +1,174 @@
+{
+  "fixture_version": 1,
+  "module_id": "spaceengineers",
+  "evidence": {
+    "status": "best_effort_verified",
+    "verified_at": "2026-12-29",
+    "build": "Steam public Windows x64 26815074 (01_211_019)",
+    "source_ids": [
+      "hosting",
+      "steam_public_26815074",
+      "startup",
+      "dedicated_config",
+      "scenario_files",
+      "session_schema",
+      "windows_26815074",
+      "save_layout",
+      "profile_merge",
+      "administration"
+    ]
+  },
+  "coverage": {
+    "editable": 20,
+    "specialized": 0,
+    "derived": 0,
+    "generated": 0,
+    "excluded": 18
+  },
+  "classifications": {
+    "editable": [
+      "dedicated_config.ServerName",
+      "dedicated_config.SessionSettings.MaxPlayers",
+      "dedicated_config.WorldName",
+      "dedicated_config.PremadeCheckpointPath",
+      "dedicated_config.PauseGameWhenEmpty",
+      "dedicated_config.SessionSettings.GameMode",
+      "dedicated_config.SessionSettings.AutoSaveInMinutes",
+      "dedicated_config.SessionSettings.MaxBackupSaves",
+      "dedicated_config.SessionSettings.InventorySizeMultiplier",
+      "dedicated_config.SessionSettings.AssemblerSpeedMultiplier",
+      "dedicated_config.SessionSettings.AssemblerEfficiencyMultiplier",
+      "dedicated_config.SessionSettings.RefinerySpeedMultiplier",
+      "dedicated_config.SessionSettings.WelderSpeedMultiplier",
+      "dedicated_config.SessionSettings.GrinderSpeedMultiplier",
+      "dedicated_config.SessionSettings.AutoHealing",
+      "dedicated_config.SessionSettings.WeaponsEnabled",
+      "dedicated_config.SessionSettings.ThrusterDamage",
+      "dedicated_config.SessionSettings.DestructibleBlocks",
+      "dedicated_config.SessionSettings.EnableJetpack",
+      "dedicated_config.SessionSettings.ShowPlayerNamesOnHud"
+    ],
+    "specialized": [],
+    "derived": [],
+    "generated": [],
+    "excluded": [
+      "startup.-console / -path / -ignorelastsession",
+      "startup.-ip / -port / -maxPlayers",
+      "dedicated_config.IP / ServerPort",
+      "dedicated_config.SteamPort",
+      "dedicated_config.LoadWorld / IgnoreLastSession",
+      "dedicated_config.SessionSettings.OnlineMode",
+      "dedicated_config.SessionSettings.EnableIngameScripts / EnableCopyPaste / BlockLimitsEnabled / TotalPCU",
+      "dedicated_config.SessionSettings.EnableOxygen / EnableOxygenPressurization / EnableRespawnShips / EnableResearch / ProceduralDensity",
+      "dedicated_config.SessionSettings remaining simulation, physics, encounters, economy, factions, planets and cleanup settings",
+      "dedicated_config.ServerPasswordHash / ServerPasswordSalt / ServerPassword",
+      "dedicated_config.Administrators / Banned / Reserved / GroupID / DedicatedId",
+      "dedicated_config.RemoteApiEnabled / RemoteApiPort / RemoteSecurityKey",
+      "dedicated_config.AutoRestartEnabled / AutoUpdateEnabled / AutoRestatTimeInMin / AutoRestartSave / AutoUpdateCheckIntervalInMin / AutoUpdateRestartDelayInMin",
+      "dedicated_config.NetworkType / CrossPlatform / ConsoleCompatibility / NetworkParameters / VerboseNetworkLogging",
+      "dedicated_config.Plugins / AutodetectDependencies / Mods",
+      "dedicated_config.MessageOfTheDay / MessageOfTheDayUrl / SaveChatToLog / ChatAntiSpamEnabled / SameMessageTimeout / SpamMessagesTime / SpamMessagesTimeout",
+      "dedicated_config.AsteroidAmount / WatcherInterval / WatcherSimulationSpeedMinimum / ManualActionDelay / ManualActionChatMessage",
+      "administration.VRage remote player actions"
+    ]
+  },
+  "settings": {
+    "server_name": "工程 & \"Delta\" <Moon>",
+    "max_players": 12,
+    "world_name": "北星 & Alpha",
+    "scenario": "Empty World",
+    "pause_when_empty": false,
+    "game_mode": "Creative",
+    "autosave_minutes": 7,
+    "max_backup_saves": 3,
+    "inventory_size": 5,
+    "assembler_speed": 3,
+    "assembler_efficiency": 10,
+    "refinery_speed": 3,
+    "welder_speed": 2,
+    "grinder_speed": 5,
+    "auto_healing": false,
+    "weapons_enabled": false,
+    "thruster_damage": false,
+    "destructible_blocks": false,
+    "enable_jetpack": false,
+    "show_player_names": false
+  },
+  "lifecycle": {
+    "save_stage": "Keep changes pending while the process is running. While stopped, merge managed fields into the instance profile and retain native account lists and unmodeled session settings.",
+    "pre_start": "Resolve the selected save against the current instance. Load a complete existing world or use the selected scenario for a new name. Ignore stale last-session paths."
+  },
+  "initial": {
+    "files": [
+      {
+        "root": "instance",
+        "path": "data/SpaceEngineers-Dedicated.cfg",
+        "content": "<MyConfigDedicated><SessionSettings><GameMode>Survival</GameMode><ViewDistance>12000</ViewDistance></SessionSettings><LoadWorld>Previous</LoadWorld><Administrators><unsignedLong>100</unsignedLong></Administrators><ServerName>Old</ServerName><RemoteApiEnabled>true</RemoteApiEnabled></MyConfigDedicated>"
+      }
+    ]
+  },
+  "expected": {
+    "files": [
+      {
+        "root": "instance",
+        "path": "data/SpaceEngineers-Dedicated.cfg",
+        "format": "xml",
+        "fragments": [
+          "<ServerName>工程 &amp; &quot;Delta&quot; &lt;Moon&gt;</ServerName>",
+          "<MaxPlayers>12</MaxPlayers>",
+          "<WorldName>北星 &amp; Alpha</WorldName>",
+          "<LoadWorld />",
+          "Empty World</PremadeCheckpointPath>",
+          "<PauseGameWhenEmpty>false</PauseGameWhenEmpty>",
+          "<GameMode>Creative</GameMode>",
+          "<AutoSaveInMinutes>7</AutoSaveInMinutes>",
+          "<MaxBackupSaves>3</MaxBackupSaves>",
+          "<InventorySizeMultiplier>5</InventorySizeMultiplier>",
+          "<AssemblerSpeedMultiplier>3</AssemblerSpeedMultiplier>",
+          "<AssemblerEfficiencyMultiplier>10</AssemblerEfficiencyMultiplier>",
+          "<RefinerySpeedMultiplier>3</RefinerySpeedMultiplier>",
+          "<WelderSpeedMultiplier>2</WelderSpeedMultiplier>",
+          "<GrinderSpeedMultiplier>5</GrinderSpeedMultiplier>",
+          "<AutoHealing>false</AutoHealing>",
+          "<WeaponsEnabled>false</WeaponsEnabled>",
+          "<ThrusterDamage>false</ThrusterDamage>",
+          "<DestructibleBlocks>false</DestructibleBlocks>",
+          "<EnableJetpack>false</EnableJetpack>",
+          "<ShowPlayerNamesOnHud>false</ShowPlayerNamesOnHud>",
+          "<OnlineMode>PRIVATE</OnlineMode>",
+          "<EnableIngameScripts>false</EnableIngameScripts>",
+          "<EnableCopyPaste>false</EnableCopyPaste>",
+          "<EnableOxygen>true</EnableOxygen>",
+          "<EnableOxygenPressurization>true</EnableOxygenPressurization>",
+          "<EnableRespawnShips>true</EnableRespawnShips>",
+          "<EnableResearch>true</EnableResearch>",
+          "<BlockLimitsEnabled>GLOBALLY</BlockLimitsEnabled>",
+          "<TotalPCU>100000</TotalPCU>",
+          "<ProceduralDensity>0.35</ProceduralDensity>",
+          "<IP>0.0.0.0</IP>",
+          "<ServerPort>27016</ServerPort>",
+          "<AutoRestartEnabled>false</AutoRestartEnabled>",
+          "<AutoUpdateEnabled>false</AutoUpdateEnabled>",
+          "<RemoteApiEnabled>false</RemoteApiEnabled>",
+          "<ViewDistance>12000</ViewDistance>",
+          "<Administrators><unsignedLong>100</unsignedLong></Administrators>"
+        ]
+      }
+    ],
+    "launch": {
+      "executable_suffix": "DedicatedServer64/SpaceEngineersDedicated.exe",
+      "arguments": [
+        "-console",
+        "-path",
+        "{{paths.data_dir}}",
+        "-ignorelastsession",
+        "-ip",
+        "0.0.0.0",
+        "-port",
+        "27016",
+        "-maxPlayers",
+        "12"
+      ]
+    }
+  }
+}

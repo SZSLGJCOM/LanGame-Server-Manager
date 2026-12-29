@@ -116,6 +116,16 @@ pub(super) fn inventory_with_preserved(
     preserved: &[&str],
     preserve_modified: bool,
 ) -> Result<Inventory, StorageError> {
+    inventory_with_filter(root, copy_to, preserved, preserve_modified, |_, _| Ok(true))
+}
+
+pub(super) fn inventory_with_filter(
+    root: &Path,
+    copy_to: Option<&Path>,
+    preserved: &[&str],
+    preserve_modified: bool,
+    include: impl Fn(&Path, bool) -> Result<bool, StorageError>,
+) -> Result<Inventory, StorageError> {
     normalize_path(root)?;
     let _root_guard =
         native::open(root, true, false).map_err(|error| invalid(root, error.to_string()))?;
@@ -154,6 +164,9 @@ pub(super) fn inventory_with_preserved(
                     &path,
                     "Saves cannot contain links, junctions or special files.",
                 ));
+            }
+            if !include(&path, metadata.is_dir())? {
+                continue;
             }
             if metadata.is_dir() {
                 // The open pins all existing ancestors on Windows, including a
@@ -371,6 +384,30 @@ pub(super) fn read_prefix(path: &Path, limit: u64) -> Result<Vec<u8>, StorageErr
         .read_to_end(&mut bytes)
         .map_err(|error| invalid(path, error.to_string()))?;
     Ok(bytes)
+}
+
+pub(super) fn require_xml_root(path: &Path, expected: &str) -> Result<(), StorageError> {
+    use quick_xml::events::Event;
+    let bytes = read_prefix(path, 65536)?;
+    let mut reader = quick_xml::Reader::from_reader(bytes.as_slice());
+    loop {
+        match reader
+            .read_event()
+            .map_err(|error| invalid(path, error.to_string()))?
+        {
+            Event::Decl(_) | Event::Comment(_) | Event::PI(_) => {}
+            Event::Text(text) if text.as_ref().bytes().all(|byte| byte.is_ascii_whitespace()) => {}
+            Event::Start(node) | Event::Empty(node) if node.name().as_ref() == expected => {
+                return Ok(());
+            }
+            _ => {
+                return Err(invalid(
+                    path,
+                    format!("Expected a native {expected} XML root within the first 64 KiB."),
+                ));
+            }
+        }
+    }
 }
 
 pub(super) fn copy_file(source: &Path, target: &Path, length: u64) -> Result<(), StorageError> {

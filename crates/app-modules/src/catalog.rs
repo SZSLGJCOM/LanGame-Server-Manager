@@ -211,6 +211,35 @@ fn descriptor_from_manifest(
         })
         .collect::<Vec<_>>();
 
+    if let Some(spec) = &install {
+        let invalid = |message: String| ModuleDiscoveryError::InvalidInstall {
+            path: manifest_path.clone(),
+            message,
+        };
+        if spec.source == Some(InstallSource::SteamEvrima) {
+            return Err(invalid(
+                "declare Steam branches via install.steam_branch".into(),
+            ));
+        }
+        if let Some(branch) = spec.steam_branch
+            && (steam_app_id != Some(branch.app_id())
+                || spec
+                    .shared_game_dir
+                    .as_deref()
+                    .is_none_or(|dir| dir.trim().is_empty())
+                || spec.source.is_some()
+                || spec.minecraft.is_some()
+                || spec.download_url_windows.is_some()
+                || spec.download_integrity_windows.is_some())
+        {
+            return Err(invalid(format!(
+                "install.steam_branch '{}' requires Steam AppID {}, shared_game_dir and no other install source",
+                branch.as_str(),
+                branch.app_id()
+            )));
+        }
+    }
+
     let install = install.and_then(|install| {
         let minecraft = install.minecraft.map(|minecraft| MinecraftJavaInstallSpec {
             version: minecraft
@@ -246,6 +275,7 @@ fn descriptor_from_manifest(
         });
         let source = install
             .source
+            .or_else(|| install.steam_branch.map(InstallSource::from))
             .or_else(|| minecraft.as_ref().map(|_| InstallSource::MinecraftJava));
         let verification_path = install
             .verification_path

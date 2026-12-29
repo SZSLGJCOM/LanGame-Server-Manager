@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 require("./helpers/register-configuration-imports.cjs");
+const { CANONICAL_GAME_CONFIG_ACCEPTANCE_MODULE_IDS: expectedModuleIds } = require("./helpers/configuration-module-acceptance.ts");
 
 const { parseGuidedSettingsSchema } = require("../src/views/settings/guided-settings.ts");
 const { buildConfigurationWorkspaceModel, configurationNavigationRoots } = require("../src/views/settings/configuration-workspace-model.ts");
@@ -48,7 +49,7 @@ function savedValue(property) {
 }
 
 test("the surface matrix covers every bundled settings module", () => {
-  assert.equal(moduleIds.length, 36);
+  assert.deepEqual(moduleIds, expectedModuleIds);
   assert.deepEqual(moduleIds, fs.readdirSync(modulesRoot)
     .filter((id) => fs.existsSync(path.join(modulesRoot, id, "schema.json"))).sort());
 });

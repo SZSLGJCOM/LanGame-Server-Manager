@@ -49,6 +49,18 @@ export function formatDesktopError(t: TranslateFn, error: unknown): string {
       return t("errors.conanShutdownRequiresStop");
     case "conan_autostart_review_required":
       return t("errors.conanAutostartReviewRequired");
+    case "theisle_host_configuration_required":
+      return t("errors.theisleHostConfiguration");
+    case "tabletop_host_credentials_required": {
+      const { login_target: login, auth_target: auth } = value;
+      if (login !== null && (typeof login !== "string" || !/^TTS_SERVER_LOGIN_TOKEN\.LanGame\.ServerManager\.TabletopSimulator\.[a-z0-9-]+$/.test(login))) break;
+      if (auth !== null && (typeof auth !== "string" || !/^TTS_SERVER_AUTH_TOKEN\.LanGame\.ServerManager\.TabletopSimulator\.[a-z0-9-]+$/.test(auth))) break;
+      if (!login && !auth) break;
+      const steps = [t("errors.tabletopCredentials")];
+      if (login) steps.push(t("errors.tabletopLogin", { address: login }));
+      if (auth) steps.push(t("errors.tabletopAuth", { address: auth }));
+      return steps.join("\n");
+    }
     case "astroneer_network_preflight_failed":
       return formatAstroneerNetworkError(t, value) ?? original;
     case "curseforge_reference_failed":

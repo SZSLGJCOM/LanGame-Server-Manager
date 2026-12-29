@@ -137,8 +137,8 @@ function Test-InstalledRelease([string]$LocalData) {
     $info = @($events | Where-Object event -eq 'environment')
     $ids = @($events | Where-Object event -eq 'before' | ForEach-Object { $_.probe.module_id })
     if ($info.Count -ne 1 -or $info[0].modules_root -ine $modules -or $info[0].games_root -ine $games -or
-        $info[0].module_count -ne 36 -or $ids.Count -ne 36 -or (Compare-Object $expectedIds $ids -CaseSensitive)) {
-        throw 'Installed catalog did not probe all 36 source modules.'
+        $info[0].module_count -ne 42 -or $ids.Count -ne 42 -or (Compare-Object $expectedIds $ids -CaseSensitive)) {
+        throw 'Installed catalog did not probe all 42 source modules.'
     }
     $before = Test-InstalledRuntime $LocalData
     Invoke-Setup $uninstaller '/S' $uninstallHash
@@ -150,7 +150,7 @@ function Test-InstalledRelease([string]$LocalData) {
         Start-Sleep -Milliseconds 250
     }
     Assert-DataPreserved $before
-    Write-Host 'Verified 36 modules, runtime startup, coordinated shutdown and uninstall with preserved data.'
+    Write-Host 'Verified 42 modules, runtime startup, coordinated shutdown and uninstall with preserved data.'
 }
 
 Assert-CleanRunner

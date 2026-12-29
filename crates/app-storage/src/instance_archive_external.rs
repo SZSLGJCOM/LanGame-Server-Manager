@@ -141,8 +141,11 @@ pub(crate) fn owned_paths(
     Ok(owned)
 }
 
-pub(crate) enum CaptureMode {
-    Archive { source_idle: bool },
+pub(crate) enum CaptureMode<'a> {
+    Archive {
+        source_idle: bool,
+        retained_paths: &'a [String],
+    },
     Delete,
 }
 
@@ -153,7 +156,7 @@ pub(crate) fn plan(
     module: &str,
     id: &str,
     exclusive: bool,
-    mode: CaptureMode,
+    mode: CaptureMode<'_>,
 ) -> Result<ExternalProgramPlan, StorageError> {
     if std::fs::symlink_metadata(instance.join(PAYLOAD)).is_ok() {
         return Err(invalid(
@@ -176,7 +179,13 @@ pub(crate) fn plan(
     };
     // Inventory is only used to choose individually verified omissions. A
     // missing or invalid manifest falls back to capturing the actual bytes.
-    let baseline = if matches!(mode, CaptureMode::Archive { source_idle: true }) {
+    let baseline = if matches!(
+        mode,
+        CaptureMode::Archive {
+            source_idle: true,
+            ..
+        }
+    ) {
         crate::program_seed::read_package_inventory(&root, module)
             .ok()
             .flatten()
@@ -184,6 +193,15 @@ pub(crate) fn plan(
         None
     };
     let archival = matches!(mode, CaptureMode::Archive { .. });
+    // A native default may still match the vendor's bytes. Capture it for
+    // an exclusive instance without expanding deletion ownership in the library.
+    let retained = match mode {
+        CaptureMode::Archive { retained_paths, .. } if exclusive => retained_paths
+            .iter()
+            .map(|path| path.replace('\\', "/"))
+            .collect::<Vec<_>>(),
+        _ => Vec::new(),
+    };
     let (actual, directories) = if archival {
         io::inventory(&root)?
     } else {
@@ -195,12 +213,17 @@ pub(crate) fn plan(
         let owned = ownership.iter().any(|owner| contains(owner, &path));
         let official =
             baseline.as_ref().and_then(|tree| tree.files.get(&relative)) == Some(&sha256);
+        let stored = owned
+            || !official
+            || retained.iter().any(|path| {
+                crate::private_runtime_refresh::path_matches_or_descends(&relative, path)
+            });
         entries.insert(
             relative,
             ExternalFile {
                 sha256,
                 bytes,
-                stored: owned || !official,
+                stored,
                 owned,
             },
         );

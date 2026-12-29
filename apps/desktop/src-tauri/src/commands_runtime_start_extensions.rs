@@ -237,10 +237,21 @@ pub(super) async fn materialize_runtime_start_configuration(
     match materialize_instance_configuration_for_start(&paths, &instance.summary.id).await {
         Ok(materialized) => Ok(materialized),
         Err(error) => {
+            let failure = |action: &str| {
+                if matches!(
+                    error,
+                    app_storage::StorageError::TheIsleHostConfigurationRequired
+                ) {
+                    return json!({
+                        "code": "theisle_host_configuration_required",
+                        "message": error.to_string(),
+                    })
+                    .to_string();
+                }
+                format!("failed to {action} for `{instance_id}`: {error}")
+            };
             let Some(previous_ports) = previous_ports else {
-                return Err(format!(
-                    "failed to materialize startup configuration for `{instance_id}`: {error}"
-                ));
+                return Err(failure("materialize startup configuration"));
             };
             let rollback =
                 match update_instance_ports(&paths, &instance.summary.id, &previous_ports).await {
@@ -250,9 +261,7 @@ pub(super) async fn materialize_runtime_start_configuration(
                     Err(rollback_error) => Err(rollback_error),
                 };
             Err(match rollback {
-                Ok(()) => {
-                    format!("failed to render remapped startup ports for `{instance_id}`: {error}")
-                }
+                Ok(()) => failure("render remapped startup ports"),
                 Err(rollback_error) => format!(
                     "failed to render remapped startup ports for `{instance_id}`: {error}; rollback failed: {rollback_error}"
                 ),

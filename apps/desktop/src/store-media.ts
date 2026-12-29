@@ -31,6 +31,7 @@ interface RawModuleStoreEntry {
   storeAppId: number | null;
   storeName: string;
   coverUrl: string | null;
+  catalogCoverUrl?: string | null;
   shortDescription: string;
   aboutParagraphs: string[];
   genres: string[];
@@ -72,7 +73,9 @@ export interface ModuleStoreEntry {
   storeSource: "steam" | "official";
   storeAppId: number | null;
   storeName: string;
+  searchTitles: string[];
   coverUrl: string | null;
+  catalogCoverUrl: string | null;
   shortDescription: string;
   aboutParagraphs: string[];
   genres: string[];
@@ -285,7 +288,10 @@ const storeDataByModule = Object.fromEntries(
       ...entry,
       storeSource: entry.storeSource ?? (entry.storeAppId === null ? "official" : "steam"),
       storeName: normalizeText(entry.storeName),
+      searchTitles: [EN_US_MODULE_STORE_COPY[moduleId], ZH_CN_MODULE_STORE_COPY[moduleId]]
+        .flatMap((copy) => copy ? [copy.storeName, ...(copy.searchAliases ?? [])] : []),
       coverUrl: resolveStoreMediaUrl(entry.coverUrl),
+      catalogCoverUrl: resolveStoreMediaUrl(entry.catalogCoverUrl),
       shortDescription: normalizeText(entry.shortDescription),
       aboutParagraphs: entry.aboutParagraphs.map(normalizeText),
       genres: entry.genres.map(normalizeText),

@@ -64,6 +64,7 @@ fn native_save_policy_settings(module_id: &str) -> Map<String, Value> {
         "soulmask" => json!({
             "save_interval_seconds": 421, "backup_interval_seconds": 1261
         }),
+        "spaceengineers" => json!({ "autosave_minutes": 17, "max_backup_saves": 8 }),
         "terraria" => json!({ "worldrollbackstokeep": 7 }),
         "theforest" => json!({ "autosave_interval_minutes": 47 }),
         "valheim" => json!({
@@ -190,6 +191,14 @@ fn assert_native_save_configuration(
                 assert_native_json(&path, json!({ "SaveInterval": 421 }));
             }
         }
+        "spaceengineers" => check(
+            "SpaceEngineers-Dedicated.cfg",
+            Some(instance.join("data/SpaceEngineers-Dedicated.cfg")),
+            &[
+                "<AutoSaveInMinutes>17</AutoSaveInMinutes>",
+                "<MaxBackupSaves>8</MaxBackupSaves>",
+            ],
+        ),
         "terraria" => check("serverconfig.txt", None, &["worldrollbackstokeep=7"]),
         "theforest" => check("server.cfg", None, &["serverAutoSaveInterval 47"]),
         "vrising" => {
@@ -215,17 +224,121 @@ fn assert_native_save_configuration(
 }
 
 #[tokio::test]
+async fn tabletop_simulator_rejects_save_backups_and_restore_without_blocking_configuration() {
+    let fixture = SavePolicyFixture::new().await;
+    let paths = &fixture.paths;
+    let module = fixture
+        .modules
+        .iter()
+        .find(|m| m.summary.id == "tabletopsimulator")
+        .unwrap();
+    replenish_test_library(paths, module).await;
+    let created = create_instance(
+        paths,
+        module,
+        CreateInstanceInput {
+            name: "Private table".into(),
+            module_id: module.summary.id.clone(),
+        },
+    )
+    .await
+    .unwrap();
+    let id = &created.summary.id;
+    let original = read_instance_details(paths, id).await.unwrap();
+    assert!(!original.auto_backup_on_stop);
+    let saves = paths.instances_root.join(id).join("saves");
+    assert_eq!(Path::new(&original.saves_path), saves);
+    ensure_instance_backup_ready(paths, id).await.unwrap();
+    let unavailable = |error: StorageError| {
+        assert!(
+            matches!(error, StorageError::UnmanagedTabletopSaves),
+            "{error}"
+        )
+    };
+    unavailable(create_instance_backup(paths, id).await.unwrap_err());
+    fs::create_dir_all(&saves).unwrap();
+    fs::write(saves.join("unrelated.txt"), b"instance data").unwrap();
+    unavailable(create_instance_backup(paths, id).await.unwrap_err());
+    unavailable(
+        create_instance_auto_stop_backup(paths, id)
+            .await
+            .unwrap_err(),
+    );
+    unavailable(
+        create_instance_pre_restore_backup(paths, id, "missing")
+            .await
+            .unwrap_err(),
+    );
+    unavailable(
+        prepare_instance_backup_restore(paths, id, "missing")
+            .await
+            .unwrap_err(),
+    );
+    unavailable(
+        restore_instance_backup(paths, id, "missing")
+            .await
+            .unwrap_err(),
+    );
+    assert!(list_instance_backups(paths, id).await.unwrap().is_empty());
+    assert_eq!(
+        fs::read(saves.join("unrelated.txt")).unwrap(),
+        b"instance data"
+    );
+
+    let pool = connect_pool(paths).await.unwrap();
+    let stored: i64 = sqlx::query_scalar("SELECT auto_backup_on_stop FROM instances WHERE id=?1")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(stored, 0);
+    sqlx::query("UPDATE instances SET auto_backup_on_stop=1 WHERE id=?1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    pool.close().await;
+    let current = read_instance_details(paths, id).await.unwrap();
+    assert!(!current.auto_backup_on_stop);
+    let mut settings: Value = serde_json::from_str(&current.settings_json).unwrap();
+    settings["server_country"] = json!("JP");
+    let mut input = UpdateInstanceInput {
+        id: id.clone(),
+        bind_ip: current.summary.bind_ip,
+        auto_backup_on_stop: true,
+        backup_retention_count: current.backup_retention_count,
+        settings_json: settings.to_string(),
+        ports: current.ports,
+    };
+    unavailable(update_instance(paths, input.clone()).await.unwrap_err());
+    let unchanged = read_instance_details(paths, id).await.unwrap();
+    assert_eq!(unchanged.settings_json, original.settings_json);
+    input.auto_backup_on_stop = false;
+    update_instance(paths, input).await.unwrap();
+    let saved = read_instance_details(paths, id).await.unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&saved.settings_json).unwrap(),
+        settings
+    );
+    assert!(!saved.auto_backup_on_stop);
+}
+
+#[tokio::test]
 async fn save_policy_updates_persist_for_all_games_and_materialize_native_configuration() {
     let fixture = SavePolicyFixture::new().await;
     assert_eq!(
         fixture.modules.len(),
-        36,
+        42,
         "review save-policy coverage when the catalog changes"
     );
     let mut native_modules = 0;
     let mut native_fields = 0;
     for module in &fixture.modules {
         let module_id = module.summary.id.as_str();
+        assert_eq!(
+            supports_instance_save_backups(module_id),
+            module_id != "tabletopsimulator"
+        );
         replenish_test_library(&fixture.paths, module).await;
         let created = create_instance(
             &fixture.paths,
@@ -276,8 +389,21 @@ async fn save_policy_updates_persist_for_all_games_and_materialize_native_config
                     ports: original.ports.clone(),
                 },
             )
-            .await
-            .unwrap_or_else(|error| panic!("save policy for {module_id}: {error}"));
+            .await;
+            if module_id == "tabletopsimulator" && enabled {
+                assert!(matches!(updated, Err(StorageError::UnmanagedTabletopSaves)));
+                let reloaded = read_instance_details(&fixture.paths, &created.summary.id)
+                    .await
+                    .unwrap();
+                assert!(!reloaded.auto_backup_on_stop);
+                assert_eq!(
+                    reloaded.backup_retention_count,
+                    original.backup_retention_count
+                );
+                continue;
+            }
+            let updated =
+                updated.unwrap_or_else(|error| panic!("save policy for {module_id}: {error}"));
             materialize_instance_configuration(&fixture.paths, &created.summary.id)
                 .await
                 .unwrap_or_else(|error| panic!("materialize {module_id}: {error}"));
@@ -324,6 +450,6 @@ async fn save_policy_updates_persist_for_all_games_and_materialize_native_config
             );
         }
     }
-    assert_eq!(native_modules, 17);
-    assert_eq!(native_fields, 32);
+    assert_eq!(native_modules, 18);
+    assert_eq!(native_fields, 34);
 }

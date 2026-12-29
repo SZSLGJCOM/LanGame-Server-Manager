@@ -64,6 +64,22 @@ impl DeletionFixture {
             .unwrap()
     }
 
+    async fn backup(&self, instance: &InstanceDetails) -> Option<InstanceBackupResult> {
+        let result = create_instance_backup(&self.paths, &instance.summary.id).await;
+        if instance.summary.module_id == "tabletopsimulator" {
+            assert!(matches!(result, Err(StorageError::UnmanagedTabletopSaves)));
+            assert!(
+                list_instance_backups(&self.paths, &instance.summary.id)
+                    .await
+                    .unwrap()
+                    .is_empty()
+            );
+            None
+        } else {
+            Some(result.unwrap())
+        }
+    }
+
     async fn set_status(&self, instance: &InstanceDetails, status: &str) {
         let pool = connect_pool(&self.paths).await.unwrap();
         sqlx::query("UPDATE instances SET status = ?2 WHERE id = ?1")
@@ -214,7 +230,7 @@ async fn instance_archive_and_delete_all_repo_modules_preserve_worlds_until_expl
     let descriptors = repo_descriptors();
     assert_eq!(
         descriptors.len(),
-        36,
+        42,
         "update the fixture matrix for catalog changes"
     );
     for descriptor in descriptors {
@@ -287,12 +303,8 @@ async fn instance_archive_and_delete_all_repo_modules_preserve_worlds_until_expl
             "{} save ownership",
             descriptor.summary.id
         );
-        let shared_backup = create_instance_backup(&fixture.paths, &shared.summary.id)
-            .await
-            .unwrap();
-        let private_backup = create_instance_backup(&fixture.paths, &private.summary.id)
-            .await
-            .unwrap();
+        let shared_backup = fixture.backup(&shared).await;
+        let private_backup = fixture.backup(&private).await;
         let private_config = fs::read(&private.config_file_path).unwrap();
         let private_ports = serde_json::to_value(&private.ports).unwrap();
 
@@ -336,14 +348,16 @@ async fn instance_archive_and_delete_all_repo_modules_preserve_worlds_until_expl
             descriptor.summary.id
         );
         assert_preserved_file(&shared_result, &shared_world, b"shared-world");
-        assert_preserved_file(
-            &shared_result,
-            &shared_root
-                .join("backups")
-                .join(&shared_backup.backup_id)
-                .join("saves/world.fixture"),
-            b"shared-world",
-        );
+        if let Some(backup) = shared_backup {
+            assert_preserved_file(
+                &shared_result,
+                &shared_root
+                    .join("backups")
+                    .join(&backup.backup_id)
+                    .join("saves/world.fixture"),
+                b"shared-world",
+            );
+        }
         assert_eq!(
             shared_result.saves_archived_with_instance_root,
             Path::new(&shared.saves_path).starts_with(&shared_root)
@@ -362,7 +376,7 @@ async fn instance_archive_and_delete_all_repo_modules_preserve_worlds_until_expl
                 .await
                 .unwrap()
                 .len(),
-            1
+            usize::from(private_backup.is_some())
         );
 
         let private_result = archive_instance(&fixture.paths, &private.summary.id)
@@ -375,14 +389,16 @@ async fn instance_archive_and_delete_all_repo_modules_preserve_worlds_until_expl
         );
         assert_eq!(private_result.preserved_external_saves_path, None);
         assert_preserved_file(&private_result, &private_world, b"private-world");
-        assert_preserved_file(
-            &private_result,
-            &private_root
-                .join("backups")
-                .join(&private_backup.backup_id)
-                .join("saves/world.fixture"),
-            b"private-world",
-        );
+        if let Some(backup) = private_backup {
+            assert_preserved_file(
+                &private_result,
+                &private_root
+                    .join("backups")
+                    .join(&backup.backup_id)
+                    .join("saves/world.fixture"),
+                b"private-world",
+            );
+        }
         assert_eq!(
             fs::read(fixture.install_root.join("package.fixture")).unwrap(),
             b"immutable package"
@@ -423,15 +439,13 @@ async fn instance_archive_and_delete_all_repo_modules_preserve_worlds_until_expl
 #[tokio::test]
 async fn instance_deletion_all_repo_modules_removes_owned_data_and_preserves_library_and_peer() {
     let descriptors = repo_descriptors();
-    assert_eq!(descriptors.len(), 36);
+    assert_eq!(descriptors.len(), 42);
     for descriptor in descriptors {
         let fixture = DeletionFixture::new(&descriptor).await;
         let removed = fixture.create("Delete owned server").await;
         let kept = fixture.create("Keep peer server").await;
         let world = write_world(&removed, b"removed world");
-        let backup = create_instance_backup(&fixture.paths, &removed.summary.id)
-            .await
-            .unwrap();
+        let backup = fixture.backup(&removed).await;
         let peer_world = write_world(&kept, b"preserved peer world");
         let peer_config = fs::read(&kept.config_file_path).unwrap();
         let library_before = read_library_program_install(&fixture.paths, &descriptor.summary.id)
@@ -440,7 +454,9 @@ async fn instance_deletion_all_repo_modules_removes_owned_data_and_preserves_lib
             .unwrap();
         let removed_root = instance_root(&removed);
         assert!(world.starts_with(&removed_root));
-        assert!(Path::new(&backup.backup_path).starts_with(&removed_root));
+        if let Some(backup) = &backup {
+            assert!(Path::new(&backup.backup_path).starts_with(&removed_root));
+        }
 
         let result = delete_instance(&fixture.paths, &removed.summary.id)
             .await
@@ -453,7 +469,9 @@ async fn instance_deletion_all_repo_modules_removes_owned_data_and_preserves_lib
             descriptor.summary.id
         );
         assert!(!world.exists());
-        assert!(!Path::new(&backup.backup_path).exists());
+        if let Some(backup) = backup {
+            assert!(!Path::new(&backup.backup_path).exists());
+        }
         assert_eq!(fs::read(&peer_world).unwrap(), b"preserved peer world");
         assert_eq!(fs::read(&kept.config_file_path).unwrap(), peer_config);
         assert_eq!(

@@ -1,0 +1,25 @@
+# Source directory only. Synchronized articles stay in the user's local library.
+schema_version = 1
+module_id = "tabletopsimulator"
+scope = "Tabletop Simulator 2.0 dedicated server availability, multiplayer version matching, Workshop tables, saves and server-specific fixes."
+gaps = [
+    "These release notes describe both players and dedicated servers. A feature of a player-hosted lobby may not be available to a dedicated server.",
+    "For setup and command syntax, consult the installed build. Build 27741382 includes DEDICATED-SERVER-QUICK-START.txt, DEDICATED-SERVER-COMMANDS.txt and autoexec.example.cfg. These package files are outside this public web catalog.",
+]
+
+[[sources]]
+id = "berserk-dedicated-server"
+title = "Tabletop Simulator 2.0 dedicated server introduction and updates"
+authority = "Berserk Games"
+kind = "official"
+seeds = [
+    "https://www.tabletopsimulator.com/news/patch-notes/v20-0-tabletop-simulator-2-0-overhaul",
+    "https://www.tabletopsimulator.com/news/patch-notes/v20-0-7-tabletop-simulator-2-0-releases-2-8",
+]
+allowed_prefixes = []
+discover_links = false
+max_pages = 2
+content_selector = ".min-content"
+authority_evidence = "https://www.tabletopsimulator.com/news/patch-notes/v20-0-tabletop-simulator-2-0-overhaul"
+license_note = "Berserk Games copyright and site terms apply. Preserve attribution and verify permission before redistributing the articles."
+reviewed_on = "2026-12-29"

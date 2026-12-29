@@ -33,6 +33,28 @@ fn native_launch_names_are_validated_before_persisting_settings() {
             ["", "Olympus"],
         ),
         (
+            "minecraftbedrock",
+            "level_name",
+            ["..", "CON.txt", "other/world"],
+            ["Bedrock level", "World 2"],
+        ),
+        (
+            "spaceengineers",
+            "world_name",
+            ["folder\\world", "LASTSESSION.sbl", "ViewedContent.SBL"],
+            ["Star System", "World 2"],
+        ),
+        (
+            "tabletopsimulator",
+            "admin_steam_ids",
+            [
+                "76561197960265728",
+                "76561202255233024",
+                "1\n-ttsServerPrivate",
+            ],
+            ["", "76561197960265729\r\n76561197960265730"],
+        ),
+        (
             "starrupture",
             "session_name",
             ["CON", "lpt³", "area "],

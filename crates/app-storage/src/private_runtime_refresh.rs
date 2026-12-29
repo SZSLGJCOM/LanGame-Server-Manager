@@ -678,7 +678,7 @@ fn path_key_eq(left: &str, right: &str) -> bool {
     }
 }
 
-fn path_matches_or_descends(key: &str, excluded: &str) -> bool {
+pub(crate) fn path_matches_or_descends(key: &str, excluded: &str) -> bool {
     path_key_eq(key, excluded)
         || (key
             .get(..excluded.len())

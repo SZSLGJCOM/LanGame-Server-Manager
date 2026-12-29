@@ -99,6 +99,24 @@ export function isHumanitzNetId(value: string): boolean {
 }
 const STEAM64_PATTERN = /^\d{17}$/;
 const STEAM64_BASE = 76561197960265728n;
+
+function individualSteamAccount(value: string): boolean {
+  if (!STEAM64_PATTERN.test(value)) return false;
+  const account = BigInt(value) - STEAM64_BASE;
+  return account > 0n && account <= 0xffffffffn;
+}
+
+export function tabletopAdminArgument(raw: string): string | null {
+  if (!raw) return "";
+  if (raw.length > 454) return null;
+  const ids = raw.split(/,|\r?\n/);
+  return ids.length <= 24 && ids.every(individualSteamAccount) ? ids.join(",") : null;
+}
+
+function validSteam64Entry(value: string, property?: PlayerAccessSchemaProperty): boolean {
+  return property?.["x-lsgm-source-key"] === "-ttsServerAdmins"
+    ? individualSteamAccount(value) : STEAM64_PATTERN.test(value);
+}
 const UINT64_MAX_DECIMAL = "18446744073709551615";
 const UNICODE_CONTROL_PATTERN = /\p{Cc}/u;
 const UNSUPPORTED_RUNTIME_ACTION_SYNTAX = [";", "&&", "||", "`", "$("] as const;
@@ -739,7 +757,7 @@ export function canonicalPlayerAccessIdentity(
   }
 
   if (codec === "steam64") {
-    return STEAM64_PATTERN.test(stringValue) ? stringValue : null;
+    return validSteam64Entry(stringValue, property) ? stringValue : null;
   }
   if (codec === "humanitz_net_id") {
     return HUMANITZ_NET_ID_PATTERN.test(stringValue) || STEAM64_PATTERN.test(stringValue) ? stringValue : null;
@@ -984,7 +1002,7 @@ export function normalizePlayerAccessMutationEntry(
 
   let stored: string | null = value;
   if (codec === "steam64") {
-    stored = STEAM64_PATTERN.test(value) ? value : null;
+    stored = validSteam64Entry(value, property) ? value : null;
   } else if (codec === "uint64") {
     stored = isUint64Decimal(value) ? value : null;
   } else if (codec === "terraria_banlist") {
@@ -1120,7 +1138,11 @@ export function applyPlayerAccessMutation(
       normalizePlayerAccessMutationEntry(codec, entry, property, "stored")?.identity === normalized.identity
     ));
     if (operation === "add" && !matching) {
-      return { changed: true, value: [...entries, normalized.stored].join("\n") };
+      const value = [...entries, normalized.stored].join("\n");
+      if (property["x-lsgm-source-key"] === "-ttsServerAdmins" && tabletopAdminArgument(value) === null) {
+        throw new Error("Tabletop Simulator supports up to 24 administrator entries in LanGame.");
+      }
+      return { changed: true, value };
     }
     if (operation === "remove" && matching) {
       const value = entries.filter((entry) => (

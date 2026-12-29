@@ -245,19 +245,82 @@ async function verifyModuleCatalog(moduleId: string) {
 async function run() {
   check(!Object.hasOwn(window, "__TAURI_INTERNALS__"), "Catalogue acceptance must not access a native backend");
   await Promise.all([import("../../src/i18n-messages"), import("../../src/i18n-messages-zh-cn")]);
-  const { mode } = await fetch("/__configuration_review_mode").then((response) => response.json()) as { mode: string };
-  check(["catalog", "world-selection", "corekeeper-password", "conan-semantics", "barotrauma-campaign", "barotrauma-network", "enshrouded-1-0", "enshrouded-sections", "dontstarve-cursed-confrontation", "configuration-status-notices"].includes(mode), "Unknown configuration review mode");
+  const { mode, locale } = await fetch("/__configuration_review_mode").then((response) => response.json()) as {
+    mode: string; locale?: string;
+  };
+  check(["catalog", "world-selection", "theisle-evrima", "corekeeper-password", "conan-semantics", "barotrauma-campaign", "barotrauma-network", "enshrouded-1-0", "enshrouded-sections", "dontstarve-cursed-confrontation", "configuration-status-notices"].includes(mode), "Unknown configuration review mode");
+  if (mode === "theisle-evrima") {
+    check(locale === "zh-CN" || locale === "en-US", "The Isle review requires an explicit locale");
+    localStorage.setItem("langame.locale", locale);
+    const customSpawnSettings = { ai_spawn_interval: 65, ai_density: 1.5, plant_spawn_multiplier: 1.75 };
+    await verifySaveReadback("theisle", "server_name", "Fern Valley",
+      { spawn_ai: true, spawn_plants: true, ...customSpawnSettings });
+    const initial = JSON.parse(saves.at(-1)!.settings_json);
+    for (const [key, expected] of Object.entries(customSpawnSettings)) {
+      check(initial[key] === expected, `Evrima must start with the custom ${key} in the stored settings`);
+    }
+    await verifyModuleCatalog("theisle");
+    await selectSection("room");
+    const guide = fixture.querySelector<HTMLElement>("[data-theisle-first-start]");
+    check(guide?.textContent?.includes("Legacy") && guide.textContent.includes("evrima")
+      && guide.textContent.includes("[EpicOnlineServices]") && guide.textContent.includes("UTF-8")
+      && guide.querySelector("code")?.textContent === "data/Engine.ini"
+      && guide.textContent.includes(locale === "zh-CN" ? "服务器列表" : "server browser")
+      && guide.scrollWidth <= guide.clientWidth + 1, "Missing or clipped Evrima setup instructions");
+    check(fixture.querySelector('[data-field-key="server_password"] input[type="password"]'),
+      "The Isle join password must be masked");
+    await selectSection("network");
+    const listener = fixture.querySelector(".instance-connection-settings__listener-row");
+    check(listener?.querySelector("select:enabled") &&
+      listener.querySelector<HTMLInputElement>(".instance-port-fields__input:enabled")?.value === "7777",
+      "Evrima must expose its saved UDP port and strict bind address");
+    check(fixture.querySelector(".player-join-address__instructions")?.textContent?.includes("Evrima") &&
+      !fixture.querySelector(".player-join-address__select, .player-join-address__copy"),
+      "Evrima server browser instructions must never offer a direct IP address");
+    await selectSection("world");
+    const control = (key: string) => fixture.querySelector<HTMLInputElement>(`[data-field-key="${key}"] input`)!;
+    for (const enabled of [false, true]) {
+      const before = saves.length;
+      await act(async () => { control("spawn_ai").click(); control("spawn_plants").click(); });
+      const deadline = performance.now() + 5000;
+      while (saves.length === before) {
+        check(performance.now() < deadline, "Evrima spawn toggles never reached the save boundary");
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 25)); });
+      }
+      const next = JSON.parse(saves.at(-1)!.settings_json);
+      check(next.spawn_ai === enabled && next.spawn_plants === enabled, "Both spawn flags must persist");
+      await mount("theisle");
+      await selectSection("world");
+      for (const [key, expected] of Object.entries(customSpawnSettings)) {
+        check(control(key).disabled === !enabled && next[key] === expected && Number(control(key).value) === expected,
+          `Evrima must retain ${key} while changing spawn flags`);
+      }
+    }
+    await selectSection("room");
+    return { status: "passed", locale, modules, setting_save_readbacks: saves.length, browser_errors: errors };
+  }
   if (mode === "world-selection") {
     localStorage.setItem("langame.locale", "en-US");
     const edits = [
       ["armareforger", "scenario_id", "{C41618FD18E9D714}Missions/23_Campaign_Arland.conf", "Missions/invalid.conf"],
       ["bellwright", "world_save_name", "Village 1", "village|1"],
+      ["garrysmod", "map", "gm_flatgrass", "maps/gm_flatgrass.bsp"],
+      ["garrysmod", "sbox_persist", "friends_1", "friends/1"],
       ["icarus", "load_prospect", "Olympus", "old/prospect"],
+      ["left4dead2", "map", "c2m1_highway", "c2m1_highway.bsp"],
+      ["minecraftbedrock", "level_name", "Bedrock 2", "level;two"],
+      ["spaceengineers", "world_name", "Lunar Station", "folder/world"],
       ["starrupture", "session_name", "Base 2", "invalid|session"],
-      ["starrupture", "save_game_name", "AutoSave2.sav", "folder/AutoSave2.sav"]
+      ["starrupture", "save_game_name", "AutoSave2.sav", "folder/AutoSave2.sav"],
+      ["tabletopsimulator", "server_country", "US", "1A"]
     ] as const;
     for (const id of new Set(edits.map(([id]) => id))) await verifyModuleCatalog(id);
     for (const [id, key, valid, invalid] of edits) await verifySaveReadback(id, key, valid, {}, invalid);
+    check(fixture.querySelector(".player-join-address__instructions")?.textContent?.includes("Steam ID")
+      && !fixture.querySelector(".instance-connection-settings__listener-row, .player-join-address__select"),
+      "Steam relay tables must show joining instructions without a pending address");
+    await verifySaveReadback("left4dead2", "difficulty", "Impossible");
+    await verifySaveReadback("spaceengineers", "scenario", "Empty World");
     return { status: "passed", modules, setting_save_readbacks: saves.length, browser_errors: errors };
   }
   if (mode === "configuration-status-notices") {

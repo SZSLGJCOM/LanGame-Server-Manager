@@ -9,7 +9,26 @@ mod bindings;
 use bindings::*;
 
 pub(super) fn hint(context: &Context) -> Option<String> {
-    Some(match context.record.summary.module_id.as_str() {
+    let module = context.record.summary.module_id.as_str();
+    if module == "minecraftbedrock" {
+        return Some(format!(
+            "Select one Bedrock world folder containing level.dat and its complete db/ directory. Only worlds/{} will be replaced. Java worlds require separate conversion.",
+            slots::native_setting(&context.settings, "level_name").unwrap_or("<level-name>")
+        ));
+    }
+    if module == "spaceengineers" {
+        return Some(format!(
+            "Select a single complete, uncompressed Space Engineers world with Sandbox.sbc and SANDBOX_0_0_0_.sbs. Only Saves/{} will be replaced.",
+            slots::native_setting(&context.settings, "world_name").unwrap_or("<world>")
+        ));
+    }
+    if module == "garrysmod" {
+        return Some(match slots::garrysmod_page(&context.settings) {
+            Some(page) => format!("Select garrysmod/data/persist containing {page}.txt. Only this Sandbox persistence page is replaced."),
+            None => "Select Sandbox, the original map and a nonempty sbox_persist ID in Configuration before importing persistent props from garrysmod/data/persist.".into(),
+        });
+    }
+    Some(match module {
         "rimworld" => "Select the original RimWorld Together Assets directory, including WorldValuesFile.json, Users/ and Saves/. Match Together/Mods and keep original account names. Target Configs remain separate.",
         "rust" => "Select one stopped server identity directory containing its matching .sav, .map and complete player databases, including SQLite sidecars. Match Map Type, Custom Map URL, Seed and World Size first; host cfg and Rust+ pairing identity are excluded.",
         "satisfactory" => "Select the stopped server's SaveGames directory (containing server/*.sav), or its server subdirectory containing world .sav files. World saves are added to the target server directory; ServerSettings identity is excluded. Select and load the imported session through native Server Manager after starting.",
@@ -28,6 +47,18 @@ pub(super) fn plan(
     tree: &io::Inventory,
 ) -> Result<Option<ServerPlan>, StorageError> {
     let (scopes, warning) = match context.record.summary.module_id.as_str() {
+        "garrysmod" => (
+            vec![garrysmod(context, source, tree)?],
+            "Only the selected Sandbox persistence page is replaced. An empty page clears the saved props on that page. Import only trusted pages and match the original map and add-ons before loading. Client saves, sv.db and other add-on data stay separate.",
+        ),
+        "minecraftbedrock" => (
+            vec![bedrock(context, source, tree)?],
+            "Only the configured Bedrock world is replaced. Other worlds, shared packs and server access lists stay separate. Use trusted local packs and check player identities after loading.",
+        ),
+        "spaceengineers" => (
+            vec![spaceengineers(context, source, tree)?],
+            "Only the selected Space Engineers world is replaced. Native world rules, scripts, Mod references and player IDs travel with the world. Import only trusted worlds. Check player ownership and Mod availability before resuming.",
+        ),
         "rimworld" => {
             require_file(tree, source, "WorldValuesFile.json")?;
             // A populated planet can be substantially larger than configuration
@@ -179,6 +210,23 @@ fn actual<'a>(tree: &'a io::Inventory, path: &Path) -> Option<&'a PathBuf> {
                 .keys()
                 .find(|candidate| io::same_relative_path(candidate, path))
         })
+}
+
+/// Both Minecraft editions have level.dat. Bedrock prefixes its little-endian
+/// NBT compound with a storage version and the exact NBT payload length.
+pub(super) fn has_bedrock_level(source: &Path, tree: &io::Inventory) -> Result<bool, StorageError> {
+    let Some(level) = actual(tree, Path::new("level.dat")) else {
+        return Ok(false);
+    };
+    let Some((length, _)) = &tree.entries[level] else {
+        return Ok(false);
+    };
+    let header = io::read_prefix(&source.join(level), 11)?;
+    let [_, _, _, _, a, b, c, d, 0x0a, 0, 0] = header[..] else {
+        return Ok(false);
+    };
+    let payload = u32::from_le_bytes([a, b, c, d]);
+    Ok(payload >= 4 && u64::from(payload) + 8 == *length)
 }
 
 fn file(tree: &io::Inventory, path: impl AsRef<Path>) -> bool {

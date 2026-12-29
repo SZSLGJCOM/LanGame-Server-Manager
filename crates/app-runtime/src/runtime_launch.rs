@@ -2,13 +2,16 @@ use super::*;
 
 #[cfg(any(windows, test))]
 #[path = "abiotic_output_writer.rs"]
-mod abiotic_output_writer;
+mod credential_output;
+#[path = "tabletop_credentials.rs"]
+mod tabletop_credentials;
+pub use tabletop_credentials::TabletopLaunch;
 
 pub fn spawn_launch_plan(
     plan: &LaunchPlan,
     log_path: impl AsRef<Path>,
 ) -> Result<SpawnedProcess, RuntimeProcessError> {
-    spawn(plan, log_path.as_ref(), None, None)
+    spawn(plan, log_path.as_ref(), None, None, None)
 }
 
 /// Use an application-owned sink without allowing the child to retain its file
@@ -18,7 +21,7 @@ pub fn spawn_launch_plan_with_log_writer(
     log_path: impl AsRef<Path>,
     writer: Box<dyn std::io::Write + Send>,
 ) -> Result<SpawnedProcess, RuntimeProcessError> {
-    spawn(plan, log_path.as_ref(), Some(writer), None)
+    spawn(plan, log_path.as_ref(), Some(writer), None, None)
 }
 
 /// A single shared group must be supplied for all worlds of an instance.
@@ -28,7 +31,7 @@ pub fn spawn_launch_plan_in_resource_group(
     writer: Option<Box<dyn std::io::Write + Send>>,
     resource_group: &RuntimeResourceGroup,
 ) -> Result<SpawnedProcess, RuntimeProcessError> {
-    spawn(plan, log_path.as_ref(), writer, Some(resource_group))
+    spawn(plan, log_path.as_ref(), writer, Some(resource_group), None)
 }
 
 fn spawn(
@@ -36,18 +39,31 @@ fn spawn(
     log_path: &Path,
     writer: Option<Box<dyn std::io::Write + Send>>,
     resource_group: Option<&RuntimeResourceGroup>,
+    tabletop: Option<&BTreeMap<String, String>>,
 ) -> Result<SpawnedProcess, RuntimeProcessError> {
-    let modio_tokens = if plan.module_id == "abioticfactor" {
+    if (plan.module_id == TabletopLaunch::MODULE_ID) != tabletop.is_some() {
+        return Err(RuntimeProcessError::SpawnProcess {
+            path: plan.executable_path.clone(),
+            source: std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "Tabletop Simulator requires both instance credentials from the Windows host.",
+            ),
+        });
+    }
+    let environment = tabletop.unwrap_or(&plan.environment);
+    let output_tokens = if let Some(credentials) = tabletop {
+        credentials.values().cloned().collect()
+    } else if plan.module_id == "abioticfactor" {
         app_core::abiotic_output::modio_tokens_from_args(&plan.args)
     } else {
         Vec::new()
     };
-    if !modio_tokens.is_empty() && (plan.requires_admin || !cfg!(windows)) {
+    if !output_tokens.is_empty() && (plan.requires_admin || !cfg!(windows)) {
         return Err(RuntimeProcessError::SpawnProcess {
             path: plan.executable_path.clone(),
             source: std::io::Error::new(
                 std::io::ErrorKind::Unsupported,
-                "Abiotic token-protected output requires a non-elevated Windows launch.",
+                "Credential-filtered output requires a non-elevated Windows launch.",
             ),
         });
     }
@@ -79,7 +95,7 @@ fn spawn(
             ),
         });
     }
-    validate_environment(&plan.environment, plan.requires_admin).map_err(|source| {
+    validate_environment(environment, plan.requires_admin).map_err(|source| {
         RuntimeProcessError::SpawnProcess {
             path: plan.executable_path.clone(),
             source,
@@ -116,7 +132,7 @@ fn spawn(
         executable: &spawn_command,
         args: &spawn_args,
         working_directory: &working_directory,
-        environment: &plan.environment,
+        environment,
     };
 
     let open_file = || File::options().create(true).append(true).open(&log_path);
@@ -125,18 +141,19 @@ fn spawn(
     #[cfg(windows)]
     let spawn_result = (|| -> std::io::Result<_> {
         // A raw terminal preview must never bypass the credential-filtered sink.
-        let preview_allowed = modio_tokens.is_empty();
-        let writer: Option<Box<dyn std::io::Write + Send>> = if modio_tokens.is_empty() {
+        let preview_allowed = output_tokens.is_empty();
+        let writer: Option<Box<dyn std::io::Write + Send>> = if output_tokens.is_empty() {
             writer
         } else {
             let sink = match writer {
                 Some(writer) => writer,
                 None => Box::new(open_file()?),
             };
-            Some(Box::new(abiotic_output_writer::ModioTokenWriter::new(
-                sink,
-                modio_tokens,
-            )))
+            let mut filtered = credential_output::CredentialWriter::new(sink, output_tokens);
+            if tabletop.is_some() {
+                filtered.redact_line_after(b"Server Passcode:");
+            }
+            Some(Box::new(filtered))
         };
         if matches!(plan.host_surface, ProcessHostSurface::ManagedPseudoConsole) {
             if plan.requires_admin {

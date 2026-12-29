@@ -41,7 +41,8 @@ mod interactive_console;
 mod runtime_launch;
 pub use interactive_console::EphemeralConsole;
 pub use runtime_launch::{
-    spawn_launch_plan, spawn_launch_plan_in_resource_group, spawn_launch_plan_with_log_writer,
+    TabletopLaunch, spawn_launch_plan, spawn_launch_plan_in_resource_group,
+    spawn_launch_plan_with_log_writer,
 };
 mod resource_admission;
 pub use resource_admission::{

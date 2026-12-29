@@ -4,8 +4,8 @@
 
 ## English
 
-The 0.3.0 directory covers **36 games and 59 sources**. Its 123 entries
-point to 120 distinct URLs. Several games share documentation. Each module's
+The directory covers **42 games and 71 sources**. Its 145 entries
+point to 141 distinct URLs. Several games share documentation. Each module's
 `knowledge-sources.toml` defines the permitted scope and records the most
 recent review of each source. Check the [runtime library](game-knowledge.md)
 for the last successful fetch and indexing results.
@@ -58,7 +58,7 @@ endorsed topic is age-gated; Soulmask's endorsed Fandom guide remains inaccessib
 
 ## 简体中文
 
-0.3.0 的来源目录覆盖 **36 款游戏、59 个来源**。共登记 123 个入口，去重后有 120 个网址，
+来源目录覆盖 **42 款游戏、71 个来源**。共登记 145 个入口，去重后有 141 个网址，
 部分游戏共用文档。各模块的 `knowledge-sources.toml` 记录允许访问的范围和各来源的最近复核日期。
 正文是否获取成功、索引是否已更新，见[游戏知识库说明](game-knowledge.md#简体中文)。
 
@@ -110,9 +110,12 @@ does not mean a crawl has succeeded. / 表中为代表入口；完整地址、�
 | corekeeper | [Historical publisher patch notes](https://fireshinegames.co.uk/wp-content/uploads/Core-Keeper-Patch-notes-Post-1.0-1.0.0.16.pdf) (official)<br>[1.1.2.3 dedicated-server connection and compatibility notes](https://store.steampowered.com/news/app/1621690/view/591771368562885598) (official; 2025-08-14)<br>[Dedicated-server setup wiki](https://corekeeper.atma.gg/en/How_to_setup_a_dedicated_server) (community) | Exact PDF (1 seed)<br>Exact publisher feed (1 seed; two fixed post selectors)<br>Exact wiki page (1 seed) | Version-specific direct connections, cross-store PC play and mod compatibility; the complete bundled README/ARGUMENTS are not in the public web corpus. |
 | dontstarve | [Dedicated Server Command Line Options Guide](https://support.klei.com/hc/en-us/articles/360029556192-Dedicated-Server-Command-Line-Options-Guide) (official)<br>[Klei dedicated-server setup and settings guides](https://kleiforums.com/forums/topic/64212-dedicated-server-quick-setup-guide-windows/) (official_community) | Reviewed anonymous article API (1 exact ID)<br>Exact pages (4 seeds) | Don't Starve Together dedicated-server installation, cluster/shard configuration, launch options, ports and world overrides. |
 | enshrouded | [Enshrouded dedicated-server help articles](https://enshrouded.zendesk.com/hc/en-us/articles/16051370691485-Dedicated-Server-Installation-on-Steam) (official) | Documented anonymous article API (7 exact IDs; official HTML citations) | Dedicated-server installation, requirements, configuration, gameplay rules, roles, networking and server FAQs. |
+| garrysmod | [Garry’s Mod hosting](https://wiki.facepunch.com/gmod/Downloading_a_Dedicated_Server) and [dedicated server content](https://wiki.facepunch.com/gmod/Workshop_for_Dedicated_Servers) (official_community) | Exact wiki pages (4 hosting, 4 content) | Windows setup, startup options, game server accounts, operator rules, Workshop collections and content mounting. |
 | humanitz | [HumanitZ private server documentation](https://humanitz.wiki.gg/wiki/Private_Server_Hosting_Setup) (official_community) | Exact pages (8 seeds) | Private dedicated-server setup on Windows/Linux, configuration files, port forwarding, commands and server updates. |
 | icarus | [ICARUS dedicated server guide](https://github.com/RocketWerkz/IcarusDedicatedServer/wiki/Server-Setup) (official) | Exact pages (5) | Windows dedicated server installation, ports, prospect management, administration, updates and migration. |
+| left4dead2 | [Valve’s SteamPipe update](https://www.l4d.com/blog/post.php?id=10993) and [Workshop correction](https://www.l4d.com/blog/post.php?id=9983) (official)<br>[Windows setup guide](https://github.com/modcommunity/how-to-make-a-l4d2-server-with-mods) (community) | Exact blog posts (2 seeds)<br>Exact raw Markdown (1 seed) | Valve’s 2013 changes and the independent guide’s SteamCMD, Windows startup, ports and server.cfg instructions. |
 | minecraft | [Minecraft Java Edition vanilla server download and setup](https://www.minecraft.net/en-us/download/server) (official)<br>[Minecraft Java Edition setup help article](https://help.minecraft.net/hc/en-us/articles/360058525452-How-to-Setup-a-Minecraft-Java-Edition-Server) (official)<br>[Minecraft End User License Agreement](https://www.minecraft.net/en-us/eula) (official)<br>[Minecraft Wiki server.properties — Java Edition sections only](https://minecraft.wiki/w/Server.properties) (community; reference only)<br>[Minecraft Wiki Java server setup tutorial (linked by Mojang)](https://minecraft.wiki/w/Tutorial:Setting_up_a_Java_Edition_server) (official_community; reference only) | Exact page (1 entry)<br>Reviewed public website article API (1 exact ID)<br>Exact page (1 entry)<br>Reference only (1 link)<br>Reference only (1 link) | Minecraft Java Edition vanilla server download/setup and EULA; community configuration links are retained for reference without background RAG indexing. Bedrock and third-party server distributions are outside this module's applicability. |
+| minecraftbedrock | [Minecraft Bedrock server setup](https://help.minecraft.net/hc/en-us/articles/49914677714957), [networking changes](https://www.minecraft.net/en-us/article/minecraft--bedrock-edition-26-70-changelog), [download FAQ](https://www.minecraft.net/en-us/download/server/bedrock) and [Minecraft EULA](https://www.minecraft.net/en-us/eula) (official) | Anonymous article API (1 ID), dedicated server sections (2 release notes), exact download and EULA pages (2 seeds) | Bedrock installation, allowlist, identity, NetherNet ports, backups and updates. |
 | necesse | [Necesse dedicated-server entry](https://necessegame.com/server) (official)<br>[Necesse dedicated-server guides](https://necessewiki.com/Multiplayer) (official_community) | Exact page (1 entry)<br>Exact pages (3 seeds) | Dedicated-server installation, Windows/Linux networking, configuration, file locations, saves, commands and startup parameters. |
 | nightingale | [Nightingale dedicated-server manual](https://a.storyblok.com/f/239842/x/e8167d5c91/nightingale-dedicated-server-0-8-final.pdf) (official) | Exact page (1 entry) | Dedicated-server installation, realm/player migration, configuration, network/log/status options, saves and backups. |
 | palworld | [Palworld Server Guide](https://docs.palworldgame.com/) (official) | Directory discovery (1 seeds) | Complete English Palworld server-guide branches for getting started, configuration/operation and server APIs. |
@@ -127,10 +130,13 @@ does not mean a crawl has succeeded. / 表中为代表入口；完整地址、�
 | sevendaystodie | [V3.0 server sandbox and save migration notes](https://7-days-to-die.zendesk.com/hc/en-us/articles/50318172509972-V3-0-Dead-Hot-Summer-Release-Note) (official)<br>[7 Days to Die server setup wiki](https://7daystodie.wiki.gg/wiki/Server) (official_community) | Reviewed anonymous article API (1 exact ID)<br>Exact page (1 seed) | Dedicated-server setup, serverconfig.xml, sandbox configuration, saved-world compatibility and update guidance. |
 | sonsoftheforest | [Sons of the Forest dedicated-server configuration guide](https://steamcommunity.com/sharedfiles/filedetails/?id=2992700419) (official_community) | Exact page (1 entry) | Dedicated-server installation/update, three network ports, self-tests, JSON configuration, ownership, saves and logging. |
 | soulmask | [Soulmask private-server guide](https://soulmask.fandom.com/wiki/Private_Server) (official_community; retrieval blocked)<br>[Save-before-restart instructions](https://steamcommunity.com/games/2646460/announcements/detail/4150709171071702966) and [private-server permissions](https://steamcommunity.com/games/2646460/announcements/detail/4374768959777362633) (official; 2024 Early Access) | Exact wiki page (1 seed)<br>Exact publisher feed articles (2 seeds; fixed post selectors) | Historical save-before-restart and ban/mute procedures; no complete current-version installation or cross-map manual established. |
+| spaceengineers | [Dedicated servers](https://www.spaceengineersgame.com/dedicated-servers/) and [administrator assignment](https://www.spaceengineersgame.com/assign-admin-steam-xbox/) (official) | Exact pages (2 seeds) | Windows prerequisites, SteamCMD, console and service modes, world setup, networking and administration for the original Space Engineers. |
 | squad | [Squad server licensing and administration policies](https://www.joinsquad.com/server-licensing-and-administration-policies) (official)<br>[Squad server installation and configuration](https://squad.fandom.com/wiki/Server_Installation) (official_community) | Exact page (1 entry)<br>Exact pages (2 seeds) | Dedicated-server installation, configuration, administration and official server-licensing policy. |
 | starrupture | [StarRupture dedicated server support restored in hotfix 0.4.1](https://store.steampowered.com/news/posts/?appids=1631270&enddate=1796940000&feed=steam_community_announcements) (official) | Exact pages (1) | Dedicated server availability, default branch selection and multiplayer changes in StarRupture 0.4.1. |
+| tabletopsimulator | [Tabletop Simulator 2.0](https://www.tabletopsimulator.com/news/patch-notes/v20-0-tabletop-simulator-2-0-overhaul) and [2.0 updates](https://www.tabletopsimulator.com/news/patch-notes/v20-0-7-tabletop-simulator-2-0-releases-2-8) (official) | Exact release notes (2 seeds) | Dedicated server availability, multiplayer version matching, Workshop tables, saves and fixes. The package contains the detailed command examples. |
 | terraria | [Terraria dedicated-server documentation](https://terraria.wiki.gg/wiki/Server) (official_community) | Exact pages (2 seeds) | Vanilla Terraria dedicated-server setup, serverconfig.txt, command-line parameters, ports, saves and server administration. |
 | theforest | [The Forest dedicated-server tutorial](https://steamcommunity.com/sharedfiles/filedetails/?id=907906289) (official_community) | Exact page (1 entry) | The Forest dedicated-server installation/update, startup flags, server.cfg, ports, saves and administration. |
+| theisle | [Evrima 0.17.54 server owner example](https://store.steampowered.com/news/posts/?appids=376210&enddate=1735718400&feed=steam_community_announcements#post_6146943657173885087) and [0.22.157 server fixes](https://store.steampowered.com/news/posts/?appids=376210&enddate=1795564799&feed=steam_community_announcements#post_1849827110444607) (official) | Two archived Steam feeds, each restricted to a single post ID | Historical Game.ini example for server queues, whitelist, migration and AI. Later fixes for RCON, AI and full-server queues. |
 | unturned | [Unturned dedicated-server documentation](https://docs.smartlydressedgames.com/en/stable/servers/server-hosting.html) (official) | Directory discovery (1 seeds) | Publisher server documentation for installation, SteamCMD, configuration, networking, GSLT/Fake IP, saves, shutdown and hosting rules. |
 | valheim | [Valheim dedicated-server guide](https://valheim.com/support/a-guide-to-dedicated-servers/) (official) | Exact page (1 entry) | Dedicated-server setup, arguments, world saves/backups, ports, cross-play and administration. |
 | vrising | [V Rising current PC dedicated-server instructions](https://raw.githubusercontent.com/StunlockStudios/vrising-dedicated-server-instructions/master/README.md) (official) | Directory discovery (2 seeds) | Current PC V Rising dedicated-server installation/update, settings, saves, networking and RCON; preserve version-specific scope. |
@@ -138,17 +144,28 @@ does not mean a crawl has succeeded. / 表中为代表入口；完整地址、�
 
 ### Maintaining scope / 维护抓取范围
 
-- Enshrouded's seven articles, [Klei's command-line guide](https://support.klei.com/api/v2/help_center/en-us/articles/360029556192.json)
-  and [7 Days to Die V3.0 notes](https://7-days-to-die.zendesk.com/api/v2/help_center/en-us/articles/50318172509972.json)
+- Enshrouded's seven articles, [Klei's command-line guide](https://support.klei.com/api/v2/help_center/en-us/articles/360029556192.json),
+  [7 Days to Die V3.0 notes](https://7-days-to-die.zendesk.com/api/v2/help_center/en-us/articles/50318172509972.json)
+  and the [Bedrock setup article](https://minecrafthelp.zendesk.com/api/v2/help_center/en-us/articles/49914677714957.json)
   are published for anonymous users through the [documented Zendesk API](https://developer.zendesk.com/api-reference/help_center/help-center-api/articles/#show-article-by-locale).
   Only reviewed publisher/module/source/article bindings are accepted. JSON identity,
   locale, public visibility and reviewed canonical hosts are checked before extraction;
   API metadata dates are not text-edit dates or installed-version guarantees.
 - [Minecraft Java help](https://help.minecraft.net/help_center/en-us/articles/360058525452)
-  uses the official website's public article API, verified from its published frontend
-  script. The HTML help page is a client-rendered shell. Its JSON retains the old
-  publisher Zendesk canonical host; citations stay on help.minecraft.net. This does
-  not enable the Minecraft Wiki sources, which remain reference-only.
+  uses the website's original same-origin article endpoint. The Java and Bedrock
+  policies allow separate article IDs and cite help.minecraft.net. The Minecraft
+  Wiki links remain available for human reference only.
+- For Bedrock, the anonymous article API and the Minecraft Help frontend returned
+  the same article ID, title, canonical URL and body on 2026-12-29. The 26.60 and
+  26.70 selectors isolate the dedicated server changes. Older Microsoft Learn
+  examples predate the allowlist and NetherNet defaults in server build 1.26.71.1.
+- Tabletop Simulator's release notes cover multiple client and server versions.
+  Check the release heading before applying a compatibility note. Consult the
+  installed server documentation for command syntax.
+- The Isle uses two Afterthought announcements for the Evrima public branch.
+  The 2024-10-30 Game.ini example contains placeholders. The 2026-11-23 source
+  selects only RCON and queue fixes, including AI controls. Both exclude
+  neighboring posts. Verify ports and defaults against the installed build.
 - Core Keeper's two 2025-08-14 Steam posts are selected together from one exact
   archived feed page. They describe IP/port/password joins, PC-store compatibility
   and mod matching for 1.1.2.3. The complete README.txt and ARGUMENTS.txt were
@@ -196,10 +213,17 @@ does not mean a crawl has succeeded. / 表中为代表入口；完整地址、�
 Core Keeper 新增 2025-08-14 两篇官方专服说明，在同一精确 Steam 页面中只提取这两篇正文，
 覆盖 1.1.2.3 的 IP/端口/密码直连及跨平台、模组兼容限制。已核实本机发行商随包的
 README.txt、ARGUMENTS.txt，但没有把可被本地修改的文件冒充公共网页导入，也未宣称它们是最新上游版本。
-Enshrouded 的 7 篇文章、Klei 启动参数与 7 Days to Die V3.0 说明使用正式匿名文章 API；
-Minecraft Java 帮助使用官网前端实际调用的同源公开 API。仅接受审核过的发行商、游戏、
+Enshrouded 的 7 篇文章、Klei 启动参数、7 Days to Die V3.0 说明与 Minecraft 基岩版开服指南使用正式匿名文章 API。
+Minecraft Java 帮助使用官网原有的同源公开 API。仅接受审核过的发行商、游戏、
 来源及精确文章 ID，核验已发布、公开权限、语言与允许的规范主机后提取正文，引用仍
 指向官方网页。Minecraft Wiki 的两项来源继续仅供人工参考。API 时间不代表安装版本适用性。
+2026 年 12 月 29 日，基岩版帮助的匿名 API 和官网前端返回的文章 ID、标题、规范链接和正文一致。
+26.60 与 26.70 更新日志仅提取专服段落。Microsoft Learn 旧示例与 1.26.71.1 随包配置的
+允许名单默认值、网络端口规则不同，请结合实际版本核对。Tabletop Simulator 2.0 的兼容性
+说明要对照各段的版本号，具体命令用法见专服随包文档。
+《恐龙岛》仅收录 Afterthought 发布的两篇 Evrima 公开分支公告。2024 年 10 月 30 日的
+`Game.ini` 示例使用占位符。2026 年 11 月 23 日的公告仅提取 RCON、AI 控制与满服排队修复条目。
+两者均排除同页的其他文章，端口和默认值以实际安装版本为准。
 Dragonwilds 使用 Jagex 在游戏官网独立发布的完整开服指南，
 保留其中 2026 年 3 月 / 0.11 的版本限制。Soulmask 新增两篇 2024 年官方保存及权限
 操作说明；其 2026 年跨地图指南指向 Discord，未取得可同步正文，不能据此声称当前完整手册齐全。

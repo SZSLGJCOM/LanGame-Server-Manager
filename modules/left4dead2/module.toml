@@ -1,0 +1,106 @@
+id = "left4dead2"
+name = "Left 4 Dead 2 Dedicated Server"
+version = "0.1.0"
+description = "Left 4 Dead 2 on a local network using Valve's Windows dedicated server from SteamCMD."
+steam_app_id = 222860
+supported_platforms = ["windows"]
+
+[install]
+shared_game_dir = "left4dead2"
+verification_path = "srcds.exe"
+
+[process]
+executable = "srcds.exe"
+args_template = [
+  "-console",
+  "-game", "left4dead2",
+  "-nohltv",
+  "-nomaster",
+  "-condebug",
+  "-strictportbind",
+  "-ip", "{{instance.bind_ip}}",
+  "-port", "{{ports.game.port}}",
+  "+sv_lan", "1",
+  "+servercfgfile", "langame.cfg",
+  "+mp_gamemode", "{{settings.game_mode}}",
+  "+map", "{{settings.map}}"
+]
+working_directory_template = "{{paths.install_root}}"
+window_policy = "background"
+host_surface = "managed_pseudo_console"
+host_notes = "The server reads left4dead2/cfg/langame.cfg on map load. Use direct LAN connections and a map that supports the selected mode. The mode sets the number of slots. Keep the separate RCON password private. Build 26770943 generates steam_appid.txt beside the instance's srcds.exe. A clean shutdown requires that generated file to be absent at the next launch."
+
+[[default_ports]]
+name = "game"
+protocol = "udp"
+port = 27015
+
+[[default_ports]]
+name = "rcon"
+protocol = "tcp"
+port = 27015
+
+[[runtime.port_groups]]
+id = "source_transport"
+members = ["game", "rcon"]
+
+[[runtime.port_roles]]
+role = "player"
+port_names = ["game"]
+
+[[runtime.port_roles]]
+role = "service"
+port_names = ["rcon"]
+
+[runtime.bind_address]
+mode = "strict"
+port_names = ["game", "rcon"]
+startup_timeout_ms = 120000
+
+[runtime.player_query]
+protocol = "none"
+
+[runtime.startup_readiness]
+timeout_ms = 180000
+
+[runtime.startup_readiness.probe]
+kind = "runtime_log"
+source = { kind = "install", relative_path = "left4dead2/console.log" }
+
+[runtime.shutdown]
+grace_period_ms = 30000
+
+[[runtime.shutdown.commands]]
+transport = "source_rcon"
+command = "quit"
+port_name = "rcon"
+password_setting_key = "rcon_password"
+wait_after_ms = 20000
+
+[player_management]
+status = "pending_adapter"
+planned_surface = "source_rcon"
+reason = "An authenticated status request identified the empty map and the mode's player limit. This LAN configuration did not return A2S player data."
+verification = "Verify RCON status rows for humans and bots and each moderation effect with connected clients before exposing player commands."
+
+[storage]
+runtime_copy_exclusions = [
+  "steam_appid.txt",
+  "left4dead2/cfg/langame.cfg",
+  "left4dead2/cfg/server.cfg",
+  "left4dead2/cfg/autoexec.cfg",
+  "left4dead2/cfg/banned_user.cfg",
+  "left4dead2/cfg/banned_ip.cfg",
+  "left4dead2/addons",
+  "left4dead2/logs",
+  "left4dead2/console.log"
+]
+saves_path_template = "{{paths.instance_root}}/saves"
+retained_paths = [
+  "left4dead2/cfg/langame.cfg",
+  "left4dead2/cfg/server.cfg",
+  "left4dead2/cfg/autoexec.cfg",
+  "left4dead2/cfg/banned_user.cfg",
+  "left4dead2/cfg/banned_ip.cfg",
+  "left4dead2/addons"
+]

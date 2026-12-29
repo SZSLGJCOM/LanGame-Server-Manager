@@ -305,9 +305,19 @@ pub(in crate::commands) fn replace_owned(
 /// Retired extensions are removed through the same handle that verified their
 /// content. A late rename, replacement or write cannot change the deletion target.
 pub(super) fn remove_owned(path: &Path, expected: &str) -> Result<(), String> {
+    remove_matching(path, expected, 16 * 1024 * 1024).map(|_| ())
+}
+
+/// Reports whether an existing file was removed so a failed launch can
+/// restore generated content without creating a file on a first start.
+pub(in crate::commands) fn remove_matching(
+    path: &Path,
+    expected: &str,
+    limit: usize,
+) -> Result<bool, String> {
     let _parents = pin_directories(path.parent().ok_or("Invalid retired extension path.")?)?;
     match fs::symlink_metadata(path) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(error.to_string()),
         Ok(metadata) if !metadata.is_file() || reparse(&metadata) => {
             return Err(
@@ -332,7 +342,7 @@ pub(super) fn remove_owned(path: &Path, expected: &str) -> Result<(), String> {
     let metadata = file.metadata().map_err(|error| error.to_string())?;
     if !metadata.is_file()
         || reparse(&metadata)
-        || digest(&read_bounded(&mut file, 16 * 1024 * 1024)?) != expected
+        || digest(&read_bounded(&mut file, limit)?) != expected
     {
         return Err("A retired save extension changed; it was preserved.".into());
     }
@@ -357,11 +367,13 @@ pub(super) fn remove_owned(path: &Path, expected: &str) -> Result<(), String> {
                 std::io::Error::last_os_error()
             ));
         }
-        Ok(())
+        Ok(true)
     }
     #[cfg(not(windows))]
     {
         drop(file);
-        fs::remove_file(path).map_err(|error| error.to_string())
+        fs::remove_file(path)
+            .map(|_| true)
+            .map_err(|error| error.to_string())
     }
 }

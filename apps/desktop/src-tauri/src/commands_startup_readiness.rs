@@ -112,16 +112,10 @@ impl StartupSession {
             for plan in &plans {
                 let evidence = match &probe {
                     StartupReadinessProbe::RuntimeLog { source, fallback } => {
-                        let (path, managed) = startup_sources::log_path(source, &instance, plan)?;
-                        if !paths.insert(
-                            path.to_string_lossy()
-                                .replace('\\', "/")
-                                .to_ascii_lowercase(),
-                        ) {
-                            return Err("Startup processes must use distinct log sources".into());
-                        }
+                        let (cursor, managed) =
+                            startup_sources::capture_log(source, &instance, plan, &mut paths)?;
                         Evidence::Log {
-                            cursor: Box::new(StartupLogCursor::capture(path, managed)?),
+                            cursor,
                             state: StartupLogReadiness::new(&instance.summary.module_id)?,
                             managed,
                             required_probe: None,
@@ -146,19 +140,10 @@ impl StartupSession {
                             plans.len() > 1,
                         )?);
                         if let Some(source) = ready_log {
-                            let (path, managed) =
-                                startup_sources::log_path(source, &instance, plan)?;
-                            if !paths.insert(
-                                path.to_string_lossy()
-                                    .replace('\\', "/")
-                                    .to_ascii_lowercase(),
-                            ) {
-                                return Err(
-                                    "Startup processes must use distinct log sources".into()
-                                );
-                            }
+                            let (cursor, managed) =
+                                startup_sources::capture_log(source, &instance, plan, &mut paths)?;
                             Evidence::Log {
-                                cursor: Box::new(StartupLogCursor::capture(path, managed)?),
+                                cursor,
                                 state: StartupLogReadiness::new(&instance.summary.module_id)?,
                                 managed,
                                 fallback: None,
@@ -486,7 +471,10 @@ fn poll_targets_with_transcript(
                             )
                     })
                     .collect::<Vec<_>>();
-                if !*managed && let Some(startup_path) = startup_path {
+                if !*managed
+                    && state.allows_native_preview()
+                    && let Some(startup_path) = startup_path
+                {
                     target.transcript.record(
                         startup_path,
                         &target.key,

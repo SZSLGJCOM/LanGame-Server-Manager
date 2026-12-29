@@ -1,0 +1,241 @@
+{
+  "type": "object",
+  "title": "Left 4 Dead 2 Dedicated Server",
+  "properties": {
+    "server_name": {
+      "type": "string",
+      "default": "Left 4 Dead 2 Dedicated Server",
+      "minLength": 1,
+      "maxLength": 63,
+      "pattern": "^[a-zA-Z0-9 _!@#%+.,:=\\-]*[a-zA-Z0-9_!@#%+.,:=\\-][a-zA-Z0-9 _!@#%+.,:=\\-]*$",
+      "title": "Server name",
+      "description": "Use English letters, digits, spaces and common ASCII punctuation. This Windows server can truncate names containing non-ASCII characters.",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 10,
+      "x-lsgm-source": "server_cfg",
+      "x-lsgm-source-key": "hostname",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "server_password": {
+      "type": "string",
+      "default": "",
+      "pattern": "^[A-Za-z0-9_!@#%+.,:=\\-]{0,32}$",
+      "maxLength": 32,
+      "title": "Join password",
+      "description": "Leave blank to allow anyone on the LAN to join. Use up to 32 letters, digits or common punctuation marks.",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 20,
+      "x-lsgm-source": "server_cfg",
+      "x-lsgm-source-key": "sv_password",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "map": {
+      "type": "string",
+      "default": "c1m1_hotel",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_\\-]{0,62}$",
+      "maxLength": 63,
+      "x-lsgm-suggestions": [
+        {
+          "value": "c1m1_hotel",
+          "label": "Dead Center",
+          "x-lsgm-label-zh-CN": "死亡中心"
+        },
+        {
+          "value": "c2m1_highway",
+          "label": "Dark Carnival",
+          "x-lsgm-label-zh-CN": "黑色狂欢节"
+        },
+        {
+          "value": "c3m1_plankcountry",
+          "label": "Swamp Fever",
+          "x-lsgm-label-zh-CN": "沼泽激战"
+        },
+        {
+          "value": "c4m1_milltown_a",
+          "label": "Hard Rain",
+          "x-lsgm-label-zh-CN": "暴风骤雨"
+        },
+        {
+          "value": "c5m1_waterfront",
+          "label": "The Parish",
+          "x-lsgm-label-zh-CN": "教区"
+        },
+        {
+          "value": "c6m1_riverbank",
+          "label": "The Passing",
+          "x-lsgm-label-zh-CN": "短暂时刻"
+        },
+        {
+          "value": "c7m1_docks",
+          "label": "The Sacrifice",
+          "x-lsgm-label-zh-CN": "牺牲"
+        },
+        {
+          "value": "c8m1_apartment",
+          "label": "No Mercy",
+          "x-lsgm-label-zh-CN": "毫不留情"
+        },
+        {
+          "value": "c9m1_alleys",
+          "label": "Crash Course",
+          "x-lsgm-label-zh-CN": "坠机险途"
+        },
+        {
+          "value": "c10m1_caves",
+          "label": "Death Toll",
+          "x-lsgm-label-zh-CN": "死亡丧钟"
+        },
+        {
+          "value": "c11m1_greenhouse",
+          "label": "Dead Air",
+          "x-lsgm-label-zh-CN": "寂静时分"
+        },
+        {
+          "value": "c12m1_hilltop",
+          "label": "Blood Harvest",
+          "x-lsgm-label-zh-CN": "血腥收获"
+        },
+        {
+          "value": "c13m1_alpinecreek",
+          "label": "Cold Stream",
+          "x-lsgm-label-zh-CN": "刺骨寒溪"
+        },
+        {
+          "value": "c14m1_junkyard",
+          "label": "The Last Stand",
+          "x-lsgm-label-zh-CN": "临死一搏"
+        }
+      ],
+      "title": "Starting map",
+      "description": "Choose a map or type the name of an installed map without its .bsp extension. The map must support the selected game mode.",
+      "x-lsgm-section": "room",
+      "x-lsgm-order": 30,
+      "x-lsgm-source": "launch",
+      "x-lsgm-source-key": "+map",
+      "x-lsgm-source-surface": "launch_arg"
+    },
+    "game_mode": {
+      "type": "string",
+      "default": "coop",
+      "enum": [
+        "coop",
+        "realism",
+        "versus",
+        "survival",
+        "scavenge"
+      ],
+      "enum_labels": [
+        "Campaign",
+        "Realism",
+        "Versus",
+        "Survival",
+        "Scavenge"
+      ],
+      "title": "Game mode",
+      "description": "Select a mode supported by the starting map. The game sets the number of slots for that mode.",
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 10,
+      "x-lsgm-source": "launch",
+      "x-lsgm-source-key": "+mp_gamemode",
+      "x-lsgm-source-surface": "launch_arg"
+    },
+    "difficulty": {
+      "type": "string",
+      "default": "Normal",
+      "enum": [
+        "Easy",
+        "Normal",
+        "Hard",
+        "Impossible"
+      ],
+      "enum_labels": [
+        "Easy",
+        "Normal",
+        "Advanced",
+        "Expert"
+      ],
+      "title": "Difficulty",
+      "description": "Choose the starting difficulty for Campaign or Realism.",
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 20,
+      "x-lsgm-source": "server_cfg",
+      "x-lsgm-source-key": "z_difficulty",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "lobby_only": {
+      "type": "boolean",
+      "default": false,
+      "title": "Require a lobby",
+      "description": "Leave off to allow direct LAN connections. Requiring a lobby can prevent direct connections.",
+      "x-lsgm-section": "access",
+      "x-lsgm-order": 10,
+      "x-lsgm-source": "server_cfg",
+      "x-lsgm-source-key": "sv_allow_lobby_connect_only",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "consistency": {
+      "type": "boolean",
+      "default": true,
+      "title": "File consistency",
+      "description": "Require clients to match protected server files. Some custom content may be rejected.",
+      "x-lsgm-section": "access",
+      "x-lsgm-order": 20,
+      "x-lsgm-source": "server_cfg",
+      "x-lsgm-source-key": "sv_consistency",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "pausable": {
+      "type": "boolean",
+      "default": false,
+      "title": "Allow pausing",
+      "description": "Allow players to pause the game in modes that support pausing.",
+      "x-lsgm-section": "world",
+      "x-lsgm-order": 30,
+      "x-lsgm-source": "server_cfg",
+      "x-lsgm-source-key": "sv_pausable",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "voice_chat": {
+      "type": "boolean",
+      "default": true,
+      "title": "Voice chat",
+      "description": "Enable voice communication between connected players.",
+      "x-lsgm-section": "network",
+      "x-lsgm-order": 10,
+      "x-lsgm-source": "server_cfg",
+      "x-lsgm-source-key": "sv_voiceenable",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "all_talk": {
+      "type": "boolean",
+      "default": false,
+      "title": "Voice across teams",
+      "description": "Let players hear voice chat from the other team when voice chat is on.",
+      "x-lsgm-section": "network",
+      "x-lsgm-order": 20,
+      "x-lsgm-source": "server_cfg",
+      "x-lsgm-source-key": "sv_alltalk",
+      "x-lsgm-source-surface": "config_file"
+    },
+    "rcon_password": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_!@#%+.,:=\\-]{12,32}$",
+      "minLength": 12,
+      "maxLength": 32,
+      "x-lsgm-default-source": "generated_secret",
+      "title": "RCON password",
+      "description": "LanGame generates a separate administration password for shutdown. Keep it private and distinct from the join password.",
+      "x-lsgm-section": "network",
+      "x-lsgm-order": 30,
+      "x-lsgm-source": "server_cfg",
+      "x-lsgm-source-key": "rcon_password",
+      "x-lsgm-source-surface": "config_file"
+    }
+  },
+  "required": [
+    "server_name",
+    "map",
+    "game_mode",
+    "rcon_password"
+  ]
+}

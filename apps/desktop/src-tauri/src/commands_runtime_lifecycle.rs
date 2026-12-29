@@ -16,6 +16,8 @@ mod asa_mod_startup;
 mod dragonwilds_lifecycle;
 #[path = "commands_dst_lifecycle.rs"]
 pub(super) mod dst_lifecycle;
+#[path = "commands_left4dead2_startup.rs"]
+mod left4dead2_startup;
 #[path = "commands_runtime_log_stream.rs"]
 mod runtime_logs;
 #[path = "commands_rust_shutdown.rs"]
@@ -346,6 +348,8 @@ mod start_processes;
 mod start_program;
 #[path = "commands_runtime_start_registration.rs"]
 mod start_registration;
+#[path = "tabletop_server_credentials.rs"]
+mod tabletop_server_credentials;
 use start_bootstrap::{BootstrapOutcome, PendingBootstrapCleanup};
 use start_extensions::materialize_runtime_start_configuration;
 use start_processes::ProcessGroup;
@@ -1873,14 +1877,12 @@ pub(super) async fn dispatch_instance_runtime_transport(
     }
 
     if transport.eq_ignore_ascii_case("unreal_console") {
-        if !matches!(
-            details.summary.module_id.as_str(),
-            "windrose" | "runescapedragonwilds" | "starrupture"
-        ) {
-            return Err("Unreal GUI console is not declared for this module".into());
-        }
-        if details.summary.module_id == "starrupture" && command != "quit" {
-            return Err("StarRupture console transport only accepts quit".into());
+        match details.summary.module_id.as_str() {
+            "windrose" | "runescapedragonwilds" => {}
+            "starrupture" | "theisle" if command == "quit" => {}
+            "starrupture" => return Err("StarRupture console transport only accepts quit".into()),
+            "theisle" => return Err("The Isle console transport only accepts quit".into()),
+            _ => return Err("Unreal GUI console is not declared for this module".into()),
         }
         let runtime = state.runtime_supervisor.clone();
         let instance_id = details.summary.id.clone();

@@ -101,6 +101,7 @@ fn field(module_id: &str, first: bool) -> (&'static str, Value) {
         "starrupture" => ("/session_name", json!(text)),
         "scum" => ("/server_general/server_name", json!(text)),
         "satisfactory" => ("/max_players", json!(if first { 3 } else { 2 })),
+        "tabletopsimulator" => ("/server_country", json!(if first { "JP" } else { "NZ" })),
         "nightingale" => (
             "/server_password",
             json!(format!("{text}-password-12345678")),
@@ -285,6 +286,8 @@ async fn verify_module(
     let (pointer, first_value) = field(&descriptor.summary.id, true);
     let expected = match descriptor.summary.id.as_str() {
         "scum"
+        | "left4dead2"
+        | "tabletopsimulator"
         | "satisfactory"
         | "starrupture"
         | "nightingale"
@@ -430,7 +433,7 @@ async fn all_catalog_modules_create_clean_second_instances_after_first_configura
     let _serial = command_smoke_lock().lock().await;
     let descriptors = discover_modules(workspace_root().join("modules"))?;
     check(
-        descriptors.len() == 36,
+        descriptors.len() == 42,
         "update creation matrix when catalog changes",
     )?;
     let mut failures = Vec::new();

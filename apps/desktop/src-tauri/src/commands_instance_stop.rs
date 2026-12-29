@@ -202,7 +202,9 @@ pub(super) async fn backup_after_stop(
     details: &InstanceDetails,
     source: InstanceShutdownSource,
 ) -> Option<String> {
-    if !details.auto_backup_on_stop {
+    if !details.auto_backup_on_stop
+        || !app_storage::supports_instance_save_backups(&details.summary.module_id)
+    {
         return None;
     }
     match create_instance_auto_stop_backup_snapshot(&storage.paths, &details.summary.id).await {

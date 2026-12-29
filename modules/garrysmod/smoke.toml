@@ -1,0 +1,27 @@
+schema_version = 1
+module_id = "garrysmod"
+primary_process_key = "main"
+readiness_timeout_ms = 180000
+poll_interval_ms = 1000
+stability_window_ms = 3000
+probe_mode = "all"
+
+[[probes]]
+id = "game-endpoint"
+kind = "process_endpoint"
+process_key = "main"
+port_name = "game"
+protocol = "udp"
+
+[[probes]]
+id = "control-endpoint"
+kind = "process_endpoint"
+process_key = "main"
+port_name = "rcon"
+protocol = "tcp"
+
+[[probes]]
+id = "loaded-map"
+kind = "log_marker"
+sources = [{ kind = "process", process_key = "main" }]
+any_of = ["map     : gm_construct at:"]

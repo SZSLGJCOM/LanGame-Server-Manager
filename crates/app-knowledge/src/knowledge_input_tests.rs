@@ -16,7 +16,62 @@ fn every_packaged_game_has_a_valid_bounded_source_catalog() {
         .filter(|entry| entry.path().join("module.toml").is_file())
         .count();
     assert_eq!(catalogs.len(), games);
-    assert_eq!(catalogs.len(), 36);
+    assert_eq!(catalogs.len(), 42);
+}
+
+#[test]
+fn evrima_archives_only_include_reviewed_server_material() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../modules");
+    let catalog = crate::sources::load(&root, "theisle").unwrap();
+    let article = |id: &str, html: &str| {
+        let source = catalog.sources.iter().find(|s| s.id == id).unwrap();
+        let url = source.seeds[0].parse().unwrap();
+        extract(source, &url, "text/html", html.as_bytes())
+    };
+    let config_id = "afterthought-evrima-game-ini";
+    let html = r#"<div id="post_6146943657173885087"><div class="body">
+        Evrima 0.17.54<br>Updated Game.Ini for Server Owners<br>bQueueEnabled=false
+        </div></div><div id="post_1"><div class="body">Legacy Engine.ini</div></div>"#;
+    let config = article(config_id, html).unwrap();
+    assert!(config.body.contains("bQueueEnabled"));
+    assert!(!config.body.contains("Legacy"));
+    for marker in ["Legacy", "Engine.ini", "ClientSecret", "EncryptionKey"] {
+        assert!(article(config_id, &html.replace("bQueueEnabled", marker)).is_err());
+    }
+    let fixes_id = "afterthought-evrima-server-fixes";
+    let html = r#"<div id="post_1849827110444607"><div class="body">
+        Evrima 0.22.157<ul class="bb_ul"><li>Fixed RCON replies</li>
+        <li>Fixed queued players</li><li>Unrelated game content</li></ul>
+        </div></div><div id="post_2"><div class="body">RCON outside this post</div></div>"#;
+    let fixes = article(fixes_id, html).unwrap();
+    assert!(fixes.body.contains("Fixed RCON replies"));
+    assert!(fixes.body.contains("Fixed queued players"));
+    assert!(!fixes.body.contains("Unrelated"));
+    assert!(!fixes.body.contains("outside"));
+    assert!(article(fixes_id, &html.replace("0.22.157", "other version")).is_err());
+}
+
+#[test]
+fn bedrock_changelogs_select_server_notes_without_client_features() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../modules");
+    let catalog = crate::sources::load(&root, "minecraftbedrock").unwrap();
+    let networking = catalog
+        .sources
+        .iter()
+        .find(|source| source.id == "mojang-bedrock-networking")
+        .unwrap();
+    let url = networking.seeds[0].parse().unwrap();
+    let html = br#"<div class="article-text">
+        <h3>Commands</h3><ul><li>Other changes</li></ul>
+        <h3>Dedicated Server</h3><ul><li>NetherNet <span>server-port</span></li></ul>
+        <h3>Editor</h3><ul><li>Client tools</li></ul>
+    </div>"#;
+    let article = extract(networking, &url, "text/html", html).unwrap();
+    assert!(article.body.contains("NetherNet"));
+    assert!(article.body.contains("server-port"));
+    assert!(!article.body.contains("Other changes"));
+    assert!(!article.body.contains("Client tools"));
+    assert!(extract(networking, &url, "text/html", b"<h3>Other changes</h3>").is_err());
 }
 
 #[test]

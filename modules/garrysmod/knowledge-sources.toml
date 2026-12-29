@@ -1,0 +1,46 @@
+# Source directory only. Synchronized articles stay in the user's local library.
+schema_version = 1
+module_id = "garrysmod"
+scope = "Garry's Mod dedicated server installation and updates, startup maps and modes, server accounts, operator rules, Workshop collections and mounted content."
+gaps = [
+    "The Facepunch-hosted wiki accepts community edits. Use the Windows server sections, and distinguish client launch flags from dedicated server options.",
+    "Content from other games can require separate ownership. A documented mounting or Workshop procedure does not establish LanGame support for managing that content.",
+]
+
+[[sources]]
+id = "facepunch-hosting"
+title = "Garry's Mod server setup, launch parameters and operator rules"
+authority = "Facepunch Studios and Garry's Mod Wiki contributors"
+kind = "official_community"
+seeds = [
+    "https://wiki.facepunch.com/gmod/Downloading_a_Dedicated_Server",
+    "https://wiki.facepunch.com/gmod/Command_Line_Parameters",
+    "https://wiki.facepunch.com/gmod/Steam_Game_Server_Accounts",
+    "https://wiki.facepunch.com/gmod/Server_Operator_Rules",
+]
+allowed_prefixes = []
+discover_links = false
+max_pages = 4
+content_selector = "#pagecontent"
+authority_evidence = "https://wiki.facepunch.com/gmod/Downloading_a_Dedicated_Server"
+license_note = "Facepunch and contributor terms apply. Retain attribution and check upstream permissions before redistributing text."
+reviewed_on = "2026-12-29"
+
+[[sources]]
+id = "facepunch-content"
+title = "Garry's Mod dedicated server content and Workshop collections"
+authority = "Facepunch Studios and Garry's Mod Wiki contributors"
+kind = "official_community"
+seeds = [
+    "https://wiki.facepunch.com/gmod/Workshop_for_Dedicated_Servers",
+    "https://wiki.facepunch.com/gmod/Downloading_Game_Content_to_a_Dedicated_Server",
+    "https://wiki.facepunch.com/gmod/Mounting_Content_on_a_Dedicated_Server",
+    "https://wiki.facepunch.com/gmod/Serving_Content",
+]
+allowed_prefixes = []
+discover_links = false
+max_pages = 4
+content_selector = "#pagecontent"
+authority_evidence = "https://wiki.facepunch.com/gmod/Workshop_for_Dedicated_Servers"
+license_note = "Facepunch and contributor terms apply. Retain attribution. Access to the documentation grants no rights to redistribute game or Workshop assets."
+reviewed_on = "2026-12-29"

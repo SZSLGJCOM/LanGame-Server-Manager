@@ -20,6 +20,7 @@ export interface BackupTableProps {
   locale: LocaleCode;
   t: TranslateFn;
   canRestoreBackup: boolean;
+  restoreSupported?: boolean;
   readOnly?: boolean;
   instanceId: string;
   onRestoreBackup?: (instanceId: string, backupId: string) => void;
@@ -57,9 +58,9 @@ function BackupRow({ backup, ...props }: BackupTableProps & { backup: InstanceBa
       <span>{formatRelativeTime(locale, backup.created_at_unix_ms)}</span>
     </>}
     actions={<>
-      <MaintenanceAction icon="restore" label={t("servers.backups.restore")} className="secondary-button"
+      {props.restoreSupported !== false ? <MaintenanceAction icon="restore" label={t("servers.backups.restore")} className="secondary-button"
         disabledReason={restoreReason} disabled={!props.onRestoreBackup}
-        onClick={() => { if (!restoreReason) props.onRestoreBackup?.(props.instanceId, backup.backup_id); }} />
+        onClick={() => { if (!restoreReason) props.onRestoreBackup?.(props.instanceId, backup.backup_id); }} /> : null}
       <BackupRenameAction name={name} disabled={props.readOnly || !props.onRenameBackup}
         onRename={props.onRenameBackup && !props.readOnly
           ? (displayName) => props.onRenameBackup!(props.instanceId, backup, displayName) : undefined} />

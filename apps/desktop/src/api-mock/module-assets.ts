@@ -11,9 +11,12 @@ import schemaConanexiles from "../../../../modules/conanexiles/schema.json";
 import schemaCorekeeper from "../../../../modules/corekeeper/schema.json";
 import schemaDontstarve from "../../../../modules/dontstarve/schema.json";
 import schemaEnshrouded from "../../../../modules/enshrouded/schema.json";
+import schemaGarrysmod from "../../../../modules/garrysmod/schema.json";
 import schemaHumanitz from "../../../../modules/humanitz/schema.json";
 import schemaIcarus from "../../../../modules/icarus/schema.json";
+import schemaLeft4dead2 from "../../../../modules/left4dead2/schema.json";
 import schemaMinecraft from "../../../../modules/minecraft/schema.json";
+import schemaMinecraftbedrock from "../../../../modules/minecraftbedrock/schema.json";
 import schemaNecesse from "../../../../modules/necesse/schema.json";
 import schemaNightingale from "../../../../modules/nightingale/schema.json";
 import schemaPalworld from "../../../../modules/palworld/schema.json";
@@ -28,10 +31,13 @@ import schemaScum from "../../../../modules/scum/schema.json";
 import schemaSevendaystodie from "../../../../modules/sevendaystodie/schema.json";
 import schemaSonsoftheforest from "../../../../modules/sonsoftheforest/schema.json";
 import schemaSoulmask from "../../../../modules/soulmask/schema.json";
+import schemaSpaceengineers from "../../../../modules/spaceengineers/schema.json";
 import schemaSquad from "../../../../modules/squad/schema.json";
 import schemaStarrupture from "../../../../modules/starrupture/schema.json";
+import schemaTabletopsimulator from "../../../../modules/tabletopsimulator/schema.json";
 import schemaTerraria from "../../../../modules/terraria/schema.json";
 import schemaTheforest from "../../../../modules/theforest/schema.json";
+import schemaTheisle from "../../../../modules/theisle/schema.json";
 import schemaUnturned from "../../../../modules/unturned/schema.json";
 import schemaValheim from "../../../../modules/valheim/schema.json";
 import schemaVrising from "../../../../modules/vrising/schema.json";
@@ -47,9 +53,12 @@ import tomlConanexiles from "../../../../modules/conanexiles/module.toml?raw";
 import tomlCorekeeper from "../../../../modules/corekeeper/module.toml?raw";
 import tomlDontstarve from "../../../../modules/dontstarve/module.toml?raw";
 import tomlEnshrouded from "../../../../modules/enshrouded/module.toml?raw";
+import tomlGarrysmod from "../../../../modules/garrysmod/module.toml?raw";
 import tomlHumanitz from "../../../../modules/humanitz/module.toml?raw";
 import tomlIcarus from "../../../../modules/icarus/module.toml?raw";
+import tomlLeft4dead2 from "../../../../modules/left4dead2/module.toml?raw";
 import tomlMinecraft from "../../../../modules/minecraft/module.toml?raw";
+import tomlMinecraftbedrock from "../../../../modules/minecraftbedrock/module.toml?raw";
 import tomlNecesse from "../../../../modules/necesse/module.toml?raw";
 import tomlNightingale from "../../../../modules/nightingale/module.toml?raw";
 import tomlPalworld from "../../../../modules/palworld/module.toml?raw";
@@ -64,10 +73,13 @@ import tomlScum from "../../../../modules/scum/module.toml?raw";
 import tomlSevendaystodie from "../../../../modules/sevendaystodie/module.toml?raw";
 import tomlSonsoftheforest from "../../../../modules/sonsoftheforest/module.toml?raw";
 import tomlSoulmask from "../../../../modules/soulmask/module.toml?raw";
+import tomlSpaceengineers from "../../../../modules/spaceengineers/module.toml?raw";
 import tomlSquad from "../../../../modules/squad/module.toml?raw";
 import tomlStarrupture from "../../../../modules/starrupture/module.toml?raw";
+import tomlTabletopsimulator from "../../../../modules/tabletopsimulator/module.toml?raw";
 import tomlTerraria from "../../../../modules/terraria/module.toml?raw";
 import tomlTheforest from "../../../../modules/theforest/module.toml?raw";
+import tomlTheisle from "../../../../modules/theisle/module.toml?raw";
 import tomlUnturned from "../../../../modules/unturned/module.toml?raw";
 import tomlValheim from "../../../../modules/valheim/module.toml?raw";
 import tomlVrising from "../../../../modules/vrising/module.toml?raw";
@@ -103,9 +115,12 @@ export const mockModuleSchemasById: Record<string, MockSchemaObject> = {
   corekeeper: schemaCorekeeper as MockSchemaObject,
   dontstarve: schemaDontstarve as MockSchemaObject,
   enshrouded: schemaEnshrouded as MockSchemaObject,
+  garrysmod: schemaGarrysmod as MockSchemaObject,
   humanitz: schemaHumanitz as MockSchemaObject,
   icarus: schemaIcarus as MockSchemaObject,
+  left4dead2: schemaLeft4dead2 as MockSchemaObject,
   minecraft: schemaMinecraft as MockSchemaObject,
+  minecraftbedrock: schemaMinecraftbedrock as MockSchemaObject,
   necesse: schemaNecesse as MockSchemaObject,
   nightingale: schemaNightingale as MockSchemaObject,
   palworld: schemaPalworld as MockSchemaObject,
@@ -120,10 +135,13 @@ export const mockModuleSchemasById: Record<string, MockSchemaObject> = {
   sevendaystodie: schemaSevendaystodie as MockSchemaObject,
   sonsoftheforest: schemaSonsoftheforest as MockSchemaObject,
   soulmask: schemaSoulmask as MockSchemaObject,
+  spaceengineers: schemaSpaceengineers as MockSchemaObject,
   squad: schemaSquad as MockSchemaObject,
   starrupture: schemaStarrupture as MockSchemaObject,
+  tabletopsimulator: schemaTabletopsimulator as MockSchemaObject,
   terraria: schemaTerraria as MockSchemaObject,
   theforest: schemaTheforest as MockSchemaObject,
+  theisle: schemaTheisle as MockSchemaObject,
   unturned: schemaUnturned as MockSchemaObject,
   valheim: schemaValheim as MockSchemaObject,
   vrising: schemaVrising as MockSchemaObject,
@@ -142,9 +160,12 @@ export const mockModuleTomlById: Record<string, string> = {
   corekeeper: tomlCorekeeper,
   dontstarve: tomlDontstarve,
   enshrouded: tomlEnshrouded,
+  garrysmod: tomlGarrysmod,
   humanitz: tomlHumanitz,
   icarus: tomlIcarus,
+  left4dead2: tomlLeft4dead2,
   minecraft: tomlMinecraft,
+  minecraftbedrock: tomlMinecraftbedrock,
   necesse: tomlNecesse,
   nightingale: tomlNightingale,
   palworld: tomlPalworld,
@@ -159,10 +180,13 @@ export const mockModuleTomlById: Record<string, string> = {
   sevendaystodie: tomlSevendaystodie,
   sonsoftheforest: tomlSonsoftheforest,
   soulmask: tomlSoulmask,
+  spaceengineers: tomlSpaceengineers,
   squad: tomlSquad,
   starrupture: tomlStarrupture,
+  tabletopsimulator: tomlTabletopsimulator,
   terraria: tomlTerraria,
   theforest: tomlTheforest,
+  theisle: tomlTheisle,
   unturned: tomlUnturned,
   valheim: tomlValheim,
   vrising: tomlVrising,

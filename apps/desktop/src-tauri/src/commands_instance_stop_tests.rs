@@ -47,6 +47,93 @@ async fn fixture(module_id: &str) -> (PathBuf, StorageBootstrap, String) {
 }
 
 #[tokio::test]
+async fn theisle_reports_missing_host_configuration_before_launch() {
+    let (root, storage, id) = fixture("theisle").await;
+    let details = read_instance_details(&storage.paths, &id).await.unwrap();
+    let mut settings: Value = serde_json::from_str(&details.settings_json).unwrap();
+    settings["program_update"] = json!({"policy": "pinned"});
+    app_storage::update_instance(
+        &storage.paths,
+        UpdateInstanceInput {
+            id: id.clone(),
+            bind_ip: details.summary.bind_ip,
+            ports: details.ports,
+            auto_backup_on_stop: details.auto_backup_on_stop,
+            backup_retention_count: details.backup_retention_count,
+            settings_json: settings.to_string(),
+        },
+    )
+    .await
+    .unwrap();
+    let app = tauri::test::mock_builder()
+        .manage(DesktopState::from_storage(&storage))
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        .unwrap();
+    let state = app.state::<DesktopState>();
+    let reservation = match state.try_reserve_runtime_start(&id, "manual").unwrap() {
+        RuntimeStartReservationAttempt::Reserved(reservation) => reservation,
+        other => panic!("unexpected reservation: {other:?}"),
+    };
+    let error = Box::pin(
+        super::super::commands_runtime_lifecycle::start_instance_process_after_reconcile_reserved(
+            None,
+            &state,
+            &storage,
+            id.clone(),
+            "manual",
+            &reservation,
+            Default::default(),
+        ),
+    )
+    .await
+    .expect_err("Evrima must not start with missing hosting configuration");
+    let payload: Value = serde_json::from_str(&error).unwrap_or_else(|_| panic!("{error}"));
+    assert_eq!(payload["code"], "theisle_host_configuration_required");
+    assert!(
+        payload["message"]
+            .as_str()
+            .unwrap()
+            .contains("data/Engine.ini")
+    );
+    assert!(
+        app_storage::read_active_instance_run(&storage.paths, &id)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    drop(reservation);
+    drop(app);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
+async fn theisle_rejects_raw_console_and_remote_commands_before_dispatch() {
+    let (root, storage, id) = fixture("theisle").await;
+    let app = tauri::test::mock_builder()
+        .manage(DesktopState::from_storage(&storage))
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        .unwrap();
+    for (transport, expected) in [
+        ("stdin", "The Isle reserves its console for shutdown"),
+        ("source_rcon", "The Isle reserves its console for shutdown"),
+        ("unreal_console", "unsupported runtime command transport"),
+    ] {
+        let input = serde_json::from_value(serde_json::json!({
+            "instanceId": id,
+            "command": "quit",
+            "transport": transport,
+        }))
+        .unwrap();
+        let error = crate::commands::send_instance_runtime_command(app.state(), input)
+            .await
+            .unwrap_err();
+        assert!(error.contains(expected), "{transport}: {error}");
+    }
+    drop(app);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
 async fn stop_does_not_wait_for_another_instances_due_restart() {
     let (root, storage, id) = fixture("terraria").await;
     let app = tauri::test::mock_builder()
@@ -360,6 +447,39 @@ async fn stopped_instance_refresh_failure_still_publishes_automatic_backup() {
     assert!(log.contains("instance.stop.auto_backup_created"));
     assert!(log.contains("instance.stop.refresh_failed"));
     assert!(!log.contains("instance.stop.auto_backup_failed"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
+async fn tabletop_simulator_stop_skips_stale_backup_requests_without_logging_a_result() {
+    let (root, storage, id) = fixture("tabletopsimulator").await;
+    let mut details = read_instance_details(&storage.paths, &id).await.unwrap();
+    assert!(!details.auto_backup_on_stop);
+    details.auto_backup_on_stop = true;
+    for source in [
+        InstanceShutdownSource::Manual,
+        InstanceShutdownSource::AppExit,
+    ] {
+        assert!(
+            backup_after_stop(&storage, &details, source)
+                .await
+                .is_none()
+        );
+    }
+    let log_path = storage.paths.app_log_path();
+    if log_path.try_exists().unwrap() {
+        assert!(
+            !fs::read_to_string(log_path)
+                .unwrap()
+                .contains("instance.stop.auto_backup_")
+        );
+    }
+    assert!(
+        app_storage::list_instance_backups(&storage.paths, &id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
     fs::remove_dir_all(root).unwrap();
 }
 

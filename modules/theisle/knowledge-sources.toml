@@ -1,0 +1,36 @@
+# Source directory only. Synchronized articles stay in the user's local library.
+schema_version = 1
+module_id = "theisle"
+scope = "The Isle Evrima public branch. Versioned Game.ini examples for server owners and later fixes for RCON, AI and full-server queues."
+gaps = [
+    "The 0.17.54 Game.ini example is historical. Check the installed Evrima build before using any field or port. Legacy and Hordetest server configurations are outside this catalog.",
+    "These announcements do not provide a complete installation manual, current defaults, credentials or a current RCON command reference.",
+]
+
+[[sources]]
+id = "afterthought-evrima-game-ini"
+title = "The Isle Evrima 0.17.54 server owner Game.ini example (2024-10-30)"
+authority = "Afterthought LLC, The Isle Steam announcements"
+kind = "official"
+seeds = ["https://store.steampowered.com/news/posts/?appids=376210&enddate=1735718400&feed=steam_community_announcements"]
+allowed_prefixes = []
+discover_links = false
+max_pages = 1
+content_selector = '#post_6146943657173885087 .body:has-text("Evrima"):has-text("0.17.54"):has-text("Updated Game.Ini for Server Owners"):not(:has-text("Legacy")):not(:has-text("Engine.ini")):not(:has-text("ClientSecret")):not(:has-text("EncryptionKey"))'
+authority_evidence = "https://store.steampowered.com/news/posts/?appids=376210&enddate=1735718400&feed=steam_community_announcements"
+license_note = "Afterthought LLC copyright and Steam terms apply. Retain attribution and check permission before redistributing the post."
+reviewed_on = "2026-12-29"
+
+[[sources]]
+id = "afterthought-evrima-server-fixes"
+title = "The Isle Evrima 0.22.157 RCON, AI and queue fixes (2026-11-23)"
+authority = "Afterthought LLC, The Isle Steam announcements"
+kind = "official"
+seeds = ["https://store.steampowered.com/news/posts/?appids=376210&enddate=1795564799&feed=steam_community_announcements"]
+allowed_prefixes = []
+discover_links = false
+max_pages = 1
+content_selector = '#post_1849827110444607 .body:has-text("Evrima"):has-text("0.22.157") .bb_ul li:has-text("RCON"), #post_1849827110444607 .body:has-text("Evrima"):has-text("0.22.157") .bb_ul li:has-text("queued players")'
+authority_evidence = "https://store.steampowered.com/news/posts/?appids=376210&enddate=1795564799&feed=steam_community_announcements"
+license_note = "Afterthought LLC copyright and Steam terms apply. Retain attribution and check permission before redistributing the post."
+reviewed_on = "2026-12-29"

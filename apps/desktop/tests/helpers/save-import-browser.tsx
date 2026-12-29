@@ -92,10 +92,12 @@ async function run() {
     if (command === "preview_instance_save_import") {
       previews++;
       if (failCheck) throw new Error("Selected directory has no level.dat");
+      const bedrock = details.summary.module_id === "minecraftbedrock";
+      const target = bedrock ? "D:/LanGame/instances/bedrock/runtime/worlds" : "D:/LanGame/instances/server-a/world";
       return { instance_id: args.instanceId, module_id: details.summary.module_id, source_path: args.sourcePath,
-        target_path: "D:/LanGame/instances/server-a/world", file_count: 4, total_bytes: 5120, existing_file_count: 2,
+        target_path: target, file_count: 4, total_bytes: 5120, existing_file_count: 2,
         existing_total_bytes: 1024, fingerprint: "checked-world", warnings: [],
-        changes: [{ path: ".", file_count: 4, total_bytes: 5120 }] };
+        changes: [{ path: bedrock ? target + "/Bedrock level" : ".", file_count: 4, total_bytes: 5120 }] };
     }
     if (command === "import_instance_save") {
       check(args.expectedFingerprint === "checked-world", "Import did not use the inspected source identity");
@@ -200,6 +202,18 @@ async function run() {
   await openImport();
   await wait(() => Boolean(fixture.textContent?.includes("没有可导入的持久世界存档")));
   check(!fixture.querySelector('.save-import__source-row'), "Squad offers a persistent-world import action");
+  details = { ...details, summary: { ...details.summary, id: "campaign", module_id: "left4dead2" } };
+  await act(async () => render());
+  await openImport();
+  await wait(() => Boolean(fixture.querySelector('.save-import__availability')));
+  check(select('.save-import__availability').textContent?.includes("起始地图"), "Campaign guidance does not explain map selection");
+  check(!fixture.querySelector('.save-import__source-row'), "A campaign offers a persistent-world import action");
+  details = { ...details, summary: { ...details.summary, id: "table", module_id: "tabletopsimulator" } };
+  await act(async () => render());
+  await openImport();
+  await wait(() => Boolean(fixture.querySelector('.save-import__availability')));
+  check(select('.save-import__availability').textContent?.includes("独立 Windows 账户"), "Tabletop Simulator omits the shared account warning");
+  check(!fixture.querySelector('.save-import__source-row'), "The shared Documents directory is exposed for import");
   supported = true;
   details = originalDetails;
   await act(async () => render());
@@ -218,6 +232,34 @@ async function run() {
     const box = element.getBoundingClientRect();
     check(box.width === 0 || box.left >= 0 && box.right <= innerWidth + 1, "An import control is clipped horizontally");
   }
+  details = { ...details, summary: { ...details.summary, id: "bedrock", module_id: "minecraftbedrock" } };
+  sourceHint = "worlds/Bedrock level";
+  await act(async () => render());
+  await openImport();
+  await wait(() => Boolean(fixture.querySelector('.save-import__source-row input')));
+  const bedrockHelp = select('.save-import .maintenance-chip__heading').textContent;
+  check(bedrockHelp?.includes("完整 db") && bedrockHelp.includes("不转换 Java"), "Bedrock help mixes edition-specific save formats");
+  check(select('.save-import__source-field [role="tooltip"]').textContent?.includes(sourceHint), "Bedrock destination missing from the source hint");
+  check(!fixture.querySelector('.save-import__preview'), "The Java preview survived switching to Bedrock");
+  await input("D:/old-server/worlds/Survival");
+  await click('.save-import__check');
+  await wait(() => Boolean(fixture.querySelector('.save-import__preview')));
+  check(select('.save-import__changes').textContent?.includes(sourceHint), "The world being replaced is missing from the preview");
+  check(select<HTMLButtonElement>('.save-import__submit').disabled, "Bedrock import lacks confirmation");
+  check(select('.save-import__submit').getBoundingClientRect().bottom <= Math.min(innerHeight, scrollBox.bottom) - 12,
+    "The Bedrock scope clips the confirmation control");
+  check(document.documentElement.scrollWidth <= innerWidth + 1, "Bedrock paths overflow the import panel");
+  details = { ...details, summary: { ...details.summary, id: "evrima", module_id: "theisle" } };
+  sourceHint = "Saved/PlayerData";
+  await act(async () => render());
+  await openImport();
+  await wait(() => Boolean(fixture.querySelector('.save-import__source-row input')));
+  const isleHelp = select('.save-import .maintenance-chip__heading').textContent;
+  check(isleHelp?.includes("TheIslePersistence.db") && isleHelp.includes("TheIslePersistence.counter"),
+    "Evrima import does not identify both player files");
+  check(isleHelp?.includes("全部玩家记录") && isleHelp.includes("-wal"), "Evrima omits player replacement or journal precautions");
+  check(!fixture.querySelector('.save-import__preview'), "The world preview survived switching to an Evrima player database");
+  check(document.documentElement.scrollWidth <= innerWidth + 1, "Evrima file names overflow the import panel");
   check(errors.length === 0, `Unexpected browser errors: ${errors.join("; ")}`);
   return { status: "passed", checks, browser_errors: errors };
 }

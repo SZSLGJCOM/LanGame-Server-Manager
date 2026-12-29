@@ -1,0 +1,21 @@
+schema_version = 1
+module_id = "minecraftbedrock"
+primary_process_key = "main"
+readiness_timeout_ms = 180000
+poll_interval_ms = 1000
+stability_window_ms = 3000
+probe_mode = "all"
+
+[[probes]]
+# NetherNet client UDP traffic need not bind until a player connects.
+id = "game-signaling"
+kind = "process_endpoint"
+process_key = "main"
+port_name = "game"
+protocol = "tcp"
+
+[[probes]]
+id = "server-started"
+kind = "log_marker"
+sources = [{ kind = "process", process_key = "main" }]
+any_of = [" INFO] Server started."]

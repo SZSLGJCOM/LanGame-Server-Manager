@@ -53,6 +53,92 @@ fn assert_partition(entries: &[SaveFileEntry], slots: &[SaveSlot]) {
 }
 
 #[test]
+fn space_engineers_groups_only_worlds_with_checkpoints_and_sectors() {
+    let entries = vec![
+        dir("Station"),
+        file("Station/Sandbox.sbc", 2, 1),
+        file("Station/SANDBOX_0_0_0_.sbs", 10, 2),
+        dir("Moon"),
+        file("Moon/Sandbox.sbc", 3, 3),
+        file("Moon/SANDBOX_0_0_0_.sbsB5", 11, 4),
+        dir("Incomplete"),
+        file("Incomplete/Sandbox.sbc", 1, 5),
+        file("LastSession.sbl", 1, 6),
+    ];
+    let (_, slots) = group_save_slots(
+        "spaceengineers",
+        &settings(json!({"world_name":"Station"})),
+        &entries,
+    );
+    assert!(slot(&slots, "Station").current);
+    assert_eq!(slot(&slots, "Moon").kind, "directory");
+    assert_eq!(slot(&slots, "Incomplete").kind, "directory");
+    assert_eq!(slot(&slots, "").kind, "files");
+    assert_partition(&entries, &slots);
+}
+
+#[test]
+fn garrysmod_matches_only_the_configured_sandbox_map_and_persistence_page() {
+    let entries = vec![
+        dir("persist"),
+        file("persist/gm_construct_city_one.txt", 42, 1),
+        file("persist/gm_construct_city_two.txt", 18, 2),
+        file("persist/readme.txt", 2, 3),
+        dir("addons"),
+        file("addons/gm_construct_city_one.txt", 9, 4),
+    ];
+    let mut config =
+        settings(json!({"game_mode":"sandbox", "map":"GM_Construct", "sbox_persist":"city_one"}));
+    let (native, slots) = group_save_slots("garrysmod", &config, &entries);
+    assert!(native);
+    assert_eq!(slots[0].name, "gm_construct_city_one");
+    assert!(slots[0].current);
+    assert_eq!(slots[0].file_count, 1);
+    assert_eq!(slots[0].size_bytes, 42);
+    assert_eq!(slot(&slots, "addons").kind, "directory");
+    assert_eq!(slot(&slots, "persist").kind, "directory");
+    assert_partition(&entries, &slots);
+    config.insert("game_mode".into(), json!("terrortown"));
+    assert!(
+        group_save_slots("garrysmod", &config, &entries)
+            .1
+            .iter()
+            .all(|slot| !slot.current)
+    );
+}
+
+#[test]
+fn bedrock_recognizes_world_folders_with_leveldb_and_selects_by_level_name() {
+    let entries = vec![
+        dir("Bedrock level"),
+        file("Bedrock level/level.dat", 8, 1),
+        dir("Bedrock level/db"),
+        file("Bedrock level/db/CURRENT", 16, 2),
+        dir("Previous"),
+        file("Previous/level.dat", 8, 3),
+        dir("Previous/db"),
+        file("Previous/db/CURRENT", 16, 4),
+        dir("Java"),
+        file("Java/level.dat", 8, 5),
+        dir("Java/region"),
+        file("Java/region/r.0.0.mca", 7, 6),
+    ];
+    let (native, slots) = group_save_slots(
+        "minecraftbedrock",
+        &settings(json!({"level_name":"Bedrock level"})),
+        &entries,
+    );
+    assert!(native);
+    assert_eq!(slots[0].name, "Bedrock level");
+    assert!(slots[0].current);
+    assert_eq!(slots[0].file_count, 2);
+    assert_eq!(slot(&slots, "Previous").kind, "native");
+    assert!(!slot(&slots, "Previous").current);
+    assert_eq!(slot(&slots, "Java").kind, "directory");
+    assert_partition(&entries, &slots);
+}
+
+#[test]
 fn theforest_slots_mark_the_configured_save_slot() {
     let entries = vec![
         dir("Multiplayer"),

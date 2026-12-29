@@ -23,7 +23,10 @@ pub struct ClaimedDailyMaintenance {
     pub run_token: String,
 }
 
-fn from_row(row: SqliteRow) -> Result<DailyMaintenanceSchedule, MaintenanceScheduleError> {
+fn from_row(
+    row: &SqliteRow,
+    module_id: &str,
+) -> Result<DailyMaintenanceSchedule, MaintenanceScheduleError> {
     let action: String = row.try_get("action")?;
     let action = match action.as_str() {
         "backup" => DailyMaintenanceAction::Backup,
@@ -38,7 +41,9 @@ fn from_row(row: SqliteRow) -> Result<DailyMaintenanceSchedule, MaintenanceSched
     Ok(DailyMaintenanceSchedule {
         instance_id: row.try_get("instance_id")?,
         action,
-        enabled: row.try_get("enabled")?,
+        enabled: row.try_get::<bool, _>("enabled")?
+            && (action != DailyMaintenanceAction::Backup
+                || crate::supports_instance_save_backups(module_id)),
         time_local: row.try_get("time_local")?,
         revision: row.try_get("revision")?,
         last_run: date
@@ -64,10 +69,11 @@ pub async fn read_daily_maintenance_schedule(
 ) -> Result<DailyMaintenanceSchedule, MaintenanceScheduleError> {
     let pool = connect_pool(paths).await?;
     let result = async {
-        sqlx::query_scalar::<_, String>("SELECT id FROM instances WHERE id=?1")
-            .bind(instance_id)
-            .fetch_one(&pool)
-            .await?;
+        let module_id =
+            sqlx::query_scalar::<_, String>("SELECT module_id FROM instances WHERE id=?1")
+                .bind(instance_id)
+                .fetch_one(&pool)
+                .await?;
         let row = sqlx::query(
             "SELECT * FROM instance_maintenance_schedules WHERE instance_id=?1 AND action=?2",
         )
@@ -75,7 +81,8 @@ pub async fn read_daily_maintenance_schedule(
         .bind(action.as_str())
         .fetch_optional(&pool)
         .await?;
-        row.map(from_row)
+        row.as_ref()
+            .map(|row| from_row(row, &module_id))
             .unwrap_or_else(|| Ok(DailyMaintenanceSchedule::disabled(instance_id, action)))
     }
     .await;
@@ -95,8 +102,11 @@ pub async fn update_daily_maintenance_schedule(
     let pool = connect_pool(paths).await?;
     let result = async {
         let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-        sqlx::query_scalar::<_, String>("SELECT id FROM instances WHERE id=?1")
+        let module_id = sqlx::query_scalar::<_, String>("SELECT module_id FROM instances WHERE id=?1")
             .bind(&input.instance_id).fetch_one(&mut *tx).await?;
+        if input.enabled && input.action == DailyMaintenanceAction::Backup {
+            crate::backups::require_instance_save_backups(&module_id)?;
+        }
         let current: Option<i64> = sqlx::query_scalar("SELECT revision FROM instance_maintenance_schedules WHERE instance_id=?1 AND action=?2")
             .bind(&input.instance_id).bind(input.action.as_str()).fetch_optional(&mut *tx).await?;
         if current.unwrap_or(0) != input.expected_revision {
@@ -107,7 +117,7 @@ pub async fn update_daily_maintenance_schedule(
             .execute(&mut *tx).await?;
         let row = sqlx::query("SELECT * FROM instance_maintenance_schedules WHERE instance_id=?1 AND action=?2")
             .bind(&input.instance_id).bind(input.action.as_str()).fetch_one(&mut *tx).await?;
-        let updated = from_row(row)?;
+        let updated = from_row(&row, &module_id)?;
         tx.commit().await?;
         Ok(updated)
     }.await;
@@ -148,11 +158,14 @@ pub async fn claim_due_daily_maintenance(
     let pool = connect_pool(paths).await?;
     let result = async {
         let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-        let rows = sqlx::query("SELECT * FROM instance_maintenance_schedules WHERE enabled=1 AND time_local IN (SELECT value FROM json_each(?1)) AND (last_local_date IS NULL OR last_local_date<?2) AND (run_status IS NULL OR run_status<>'running') ORDER BY time_local,instance_id,action")
+        let rows = sqlx::query("SELECT s.*, i.module_id FROM instance_maintenance_schedules s JOIN instances i ON i.id=s.instance_id WHERE s.enabled=1 AND s.time_local IN (SELECT value FROM json_each(?1)) AND (s.last_local_date IS NULL OR s.last_local_date<?2) AND (s.run_status IS NULL OR s.run_status<>'running') ORDER BY s.time_local,s.instance_id,s.action")
             .bind(serde_json::to_string(due_minutes).map_err(StorageError::from)?).bind(local_date).fetch_all(&mut *tx).await?;
         let mut claimed = Vec::with_capacity(rows.len());
         for row in rows {
-            let schedule = from_row(row)?;
+            let schedule = from_row(&row, row.try_get("module_id")?)?;
+            if !schedule.enabled {
+                continue;
+            }
             let run_token = uuid::Uuid::new_v4().to_string();
             sqlx::query("UPDATE instance_maintenance_schedules SET last_local_date=?1,run_token=?2,owner_session=?3,run_status='running',started_at_unix_ms=?4,completed_at_unix_ms=NULL,detail=NULL WHERE instance_id=?5 AND action=?6")
                 .bind(local_date).bind(&run_token).bind(owner_session).bind(current_unix_ms() as i64)

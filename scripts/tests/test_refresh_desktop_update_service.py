@@ -1,9 +1,9 @@
 from copy import deepcopy
 import hashlib
-import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -115,50 +115,115 @@ class ReleasePointerTests(unittest.TestCase):
         self.assertEqual(service.validate_release_pointer(pointer, PUBLIC_KEY).version, "0.1.0")
 
 
-class Response(io.BytesIO):
-    def __init__(self, value: bytes, headers: dict | None = None, status: int = 200):
-        super().__init__(value)
-        self.headers = headers or {}
-        self.status = status
+HEAD = b"8" * 40
+MAIN = HEAD + b"\trefs/heads/main\n"
+
+
+def git_results(*outputs: bytes):
+    return patch.object(service.subprocess, "run", side_effect=[
+        subprocess.CompletedProcess(["git"], 0, stdout=value) for value in outputs
+    ])
+
+
+def git_pointer(raw: bytes):
+    return git_results(MAIN, b"", HEAD + b"\n", str(len(raw)).encode(), raw)
 
 
 class MetadataFetchTests(unittest.TestCase):
-    def fetch_with(self, response: Response) -> bytes:
-        with patch.object(service, "build_opener") as build:
-            build.return_value.open.return_value = response
-            value = service.fetch_pointer()
-            request = build.return_value.open.call_args.args[0]
-            self.assertEqual(request.full_url,
-                             "https://api.gitcode.com/api/v5/repos/SZSLGJCOM/LanGame-Server-Manager-Releases"
-                             "/raw/updates/server-manager/release.json?ref=main")
-            self.assertNotIn("Authorization", request.headers)
-            self.assertNotIn("Cookie", request.headers)
-            self.assertEqual(build.return_value.open.call_count, 1)
-            self.assertEqual(build.call_args.args[0].proxies, {})
-            self.assertIsInstance(build.call_args.args[1], service.NoRedirects)
-            return value
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
-    def test_anonymous_fixed_url_one_request(self):
-        value = encoded(release_pointer())
-        self.assertEqual(self.fetch_with(Response(value, {"Content-Type": "application/octet-stream;charset=UTF-8"})), value)
+    def test_anonymous_git_reads_only_the_published_blob_at_the_checked_commit(self):
+        raw = encoded(release_pointer())
+        repo = "https://gitcode.com/SZSLGJCOM/LanGame-Server-Manager-Releases.git"
+        environment = dict(os.environ, HTTPS_PROXY="http://localhost", GIT_CONFIG_COUNT="1")
+        with patch.object(os, "environ", environment), git_pointer(raw) as run:
+            self.assertEqual(service.fetch_pointer(self.root, None), (HEAD.decode(), raw))
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertIn(repo, commands[0])
+        self.assertIn("refs/heads/main", commands[0])
+        self.assertIn(repo, commands[1])
+        self.assertIn("--filter=blob:none", commands[1])
+        self.assertIn("--bare", commands[1])
+        self.assertEqual(commands[-1][-1], HEAD.decode() + ":updates/server-manager/release.json")
+        for call in run.call_args_list:
+            env = call.kwargs["env"]
+            self.assertEqual(env["GIT_ALLOW_PROTOCOL"], "https")
+            self.assertEqual(env["GIT_TERMINAL_PROMPT"], "0")
+            self.assertEqual(env["GIT_CONFIG_GLOBAL"], os.devnull)
+            self.assertNotIn("HTTPS_PROXY", env)
+            self.assertNotIn("GIT_CONFIG_COUNT", env)
+            self.assertIn("http.followRedirects=false", call.args[0])
+        self.assertFalse(Path(run.call_args.kwargs["cwd"]).exists())
 
-    def test_size_limit_with_and_without_content_length(self):
-        for response in (Response(b"", {"Content-Length": str(service.MAX_POINTER_BYTES + 1)}),
-                         Response(b"x" * (service.MAX_POINTER_BYTES + 1))):
-            with self.subTest(response=response), self.assertRaisesRegex(ValueError, "256 KiB"):
-                self.fetch_with(response)
+    def test_rejects_wrong_ref_moved_head_and_invalid_blob_size(self):
+        for responses, error in (
+            ([MAIN.replace(b"main", b"other")], "main commit"),
+            ([MAIN, b"", b"9" * 40], "moved"),
+            ([MAIN, b"", HEAD, b"262145"], "256 KiB"),
+            ([MAIN, b"", HEAD, b"12", b"short"], "incomplete"),
+        ):
+            with self.subTest(error=error), git_results(*responses), self.assertRaisesRegex(ValueError, error):
+                service.fetch_pointer(self.root, None)
 
-    def test_http_error_redirect_and_deadline_fail_without_retry(self):
-        with self.assertRaisesRegex(ValueError, "HTTP 200"):
-            self.fetch_with(Response(b"not found", status=404))
-        with self.assertRaisesRegex(ValueError, "redirects"):
-            service.NoRedirects().redirect_request(None, None, 302, "Found", {}, "http://127.0.0.1/")
-        with patch.object(service.time, "monotonic", side_effect=[0, 31]), self.assertRaises(TimeoutError):
-            self.fetch_with(Response(b"partial"))
+    def test_all_git_operations_share_one_deadline(self):
+        with git_results(MAIN) as run, patch.object(service.time, "monotonic", side_effect=[0, 1, 61]):
+            with self.assertRaises(TimeoutError):
+                service.fetch_pointer(self.root, None)
+        self.assertEqual(run.call_count, 1)
 
 
 @unittest.skipUnless(os.name == "posix", "Linux deployment test requires native symlink/rename semantics")
 class LinuxPublicationTests(unittest.TestCase):
+    def test_cache_failure_cannot_fail_a_release_or_suppress_the_next_verification(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            marker = root / service.COMMIT_CACHE
+            marker.mkdir()
+            raw = encoded(release_pointer())
+            with git_pointer(raw), self.assertLogs(level="WARNING"):
+                result = service.refresh_once(root, PUBLIC_KEY)
+            self.assertEqual(result["status"], "published")
+            target = os.readlink(root / "current")
+            marker.rmdir()
+            marker.write_bytes(b"corrupted" * 20)
+            with git_pointer(raw):
+                self.assertEqual(service.refresh_once(root, PUBLIC_KEY)["status"], "unchanged")
+            self.assertEqual(os.readlink(root / "current"), target)
+            with git_results(MAIN):
+                self.assertEqual(service.refresh_once(root, PUBLIC_KEY)["identity"], result["identity"])
+
+    def test_unchanged_head_requires_a_verified_current_and_validated_commit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with git_pointer(encoded(release_pointer())):
+                self.assertEqual(service.refresh_once(root, PUBLIC_KEY)["status"], "published")
+            with git_results(MAIN) as poll:
+                self.assertEqual(service.refresh_once(root, PUBLIC_KEY)["status"], "unchanged")
+                self.assertEqual(poll.call_count, 1)
+            (root / "current/latest-global.json").write_bytes(b"changed")
+            with git_results(MAIN), self.assertRaisesRegex(ValueError, "differs"):
+                service.refresh_once(root, PUBLIC_KEY)
+
+    def test_failed_publication_retries_same_commit_and_retained_cache_cannot_hide_rollback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            old = encoded(release_pointer())
+            new = encoded(release_pointer("0.2.0"))
+            service.refresh_once(root, PUBLIC_KEY, lambda: old)
+            previous = os.readlink(root / "current")
+            with git_pointer(new), patch.object(service.os, "replace", side_effect=OSError("switch failed")):
+                with self.assertRaisesRegex(OSError, "switch failed"):
+                    service.refresh_once(root, PUBLIC_KEY)
+            self.assertEqual(os.readlink(root / "current"), previous)
+            with git_pointer(new):
+                self.assertEqual(service.refresh_once(root, PUBLIC_KEY)["status"], "published")
+            (root / "current").unlink()
+            (root / "current").symlink_to(previous)
+            with git_pointer(new):
+                self.assertEqual(service.refresh_once(root, PUBLIC_KEY)["version"], "0.2.0")
+            self.assertEqual(service.current_release(root, PUBLIC_KEY).version, "0.2.0")
+
     def test_initial_missing_current_upgrade_and_idempotent_recheck(self):
         with tempfile.TemporaryDirectory(prefix="lgsm-refresh-") as temporary:
             root = Path(temporary)

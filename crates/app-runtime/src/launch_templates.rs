@@ -7,6 +7,8 @@ use launch_templates_ark::*;
 
 #[path = "launch_templates_abiotic.rs"]
 mod launch_templates_abiotic;
+#[path = "launch_templates_tabletop.rs"]
+mod tabletop;
 pub(super) use launch_templates_abiotic::{
     collect_abioticfactor_launch_setting_issues, collect_abioticfactor_mod_path_issues,
 };
@@ -261,6 +263,11 @@ pub(super) fn resolve_token(token: &str, context: &TemplateContext<'_>) -> Optio
         "paths.data_dir" => Some(context.data_dir.to_string_lossy().into_owned()),
         "paths.logs_dir" => Some(context.logs_dir.to_string_lossy().into_owned()),
         "paths.saves_dir" => Some(context.saves_dir.to_string_lossy().into_owned()),
+        "tabletopsimulator.launch_args"
+            if context.instance.summary.module_id == "tabletopsimulator" =>
+        {
+            tabletop::launch_args(context.settings)
+        }
         _ => {
             if let Some(path) = token.strip_prefix("launch.") {
                 lookup_extra_launch_args_token(context, path)

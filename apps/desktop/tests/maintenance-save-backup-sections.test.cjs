@@ -91,6 +91,83 @@ test("saves and backups are two consolidated maintenance entries", () => {
   assert.equal(view.named("backups", "ArkClusterSnapshotSection").length, 0, "Only ARK exposes cluster snapshots");
 });
 
+test("Source servers explain exactly what can be recovered without disabling instance file backups", () => {
+  for (const [id, messages, scope, frequency] of [
+    ["left4dead2", require("../src/i18n/games/left4dead2.en.ts").EN_US_LEFT_4_DEAD_2_MESSAGES, /cannot resume a campaign/, /Not applicable/],
+    ["left4dead2", require("../src/i18n/games/left4dead2.zh-cn.ts").ZH_CN_LEFT_4_DEAD_2_MESSAGES, /无法续接原版战役/, /不适用/],
+    ["garrysmod", require("../src/i18n/games/garrysmod.en.ts").EN_US_GARRYS_MOD_MESSAGES, /garrysmod\/data.*exclude sv\.db/, /normal shutdown/],
+    ["garrysmod", require("../src/i18n/games/garrysmod.zh-cn.ts").ZH_CN_GARRYS_MOD_MESSAGES, /garrysmod\/data.*不含 sv\.db/, /正常关服/]
+  ]) {
+    const view = maintenance(id, { t: key => messages[key] ?? key, onCreateBackup: assert.fail });
+    const [chip] = view.named("saves", "MaintenanceChip");
+    assert.match(chip.props.disabledReason, scope);
+    assert.match(chip.props.disabledReason, frequency);
+    const notes = findElement(view.section("backups").content, element => element.props.role === "note");
+    assert.equal(notes.length, 1);
+    assert.match(renderToStaticMarkup(notes[0]), scope);
+    assert.equal(view.named("saves", "SaveSlotTable").length, 1);
+    assert.equal(view.named("backups", "MaintenanceAction")[0].props.disabled, false);
+    assert.equal(view.named("backups", "BackupTable")[0].props.canRestoreBackup, true);
+  }
+});
+
+test("Tabletop Simulator explains shared table saves, keeps history and permits restart scheduling", () => {
+  const history = [{ backup_id: "legacy", backup_kind: "manual" }];
+  for (const catalog of [
+    require("../src/i18n/games/tabletopsimulator.zh-cn.ts").ZH_CN_TABLETOP_SIMULATOR_MESSAGES,
+    require("../src/i18n/games/tabletopsimulator.en.ts").EN_US_TABLETOP_SIMULATOR_MESSAGES
+  ]) {
+    const translate = key => catalog[key] ?? key;
+    const note = translate("servers.tabletopsimulator.sharedSaves");
+    assert.match(note, /Documents\/My Games\/Tabletop Simulator\/Saves/);
+    assert.match(note, /实例归档也不包含|Instance archives also exclude/);
+    for (const archive of [undefined, { backups: { entries: history, truncated: false, issues: [] }, maintenance: {} }]) {
+      const view = maintenance("tabletopsimulator", {
+        t: translate, archive, selectedBackups: archive ? [] : history,
+        details: { summary: { id: "table", module_id: "tabletopsimulator", status: "stopped", active_process_count: 0 },
+          backup_uses_declared_saves_path: false },
+        onCreateBackup: assert.fail, onRestoreBackup: assert.fail
+      });
+      assert.deepEqual(view.named("saves", "SaveSlotTable"), []);
+      assert.equal(view.named("saves", "SaveImportPanel").length, 1);
+      for (const id of ["saves", "backups"]) {
+        const notes = findElement(view.section(id).content, element => element.props.role === "note");
+        assert.equal(notes.length, 1);
+        assert.ok(renderToStaticMarkup(notes[0]).includes(note));
+      }
+      for (const name of ["MaintenanceAction", "SavePolicyEditor", "DailyMaintenanceEditor"]) {
+        assert.deepEqual(view.named("backups", name), [], name);
+      }
+      const [table] = view.named("backups", "BackupTable");
+      assert.equal(table.props.backups, history);
+      assert.equal(table.props.restoreSupported, false);
+      assert.equal(table.props.canRestoreBackup, false);
+      assert.equal(table.props.onRestoreBackup, undefined);
+      const [restart] = view.named("runtime", "DailyMaintenanceEditor");
+      assert.equal(restart.props.action, "restart");
+      assert.equal(restart.props.readOnly, Boolean(archive));
+      if (!archive) {
+        const [directories] = view.named("runtime", "InstanceIsolationPanel");
+        assert.equal(directories.props.moduleId, "tabletopsimulator");
+      }
+    }
+  }
+});
+
+test("a limited fallback save directory still allows instance backup and restore for Conan Exiles", () => {
+  const view = maintenance("conanexiles", {
+    details: { summary: { id: "conan", module_id: "conanexiles", status: "stopped", active_process_count: 0 },
+      backup_uses_declared_saves_path: false },
+    onRestoreBackup: assert.fail
+  });
+  assert.equal(view.named("saves", "SaveSlotTable").length, 1);
+  assert.equal(view.named("backups", "MaintenanceAction")[0].props.label, "servers.details.backupNow");
+  assert.equal(view.named("backups", "BackupTable")[0].props.canRestoreBackup, true);
+  assert.equal(view.named("backups", "DailyMaintenanceEditor")[0].props.action, "backup");
+  assert.ok(findElement(view.section("backups").content,
+    element => element.props.description === "servers.backups.scopeWarningBody").length);
+});
+
 test("navigation matches the available maintenance sections and keeps broadcast last", () => {
   const { MaintenanceWorkspace } = load("views/servers/MaintenanceWorkspace.tsx", { "../../i18n": { useI18n: () => ({ t }) } });
   const view = maintenance("arksurvivalascended", { aiSettings: {} });
@@ -174,6 +251,13 @@ test("backup restore is enabled only for writable stopped instances with a resto
   }));
   assert.match(markup, /servers\.backups\.kind\.crashRecovery/);
   assert.doesNotMatch(markup, /servers\.backups\.kind\.auto_stop/);
+  const history = renderToStaticMarkup(React.createElement(BackupTable, {
+    backups: [backup], instanceId: "fixture", locale: "en-US", t, canRestoreBackup: false,
+    restoreSupported: false, onRestoreBackup: assert.fail
+  }));
+  assert.match(history, /snapshot/);
+  assert.match(history, /servers\.backups\.showFiles/);
+  assert.doesNotMatch(history, /servers\.backups\.restore/);
 });
 
 test("backup and restore controls require no active or unresolved runtime", () => {

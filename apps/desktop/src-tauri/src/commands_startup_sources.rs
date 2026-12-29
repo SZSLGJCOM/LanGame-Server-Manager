@@ -1,8 +1,32 @@
+use super::startup_log_cursor::StartupLogCursor;
 use app_core::startup_readiness::StartupLogSource;
 use app_core::{InstanceDetails, ProcessLaunchPlan};
+use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
 
-pub(super) fn log_path(
+pub(super) fn capture_log(
+    source: &StartupLogSource,
+    instance: &InstanceDetails,
+    plan: &ProcessLaunchPlan,
+    paths: &mut BTreeSet<String>,
+) -> Result<(Box<StartupLogCursor>, bool), String> {
+    let (path, managed) = log_path(source, instance, plan)?;
+    if !paths.insert(
+        path.to_string_lossy()
+            .replace('\\', "/")
+            .to_ascii_lowercase(),
+    ) {
+        return Err("Startup processes must use distinct log sources".into());
+    }
+    let cursor = if matches!(source, StartupLogSource::SpaceEngineersNative) {
+        StartupLogCursor::capture_new_log(path)?
+    } else {
+        StartupLogCursor::capture(path, managed)?
+    };
+    Ok((Box::new(cursor), managed))
+}
+
+fn log_path(
     source: &StartupLogSource,
     instance: &InstanceDetails,
     plan: &ProcessLaunchPlan,
@@ -27,6 +51,12 @@ pub(super) fn log_path(
             }
             _ => return Err(format!("Startup log argument `{name}` is missing")),
         },
+        StartupLogSource::SpaceEngineersNative => {
+            return Ok((
+                crate::commands::space_engineers_log::profile(instance)?,
+                false,
+            ));
+        }
         StartupLogSource::CorekeeperNative => {
             app_core::runtime_logs::corekeeper_native_log_path(Path::new(&plan.log_path))
                 .ok_or("Cannot resolve this launch's Core Keeper native log")?

@@ -25,7 +25,7 @@ impl NativeRun {
             InstanceStatus::Running | InstanceStatus::Starting
         ) || !matches!(
             record.summary.module_id.as_str(),
-            "armareforger" | "bellwright" | "icarus" | "starrupture"
+            "armareforger" | "bellwright" | "icarus" | "starrupture" | "theisle"
         ) {
             return Ok(None);
         }
@@ -62,7 +62,7 @@ impl NativeRun {
                 }),
             )
             | (
-                "bellwright",
+                "bellwright" | "theisle",
                 Some(RuntimeLog {
                     source: Instance { relative_path },
                     fallback: None,

@@ -6,6 +6,7 @@ import { selectLocaleText, useI18n } from "../../i18n";
 import { instanceHasRunningProcess } from "../../runtime-action-state";
 import { localSaveImportAvailable, previewSaveImport, readSaveImportSupport,
   type SaveImportPreview, type SaveImportSupport } from "../../save-import";
+import { findSaveImportGuide, saveGuideText } from "../../save-import/guides";
 import type { InstanceDetails } from "../../types";
 import { ConfigurationActionHelp } from "../settings/ConfigurationFieldHelp";
 import { MaintenanceAction, MaintenanceHelp } from "./MaintenanceToolbar";
@@ -42,6 +43,7 @@ export function NativeSaveImportPanel({ details, onPickDirectory, onChanged }: P
   const visibleError = error ?? importOperation.error;
   const preview = checked?.settingsJson === details.settings_json ? checked.preview : null;
   const { id: instanceId, module_id: moduleId } = details.summary;
+  const serverGuide = findSaveImportGuide(moduleId)?.server;
   const settingsJson = details.settings_json;
 
   // Native source hints include the world/slot selected in Configuration.
@@ -140,7 +142,8 @@ export function NativeSaveImportPanel({ details, onPickDirectory, onChanged }: P
       {text("重新读取导入能力", "Retry reading import support")}</button> : null}
     {support && !support.supported ? <p className="save-import__availability" role="status">
       <ShellIcon name="inbox" aria-hidden="true" />
-      {moduleId === "squad" ? text("此游戏没有可导入的持久世界存档。", "This game has no persistent world save to import.")
+      {serverGuide && ["not_applicable", "unsupported", "unverified"].includes(serverGuide.status)
+        ? saveGuideText(serverGuide, locale)
         : text("当前游戏不支持在这里导入存档。", "Save import is unavailable for this game.")}</p> : null}
     {support?.supported ? <>
       <div className="save-import__source-field">

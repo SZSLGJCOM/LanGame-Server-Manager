@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-29",
+  "scope": "Direct isolated native Windows process probes with disposable worlds and standard input and output pipes.",
+  "platform": "Windows NT 10.0.26300 x64, non-elevated",
+  "package": {
+    "source": "https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.71.1.zip",
+    "release": "1.26.71.1",
+    "size": 92979311,
+    "sha256": "eb4e3845b3d4bb31b4bbb520fa0c102e4106e2f94df3dd9b17dc57273d2d29ed",
+    "authenticode": "bedrock_server.exe, Microsoft Corporation, Valid",
+    "file_sha256": {
+      "bedrock_server.exe": "b291c6ad67f821e3fedef46a0b6f11a18c9168de7b4f321c7db8d69ad3680cd0",
+      "server.properties": "cf4703ab00c6901bfa6b0aa1df240468d033eee89acd5ff99c71425cbab86d04",
+      "bedrock_server_how_to.html": "059430f7851a90d91f586c1f5a695c4bd4a78adcd7ac6b02a13286ca40a13cc5"
+    }
+  },
+  "launch": {
+    "executable": "bedrock_server.exe",
+    "arguments": [],
+    "working_directory": "package root",
+    "readiness": "Timestamped INFO record ending in Server started.",
+    "shutdown": "stdin stop",
+    "exit_codes": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "observations": [
+    "Created a fresh level in worlds with level.dat, levelname.txt and a LevelDB db directory. Reopening the same name on another port loaded the existing level.",
+    "TCP signaling listened on the selected high port with loopback and wildcard binds. UDP 7551 was observed on IPv4 and IPv6 with LAN discovery disabled. The configured UDP client transport was unbound with no players.",
+    "Changing the configured mode and difficulty changed the native startup report. The list response reflected the selected player limit. With only uppercase and mixed-case spellings of max-players, the native limit reverted to 10.",
+    "Quoted allowlist add and remove of a synthetic gamertag containing spaces were checked against the on-disk roster and the list response after separate restarts. Removing the last entry left a native JSON null.",
+    "The permission list, permission reload and allowlist reload console commands produced native responses. No authenticated roster or permission mutation was attempted.",
+    "An independent program copy excluding mutable defaults started but reported a missing allowlist. Initializing absent roster files to empty arrays removed the file error. A new UTF-8 name with spaces created a second world alongside the original.",
+    "The native level-name value ' Leading Space' retained its leading ASCII space in the reported LevelDB path and the generated world folder.",
+    "A UTF-8 BOM directly adjacent to the first max-players=4 assignment produced 0/10 in list. With the BOM on a line of its own, the same assignment produced 0/4."
+  ],
+  "unverified": [
+    "Connected clients and gameplay",
+    "NAT traversal and peer UDP traffic",
+    "Automatic roster parsing and moderation",
+    "Online snapshot protocol",
+    "Production installation and recovery chain in this direct-probe record"
+  ]
+}

@@ -112,7 +112,29 @@ fn necesse_recognizes_native_stdout_without_accepting_embedded_messages() {
 
 // These messages come from the existing health/native-signal regressions and
 // module smoke contracts; they are parser fixtures, not a new native run.
-const READY_LINES: [(&str, &[&str]); 33] = [
+const THEISLE_GATEWAY: &str = "[2026.12.29-07.18.03:491][  0]LogGlobalStatus: UEngine::LoadMap Load map complete /Game/TheIsle/Maps/Game/Gateway/Gateway";
+
+const READY_LINES: [(&str, &[&str]); 39] = [
+    (
+        "garrysmod",
+        &[
+            "LGSM_SERVER_CONFIGURED ",
+            "map     : gm_construct at: 0 x, 0 y, 0 z",
+            "players : 0 humans, 0 bots (2 max)",
+        ],
+    ),
+    (
+        "left4dead2",
+        &[
+            "LGSM_SERVER_CONFIGURED ",
+            "map     : c1m1_hotel",
+            "players : 0 humans, 0 bots (4 max) (hibernating) (unreserved)",
+        ],
+    ),
+    (
+        "tabletopsimulator",
+        &["Hosting on server 85568392920039425"],
+    ),
     (
         "abioticfactor",
         &["LogAbiotic: Warning: Session short code: XGSJP"],
@@ -165,6 +187,10 @@ const READY_LINES: [(&str, &[&str]); 33] = [
         "minecraft",
         &["[16:44:17] [Server thread/INFO]: Done (0.170s)! For help, type \"help\""],
     ),
+    (
+        "minecraftbedrock",
+        &["[2026-12-29 10:32:29:750 INFO] Server started."],
+    ),
     ("necesse", &["Started server using port 14159 with 8 slots"]),
     ("nightingale", &[NIGHTINGALE_READY]),
     ("palworld", &["Running Palworld dedicated server on :8211"]),
@@ -198,9 +224,14 @@ const READY_LINES: [(&str, &[&str]); 33] = [
     ),
     ("sonsoftheforest", &["#DSL Dedicated server loaded."]),
     ("soulmask", &[SOULMASK_GAME, ENGINE_READY]),
+    (
+        "spaceengineers",
+        &["2026-12-29 10:46:36.319 - Thread:   1 ->  Game ready... "],
+    ),
     ("squad", &[SQUAD_WORLD, SQUAD_SESSION]),
     ("terraria", &["Server started"]),
     ("theforest", &["[LanGame native control] world_ready=True"]),
+    ("theisle", &[THEISLE_GATEWAY]),
     ("unturned", &["Steam servers ready!", "Loading level: 100%"]),
     ("valheim", &["09/08/2026 16:50:28: Opened Steam server"]),
     ("vrising", &[VRISING_READY]),
@@ -232,6 +263,83 @@ fn terraria_console_prompt_preserves_the_exact_ready_message_boundary() {
         assert!(!simple_ready_signal("terraria", line), "health: {line}");
     }
     assert!(!simple_ready_signal("barotrauma", ": Server started"));
+}
+
+#[test]
+fn source_requires_native_status_after_the_current_configuration_and_map() {
+    for module in ["garrysmod", "left4dead2"] {
+        let mut status = StartupLogReadiness::new(module).unwrap();
+        let complete = "players : 0 humans, 0 bots (4 max)";
+        for early in [
+            "map : gm_construct",
+            complete,
+            "LGSM_SERVER_CONFIGURED",
+            complete,
+            "hostname: map : gm_construct",
+            complete,
+            "map : ...",
+            complete,
+            "map : gm_construct",
+            "players : +1 humans, 0 bots (4 max)",
+            "players : 0 humans, 0 bots (4 max) (hiber",
+            "players : 0 humans, 0 bots (0 max)",
+            "players : 0 humans, 0 bots (4",
+        ] {
+            status.observe(early);
+            assert!(!status.is_ready(), "{early}");
+        }
+        status.reset();
+        status.observe(complete);
+        assert!(!status.is_ready());
+    }
+}
+
+#[test]
+fn tabletop_login_and_local_api_startup_do_not_prove_hosting() {
+    let mut status = StartupLogReadiness::new("tabletopsimulator").unwrap();
+    for line in [
+        "Hosting on server ",
+        "Hosting on server 0",
+        "Hosting on server 8556839292003942x",
+        "Hosting on server 85568392920039425 (not ready)",
+        "Steam Game Server login failed: k_EResultNoConnection; Steam is retrying.",
+    ] {
+        status.observe(line);
+        assert!(!status.is_ready());
+    }
+    assert!(!status.has_failed());
+    status.observe("System.ArgumentException: Dedicated servers require a Steam game server login token (GSLT).");
+    status.observe("Hosting on server 85568392920039425");
+    assert!(!status.is_ready());
+    assert!(status.terminal_error().is_some());
+}
+
+#[test]
+fn theisle_distinguishes_world_start_from_bootstrap_and_eos_failure() {
+    let mut status = StartupLogReadiness::new("theisle").unwrap();
+    for line in [
+        "LogNet: Created socket for bind address: 127.0.0.1:7777",
+        "LogGlobalStatus: UEngine::LoadMap Load map complete /Game/TheIsle/Maps/TitleMap",
+        "LogLoad: LoadMap: /Game/TheIsle/Maps/Game/Gateway/Gateway?Name=Player?listen",
+        "LogInit: Display: Engine is initialized. Leaving FEngineLoop::Init()",
+        "LogRedpointEOS: Warning: [LogEOSUI] Social overlay is disabled due to overlay setup failure (EOS_NotConfigured).",
+        "LogTemp: LogRedpointEOS: Error: Unable to initialize EOS platform.",
+    ] {
+        status.observe(line);
+        assert!(!status.is_ready() && !status.has_failed(), "{line}");
+    }
+    status.observe(THEISLE_GATEWAY);
+    assert!(status.is_ready());
+    for line in [
+        "LogRedpointEOS: Error: [LogEOS] Invalid input platform options. EOS_EResult: EOS_NotConfigured",
+        "[2026.12.29-07.09.39:175][  0]LogRedpointEOSCore: Error: Unable to initialize EOS platform.",
+    ] {
+        status.reset();
+        status.observe(line);
+        status.observe(THEISLE_GATEWAY);
+        assert!(status.has_failed() && !status.is_ready());
+        assert!(status.terminal_error().unwrap().contains("Engine.ini"));
+    }
 }
 
 #[test]
@@ -393,6 +501,58 @@ fn early_world_markers_and_invalid_numeric_fields_stay_starting() {
             "minecraft",
             "[16:44:17] [Server thread/INFO]: Done (-1s)! For help, type \"help\"",
         ),
+        ("minecraftbedrock", "Server started."),
+        (
+            "minecraftbedrock",
+            "[2026-12-29 10:32:29:750 INFO] Server started. Pending",
+        ),
+        (
+            "minecraftbedrock",
+            "[2026-12-29 10:32:29:750 INFO] Server Name: Server started.",
+        ),
+        (
+            "minecraftbedrock",
+            "[2026-12-29 10:32:29:750 WARN] Server started.",
+        ),
+        (
+            "minecraftbedrock",
+            "[2026-12-29 25:32:29:750 INFO] Server started.",
+        ),
+        (
+            "minecraftbedrock",
+            "[2026-12-29 10:32:29:75x INFO] Server started.",
+        ),
+        (
+            "spaceengineers",
+            "2026-12-29 10:46:25.123: Server successfully started",
+        ),
+        ("spaceengineers", "2026-12-29 10:46:35.319: Session loaded"),
+        (
+            "spaceengineers",
+            "2026-12-29 10:46:35.319 - Thread:   1 ->  Session loaded",
+        ),
+        (
+            "spaceengineers",
+            "2026-12-29 10:46:35.319 - Thread:   1 ->  Server name: Game ready...",
+        ),
+        (
+            "spaceengineers",
+            "2026-12-29 10:46:35.319 - Thread:   1 ->  Game ready... pending",
+        ),
+        (
+            "spaceengineers",
+            "2026-12-29 10:66:35.319 - Thread:   1 ->  Game ready...",
+        ),
+        (
+            "spaceengineers",
+            "2026-12-29 10:46:35.319: Server name: Game ready...",
+        ),
+        (
+            "spaceengineers",
+            "2026-12-29 10:46:35.319: Game ready... pending",
+        ),
+        ("spaceengineers", "2026-12-29 10:46:35:319: Game ready..."),
+        ("spaceengineers", "2026-12-29 10:66:35.319: Game ready..."),
         ("necesse", "Started server using port 65536 with 8 slots"),
         ("palworld", "Running Palworld dedicated server on :0"),
         (

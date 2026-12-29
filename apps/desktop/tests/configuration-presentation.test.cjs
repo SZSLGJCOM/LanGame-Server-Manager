@@ -21,6 +21,7 @@ function registerTypeScriptRequireExtension(extension) {
 
 registerTypeScriptRequireExtension(".ts");
 registerTypeScriptRequireExtension(".tsx");
+const { CANONICAL_GAME_CONFIG_ACCEPTANCE_MODULE_IDS: expectedModuleIds } = require("./helpers/configuration-module-acceptance.ts");
 require.extensions[".css"] = function compileEmptyCss(module) {
   module._compile("", module.filename);
 };
@@ -63,9 +64,9 @@ function sectionDefinitions(moduleId, definition, properties) {
   return sections;
 }
 
-test("all 36 bundled schemas have one valid explicit presentation per property", () => {
+test("every bundled schema has one valid explicit presentation per property", () => {
   const moduleIds = listSettingsModuleIds();
-  assert.equal(moduleIds.length, 36);
+  assert.deepEqual(moduleIds, expectedModuleIds);
   assert.deepEqual(
     moduleIds,
     fs.readdirSync(modulesRoot)
@@ -127,6 +128,14 @@ test("default, player-access, and listener ownership use exact contracts", () =>
   );
 
   assert.deepEqual(
+    resolveConfigurationFieldPresentation("admin_steam_ids",
+      readSchema("tabletopsimulator").properties.admin_steam_ids,
+      resolveSettingsModuleDefinition("tabletopsimulator")
+    ),
+    { state: "specialized", owner: "player_access", sectionId: "access", rendererId: "player-access-roster" }
+  );
+
+  assert.deepEqual(
     resolveConfigurationFieldPresentation("bind_ip", {
       type: "string",
       "x-lsgm-section": "network"
@@ -143,6 +152,10 @@ test("default, player-access, and listener ownership use exact contracts", () =>
 test("sensitive, path, and multiline behavior is exact instead of key-inferred", () => {
   for (const [qualifiedKey, expectedBehavior] of [
     ["abioticfactor.server_password", "secret"],
+    ["garrysmod.server_password", "secret"],
+    ["left4dead2.server_password", "secret"],
+    ["left4dead2.rcon_password", "secret"],
+    ["theisle.server_password", "secret"],
     ["minecraft.management_server_tls_keystore", "path"],
     ["projectzomboid.server_description", "multiline"]
   ]) {

@@ -243,7 +243,7 @@ async function run() {
     if (supported.has(module.id)) supportedModules++;
     else { unsupportedModules++; helpTrigger(); noUnavailablePage(); }
   }
-  check(supportedModules === 3 && unsupportedModules === 33, "Availability matrix must cover all 36 game modules");
+  check(supportedModules === 3 && unsupportedModules === 39, "Availability matrix must cover all 42 game modules");
   checks++;
 
   // Native IPC is the only replaced boundary. Keep the real top-level tabs,

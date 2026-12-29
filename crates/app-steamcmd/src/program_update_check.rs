@@ -16,6 +16,7 @@ pub struct StartupProgramQuery(ProviderQuery);
 enum ProviderQuery {
     Steam {
         requested: BTreeSet<u32>,
+        branch: Option<app_core::SteamBranch>,
         public: Result<SteamPublicVersions, SteamCmdError>,
     },
     Mojang {
@@ -56,6 +57,7 @@ impl StartupProgramQuery {
                 }
                 ProviderQuery::Steam {
                     requested: installed.app_ids().into_iter().collect(),
+                    branch: module.install.as_ref()?.steam_branch(),
                     public: installed.query_public(settings, locks, cancel).await,
                 }
             }
@@ -108,7 +110,7 @@ pub fn program_update_provider(module: &ModuleDetails) -> Option<ProgramUpdatePr
     module
         .summary
         .steam_app_id
-        .filter(|id| *id > 0)
+        .filter(|id| install.is_steam_install_for(*id))
         .map(ProgramUpdateProvider::Steam)
 }
 
@@ -203,7 +205,7 @@ pub async fn current_program_release_with_query(
     cancellation: &InstallCancellation,
     query: Option<StartupProgramQuery>,
 ) -> Result<Option<CurrentProgramRelease>, SteamCmdError> {
-    if let Some(ProgramUpdateProvider::Steam(id)) = program_update_provider(module) {
+    if let Some(ProgramUpdateProvider::Steam(_)) = program_update_provider(module) {
         guard.ensure_scope(&module.summary.id, root)?;
         if !committed(settings, module, root)? {
             return Ok(None);
@@ -218,7 +220,7 @@ pub async fn current_program_release_with_query(
             return Ok(None);
         }
         return Ok(
-            steam::current(settings, root, id, guard, cancellation, query)
+            steam::current(settings, root, module, guard, cancellation, query)
                 .await?
                 .map(|steam| CurrentProgramRelease {
                     version: steam.build().to_string(),

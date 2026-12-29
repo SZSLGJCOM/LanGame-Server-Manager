@@ -1,0 +1,25 @@
+# Source directory only. Synchronized articles stay in the user's local library.
+schema_version = 1
+module_id = "spaceengineers"
+scope = "Space Engineers dedicated server prerequisites, SteamCMD installation, local console and service modes, world setup, network settings and administrator assignment."
+gaps = [
+    "The guides cover the original Space Engineers. They describe Keen's GUI, service, console and remote administration options. Check which mode the current instance actually uses.",
+    "The guides do not enumerate every XML field or confirm remote access is enabled on a particular server.",
+]
+
+[[sources]]
+id = "keen-dedicated-server"
+title = "Space Engineers dedicated servers and administrator assignment"
+authority = "Keen Software House"
+kind = "official"
+seeds = [
+    "https://www.spaceengineersgame.com/dedicated-servers/",
+    "https://www.spaceengineersgame.com/assign-admin-steam-xbox/",
+]
+allowed_prefixes = []
+discover_links = false
+max_pages = 2
+content_selector = "main .o-content"
+authority_evidence = "https://www.spaceengineersgame.com/dedicated-servers/"
+license_note = "Keen Software House copyright and site terms apply. Preserve attribution and verify permission before redistributing the articles."
+reviewed_on = "2026-12-29"

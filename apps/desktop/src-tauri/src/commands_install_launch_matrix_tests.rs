@@ -51,6 +51,7 @@ pub(super) fn seed_installed_package(
         fs::create_dir_all(target.parent().unwrap())?;
         fs::write(target, b"package-layout fixture; not an executable")?;
     }
+    seed_steam_branch_manifest(install_root, install)?;
     if descriptor.summary.id == "barotrauma" {
         for directory in ["Content", "Data"] {
             fs::create_dir_all(install_root.join(directory))?;
@@ -262,6 +263,15 @@ async fn prepare_launchable_instance(
     .await?;
     let details = read_instance_details(paths, &created.summary.id).await?;
     let details = prepare_available_matrix_ports(paths, descriptor, details).await?;
+    if descriptor.summary.id == "theisle" {
+        // Offline lifecycle matrix only. No network operations or real host values.
+        let data = paths.instances_root.join(&details.summary.id).join("data");
+        std::fs::create_dir_all(&data)?;
+        std::fs::write(
+            data.join("Engine.ini"),
+            "[EpicOnlineServices]\nDedicatedServerClientId=fixture\nDedicatedServerClientSecret=fixture\n",
+        )?;
+    }
     if descriptor.summary.id == "dontstarve" {
         // An unconfigured online DST token is an intentional startup blocker.
         // Use its supported offline mode, never a real account token.
@@ -574,7 +584,7 @@ async fn all_catalog_modules_preserve_instance_isolation_with_declared_program_o
         discover_modules(&storage.paths.modules_root).expect("repository module catalog");
     assert_eq!(
         descriptors.len(),
-        36,
+        42,
         "review lifecycle coverage when catalog changes"
     );
     app_storage::sync_modules(&storage.paths, &descriptors)
@@ -597,6 +607,6 @@ async fn all_catalog_modules_preserve_instance_isolation_with_declared_program_o
         failures.join("\n")
     );
     println!(
-        "Verified 36 module contracts and 108 instance preparations; no game programs executed."
+        "Verified 42 module contracts and 126 instance preparations; no game programs executed."
     );
 }

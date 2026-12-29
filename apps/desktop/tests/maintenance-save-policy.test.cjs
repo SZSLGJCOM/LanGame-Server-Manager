@@ -15,6 +15,7 @@ for (const extension of [".ts", ".tsx"]) {
 require.extensions[".css"] = (module) => module._compile("", module.filename);
 
 const root = path.resolve(__dirname, "../../..");
+const { CANONICAL_GAME_CONFIG_ACCEPTANCE_MODULE_IDS: expectedModuleIds } = require("./helpers/configuration-module-acceptance.ts");
 const settingsRoot = path.join(root, "apps/desktop/src/views/settings");
 const {
   parseGuidedSettingsSchema, validateGuidedSettingsObject, writeGuidedFieldValue
@@ -44,6 +45,7 @@ const expectedFields = {
   satisfactory: ["rotating_autosaves"],
   sonsoftheforest: ["save_interval"],
   soulmask: ["save_interval_seconds", "backup_interval_seconds"],
+  spaceengineers: ["autosave_minutes", "max_backup_saves"],
   starrupture: ["save_game_interval"],
   terraria: ["worldrollbackstokeep"],
   theforest: ["autosave_interval_minutes"],
@@ -67,9 +69,9 @@ function parse(module, surface, locale = "en-US") {
   return parsed;
 }
 
-test("all 36 games assign save policies and explicit world maintenance to their sole Maintenance owner", () => {
-  assert.equal(modules.length, 36);
-  assert.equal(Object.values(expectedFields).flat().length, 33);
+test("all games assign save policies and explicit world maintenance to their sole Maintenance owner", () => {
+  assert.deepEqual(modules.map(({ id }) => id), expectedModuleIds);
+  assert.equal(Object.values(expectedFields).flat().length, 35);
   for (const module of modules) {
     const expected = [...(expectedFields[module.id] ?? [])].sort();
     assert.deepEqual([...nativeSavePolicyKeys(module.id)].sort(), expected, module.id);
@@ -142,7 +144,7 @@ test("Maintenance retains native numeric schema boundaries and rejects invalid n
       }
     }
   }
-  assert.equal(numericFields, 28);
+  assert.equal(numericFields, 30);
 });
 
 test("native boolean and retention-expression edits retain their values and unrelated settings", () => {
@@ -162,7 +164,7 @@ test("native boolean and retention-expression edits retain their values and unre
 
 test("games without native save policies expose only independently owned maintenance fields", () => {
   const withoutNativePolicy = modules.filter((module) => !expectedFields[module.id]);
-  assert.equal(withoutNativePolicy.length, 18);
+  assert.equal(withoutNativePolicy.length, expectedModuleIds.length - Object.keys(expectedFields).length);
   for (const module of withoutNativePolicy) {
     const maintenance = parse(module, "maintenance");
     assert.deepEqual(maintenance.fields.map((field) => field.key), expectedOtherMaintenanceFields[module.id] ?? [], module.id);

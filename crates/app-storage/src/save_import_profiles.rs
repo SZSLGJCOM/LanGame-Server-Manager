@@ -164,7 +164,10 @@ pub(super) fn validate(
         "barotrauma" => validate_barotrauma(source, tree)?,
         "minecraft" => {
             require_file(tree, source, "level.dat")?;
-            if !entry(tree, Path::new("region")).is_some_and(Option::is_none) {
+            if !entry(tree, Path::new("region")).is_some_and(Option::is_none)
+                || entry(tree, Path::new("db/CURRENT")).is_some()
+                || server_worlds::has_bedrock_level(source, tree)?
+            {
                 return Err(invalid(
                     source,
                     "Select a complete Java world containing level.dat and region/. Bedrock and separated Bukkit dimensions require preparation first.",
@@ -582,30 +585,7 @@ fn validate_barotrauma(source: &Path, tree: &io::Inventory) -> Result<(), Storag
                     "Expected a native gzip Barotrauma campaign container.",
                 ));
             }
-            let bytes = io::read_prefix(&source.join(&characters), 65536)?;
-            let mut reader = quick_xml::Reader::from_reader(bytes.as_slice());
-            loop {
-                use quick_xml::events::Event;
-                match reader
-                    .read_event()
-                    .map_err(|error| invalid(&source.join(&characters), error.to_string()))?
-                {
-                    Event::Decl(_) | Event::Comment(_) | Event::PI(_) => {}
-                    Event::Text(text)
-                        if text.as_ref().bytes().all(|byte| byte.is_ascii_whitespace()) => {}
-                    Event::Start(node) | Event::Empty(node)
-                        if node.name().as_ref() == "CharacterData" =>
-                    {
-                        break;
-                    }
-                    _ => {
-                        return Err(invalid(
-                            &source.join(&characters),
-                            "Expected a native CharacterData XML root within the first 64 KiB.",
-                        ));
-                    }
-                }
-            }
+            io::require_xml_root(&source.join(&characters), "CharacterData")?;
             if suffix.is_empty() {
                 main_campaigns += 1;
             }

@@ -33,8 +33,10 @@ COVER_APP_OVERRIDES: dict[str, list[int]] = {
     "corekeeper": [1621690, 1963720],
     "dontstarve": [322330, 343050],
     "enshrouded": [1203620, 2278520],
+    "garrysmod": [4000, 4020],
     "humanitz": [1766060, 2728330],
     "icarus": [1149460, 2089300],
+    "left4dead2": [550, 222860],
     "necesse": [1169040, 1169370],
     "nightingale": [1928980, 3796810],
     "palworld": [1623730, 2394010],
@@ -49,14 +51,27 @@ COVER_APP_OVERRIDES: dict[str, list[int]] = {
     "sevendaystodie": [251570, 294420],
     "sonsoftheforest": [1326470, 2465200],
     "soulmask": [2646460, 3017310],
+    "spaceengineers": [244850, 298740],
     "squad": [393380, 403240],
     "starrupture": [1631270, 3809400],
+    "tabletopsimulator": [286160, 5868310],
     "terraria": [105600],
     "theforest": [242760, 556450],
+    "theisle": [376210, 412680],
     "unturned": [304930, 1110390],
     "valheim": [892970, 896660],
     "vrising": [1604030, 1829350],
     "windrose": [3041230, 4129620],
+}
+
+# Reviewed library_capsule URLs from Steam StoreBrowse GetItems (include_assets).
+# AppDetails only supplies horizontal images. Key by game ID to exclude server tools.
+STEAM_CATALOG_COVERS = {
+    550: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/550/library_600x900.jpg?t=1772742214",
+    4000: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4000/library_600x900.jpg?t=1796661749",
+    244850: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/244850/0794dc515871b077254f3e2f214ceb5e6312d64c/library_capsule.jpg?t=1794852618",
+    286160: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/286160/49829f12707c94a3f64e38b083ac59e0dd3ff5ed/library_capsule.jpg?t=1798089698",
+    376210: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/376210/library_600x900.jpg?t=1797227959",
 }
 
 MANUAL_STORE_ENTRIES: dict[str, dict] = {
@@ -104,7 +119,60 @@ MANUAL_STORE_ENTRIES: dict[str, dict] = {
                 "highlight": True,
             },
         ],
-    }
+    },
+    # Minecraft for Windows (Bedrock), Xbox product 9NBLGGH2JHXJ.
+    # https://www.xbox.com/en-US/games/store/minecraft-for-windows/9NBLGGH2JHXJ
+    "minecraftbedrock": {
+        "storeSource": "official",
+        "storeAppId": None,
+        "storeName": "Minecraft Bedrock Edition",
+        "coverUrl": "https://store-images.s-microsoft.com/image/apps.608.13510798885735219.cf55aeca-e690-41e0-a88b-41b0e517a3be.c94e1bfa-1b68-4cf5-9954-f967168480b4?q=90&w=1280&h=720",
+        "catalogCoverUrl": "https://store-images.s-microsoft.com/image/apps.17382.13510798885735219.9735d495-578c-4a4c-b892-3eb3a780b3a0.d3792486-cf98-40c0-a2c1-d6443f0e2b70?q=90&w=600&h=900",
+        "shortDescription": "",
+        "aboutParagraphs": [],
+        "genres": ["Action & adventure", "Family & kids", "Simulation"],
+        "categories": ["Single-player", "Online multiplayer", "Cross-platform multiplayer"],
+        "developers": ["Mojang/Microsoft Studios"],
+        "publishers": ["Microsoft Studios"],
+        "releaseDate": "Jul 14, 2015",
+        "storeUrl": "https://www.minecraft.net/en-us/download/server/bedrock",
+        "screenshots": [
+            {
+                "id": 1,
+                "label": "Screenshot 1",
+                "sourceUrl": "https://store-images.s-microsoft.com/image/apps.40856.13510798885735219.85bdba62-631e-4ad9-9829-189064a9ffee.4eefc6c0-8a38-4a23-b219-547fcc435d17?q=90&w=1280&h=720",
+            },
+            {
+                "id": 2,
+                "label": "Screenshot 2",
+                "sourceUrl": "https://store-images.s-microsoft.com/image/apps.2227.13510798885735219.85bdba62-631e-4ad9-9829-189064a9ffee.da22b613-aa6a-4418-8540-970ae02e11d6?q=90&w=1280&h=720",
+            },
+            {
+                "id": 3,
+                "label": "Screenshot 3",
+                "sourceUrl": "https://store-images.s-microsoft.com/image/apps.26021.13510798885735219.b1dc1d11-ab4b-4d8d-832b-53c9622207e3.60aac159-6c05-47b2-92de-c7dc3a2233ac?q=90&w=1280&h=720",
+            },
+            {
+                "id": 4,
+                "label": "Screenshot 4",
+                "sourceUrl": "https://store-images.s-microsoft.com/image/apps.47244.13510798885735219.b1dc1d11-ab4b-4d8d-832b-53c9622207e3.742c4e8c-a009-4234-a2d5-89b613234d95?q=90&w=1280&h=720",
+            },
+            {
+                "id": 5,
+                "label": "Screenshot 5",
+                "sourceUrl": "https://store-images.s-microsoft.com/image/apps.53164.13510798885735219.b1dc1d11-ab4b-4d8d-832b-53c9622207e3.4455a6e6-3043-410a-aff8-4c71db5dc39b?q=90&w=1280&h=720",
+            },
+        ],
+        "trailers": [
+            {
+                "id": 1,
+                "name": "Minecraft for Windows",
+                "posterUrl": "https://store-images.s-microsoft.com/image/apps.40719.13510798885735219.b1dc1d11-ab4b-4d8d-832b-53c9622207e3.b05e94d0-ecef-4dd9-a154-ad0ad50d1a2d?q=90&w=1280&h=720",
+                "streamUrl": "https://cdn.trailers.xboxservices.com/trailers/00000000-0000-0000-0000-000000000000/is/content/microsoftassets/c62dd87a-9ae9-4f1e-a9d6-d8a44c361b60-AVS.m3u8?packagedStreaming=true",
+                "highlight": True,
+            },
+        ],
+    },
 }
 
 
@@ -172,6 +240,9 @@ def build_entry(module_id: str, app_id: int, data: dict) -> dict:
 
     trailers = []
     for index, trailer in enumerate(data.get("movies", []), start=1):
+        # The Isle's original Early Access trailer predates the Evrima branch.
+        if app_id == 376210 and trailer.get("id") == 256700115:
+            continue
         stream_url = choose_trailer_stream_url(trailer)
         if stream_url:
             trailers.append({
@@ -197,11 +268,13 @@ def build_entry(module_id: str, app_id: int, data: dict) -> dict:
         None,
     )
 
+    catalog_cover_url = allowed_media_url(STEAM_CATALOG_COVERS.get(app_id))
     return {
         "storeSource": "steam",
         "storeAppId": app_id,
         "storeName": data.get("name") or module_id,
         "coverUrl": cover_url,
+        **({"catalogCoverUrl": catalog_cover_url} if catalog_cover_url else {}),
         "shortDescription": "",
         "aboutParagraphs": [],
         "genres": [item.get("description") for item in data.get("genres", []) if item.get("description")],

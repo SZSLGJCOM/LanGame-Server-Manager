@@ -1,0 +1,155 @@
+id = "minecraftbedrock"
+name = "Minecraft Bedrock Dedicated Server"
+version = "0.1.0"
+description = "Host Minecraft Bedrock Edition on Windows with the official Bedrock Dedicated Server."
+supported_platforms = ["windows"]
+
+[install]
+shared_game_dir = "minecraftbedrock"
+download_url_windows = "https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.71.1.zip"
+verification_path = "bedrock_server.exe"
+
+[install.download_integrity_windows]
+sha256 = "eb4e3845b3d4bb31b4bbb520fa0c102e4106e2f94df3dd9b17dc57273d2d29ed"
+size = 92979311
+
+[process]
+executable = "bedrock_server.exe"
+args_template = []
+working_directory_template = "{{paths.install_root}}"
+window_policy = "background"
+host_surface = "managed_terminal"
+host_notes = "Use a separate installation for each Bedrock server. The TCP signaling listener honors server-ip. NetherNet uses the same port number for UDP client traffic, which may be absent on an empty server. Discovery can bind UDP 7551 even with LAN visibility disabled. A new allowlist is empty. Add an Xbox gamertag before joining."
+
+[[default_ports]]
+name = "game"
+protocol = "tcp"
+port = 19132
+
+[[default_ports]]
+name = "transport"
+protocol = "udp"
+port = 19132
+
+[[runtime.port_groups]]
+id = "game_network"
+members = ["game", "transport"]
+
+[[runtime.port_roles]]
+role = "player"
+port_names = ["game", "transport"]
+
+[runtime.bind_address]
+mode = "strict"
+port_names = ["game"]
+startup_timeout_ms = 120000
+
+[runtime.player_query]
+protocol = "none"
+
+[[runtime.player_actions]]
+id = "list_players"
+label = "List online players in console"
+label_zh_cn = "在控制台列出在线玩家"
+transport = "stdin"
+command_template = "list"
+process_key = "main"
+
+[[runtime.player_actions]]
+id = "list_whitelist"
+label = "Show allowlist"
+label_zh_cn = "查看允许名单"
+transport = "stdin"
+command_template = "allowlist list"
+process_key = "main"
+
+[[runtime.player_actions]]
+id = "whitelist_add"
+label = "Add to allowlist"
+label_zh_cn = "加入允许名单"
+transport = "stdin"
+command_template = "allowlist add {{target}}"
+target_label = "Xbox gamertag (player name)"
+target_label_zh_cn = "Xbox 玩家代号"
+target_placeholder = "Enter the exact gamertag without quotes"
+target_placeholder_zh_cn = "输入完整玩家代号，无需引号"
+target_required = true
+target_encoding = "quoted_string"
+process_key = "main"
+destructive = true
+
+[[runtime.player_actions]]
+id = "whitelist_remove"
+label = "Remove from allowlist"
+label_zh_cn = "移出允许名单"
+transport = "stdin"
+command_template = "allowlist remove {{target}}"
+target_label = "Xbox gamertag (player name)"
+target_label_zh_cn = "Xbox 玩家代号"
+target_placeholder = "Enter the listed gamertag without quotes"
+target_placeholder_zh_cn = "输入名单中的完整玩家代号，无需引号"
+target_required = true
+target_encoding = "quoted_string"
+process_key = "main"
+destructive = true
+
+[[runtime.player_actions]]
+id = "reload_whitelist"
+label = "Reload allowlist from disk"
+label_zh_cn = "重新读取允许名单文件"
+transport = "stdin"
+command_template = "allowlist reload"
+process_key = "main"
+destructive = true
+
+[[runtime.player_actions]]
+id = "list_permissions"
+label = "Show player permissions"
+label_zh_cn = "查看玩家权限"
+transport = "stdin"
+command_template = "permission list"
+process_key = "main"
+
+[[runtime.player_actions]]
+id = "reload_permissions"
+label = "Reload permissions from disk"
+label_zh_cn = "重新读取玩家权限文件"
+transport = "stdin"
+command_template = "permission reload"
+process_key = "main"
+destructive = true
+
+[runtime.shutdown]
+grace_period_ms = 45000
+
+[[runtime.shutdown.commands]]
+transport = "stdin"
+command = "stop"
+wait_after_ms = 30000
+
+[player_management]
+status = "runtime_actions"
+planned_surface = "managed_terminal_console_and_native_allowlist"
+reason = "The console accepts quoted Xbox gamertags for allowlist changes and owns the roster files. An empty list response alone does not establish online player identities or moderation behavior."
+verification = "Windows 1.26.71.1 accepted redirected stdin list, allowlist and permission commands. A synthetic gamertag containing spaces survived an add and restart, then disappeared from the file and console after removal and another restart. No connected client was used."
+
+[storage]
+saves_path_template = "{{paths.install_root}}/worlds"
+runtime_copy_exclusions = [
+  "worlds", "server.properties", "allowlist.json", "permissions.json", "keys",
+  "packetlimitconfig.json", "config", "logs", "packet-statistics.txt",
+  "development_behavior_packs", "development_resource_packs", "development_skin_packs",
+  "world_templates",
+]
+retained_paths = [
+  "server.properties", "allowlist.json", "permissions.json", "keys",
+  "packetlimitconfig.json", "config", "development_behavior_packs",
+  "development_resource_packs", "development_skin_packs", "world_templates",
+]
+
+[runtime.startup_readiness]
+timeout_ms = 180000
+
+[runtime.startup_readiness.probe]
+kind = "runtime_log"
+source = { kind = "managed" }

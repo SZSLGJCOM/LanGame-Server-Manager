@@ -122,7 +122,7 @@ fn ark_shutdown_first_ack_preserves_auth_rejection_partial_write_and_unknown_del
             &mut peer,
             "fixture",
             "DoExit",
-            SourceRconCompletion::ArkShutdownFirstResponse,
+            SourceRconCompletion::ShutdownFirstResponse,
             &mut attempted,
         );
         assert!(result.is_err());
@@ -153,7 +153,7 @@ fn ark_shutdown_first_ack_preserves_auth_rejection_partial_write_and_unknown_del
                 &mut peer,
                 "fixture",
                 "DoExit",
-                SourceRconCompletion::ArkShutdownFirstResponse,
+                SourceRconCompletion::ShutdownFirstResponse,
                 &mut attempted
             )
             .is_err()
@@ -181,7 +181,7 @@ fn ark_shutdown_first_ack_body_is_receipt_only_and_never_exit_confirmation() {
         &mut peer,
         "fixture",
         "DoExit",
-        SourceRconCompletion::ArkShutdownFirstResponse,
+        SourceRconCompletion::ShutdownFirstResponse,
         &mut attempted,
     )
     .unwrap();
@@ -280,7 +280,15 @@ fn ark_shutdown_doexit_closes_real_socket_after_first_ack_without_third_frame() 
 }
 
 #[test]
-fn ark_shutdown_first_ack_selection_never_changes_other_commands_or_games() {
+fn left4dead2_quit_ends_the_shutdown_exchange_after_one_matched_ack() {
+    let (endpoint, peer) = shutdown_loopback_peer("quit");
+    let response = source_rcon_shutdown_exec("left4dead2", &endpoint, "fixture", "quit").unwrap();
+    assert_eq!(response, "Exiting...\r\n");
+    assert!(!peer.join().unwrap(), "no follow-up after quit");
+}
+
+#[test]
+fn shutdown_first_ack_selection_never_changes_other_commands_or_games() {
     for (module, command) in [
         ("arksurvivalevolved", "saveworld"),
         ("arksurvivalascended", "ListPlayers"),
@@ -288,6 +296,9 @@ fn ark_shutdown_first_ack_selection_never_changes_other_commands_or_games() {
         ("arksurvivalascended", "DoExit extra"),
         ("minecraft", "DoExit"),
         ("squad", "DoExit"),
+        ("left4dead2", "status"),
+        ("left4dead2", "quit now"),
+        ("garrysmod", "quit"),
     ] {
         let (endpoint, peer) = shutdown_loopback_peer(command);
         source_rcon_shutdown_exec(module, &endpoint, "fixture", command).unwrap();

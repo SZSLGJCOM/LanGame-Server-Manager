@@ -138,6 +138,12 @@ Tauri、共享领域契约、游戏模块和迁移等生产边界变更仍运行
 
 真实生命周期使用 ignored 测试 `native_package_lifecycle`，单独以 `--ignored --test-threads=1 --nocapture` 执行。指定 `LANGAME_NATIVE_MODULE_ID` 和现有完整包的 `LANGAME_NATIVE_PACKAGE_ROOT`；测试复制输入，使用隔离数据库和实例，执行真实启动、停止、重启、归档、卸载及数据保留检查。`LANGAME_NATIVE_ACQUISITION=official_acquisition` 增加官方下载与生产创建流程；`LANGAME_NATIVE_PROGRAM_MAINTENANCE=update` 或 `validate` 在旧实例上运行真实更新或文件校验。网络模式使用测试自有 SteamCMD 目录；不指向现有 SteamCMD 或真实实例。跨主机复用测试可执行文件时，使用 `LANGAME_SMOKE_SOURCE_ROOT` 指定该二进制对应的独立源码快照，并记录两者的哈希；不覆盖远端开发工作树。
 
+基岩版、太空工程师、求生之路 2、Garry’s Mod 和恐龙岛（Evrima）可在非管理员单实例测试中设 `LANGAME_NATIVE_LOOPBACK_FIXTURE=true`。此模式只在测试构建内使用，将声明的监听地址固定为 `127.0.0.1`，检查临时库、实例、程序和规则范围，用测试替身代替 Windows 防火墙写入。记录中的 `firewall=loopback_test_double` 表示仍检查真实监听、就绪和停服，但未验证系统防火墙、外部可达性或真人加入。游戏自身仍可能连接平台服务，回环地址不能隔离外连。
+
+恐龙岛实服验收仅接受单实例回环测试。将 `LANGAME_NATIVE_MODULE_ID` 设为 `theisle`，`LANGAME_NATIVE_PACKAGE_ROOT` 指向 `app_update 412680 -beta evrima validate` 获得的未运行过的 Windows 包，`LANGAME_NATIVE_THEISLE_ENGINE_INI` 指向本地授权的专服 `Engine.ini` 文件。只传绝对路径，文件放在仓库和游戏库外。测试使用随机服名和入服密码，EOS 仍可能短暂登记服名。须有权登记测试服，测试完成后核对退出码与独立临时库清理结果。使用空服新档，不把配置、凭据或原始日志放入证据。
+
+在 Windows 上测太空工程师时，让测试进程使用独立的隐藏控制台，例如使用 Python 的 `subprocess.CREATE_NO_WINDOW` 启动测试程序。与交互式终端共享控制台时，宿主会拒绝向其他进程广播 Ctrl+C。重启验收需要检查每次启动新建的原生日志，早期 A2S 回包可能仍没有地图和有效人数上限。
+
 在 Windows 上用桌面端测试程序验收莫瑞亚时，仅为该测试进程同时设置 `LANGAME_NATIVE_MODULE_ID=returntomoria` 和 `LANGAME_MORIA_EXIT_HELPER_TEST_HOST=desktop`，让正常停服调用测试程序内的退出助手。
 
 同机并行验收时，每个进程使用独立的临时目录。可用 `LANGAME_NATIVE_PORT_OFFSET` 给主实例所有端口加上同一个非负整数，保持端口组间距。双开用例中的另一实例沿用原有端口。选择偏移量时要避开已有服务，并遵守游戏的端口限制。
@@ -295,6 +301,12 @@ Rust dependency caching and a shared frontend artifact avoid repeated preparatio
 Follow [Game Integration Validation](game-integration-validation.md#english) for module changes. Maintain `config-sources.toml` and sanitized fixtures, then use the [generation and check commands](#模块与生成文件); do not edit generated ledgers or acceptance Markdown directly. Tauri's generated schemas are ignored output; edit the source capability or Tauri configuration instead.
 
 Run the ignored `native_package_lifecycle` test alone with `--ignored --test-threads=1 --nocapture`. Set `LANGAME_NATIVE_MODULE_ID` and `LANGAME_NATIVE_PACKAGE_ROOT` to an existing complete package. The fixture copies its input and uses an isolated database and instances for real start, stop, restart, archive, uninstall and data-preservation checks. `LANGAME_NATIVE_ACQUISITION=official_acquisition` adds official downloads and production instance creation; `LANGAME_NATIVE_PROGRAM_MAINTENANCE=update` or `validate` exercises real maintenance of the existing test instance. Network modes use fixture-owned SteamCMD storage. To reuse a test executable on another host, set `LANGAME_SMOKE_SOURCE_ROOT` to an independent matching source snapshot and retain both hashes; leave the host's development checkout intact.
+
+For one non-elevated Bedrock, Space Engineers, Left 4 Dead 2, Garry’s Mod or The Isle (Evrima) lifecycle, set `LANGAME_NATIVE_LOOPBACK_FIXTURE=true` to test on `127.0.0.1`. The test build checks the disposable library, instance, executable and rule scope before substituting the Windows Firewall call. A run reporting `firewall=loopback_test_double` verifies real listeners, readiness and shutdown. It leaves firewall changes, external reachability and client joins untested. Games can still make outbound connections to platform services.
+
+The Isle requires a single loopback instance. Set `LANGAME_NATIVE_MODULE_ID` to `theisle`, `LANGAME_NATIVE_PACKAGE_ROOT` to a clean Windows package installed with `app_update 412680 -beta evrima validate`, and `LANGAME_NATIVE_THEISLE_ENGINE_INI` to the absolute path of an authorized server `Engine.ini` outside the repository and game library. The fixture generates a random server name and password. EOS may briefly register that name. Run only with permission to register a test server. Verify exit codes and temporary library cleanup. Use an empty world and keep credentials, private configuration and raw logs out of evidence.
+
+For Space Engineers on Windows, start the test executable with its own hidden console, for example with Python's `subprocess.CREATE_NO_WINDOW`. The host refuses to broadcast Ctrl+C to other processes on a shared interactive console. Check the new native log on every restart. Early A2S replies can still lack a map and a valid slot count.
 
 For Return to Moria on Windows, set both `LANGAME_NATIVE_MODULE_ID=returntomoria` and `LANGAME_MORIA_EXIT_HELPER_TEST_HOST=desktop` on the desktop test process only so graceful shutdown invokes the test binary's exit helper.
 

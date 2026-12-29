@@ -7,6 +7,17 @@
 
 ## 数据流与边界
 
+| 环节 | 成功条件 | 暂时不可用时 |
+| --- | --- | --- |
+| GitHub 正式发行 | 七份附件、版本号、摘要和更新签名一致 | 客户端仍可使用已发布的地区清单 |
+| GitCode 镜像 | 发布器回读附件，验签后提交 `main` 上的 `release.json` | 保留上一份已验证的版本指针 |
+| 地区清单 | 服务器通过 HTTPS Git 读取指定提交，校验后同时切换两份静态文件 | 继续提供上一组文件，下次定时刷新再同步 |
+| 客户端查新 | 地区清单有更高版本时采用它，否则向 GitHub 确认 | GitHub 无有效结果时才查公共代理 |
+| 客户端安装 | 下载固定版本在线包，验证签名和签名版本后再协调停服 | 维持同一版本、签名换源，下载失败不触发停服 |
+
+镜像尚在同步时，落后于两个渠道的客户端可能先看到地区清单中的中间版本。
+验收时要对比 GitHub 最新正式版、GitCode 提交和实际 HTTP 响应中的版本。
+
 1. 正式发行流程生成小包、签名和 GitHub `latest.json`，验证构建回执、安装包哈希与
    Tauri 签名。把**同一安装包字节**上传到受控 GitCode 附件仓库，下载核验哈希、签名及
    匿名可用性后，取得固定版本的永久下载 URL。使用 GitCode 官方文档定义的入口：
@@ -60,18 +71,27 @@ python -B scripts/prepare_desktop_update_service.py `
 该函数仅校验结构、版本、URL、记录一致性及小包签名格式/公钥 ID；附件的真实哈希与
 两份 Minisign 签名由同步发布流程验证。不能把 pointer 内自述的哈希当作独立验签证据。
 
-服务器无 token，固定匿名读取：
-`https://api.gitcode.com/api/v5/repos/SZSLGJCOM/LanGame-Server-Manager-Releases/raw/updates/server-manager/release.json?ref=main`。
-使用 GitCode 官方的[获取 raw 文件 API](https://docs.gitcode.com/docs/apis/get-api-v-5-repos-owner-repo-raw-path/)，
-其中 `ref=main` 固定读取最后提交的完整版本指针。每次发布从生产入口匿名读取，核对
-指针与发布提交的 SHA-256，并运行生产 `validate_release_pointer`；七个附件还须完整
-回读并验证哈希及两份安装包签名。使用固定 raw API，不依赖网站预览页面。
-服务只做一次最多 256 KiB 的 HTTPS 请求，不采用环境代理、
-不跟随重定向、没有备用任意 URL。指针不满足契约时保留已有 current 并失败退出。
+服务器匿名读取 [GitCode 发布仓库](https://gitcode.com/SZSLGJCOM/LanGame-Server-Manager-Releases)
+的 `refs/heads/main`。刷新过程不再调用共享匿名配额的 REST raw 接口，不使用环境代理、
+用户凭据或重定向。发布器仍使用有权限的 API 提交版本指针。安装包仍使用经过回读的附件地址。
+
+1. 每轮在锁内复核 `current` 的三个文件，并用 `git ls-remote` 查主分支提交号。
+   只有提交号和本地已验证的发布标识都与 `.gitcode-main` 相符时，才跳过取文件。
+2. 首次运行或任一标识变化时，在临时目录做单分支、深度为一的
+   [无工作树部分克隆](https://git-scm.com/docs/git-clone)。
+   用 `--filter=blob:none` 避免下载同仓地图，核对提交号后按需读取
+   `updates/server-manager/release.json`。256 KiB 限制适用于清单本身，Git 传输还包含提交和目录对象。
+3. 运行 `validate_release_pointer`，保留同版内容保护和降级保护。只有发布完成或确认当前版本
+   一致后才保存缓存。缓存损坏或丢失会触发重新核验。发布后缓存写入失败会记录警告，
+   不影响已经切换的清单。
+
+发布验收须核对 GitCode 提交中的指针、七份附件的回读摘要与两份更新签名。
+若 Git 服务不可用、拉取期间分支变化或指针校验失败，保留现有 `current`。
 
 将三个 Python 文件 `refresh_desktop_update_service.py`、`prepare_desktop_update_service.py`、
 `generate_desktop_update_manifest.py` 放到 root 管理的 `/opt/langame-desktop-updates/`。
-需要 Python 3.11+，不需要 pip 依赖。将应用的**公开** updater key 存到 root 管理的
+需要 Python 3.11+ 和支持 HTTPS 部分克隆的 Git（已用 Git 2.43 验证），无需安装 pip 依赖。
+将应用的**公开** updater key 存到 root 管理的
 `/etc/langame-desktop-updates/desktop-updates.pub`，不得放入私钥。独立目录由 root 拥有且为
 `0755`，公钥文件为 `0644`，让专用服务用户能读取；不要放宽现有 `/etc/langame` 等其他
 服务配置目录的权限。管理员预建无交互登录的 `lgsm-updates`
@@ -99,8 +119,8 @@ Nginx reload。APNIC 表仍须单独按期刷新并 `nginx -t` / reload；31 天
 示例清单、空清单或假成功。刷新失败时已安装旧清单仍可读取；这仅证明已有版本可用，
 不证明已取得最新版本。以 `systemctl status langame-desktop-updates.service`、服务退出码
 和 journal 中 `published` / `unchanged` 结果核查刷新状态；不要把 timer 活跃当作发布成功。
-网络读取有 deadline，systemd 另设 60 秒总上限；每五分钟执行一次，不在失败任务内重试。
-首次读取成功不保证后续 API 可用性；新指针可见性仍取决于服务下次成功刷新，并非即时推送。
+一次刷新中的 Git 命令共享 40 秒，systemd 设 60 秒总上限。原定时器每五分钟刷新一次，
+另有最多 30 秒随机延迟。失败留待下轮处理。发布器和服务器分别轮询，镜像复制和两边的等待时间会累加。
 
 已发布 pointer 的记录需要修正时提升版本，不能在同版本下静默替换签名或附件。紧急回退
 由管理员显式停 timer、核验旧目录后恢复旧 symlink；默认服务会拒绝从远端触发的降级。
@@ -195,6 +215,6 @@ python -B -m unittest scripts.tests.test_desktop_update_service scripts.tests.te
 - [GitCode 官方固定版本附件下载 API](https://docs.gitcode.com/en/docs/apis/get-api-v-5-repos-owner-repo-releases-attach-files-file-name-download/)
 - [GH-Proxy 服务条款](https://gh-proxy.com/terms)
 
-原子 symlink、锁及故障恢复的五个发布测试仅在 POSIX/Linux 运行；Windows 不具备同一
+涉及原子 symlink、锁及故障恢复的发布测试仅在 POSIX/Linux 运行；Windows 不具备同一
 symlink 权限/语义时明确跳过。部署验收必须在 Linux 跑完整套件，并追加真实 Nginx 1.24
 语法与 HTTP 行为检查，不能把 Windows 部分通过宣称为服务器验收完成。

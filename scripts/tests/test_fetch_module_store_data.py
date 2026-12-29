@@ -27,6 +27,13 @@ class StoreTrailerTests(unittest.TestCase):
     def trailers(self, *movies: dict) -> list[dict]:
         return build_entry("dontstarve", 322330, {"movies": list(movies)})["trailers"]
 
+    def test_evrima_skips_only_the_pre_evrima_trailer_before_applying_the_limit(self):
+        old_trailer = {"id": 256700115, "hls_h264": self.HLS}
+        movies = [old_trailer, {"id": 2, "hls_h264": self.HLS}, {"id": 3, "hls_h264": self.HLS}]
+        entry = build_entry("theisle", 376210, {"movies": movies})
+        self.assertEqual([movie["id"] for movie in entry["trailers"]], [2, 3])
+        self.assertEqual(self.trailers(old_trailer)[0]["id"], 256700115)
+
     def test_prefers_hls_and_preserves_trailer_metadata(self):
         self.assertEqual(self.trailers({
             "id": 42, "name": "Launch trailer", "thumbnail": self.POSTER, "highlight": True,

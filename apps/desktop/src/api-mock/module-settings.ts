@@ -366,16 +366,10 @@ function buildMockSevenDaysToDieSettings(name: string, instanceId: string) {
 
 function buildMockGenericSchemaSettings(moduleId: string, name: string, instanceId: string): Record<string, unknown> {
   const schema = mockModuleSchemasById[moduleId] ?? { properties: {} };
-  const defaults = buildMockSchemaDefaults(schema, {
+  return buildMockSchemaDefaults(schema, {
     instanceId,
     instanceName: name
   });
-
-  if (Object.prototype.hasOwnProperty.call(schema.properties ?? {}, "server_name")) {
-    defaults.server_name = name;
-  }
-
-  return defaults;
 }
 
 function buildMockTerrariaSettings(name: string) {
@@ -420,12 +414,12 @@ function buildMockTerrariaSettings(name: string) {
 }
 
 export function buildMockBackupUsesDeclaredSavesPath(summary: Pick<InstanceSummary, "module_id">): boolean {
-  return !["conanexiles"].includes(summary.module_id);
+  return !["conanexiles", "tabletopsimulator"].includes(summary.module_id);
 }
 
 export function buildMockPorts(moduleId: string): PortBinding[] {
   const manifestPorts = parseMockDefaultPortsFromModuleToml(moduleId);
-  if (manifestPorts.length > 0) {
+  if (manifestPorts.length > 0 || moduleId === "tabletopsimulator") {
     return manifestPorts;
   }
 

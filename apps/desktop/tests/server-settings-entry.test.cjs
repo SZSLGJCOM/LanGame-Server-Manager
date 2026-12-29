@@ -19,6 +19,7 @@ function registerTypeScriptRequireExtension(extension) {
 
 registerTypeScriptRequireExtension(".ts");
 registerTypeScriptRequireExtension(".tsx");
+const { CANONICAL_GAME_CONFIG_ACCEPTANCE_MODULE_IDS: expectedModuleIds } = require("./helpers/configuration-module-acceptance.ts");
 require.extensions[".css"] = function compileEmptyCss(module) {
   module._compile("", module.filename);
 };
@@ -107,7 +108,7 @@ test("all bundled schemas preserve explicit sections and expose core tabs", () =
     .map((entry) => entry.name)
     .sort();
 
-  assert.equal(moduleIds.length, 36, "the bundled schema contract covers exactly 36 modules");
+  assert.deepEqual(moduleIds, expectedModuleIds);
 
   for (const moduleId of moduleIds) {
     const schemaJson = readSource("modules", moduleId, "schema.json");

@@ -86,13 +86,43 @@ pub(super) fn validate_password_binding(
 #[cfg(windows)]
 impl SpawnCommand<'_> {
     pub(super) fn windows_environment(&self) -> Option<Vec<u16>> {
-        if self.environment.is_empty() {
+        let exclusions = self.inherited_exclusions();
+        if self.environment.is_empty() && exclusions.is_empty() {
             return None;
         }
         Some(windows_environment_block(
             std::env::vars_os(),
             self.environment,
+            exclusions,
         ))
+    }
+
+    fn inherited_exclusions(&self) -> &'static [&'static str] {
+        use crate::TabletopLaunch;
+        let Some(name) = Path::new(self.executable)
+            .file_name()
+            .and_then(|s| s.to_str())
+        else {
+            return &[];
+        };
+        // SRCDS build 26770943 also crashes on quit if it receives the
+        // Steam client's app identity through the parent environment.
+        if name.eq_ignore_ascii_case("srcds.exe")
+            && self
+                .args
+                .windows(2)
+                .any(|pair| pair == ["-game", "left4dead2"])
+        {
+            return &["SteamAppId", "SteamGameId"];
+        }
+        // This CLI switch can request data deletion instead of hosting.
+        if name.eq_ignore_ascii_case(TabletopLaunch::EXECUTABLE)
+            && self.environment.contains_key(TabletopLaunch::LOGIN)
+            && self.environment.contains_key(TabletopLaunch::AUTH)
+        {
+            return &["TTS_SERVER_ANALYTICS"];
+        }
+        &[]
     }
 }
 
@@ -100,15 +130,16 @@ impl SpawnCommand<'_> {
 fn windows_environment_block(
     inherited: impl IntoIterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
     overrides: &BTreeMap<String, String>,
+    exclusions: &[&str],
 ) -> Vec<u16> {
     use std::os::windows::ffi::OsStrExt;
 
     let mut entries = inherited
         .into_iter()
         .filter(|(name, _)| {
-            !overrides
-                .keys()
-                .any(|key| name.to_string_lossy().eq_ignore_ascii_case(key))
+            let name = name.to_string_lossy();
+            !exclusions.iter().any(|key| name.eq_ignore_ascii_case(key))
+                && !overrides.keys().any(|key| name.eq_ignore_ascii_case(key))
         })
         .chain(
             overrides
@@ -196,7 +227,7 @@ mod tests {
         .into_iter()
         .map(|(key, value)| (key.into(), value.into()));
         let overrides = BTreeMap::from([("PATH".into(), "D:/工具/bin".into())]);
-        let block = windows_environment_block(inherited, &overrides);
+        let block = windows_environment_block(inherited, &overrides, &[]);
         assert!(block.ends_with(&[0, 0]));
         let text = String::from_utf16(&block).expect("UTF-16 environment");
         let entries = text
@@ -207,6 +238,80 @@ mod tests {
             entries,
             ["=D:=D:/working", "PATH=D:/工具/bin", "TEMP=D:/scratch"]
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn l4d2_does_not_inherit_a_client_app_id_even_without_module_overrides() {
+        let args = ["-console", "-game", "left4dead2"].map(str::to_owned);
+        let mut cmd = SpawnCommand {
+            executable: "bin/SRCDS.exe",
+            args: &args,
+            working_directory: Path::new("bin"),
+            environment: &BTreeMap::new(),
+        };
+        assert!(cmd.windows_environment().is_some());
+        let inherited = [
+            ("steamAPPID", "550"),
+            ("SteamGameID", "550"),
+            ("Path", "bin"),
+        ]
+        .map(|(key, value)| (key.into(), value.into()));
+        let block =
+            windows_environment_block(inherited, cmd.environment, cmd.inherited_exclusions());
+        assert_eq!(String::from_utf16(&block).unwrap(), "Path=bin\0\0");
+        cmd.executable = "other.exe";
+        assert!(cmd.windows_environment().is_none());
+        cmd.executable = "srcds.exe";
+        cmd.args = &args[..1];
+        assert!(cmd.windows_environment().is_none());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn tabletop_filters_inherited_cli_actions_and_replaces_both_tokens_only_for_its_server() {
+        use crate::TabletopLaunch;
+        let overrides = BTreeMap::from([
+            (TabletopLaunch::LOGIN.into(), "instance-login".into()),
+            (TabletopLaunch::AUTH.into(), "instance-auth".into()),
+        ]);
+        let render = |executable| {
+            let inherited = [
+                ("tts_server_ANALYTICS", "delete"),
+                ("TTS_SERVER_login_TOKEN", "other-login"),
+                ("tts_server_auth_token", "other-auth"),
+                ("Path", "bin"),
+            ]
+            .map(|(name, value)| (name.into(), value.into()));
+            let cmd = SpawnCommand {
+                executable,
+                args: &[],
+                working_directory: Path::new("."),
+                environment: &overrides,
+            };
+            String::from_utf16(&windows_environment_block(
+                inherited,
+                &overrides,
+                cmd.inherited_exclusions(),
+            ))
+            .unwrap()
+        };
+        let block = render("Tabletop Simulator.exe");
+        let entries = block
+            .strip_suffix("\0\0")
+            .unwrap()
+            .split('\0')
+            .map(|entry| entry.split_once('=').unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            entries,
+            [
+                ("Path", "bin"),
+                (TabletopLaunch::AUTH, "instance-auth"),
+                (TabletopLaunch::LOGIN, "instance-login"),
+            ]
+        );
+        assert!(render("other.exe").contains("tts_server_ANALYTICS=delete\0"));
     }
 
     #[cfg(windows)]

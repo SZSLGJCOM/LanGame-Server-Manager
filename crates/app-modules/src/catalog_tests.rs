@@ -41,6 +41,62 @@ impl Drop for Fixture {
 }
 
 #[test]
+fn shipped_theisle_uses_the_evrima_server_branch() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../modules");
+    let module = discover_module(root, "theisle").unwrap().unwrap();
+    assert_eq!(module.summary.steam_app_id, Some(412680));
+    assert_eq!(
+        module.install.unwrap().steam_branch(),
+        Some(app_core::SteamBranch::Evrima)
+    );
+}
+
+#[test]
+fn steam_branch_is_typed_and_exclusive_to_the_declared_server_app() {
+    let fixture = Fixture::new();
+    let manifest = format!(
+        "{MANIFEST}steam_app_id = 412680\n[install]\nshared_game_dir = 'fixture'\nsteam_branch = 'evrima'\n"
+    );
+    let path = fixture.module.join("module.toml");
+    fs::write(&path, &manifest).unwrap();
+    let spec = fixture.discover().unwrap().install.unwrap();
+    assert_eq!(spec.steam_branch(), Some(app_core::SteamBranch::Evrima));
+    assert!(spec.is_steam_install_for(412680));
+    assert!(!spec.is_steam_install_for(376210));
+    let wire = serde_json::to_value(&spec).unwrap();
+    assert_eq!(wire["source"], "steam_evrima");
+    assert_eq!(
+        serde_json::from_value::<InstallSpec>(wire)
+            .unwrap()
+            .steam_branch(),
+        spec.steam_branch()
+    );
+    for invalid in [
+        manifest.replace("'evrima'", r#""evrima\nquit""#),
+        manifest.replace("'evrima'", "'evrima validate'"),
+        manifest.replace("'evrima'", "'public'"),
+        manifest.replace("'evrima'", "'EVRIMA'"),
+        manifest.replace("412680", "376210"),
+        manifest.replace("steam_app_id = 412680", ""),
+        manifest.replace("shared_game_dir = 'fixture'", ""),
+        manifest.replace("steam_branch = 'evrima'", "source = 'steam_evrima'"),
+        format!("{manifest}source = 'minecraft_java'"),
+        format!("{manifest}[install.minecraft]"),
+        format!("{manifest}download_url_windows = 'https://example.invalid/server.zip'"),
+    ] {
+        fs::write(&path, &invalid).unwrap();
+        assert!(
+            matches!(
+                fixture.discover(),
+                Err(ModuleDiscoveryError::ParseManifest { .. }
+                    | ModuleDiscoveryError::InvalidInstall { .. })
+            ),
+            "{invalid}"
+        );
+    }
+}
+
+#[test]
 fn changed_manifest_with_the_same_timestamp_is_reparsed_and_rejected_when_invalid() {
     let fixture = Fixture::new();
     let path = fixture.module.join("module.toml");

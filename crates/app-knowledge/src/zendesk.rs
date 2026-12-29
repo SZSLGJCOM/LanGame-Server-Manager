@@ -22,8 +22,8 @@ struct PublisherArticlePolicy {
     article_ids: &'static [u64],
 }
 
-// Exact reviewed publishers and article IDs only. Minecraft's public website
-// uses a same-origin proxy; its envelope retains the publisher's Zendesk host.
+// Exact reviewed publishers and article IDs only. The Java and Bedrock
+// guides have independent API contracts and share the Minecraft Help site.
 const PUBLISHERS: &[PublisherArticlePolicy] = &[
     PublisherArticlePolicy {
         module_id: "enshrouded",
@@ -72,6 +72,16 @@ const PUBLISHERS: &[PublisherArticlePolicy] = &[
         response_host: "minecrafthelp.zendesk.com",
         citation_host: "help.minecraft.net",
         article_ids: &[360058525452],
+    },
+    PublisherArticlePolicy {
+        module_id: "minecraftbedrock",
+        source_id: "mojang-bedrock-help",
+        api_host: "minecrafthelp.zendesk.com",
+        api_path: API_PATH,
+        api_suffix: ".json",
+        response_host: "minecrafthelp.zendesk.com",
+        citation_host: "help.minecraft.net",
+        article_ids: &[49914677714957],
     },
 ];
 

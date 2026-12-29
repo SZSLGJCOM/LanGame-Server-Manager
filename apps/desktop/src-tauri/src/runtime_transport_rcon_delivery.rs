@@ -23,13 +23,16 @@ impl RconCommandFailure {
     }
 }
 
-fn ark_first_shutdown_response(module_id: &str, command: &str) -> bool {
-    matches!(module_id, "arksurvivalevolved" | "arksurvivalascended") && command == "DoExit"
+fn use_first_shutdown_response(module_id: &str, command: &str) -> bool {
+    matches!(
+        (module_id, command),
+        ("arksurvivalevolved" | "arksurvivalascended", "DoExit") | ("left4dead2", "quit")
+    )
 }
 
-// Ordinary RCON requests still require a complete response. ARK's exact DoExit
-// must release RCON after its first response: a follow-up query contends with
-// native shutdown. Only independently observed full-tree exit proves stopping.
+// ARK DoExit and Left 4 Dead 2 quit can close the server before a second
+// RCON frame. Accept only a matching response, then independently wait for
+// the entire process tree. Ordinary requests still need a complete response.
 pub(crate) fn source_rcon_shutdown_exec(
     module_id: &str,
     endpoint: &str,
@@ -53,9 +56,9 @@ pub(crate) fn source_rcon_shutdown_exec(
             &mut attempted,
         )
     } else {
-        let first_shutdown_response = ark_first_shutdown_response(module_id, command);
+        let first_shutdown_response = use_first_shutdown_response(module_id, command);
         let completion = match module_id {
-            _ if first_shutdown_response => SourceRconCompletion::ArkShutdownFirstResponse,
+            _ if first_shutdown_response => SourceRconCompletion::ShutdownFirstResponse,
             "arksurvivalevolved" | "arksurvivalascended" | "squad" => {
                 SourceRconCompletion::PlayerList
             }

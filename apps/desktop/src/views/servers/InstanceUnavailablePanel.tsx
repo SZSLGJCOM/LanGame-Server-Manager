@@ -10,6 +10,7 @@ import "./instance-unavailable.css";
 
 interface InstanceUnavailablePanelProps {
   instanceId: string;
+  moduleId?: string;
   error?: string | null;
   loading: boolean;
   deleteDisabled: boolean;
@@ -50,7 +51,7 @@ export function InstanceUnavailablePanel(props: InstanceUnavailablePanelProps) {
       <summary>{t("servers.unavailable.diagnostics")}</summary>
       {diagnosticsOpen ? <>
         {props.error ? <p className="instance-unavailable-error">{formatInstancePanelError(props.error, t)}</p> : null}
-        <InstanceIsolationPanel instanceId={props.instanceId} onOpenLocalPath={props.onOpenLocalPath} />
+        <InstanceIsolationPanel instanceId={props.instanceId} moduleId={props.moduleId} onOpenLocalPath={props.onOpenLocalPath} />
       </> : null}
     </details> : null}
   </div>;

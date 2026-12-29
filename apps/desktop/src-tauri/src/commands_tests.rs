@@ -31,7 +31,7 @@ mod ark_tools_tests;
 
 #[cfg(windows)]
 #[path = "commands_native_firewall.rs"]
-mod native_firewall;
+pub(super) mod native_firewall;
 
 #[path = "commands_assistant_bind_ip_tests.rs"]
 mod assistant_bind_ip_tests;
@@ -99,6 +99,35 @@ pub(in crate::commands) fn temp_test_dir(label: &str) -> PathBuf {
 
 pub(super) fn command_smoke_lock() -> &'static tokio::sync::Mutex<()> {
     COMMAND_SMOKE_LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
+}
+
+fn seed_steam_branch_manifest(
+    install_root: &Path,
+    install: &app_core::InstallSpec,
+) -> std::io::Result<()> {
+    let Some(branch) = install.steam_branch() else {
+        return Ok(());
+    };
+    // A binary alone cannot identify a non-default Steam branch. Model both
+    // the requested and mounted branch with synthetic build and manifest IDs.
+    let steamapps = install_root.join("steamapps");
+    fs::create_dir_all(&steamapps)?;
+    let app_id = branch.app_id();
+    fs::write(
+        steamapps.join(format!("appmanifest_{app_id}.acf")),
+        format!(
+            r#""AppState" {{
+                "appid" "{app_id}"
+                "StateFlags" "4"
+                "buildid" "1"
+                "InstalledDepots" {{ "{depot}" {{ "manifest" "1" }} }}
+                "UserConfig" {{ "BetaKey" "{name}" }}
+                "MountedConfig" {{ "BetaKey" "{name}" }}
+            }}"#,
+            depot = branch.windows_depot(),
+            name = branch.as_str(),
+        ),
+    )
 }
 
 #[tokio::test]

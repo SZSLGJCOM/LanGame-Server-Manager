@@ -60,6 +60,15 @@ class StoreMediaUrlTests(unittest.TestCase):
             self.assertFalse(is_allowed_media_url(f"{url}?different=1"))
             self.assertFalse(is_allowed_media_url("https://official.invalid/file.zip"))
 
+    def test_catalog_cover_is_optional_and_obeys_the_same_trust_policy_as_the_header(self):
+        header = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4000/header.jpg"
+        game = build_entry("garrysmod", 4000, {"header_image": header})
+        self.assertIn("/steam/apps/4000/", game["catalogCoverUrl"])
+        self.assertEqual(validate_entry("garrysmod", game), [])
+        game["catalogCoverUrl"] = "https://unapproved.example.invalid/cover.jpg"
+        self.assertEqual(validate_entry("garrysmod", game), ["untrusted catalogCoverUrl"])
+        self.assertNotIn("catalogCoverUrl", build_entry("garrysmod", 4020, {}))
+
     def test_store_payload_fixture_round_trips_new_sources_without_fetching_or_rewriting(self):
         image = "https://shared.cdn.steamchina.queniuam.com/store_item_assets/steam/apps/322330/header.jpg?t=123"
         video = "https://video.fastly.steamstatic.com/store_trailers/123/movie.m3u8"

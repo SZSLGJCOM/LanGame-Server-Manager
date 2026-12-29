@@ -1,0 +1,31 @@
+import type { MessageCatalog } from "../../i18n-config";
+
+export const EN_US_THE_ISLE_MESSAGES: MessageCatalog = {
+  "servers.theisle.browserSummary": "Server browser",
+  "servers.theisle.browserInstructions": "Use The Isle’s Evrima branch and search for the server name in the in-game server browser. Legacy clients cannot join.",
+  "theisle.settings.eosSetup": "Open Maintenance → Runtime → Directories → Data location. Before the first launch, save Engine.ini as UTF-8 in that instance’s data folder.",
+  "theisle.settings.eosSource": "Follow the developer’s guide to add both authorized server settings under [EpicOnlineServices]. Missing settings can cause the server to exit with EOS_NotConfigured.",
+  "theisle.settings.eosPrivacy": "LanGame copies only these settings to the server’s working copy at launch. Never share the original with saves or paste credentials into room settings, launch arguments or logs.",
+  "theisle.settings.eosGuide": "Open the developer’s dedicated server guide",
+  "theisle.settings.firstStart": "Both the server and game must use the evrima branch. Legacy clients cannot join. Search for the server name in the in-game server browser.",
+  "theisle.settings.sections.room": "Room settings",
+  "theisle.settings.sections.roomDescription": "Choose the name players search for, the player limit and the password for joining.",
+  "theisle.settings.sections.gameplay": "Gameplay",
+  "theisle.settings.sections.gameplayDescription": "Set player communication, replay recording and dinosaur survival rules.",
+  "theisle.settings.sections.world": "World",
+  "theisle.settings.sections.worldDescription": "Set day and night lengths, plant and AI spawning, migration and patrol zones.",
+  "theisle.settings.groups.room.title": "Evrima server",
+  "theisle.settings.groups.room.description": "Players search for the server name in the Evrima server browser.",
+  "theisle.settings.groups.players.title": "Chat and replays",
+  "theisle.settings.groups.players.description": "Choose whether players can use global chat and record replays.",
+  "theisle.settings.groups.survival.title": "Growth and survival",
+  "theisle.settings.groups.survival.description": "Adjust diets, growth, mutations and the rate at which carcasses decay.",
+  "theisle.settings.groups.daylight.title": "Day and night",
+  "theisle.settings.groups.daylight.description": "Set the duration of each part of the cycle in minutes.",
+  "theisle.settings.groups.plants.title": "Vegetation",
+  "theisle.settings.groups.plants.description": "Control plant spawning and its multiplier.",
+  "theisle.settings.groups.wildlife.title": "AI wildlife",
+  "theisle.settings.groups.wildlife.description": "Set the spawning interval and density for AI wildlife.",
+  "theisle.settings.groups.migration.title": "Migration and patrols",
+  "theisle.settings.groups.migration.description": "Configure species migrations, mass migrations and patrol zones separately."
+};

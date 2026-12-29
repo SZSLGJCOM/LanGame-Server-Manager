@@ -8,6 +8,9 @@ use std::time::Duration;
 use app_core::InstanceDetails;
 use app_platform_win::{WindowsFirewallRuleSpec, build_instance_firewall_rule_specs};
 
+#[path = "commands_native_loopback_fixture.rs"]
+pub(in crate::commands) mod loopback;
+
 /// SCUM and isolated Abiotic fixtures have separate explicit acknowledgements.
 /// Their unique instance rules are checked absent before launch and removed
 /// after shutdown. Other modules and unacknowledged elevated runs stay denied.

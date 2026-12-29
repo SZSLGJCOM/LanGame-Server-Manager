@@ -80,6 +80,7 @@ struct ModuleTomlInstall {
     download_url_windows: Option<String>,
     download_integrity_windows: Option<app_core::DownloadIntegritySpec>,
     source: Option<InstallSource>,
+    steam_branch: Option<app_core::SteamBranch>,
     verification_path: Option<String>,
     minecraft: Option<ModuleTomlMinecraftJavaInstall>,
 }
@@ -296,6 +297,8 @@ pub enum ModuleDiscoveryError {
     InvalidPlayerList { path: PathBuf, message: String },
     #[error("module manifest {path} has an invalid storage contract: {message}")]
     InvalidStorage { path: PathBuf, message: String },
+    #[error("module manifest {path} has an invalid install contract: {message}")]
+    InvalidInstall { path: PathBuf, message: String },
 }
 
 fn default_host_surface_for_window_policy(
@@ -1928,12 +1931,18 @@ mod tests {
         let repo_modules_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../modules");
         let modules = discover_modules(&repo_modules_root).expect("discover repo modules");
         let managed_native_window_exceptions = ["sevendaystodie"];
-        let managed_pseudo_console_exceptions = ["barotrauma", "terraria", "unturned"];
+        let managed_pseudo_console_exceptions = [
+            "barotrauma",
+            "garrysmod",
+            "left4dead2",
+            "terraria",
+            "unturned",
+        ];
 
         assert_eq!(
             modules.len(),
-            36,
-            "the reviewed repository catalog should contain all 36 game modules"
+            42,
+            "the reviewed repository catalog should contain all 42 game modules"
         );
 
         let mut managed_terminal_count = 0;
@@ -1984,13 +1993,13 @@ mod tests {
                     .count(),
                 usize::from(matches!(
                     module_id,
-                    "windrose" | "runescapedragonwilds" | "starrupture"
+                    "windrose" | "runescapedragonwilds" | "starrupture" | "theisle"
                 )),
                 "{module_id} must use only its declared native GUI command channel"
             );
             if matches!(
                 module_id,
-                "windrose" | "runescapedragonwilds" | "starrupture"
+                "windrose" | "runescapedragonwilds" | "starrupture" | "theisle"
             ) {
                 let shutdown = descriptor
                     .runtime
@@ -2009,7 +2018,12 @@ mod tests {
             }
         }
 
-        assert_eq!(managed_terminal_count, 32);
+        assert_eq!(
+            managed_terminal_count,
+            modules.len()
+                - managed_native_window_exceptions.len()
+                - managed_pseudo_console_exceptions.len()
+        );
         assert_eq!(
             managed_pseudo_console_modules,
             managed_pseudo_console_exceptions

@@ -55,4 +55,6 @@ pub enum StartupLogSource {
         relative_path: String,
     },
     CorekeeperNative,
+    /// A fresh timestamped log in the instance's dedicated profile.
+    SpaceEngineersNative,
 }

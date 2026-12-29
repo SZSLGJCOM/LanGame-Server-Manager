@@ -1,0 +1,110 @@
+status = "best_effort_verified"
+last_verified = "2026-12-29"
+notes = "The Windows tool was installed through a licensed Steam client. Offline probes verified private launch, option parsing, isolated log and CLI paths, failures before Steam login and orderly window closure during Steam retries. Authenticated hosting, discovery, client joins, admin promotion and online table persistence on shutdown remain unverified."
+
+[[sources]]
+id = "steam_27741382"
+kind = "install_probe"
+path = "Steam Tools > Tabletop Simulator Dedicated Server (5868310) / Tabletop Simulator.exe"
+url = "https://www.tabletopsimulator.com/news/patch-notes/v20-0-7-tabletop-simulator-2-0-releases-2-8"
+authority = "Berserk Games and Valve Steam"
+description = "SteamCMD app_info_print 5868310 identified the Windows x64 tool for game 286160, public build 27741382 and depot 5868311. Anonymous app_update returned No subscription. Steam installed the licensed tool with StateFlags 4. Tabletop Simulator.exe SHA-256 is 1a8de825279305ec4f694f5108b8b8227d53225366c6da09a972bd721dd2fbeb. Both game and server must run compatible versions."
+
+[[sources]]
+id = "launch"
+kind = "launch_arg"
+path = "DEDICATED-SERVER-COMMANDS.txt / Launch options and Startup commands"
+authority = "Berserk Games Windows dedicated server build 27741382"
+description = "The Steam launch preset keeps the server private. Omitting -ttsServerPrivate advertises the table. The server accepts a comma-separated list of individual SteamID64 accounts and a two-letter browser country. LanGame limits the list to 24 entries to match the documented maximum simultaneous connections including spectators. This is an input limit chosen by LanGame."
+
+[[sources]]
+id = "setup"
+kind = "documentation"
+path = "DEDICATED-SERVER-QUICK-START.txt / Get the host tokens, Start a private table and Customize your table"
+url = "https://steamcommunity.com/dev/managegameservers"
+authority = "Berserk Games dedicated host guide and Valve Steam Game Server Account Management"
+description = "Generate a distinct Steam game server login token for game 286160 per running host. Obtain the ownership token through tts.exe server token in the regular game. The dedicated process receives both through its private environment. The client and tool share the Windows Documents/My Games/Tabletop Simulator directory. Use a separate Windows account for this server."
+
+[[sources]]
+id = "native"
+kind = "runtime_probe"
+path = "Tabletop Simulator.exe -batchmode -nographics -ttsServerPrivate -ttsApiConfig <data>/tts-api.json -logFile <logs>/TabletopSimulator.log"
+authority = "Isolated Windows Sandbox, build 27741382, networking disabled"
+description = "The executable ran from a disposable copy. Missing and malformed login tokens both produced exit 1. With synthetic offline input, a non-individual administrator ID and a three-letter country each produced exit 1 with an option-specific error. Two individual IDs and a lowercase two-letter country passed parsing. Steam then reported k_EResultNoConnection and retried until the probe stopped the process at 22 seconds. The tool wrote the requested CLI file even on login failure and reported the startup script under the sandbox profile's Documents folder. No real credentials were supplied and no hosting marker appeared."
+
+[[sources]]
+id = "native_shutdown"
+kind = "runtime_probe"
+path = "Tabletop Simulator.exe -batchmode -nographics -ttsServerPrivate / Unity.BatchModeWindow"
+authority = "Isolated Windows Sandbox, build 27741382, networking disabled"
+description = "On two independent launches with synthetic credentials, the server kept retrying after Steam reported no connection. Sending one WM_CLOSE to the managed process's single unowned top-level Unity window produced a fresh Dedicated server stopped (exit code 0). Each process returned 0 within two seconds. A control run without WM_CLOSE kept retrying for at least 22 seconds. This verifies process shutdown only."
+
+[[sources]]
+id = "runtime_contract"
+kind = "documentation"
+path = "Tabletop Simulator_Data/Managed/Assembly-CSharp.dll / SteamSessionManager, SteamGameServerNetworkProvider, DedicatedServerStartup and DirectoryPaths"
+authority = "Berserk Games Windows dedicated server build 27741382"
+description = "Read-only review of SHA-256 345ce0f1603ee559d4c5fbe0cfba09b99c9446b6cd07b066c66a60a51ba53fe7 confirmed the hosting marker includes a Steam server ID, followed by the private join code for unlisted tables. A Workshop load can fail after that marker. The game resolves its Windows Documents directory before considering a profile fallback."
+
+[[items]]
+source = "launch"
+key = "-ttsServerPrivate"
+schema_key = "private_server"
+surface = "launch_arg"
+
+[[items]]
+source = "launch"
+key = "-ttsServerAdmins"
+schema_key = "admin_steam_ids"
+surface = "launch_arg"
+
+[[items]]
+source = "launch"
+key = "-ttsServerCountry"
+schema_key = "server_country"
+surface = "launch_arg"
+
+[[exclusions]]
+source = "setup"
+key = "TTS_SERVER_LOGIN_TOKEN, TTS_SERVER_AUTH_TOKEN"
+reason = "The host supplies per-instance credentials through the child process environment. The corresponding command-line options would expose secrets in process listings."
+
+[[exclusions]]
+source = "setup"
+key = "-batchmode, -nographics"
+reason = "The host always starts the dedicated Windows executable in headless mode."
+
+[[exclusions]]
+source = "launch"
+key = "-ttsApiConfig, -logFile"
+reason = "The host selects instance-local paths for the private CLI configuration and server log."
+
+[[exclusions]]
+source = "launch"
+key = "-ttsServerPasscode"
+reason = "Use the game's new six-digit code on each private launch. A fixed code on the command line would be visible to other processes."
+
+[[exclusions]]
+source = "launch"
+key = "-ttsServerWorkshopMod, load_workshop"
+reason = "Workshop content needs a separate download, load and failure check after Steam hosting. No Workshop management or table-load readiness is declared."
+
+[[exclusions]]
+source = "launch"
+key = "Direct IP, port and bind options"
+reason = "Production sessions use Steam relays. Direct IP and port overrides are editor-only tests. No game or query listener is promised."
+
+[[exclusions]]
+source = "launch"
+key = "TTS_SERVER_ANALYTICS"
+reason = "Optional analytics and deletion requests require a separate operator decision. The module does not opt the server in."
+
+[[exclusions]]
+source = "setup"
+key = "autoexec.cfg, host_game, host_name, host_password, host_max_players, load, load_classic, save"
+reason = "Startup scripts, passwords and saves use the Windows account's shared game directory. LanGame leaves the file and existing tables untouched. Without a host_game command the server defaults to 16 seats and no password."
+
+[[exclusions]]
+source = "runtime_contract"
+key = "tts.exe players, console, session"
+reason = "The local control channel and invites are private. Live player actions require verified identities, permissions and effects on an authenticated server."

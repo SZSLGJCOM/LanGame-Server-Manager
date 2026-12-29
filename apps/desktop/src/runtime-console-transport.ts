@@ -124,6 +124,16 @@ export function resolveRuntimeConsoleTransport(
     : declaredRoutes;
   // A command-specific shutdown fallback is not a competing interactive route.
   if (!routes.length && nativeDeclared) return { available: true, options: { ...nativeOptions }, hint: null };
+  if (!routes.length && (module.summary.id === "tabletopsimulator" || module.summary.id === "spaceengineers")) {
+    return {
+      available: false,
+      options: undefined,
+      hint: {
+        zhCN: "该专服未接入交互命令通道。请使用实例的启动和停止按钮。",
+        en: "Interactive commands are unavailable for this server. Use the instance controls to start and stop it."
+      }
+    };
+  }
   // The lifecycle service owns the private Unreal console. It cannot receive
   // interactive commands through the runtime command API or its stdin fallback.
   if (!routes.length && shutdown.some(command => normalized(command.transport)?.toLowerCase() === "unreal_console")) {

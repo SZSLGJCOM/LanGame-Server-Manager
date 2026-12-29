@@ -138,6 +138,8 @@ impl<R: tauri::Runtime> NativeRuntime<'_, '_, R> {
             started.process_count,
             if elevated_fixture {
                 "owned_elevated_rules"
+            } else if firewall::loopback::applies(storage, details)? {
+                "loopback_test_double"
             } else {
                 "non_elevated_policy"
             },

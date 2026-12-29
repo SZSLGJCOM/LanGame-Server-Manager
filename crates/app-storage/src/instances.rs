@@ -1256,6 +1256,9 @@ async fn update_instance_transaction(
     let result = async {
         let mut tx = pool.begin().await?;
         let record = fetch_instance_record(&mut *tx, &input.id).await?;
+        if input.auto_backup_on_stop {
+            crate::backups::require_instance_save_backups(&record.summary.module_id)?;
+        }
         let config_file_path = record.config_dir.join("instance.json");
         let descriptor = load_module_descriptor(paths, &record.summary.module_id)?;
         let backup_uses_declared_saves_path = module_declares_saves_path(descriptor.as_ref());

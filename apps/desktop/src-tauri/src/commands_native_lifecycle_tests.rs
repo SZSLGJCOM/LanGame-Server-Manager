@@ -705,8 +705,24 @@ async fn run_native_package(
         &mut settings,
         std::env::var("LANGAME_NATIVE_ARK_MAPS").ok().as_deref(),
     )?;
-    let bind_ip = if module_id == "arksurvivalascended"
-        && std::env::var("LANGAME_NATIVE_ARK_LOOPBACK").as_deref() == Ok("true")
+    let loopback = std::env::var("LANGAME_NATIVE_LOOPBACK_FIXTURE").as_deref() == Ok("true");
+    if module_id == "theisle" {
+        if !loopback {
+            return Err("Evrima acceptance requires an isolated loopback fixture.".into());
+        }
+        // EOS may publish the name even though the socket is local.
+        settings.insert("server_name".into(), json!(format!("LGSM-Test-{id}")));
+        settings.insert(
+            "server_password".into(),
+            json!(uuid::Uuid::new_v4().simple().to_string()),
+        );
+    }
+    if loopback && (scope != NativeScope::FullLifecycle || elevated || first_instance.is_some()) {
+        return Err("Loopback fixture requires one non-elevated disposable lifecycle.".into());
+    }
+    let bind_ip = if loopback
+        || (module_id == "arksurvivalascended"
+            && std::env::var("LANGAME_NATIVE_ARK_LOOPBACK").as_deref() == Ok("true"))
     {
         "127.0.0.1"
     } else {
@@ -792,6 +808,9 @@ async fn run_native_package(
         frm.stage(&details, &effective_install_root, &package.root)?;
     }
     let saves_before_start = save_inventory(Path::new(&details.saves_path))?;
+    let _loopback_guard = loopback
+        .then(|| firewall::loopback::register(&package.root, &storage, &details))
+        .transpose()?;
     if elevated_fixture {
         firewall_cleanup = Some(firewall::NativeFirewall::prepare(&details, &package.root)?);
     }

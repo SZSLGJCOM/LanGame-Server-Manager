@@ -45,13 +45,13 @@ impl Options {
             .iter()
             .map(|item| item.summary.id.clone())
             .collect();
-        if actual.len() != 36
+        if actual.len() != 42
             || self.expected_modules.is_empty()
             || !self.expected_modules.is_subset(&actual)
             || self.instance_ids.len() != self.expected_modules.len()
         {
             return Err(
-                "explicit selection must identify one instance per selected module in the current 36-module catalog".into(),
+                "explicit selection must identify one instance per selected module in the current 42-module catalog".into(),
             );
         }
         if !self.output_root.is_absolute()

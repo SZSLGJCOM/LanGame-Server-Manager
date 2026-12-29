@@ -1763,15 +1763,19 @@ fn astroneer_native_template_enables_console_only_with_a_password() {
 fn resolve_template_token_uses_schema_defaults_for_missing_settings() {
     let mut schema_defaults = Map::new();
     schema_defaults.insert(String::from("vac_secure"), Value::Bool(true));
+    schema_defaults.insert(String::from("friendly_fire"), Value::Bool(true));
     schema_defaults.insert(
         String::from("bookmark_host"),
         Value::String(String::from("server.example.com")),
     );
 
-    let settings = Map::from_iter([(
-        String::from("server_name"),
-        Value::String(String::from("深海 & \"Crew\" <One>")),
-    )]);
+    let settings = Map::from_iter([
+        (
+            String::from("server_name"),
+            Value::String(String::from("深海 & \"Crew\" <One>")),
+        ),
+        (String::from("friendly_fire"), Value::Bool(false)),
+    ]);
     let ports: Vec<PortBinding> = Vec::new();
     let root = Path::new("C:/LanGame/tests");
     let context = TemplateRenderContext {
@@ -1794,6 +1798,18 @@ fn resolve_template_token_uses_schema_defaults_for_missing_settings() {
     assert_eq!(
         resolve_template_token("settings.vac_secure", &context),
         Some(String::from("true"))
+    );
+    assert_eq!(
+        render_template_text(
+            "secure {{bit.settings.vac_secure}}\nfire {{bit.settings.friendly_fire}}",
+            &context
+        )
+        .unwrap(),
+        "secure 1\nfire 0"
+    );
+    assert_eq!(
+        resolve_template_token("bit.settings.server_name", &context),
+        None
     );
     assert_eq!(
         resolve_template_token("json.settings.bookmark_host", &context),

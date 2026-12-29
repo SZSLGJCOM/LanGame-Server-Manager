@@ -1,0 +1,72 @@
+id = "theisle"
+name = "The Isle Dedicated Server (Evrima)"
+version = "0.1.0"
+description = "The Isle Evrima dedicated server for Windows. SteamCMD installs the evrima branch. Configure Epic Online Services in the instance's Engine.ini before starting."
+steam_app_id = 412680
+supported_platforms = ["windows"]
+
+[install]
+shared_game_dir = "theisle"
+steam_branch = "evrima"
+verification_path = "TheIsle/Binaries/Win64/TheIsleServer-Win64-Shipping.exe"
+
+[process]
+executable = "TheIsle/Binaries/Win64/TheIsleServer-Win64-Shipping.exe"
+args_template = [
+  "-log",
+  "-unattended",
+  "-NoCrashDialog",
+  "-FORCELOGFLUSH",
+  "-NewConsole",
+  "-stdout",
+  "-FullStdOutLogOutput",
+  "-Port={{ports.game.port}}",
+  "-MULTIHOME={{instance.bind_ip}}",
+  "-UserDir={{paths.data_dir}}"
+]
+working_directory_template = "{{paths.install_root}}/TheIsle/Binaries/Win64"
+window_policy = "background"
+host_surface = "managed_terminal"
+host_notes = "Place the developer's EpicOnlineServices hosting configuration in the instance's data/Engine.ini. Before each launch LanGame merges the two host values into the disposable native Engine.ini. The private Unreal console only accepts quit. Search the Evrima server browser by name. Queue and RCON are disabled."
+
+[[default_ports]]
+name = "game"
+protocol = "udp"
+port = 7777
+
+[runtime.bind_address]
+mode = "strict"
+port_names = ["game"]
+startup_timeout_ms = 180000
+
+[[runtime.port_roles]]
+role = "player"
+port_names = ["game"]
+
+[runtime.player_query]
+protocol = "none"
+
+[runtime.startup_readiness]
+timeout_ms = 600000
+
+[runtime.startup_readiness.probe]
+kind = "runtime_log"
+source = { kind = "instance", relative_path = "data/Saved/Logs/TheIsle.log" }
+
+[runtime.shutdown]
+grace_period_ms = 30000
+
+[[runtime.shutdown.commands]]
+transport = "unreal_console"
+command = "quit"
+wait_after_ms = 25000
+
+[player_management]
+status = "pending_adapter"
+planned_surface = "evrima_binary_rcon"
+reason = "Evrima uses a game-specific RCON protocol. This launch leaves it disabled. No live roster, player identity or moderation effects have been verified."
+verification = "Confirm the authenticated server protocol and target identities with test clients. Verify each action and any required persistence before enabling it."
+
+[storage]
+runtime_copy_exclusions = ["TheIsle/Saved"]
+saves_path_template = "{{paths.data_dir}}/Saved/PlayerData"

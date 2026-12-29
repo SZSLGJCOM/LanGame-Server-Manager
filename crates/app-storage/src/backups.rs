@@ -32,6 +32,20 @@ pub use save_file_listing::{
 #[path = "backups_concurrency_tests.rs"]
 mod concurrency_tests;
 
+/// The server and client share the account's Documents folder. The instance
+/// still owns its configuration and can be archived, but its fallback saves
+/// directory cannot represent the user's tables.
+pub fn supports_instance_save_backups(module_id: &str) -> bool {
+    module_id != "tabletopsimulator"
+}
+
+pub(crate) fn require_instance_save_backups(module_id: &str) -> Result<(), StorageError> {
+    if !supports_instance_save_backups(module_id) {
+        return Err(StorageError::UnmanagedTabletopSaves);
+    }
+    Ok(())
+}
+
 fn require_stopped_backup_source(record: &StoredInstanceRecord) -> Result<(), StorageError> {
     if record.summary.active_process_count > 0
         || matches!(
@@ -140,6 +154,7 @@ async fn create_stopped_backup(
     kind: InstanceBackupKind,
 ) -> Result<InstanceBackupResult, StorageError> {
     let record = load_backup_instance(paths, instance_id).await?;
+    require_instance_save_backups(&record.summary.module_id)?;
     require_stopped_backup_source(&record)?;
     if prefix == CONAN_RECOVERY
         && (record.summary.module_id != "conanexiles"
@@ -184,6 +199,7 @@ pub async fn create_instance_pre_restore_backup(
     source_backup_id: &str,
 ) -> Result<InstanceBackupResult, StorageError> {
     let record = load_backup_instance(paths, instance_id).await?;
+    require_instance_save_backups(&record.summary.module_id)?;
     require_stopped_backup_source(&record)?;
     let (_, saves_dir) = resolve_backup_roots(paths, &record)?;
     let instance_id = instance_id.to_owned();
@@ -343,6 +359,7 @@ where
         let result = async {
             let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
             let record = fetch_instance_record(&mut *tx, &instance_id).await?;
+            require_instance_save_backups(&record.summary.module_id)?;
             require_stopped_backup_source(&record)?;
             let (install_root, saves_dir) = resolve_backup_roots(&paths, &record)?;
             ensure_instance_paths_available(

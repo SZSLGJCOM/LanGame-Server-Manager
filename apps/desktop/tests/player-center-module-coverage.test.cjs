@@ -201,10 +201,10 @@ test("mock TOML strings preserve basic, literal, and multiline command templates
   assert.equal(readMockTomlString("value = '''\nraw \\ value\n'''", "value"), "raw \\ value\n");
 });
 
-test("all 36 module manifests project every declared runtime action into the mock API", async () => {
+test("all 42 module manifests project every declared runtime action into the mock API", async () => {
   const ids = moduleIds();
   const detailsById = await allModuleDetails();
-  assert.equal(ids.length, 36);
+  assert.equal(ids.length, 42);
 
   let projectedActionCount = 0;
   for (const moduleId of ids) {
@@ -269,7 +269,7 @@ test("all 36 module manifests project every declared runtime action into the moc
   assert.equal(projectedActionCount, ids.reduce((count, id) => count + readMockTomlArrayTables(mockModuleTomlById[id], "runtime.player_actions").length, 0));
 });
 
-test("online, manual-ID, access-control, and unsupported surfaces cover 36/36 modules", async () => {
+test("online, manual-ID, access-control, and unsupported surfaces cover 42/42 modules", async () => {
   const ids = moduleIds();
   const detailsById = await allModuleDetails();
   const rows = matrixRows();
@@ -287,6 +287,20 @@ test("online, manual-ID, access-control, and unsupported surfaces cover 36/36 mo
     }, `${moduleId} matrix differs from module authority`);
   }
 
+});
+
+test("Tabletop administrator edits use individual Steam accounts and respect the roster limit", () => {
+  const { applyPlayerAccessMutation, canonicalPlayerAccessIdentity } = require(path.join(desktopRoot, "src", "domain", "player-access.ts"));
+  const property = accessFields("tabletopsimulator").find(([key]) => key === "admin_steam_ids")[1];
+  const ids = Array.from({ length: 25 }, (_, index) => (76561197960265729n + BigInt(index)).toString());
+  for (const bad of ["76561197960265728", "76561202255233024", "00000000000000001"]) {
+    assert.equal(canonicalPlayerAccessIdentity("steam64", bad, property), null);
+    assert.throws(() => applyPlayerAccessMutation(property, "", "add", bad), /codec/);
+  }
+  const full = applyPlayerAccessMutation(property, ids.slice(0, 23).join(","), "add", ids[23]);
+  assert.equal(full.value, ids.slice(0, 24).join("\n"));
+  assert.throws(() => applyPlayerAccessMutation(property, full.value, "add", ids[24]), /24/);
+  assert.equal(applyPlayerAccessMutation(property, full.value, "remove", ids[23]).value, ids.slice(0, 23).join("\n"));
 });
 
 test("schema-backed access control is complete and never inferred from online players", async () => {
@@ -495,7 +509,7 @@ for (const [moduleId, actions] of [
   });
 }
 
-test("all 36 mock live-player states follow their declared collectors", async () => {
+test("all 42 mock live-player states follow their declared collectors", async () => {
   const detailsById = await allModuleDetails();
   const store = new MockLivePlayerStore({ now: () => 10_000 });
   for (const moduleId of moduleIds()) {

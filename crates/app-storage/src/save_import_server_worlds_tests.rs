@@ -393,3 +393,6 @@ fn save_import_server_worlds_sevendays_builtin_saves_root_and_missing_map_bounda
 
 #[path = "save_import_server_worlds_identity_tests.rs"]
 mod identity_tests;
+
+#[path = "save_import_server_worlds_selection_tests.rs"]
+mod selection_tests;

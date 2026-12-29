@@ -43,6 +43,15 @@ const ARTICLES: &[ReviewedArticle] = &[
         id: 360058525452,
         title: "How to Setup a Minecraft: Java Edition Server",
     },
+    ReviewedArticle {
+        module_id: "minecraftbedrock",
+        source_id: "mojang-bedrock-help",
+        api: "https://minecrafthelp.zendesk.com/api/v2/help_center/en-us/articles/49914677714957.json",
+        response_url: "https://minecrafthelp.zendesk.com/hc/en-us/articles/49914677714957-How-to-Set-Up-a-Minecraft-Bedrock-Edition-Server",
+        citation: "https://help.minecraft.net/hc/en-us/articles/49914677714957",
+        id: 49914677714957,
+        title: "How to Set Up a Minecraft: Bedrock Edition Server",
+    },
 ];
 
 fn source(article: &ReviewedArticle) -> sources::Source {

@@ -68,7 +68,9 @@ Treat the public proxy as an untrusted third party and review its policies. Befo
 
 The updater requires the trusted signature comment to contain the advertised version. Do not disable `requireSignedVersion` for a mirror: an old, validly signed binary must not be relabeled as a newer update. The pinned Tauri bundler writes the version into its signed comment; exported artifacts retain those signature bytes unchanged.
 
-Automatic updates reject small installers exceeding 256 MiB; oversized bodies or advertised lengths cancel that source before installation. This is a response-byte rejection threshold, not a hard process-memory limit: the plugin cancels at its next asynchronous yield and may allocate the current chunk and extra buffer capacity first. The mirror publisher enforces the same small-package limit. Offline companions remain manual downloads. When a scheduled mirror publisher is deployed, it polls stable GitHub Releases every five minutes and verifies all seven attachments before publishing the GitCode pointer. Keep the GitHub mirror workflow disabled when running an external publisher so only one writer updates the pointer. See the [service guide](../deploy/desktop-updates/README.md) for credential storage, routing and recovery. Complete the first live synchronization and metadata-service acceptance before publishing regional builds.
+Automatic updates reject small installers exceeding 256 MiB. An oversized body or advertised length cancels that source before installation. The limit applies to response bytes. The plugin may allocate the current chunk and extra buffer capacity before cancellation. The mirror publisher enforces the same limit. Offline packages remain manual downloads.
+
+The scheduled publisher checks GitHub every five minutes, verifies all seven attachments and commits the release pointer to GitCode. The regional service checks the public Git branch over HTTPS and retrieves the pointer when the commit or the verified local release changes. This keeps the shared anonymous raw API quota out of the refresh path. Keep the GitHub mirror workflow disabled while the external publisher is active. Follow the [service guide](../deploy/desktop-updates/README.md) to verify both download routes and the live manifests before enabling regional builds.
 
 ## Build signed installers on a portable Windows build host
 
@@ -204,7 +206,7 @@ References: [Tauri updater and static JSON](https://v2.tauri.app/plugin/updater/
 2. 在仓库外的新目录准备 UTF-8 更新说明。普通 Windows 主机使用 `-BuildPortable`；受管主机通过 `-ManagedBuildAdapter` 或 `LGSM_DESKTOP_BUILD_ADAPTER` 指定仓库外 PowerShell 适配器并使用 `-BuildManaged`；适配器执行构建及回执验证，签名和更新选项保持一致。无法安全复用构建目录时，可加 `-FreshTarget` 申请受管独立目录，仍遵守资源准入与容量限制。私钥通过发行环境传入，保留现有 updater 公钥。
    已配置的发行机可从 `%LOCALAPPDATA%\LanGame\ReleaseSigning\Build-LgsmRelease.ps1` 进入。先用 `-CheckOnly` 核对公钥，构建时指定 `-OutputRoot`、`-EvidenceRoot` 和 `-NotesFile`，离线包另加 `-OfflineInstaller`。此入口只构建，不发布。
 3. 小包使用 `embedBootstrapper`，缺 WebView2 时从微软联网安装。用独立输出目录加 `-OfflineInstaller` 构建内嵌完整 WebView2 的离线包；两包版本、更新通道与签名密钥一致。
-4. `-EnableGitHubUpdates` 启用 GitHub 更新。`-EnableRegionalUpdates` 优先查询官网地区清单，地区清单不可用或未发现新版本时再查 GitHub。GitHub 确认已是最新版即停止检查，只有未能取得有效结果时才通过公共代理 `gh-proxy.org` 查询。未配置更新源时不发起检查。地区服务、GitCode 附件与匿名读取须先通过[部署验收](../deploy/desktop-updates/README.md)。
+4. `-EnableGitHubUpdates` 启用 GitHub 更新。`-EnableRegionalUpdates` 优先查询官网地区清单，地区清单不可用或未发现新版本时再查 GitHub。GitHub 确认已是最新版即停止检查，只有未能取得有效结果时才通过公共代理 `gh-proxy.org` 查询。未配置更新源时不发起检查。地区服务通过 HTTPS Git 匿名读取 GitCode 已发布的版本指针。首次启用前须验证指针、两地清单和附件，见[部署验收](../deploy/desktop-updates/README.md)。
 5. 检查实际安装包、两份 updater 签名、微软 WebView2 载荷签名和两个应用可执行文件的运行库依赖。在隔离 Windows 环境执行安装、升级、卸载、数据保留、真实开服和旧版在线更新验收。编译测试或配置回执不能替代实际安装。
 6. 创建正式 `v<version>` Release，上传两包、两份 `.exe.sig`、`latest.json`、`SHA256SUMS` 和 `SHA256SUMS.offline`。核对上传后文件名、版本、哈希与匿名下载；本地计划和回执不上传。
 7. 核实镜像发布器的该版本记录为 `succeeded`，再核对官网地区清单和 GitCode 的完整版本指针。使用自托管发布器时，GitHub 镜像工作流保持禁用，确保只有一个发布者。

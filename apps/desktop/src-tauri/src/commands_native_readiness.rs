@@ -24,6 +24,7 @@ pub(super) use windrose_world::verified_world_id as verified_windrose_world_id;
 pub(super) struct ProbeBaselines {
     logs: HashMap<PathBuf, LogBaseline>,
     returntomoria: Option<native_status::Baseline>,
+    space_engineers: Option<crate::commands::space_engineers_log::Baseline>,
 }
 
 #[derive(Clone, Copy)]
@@ -116,6 +117,7 @@ enum Probe {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum LogSource {
+    SpaceEngineersNative,
     Process { process_key: String },
     NativeProcess { process_key: String },
     Instance { path: PathBuf },
@@ -224,6 +226,13 @@ impl SmokeManifest {
                         );
                     }
                     for source in sources {
+                        if matches!(source, LogSource::SpaceEngineersNative)
+                            && descriptor.summary.id != "spaceengineers"
+                        {
+                            return Err(
+                                "Space Engineers log probes require their native profile".into()
+                            );
+                        }
                         if let LogSource::NativeProcess { process_key } = source
                             && (descriptor.summary.id != "corekeeper" || process_key != "main")
                         {
@@ -287,6 +296,7 @@ impl SmokeManifest {
         let mut result = ProbeBaselines {
             logs: HashMap::new(),
             returntomoria: None,
+            space_engineers: None,
         };
         for probe in &self.probes {
             if matches!(probe, Probe::ReturntomoriaStatus { .. }) {
@@ -294,6 +304,11 @@ impl SmokeManifest {
             }
             if let Probe::LogMarker { sources, .. } = probe {
                 for source in sources {
+                    if matches!(source, LogSource::SpaceEngineersNative) {
+                        use crate::commands::space_engineers_log::{Baseline, profile};
+                        result.space_engineers = Some(Baseline::capture(&profile(instance)?)?);
+                        continue;
+                    }
                     if let Some(path) = log_path(source, instance, install_root)?
                         && let std::collections::hash_map::Entry::Vacant(entry) =
                             result.logs.entry(path)
@@ -504,7 +519,16 @@ impl SmokeManifest {
                     } => {
                         let mut matched = false;
                         for source in sources {
-                            if let Some(path) = log_path(source, instance, install_root)? {
+                            let path = if matches!(source, LogSource::SpaceEngineersNative) {
+                                baselines
+                                    .space_engineers
+                                    .as_ref()
+                                    .ok_or("Missing Space Engineers log baseline")?
+                                    .created_log()?
+                            } else {
+                                log_path(source, instance, install_root)?
+                            };
+                            if let Some(path) = path {
                                 let baseline = baselines.logs.entry(path.clone()).or_default();
                                 matched |= new_log_contains(&path, baseline, any_of)?;
                             }
@@ -776,6 +800,8 @@ fn log_path(
         .and_then(Path::parent)
         .ok_or("missing instance root")?;
     Ok(match source {
+        // Only a pre-launch snapshot can identify a new profile log.
+        LogSource::SpaceEngineersNative => None,
         LogSource::Install { path } => Some(install_root.join(path)),
         LogSource::Instance { path } => Some(instance_root.join(path)),
         LogSource::Process { process_key } => instance

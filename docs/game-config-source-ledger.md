@@ -15,9 +15,12 @@
 | `corekeeper` | verified_with_direct_connection | 16 | 26 | 19 | 28 |
 | `dontstarve` | best_effort_verified | 335 | 335 | 32 | 35 |
 | `enshrouded` | best_effort_verified | 75 | 75 | 10 | 32 |
+| `garrysmod` | best_effort_verified | 39 | 39 | 12 | 9 |
 | `humanitz` | best_effort_verified | 98 | 98 | 27 | 34 |
 | `icarus` | best_effort_verified | 10 | 10 | 6 | 6 |
+| `left4dead2` | best_effort_verified | 11 | 11 | 13 | 7 |
 | `minecraft` | exhaustive_verified | 77 | 77 | 5 | 24 |
+| `minecraftbedrock` | best_effort_verified | 41 | 41 | 45 | 9 |
 | `necesse` | best_effort_verified | 19 | 19 | 41 | 15 |
 | `nightingale` | best_effort_verified | 8 | 8 | 5 | 10 |
 | `palworld` | best_effort_verified | 121 | 121 | 9 | 23 |
@@ -32,10 +35,13 @@
 | `sevendaystodie` | best_effort_verified | 70 | 70 | 6 | 29 |
 | `sonsoftheforest` | exhaustive_verified | 44 | 44 | 4 | 19 |
 | `soulmask` | best_effort_verified | 292 | 293 | 6 | 20 |
+| `spaceengineers` | best_effort_verified | 20 | 20 | 18 | 10 |
 | `squad` | best_effort_verified | 64 | 64 | 6 | 40 |
 | `starrupture` | best_effort_verified | 3 | 3 | 6 | 7 |
+| `tabletopsimulator` | best_effort_verified | 3 | 3 | 9 | 6 |
 | `terraria` | best_effort_verified | 40 | 40 | 10 | 20 |
 | `theforest` | exhaustive_verified | 22 | 22 | 6 | 17 |
+| `theisle` | best_effort_verified | 19 | 20 | 12 | 4 |
 | `unturned` | best_effort_verified | 301 | 301 | 13 | 64 |
 | `valheim` | best_effort_verified | 18 | 18 | 7 | 51 |
 | `vrising` | best_effort_verified | 194 | 197 | 8 | 29 |

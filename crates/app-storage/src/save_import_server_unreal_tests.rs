@@ -435,6 +435,65 @@ fn scum_and_soulmask_keep_only_the_native_world_scopes() {
 }
 
 #[test]
+fn theisle_rejects_incomplete_databases_and_never_enters_server_configuration() {
+    let fixture = fixture("theisle", json!({}));
+    let inspect = || preview(&fixture.context, &fixture.source);
+    let database = fixture.source.join("TheIslePersistence.db");
+    let counter = fixture.source.join("TheIslePersistence.counter");
+    fs::write(&database, b"opaque native data").unwrap();
+    assert!(inspect().is_err());
+    fs::write(&counter, []).unwrap();
+    assert!(inspect().is_err());
+    fs::write(&counter, b"native counter").unwrap();
+    fs::write(&database, []).unwrap();
+    assert!(inspect().is_err());
+    fs::write(&database, b"opaque native data").unwrap();
+    let original = io::inventory(&fixture.context.target, None).unwrap();
+    let checked = inspect().unwrap();
+    for name in [
+        "TheIslePersistence.db-wal",
+        "TheIslePersistence.db-shm",
+        "TheIslePersistence.db-journal",
+        "legacy.sav",
+        "Game.ini",
+        "host.log",
+    ] {
+        put(&fixture.source, name, b"exclude");
+        assert!(inspect().is_err(), "{name}");
+        assert!(fixture.import(&checked.fingerprint).is_err(), "{name}");
+        fs::remove_file(fixture.source.join(name)).unwrap();
+    }
+    let wal = fixture.source.join("TheIslePersistence.db-wal");
+    let shm = fixture.source.join("TheIslePersistence.db-shm");
+    fs::write(&wal, b"uncheckpointed records").unwrap();
+    fs::write(&shm, b"index").unwrap();
+    assert!(inspect().unwrap_err().to_string().contains("journal"));
+    assert!(fixture.import(&checked.fingerprint).is_err());
+    assert_eq!(fs::read(&wal).unwrap(), b"uncheckpointed records");
+    assert_eq!(fs::read(&shm).unwrap(), b"index");
+    fs::remove_file(wal).unwrap();
+    fs::remove_file(shm).unwrap();
+    put(
+        &fixture.source,
+        "Config/WindowsServer/Private.ini",
+        b"exclude",
+    );
+    let StorageError::ReadPath { path, source } = inspect().unwrap_err() else {
+        panic!("Expected the Evrima source filter to reject the Config directory");
+    };
+    // The import API canonicalizes its source, including the Windows long-path prefix.
+    assert_eq!(
+        path,
+        fs::canonicalize(fixture.source.join("Config")).unwrap()
+    );
+    assert!(source.to_string().contains("PlayerData"));
+    assert_eq!(
+        io::inventory(&fixture.context.target, None).unwrap(),
+        original
+    );
+}
+
+#[test]
 fn adapter_refuses_unknown_module_unsafe_names_and_non_native_databases() {
     let mut fixture = fixture("minecraft", json!({}));
     let tree = io::inventory(&fixture.source, None).unwrap();

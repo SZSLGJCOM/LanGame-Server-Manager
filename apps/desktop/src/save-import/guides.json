@@ -347,6 +347,39 @@
     ]
   },
   {
+    "moduleId": "garrysmod",
+    "server": {
+      "status": "conditional",
+      "zh": "仅迁入 Sandbox 为当前地图保存的一组持久道具。先在配置中选择原地图，填写与原服相同的 sbox_persist 标识。",
+      "en": "Import a single Sandbox persistence page. First select the original map and enter the same sbox_persist identifier in Configuration."
+    },
+    "singlePlayer": {
+      "status": "conditional",
+      "zh": "需要 Sandbox 的原生持久道具文件。导入不会转换客户端场景或复制器蓝图。",
+      "en": "A native Sandbox persistence page is required. The importer cannot convert client scenes or duplicator blueprints."
+    },
+    "source": {
+      "zh": "先选 Sandbox、原地图和非空的 sbox_persist 标识。选择可信的 garrysmod/data/persist 文件夹，只替换匹配的 <地图>_<标识>.txt，文件大小上限为 1 MiB。",
+      "en": "Select Sandbox, the original map and a nonempty sbox_persist ID. Choose a trusted garrysmod/data/persist folder. Only the matching <map>_<ID>.txt file is replaced, up to 1 MiB."
+    },
+    "cautions": [
+      {
+        "zh": "先正常停服，再核对地图与插件。原服的这组道具为空时，导入会清除目标服该组的道具。sv.db 和插件数据库需按各自的方式迁移。",
+        "en": "Stop the source server cleanly and match the map and add-ons. An empty page clears the saved props for that page. Migrate sv.db and add-on databases separately."
+      }
+    ],
+    "references": [
+      {
+        "label": "Facepunch · Persistent entities",
+        "url": "https://wiki.facepunch.com/gmod/Entity:SetPersistent"
+      },
+      {
+        "label": "Facepunch · Sandbox persistence",
+        "url": "https://github.com/Facepunch/garrysmod/blob/master/garrysmod/gamemodes/sandbox/gamemode/persistence.lua"
+      }
+    ]
+  },
+  {
     "moduleId": "humanitz",
     "server": {
       "status": "conditional",
@@ -405,6 +438,39 @@
     ]
   },
   {
+    "moduleId": "left4dead2",
+    "server": {
+      "status": "not_applicable",
+      "zh": "原版战役从地图开始，无法通过导入存档恢复上一局。请在配置中选择起始地图。",
+      "en": "A vanilla campaign starts from a map. Select the starting map in Configuration. A save import cannot resume the previous match."
+    },
+    "singlePlayer": {
+      "status": "not_applicable",
+      "zh": "单机战役没有可供专服继续的世界目录。",
+      "en": "A solo campaign does not provide a dedicated-server world directory."
+    },
+    "source": {
+      "zh": "在配置中选择战役章节对应的地图。自定义地图需要在目标服单独安装。",
+      "en": "Select the map for the desired campaign chapter in Configuration. Install custom maps separately on the destination server."
+    },
+    "cautions": [
+      {
+        "zh": "切换地图无法恢复上一局的生命值、装备或玩家位置。插件进度请按对应插件的说明迁移。",
+        "en": "Starting a map does not restore health, equipment or player positions from a previous match. Follow each plugin's instructions for any progress it stores."
+      }
+    ],
+    "references": [
+      {
+        "label": "Valve · Left 4 Dead 2",
+        "url": "https://store.steampowered.com/app/550/Left_4_Dead_2/"
+      },
+      {
+        "label": "Steam Community · Dedicated server map selection",
+        "url": "https://steamcommunity.com/sharedfiles/filedetails/?id=764005219"
+      }
+    ]
+  },
+  {
     "moduleId": "minecraft",
     "server": {
       "status": "direct",
@@ -430,6 +496,39 @@
       {
         "label": "Mojang: Java Edition Server",
         "url": "https://www.minecraft.net/en-us/download/server"
+      }
+    ]
+  },
+  {
+    "moduleId": "minecraftbedrock",
+    "server": {
+      "status": "direct",
+      "zh": "同版本基岩版世界可整目录迁入。仅替换配置中 level_name 指定的世界，其他世界保留。",
+      "en": "Import a complete Bedrock world from a matching server version. Only the world selected by level_name is replaced. Other worlds are retained."
+    },
+    "singlePlayer": {
+      "status": "conditional",
+      "zh": "退出基岩版后，在 minecraftWorlds 中查看 levelname.txt 确认世界。迁入后请核对玩家身份和物品栏。",
+      "en": "Exit Bedrock Edition and check levelname.txt under minecraftWorlds to identify the world. Verify player identities and inventories after import."
+    },
+    "source": {
+      "zh": "选择含 level.dat 和完整 db 目录的单个基岩版世界文件夹。目标为 worlds 下由 level_name 指定的文件夹。",
+      "en": "Select one Bedrock world folder containing level.dat and the complete db directory. The level_name setting selects its destination under worlds."
+    },
+    "cautions": [
+      {
+        "zh": "不转换 Java 版世界。仅迁入可信世界及随附的行为包、资源包，服端共享包和访问名单请另行核对。",
+        "en": "Java Edition worlds are not converted. Only import trusted worlds and their local behavior and resource packs. Check shared packs and server access lists separately."
+      }
+    ],
+    "references": [
+      {
+        "label": "Microsoft Learn · Using existing Bedrock worlds",
+        "url": "https://learn.microsoft.com/en-us/minecraft/creator/documents/bedrockserver/getting-started?view=minecraft-bedrock-stable#using-existing-worlds"
+      },
+      {
+        "label": "Microsoft Learn · Bedrock server.properties",
+        "url": "https://learn.microsoft.com/en-us/minecraft/creator/documents/bedrockserver/server-properties?view=minecraft-bedrock-stable"
       }
     ]
   },
@@ -876,11 +975,40 @@
     ]
   },
   {
+    "moduleId": "spaceengineers",
+    "server": {
+      "status": "direct",
+      "zh": "同版本专服可迁入完整世界。配置中的 world_name 指定 Saves 下要替换的目录，其他世界保留。",
+      "en": "Import a complete world from a matching server version. The world_name setting selects the folder to replace under Saves. Other worlds are retained."
+    },
+    "singlePlayer": {
+      "status": "conditional",
+      "zh": "退出游戏后从本地 Saves 下选择单个世界。迁入后核对角色、阵营和建造物归属。",
+      "en": "Exit the game and select one world under the local Saves folder. Verify characters, factions and grid ownership after import."
+    },
+    "source": {
+      "zh": "选择含未压缩 Sandbox.sbc 和 SANDBOX_0_0_0_.sbs 的完整世界目录。保留随附的 Sandbox_config.sbc、体素和备份。导入仅替换 world_name 指定的世界。",
+      "en": "Choose a complete world folder with uncompressed Sandbox.sbc and SANDBOX_0_0_0_.sbs. Keep any Sandbox_config.sbc, voxel files and backups together. Only the world selected by world_name is replaced."
+    },
+    "cautions": [
+      {
+        "zh": "仅迁入可信世界，先核对原有世界规则、脚本和模组。缺少 .sbs 时，单独的 .sbsB5 缓存无法加载世界。",
+        "en": "Import only trusted worlds. Check the original world rules, scripts and mods. The .sbsB5 cache alone cannot load a world without its .sbs file."
+      }
+    ],
+    "references": [
+      {
+        "label": "Keen Software House · Dedicated servers",
+        "url": "https://www.spaceengineersgame.com/dedicated-servers/"
+      }
+    ]
+  },
+  {
     "moduleId": "squad",
     "server": {
       "status": "not_applicable",
-      "zh": "Squad 没有可恢复的持久世界存档。ServerConfig、管理员列表及轮换等属于服务器配置迁移，不提供世界导入。",
-      "en": "Squad has no recoverable persistent world save. ServerConfig, administrators and map rotations belong to configuration migration, not world import."
+      "zh": "此游戏没有可导入的持久世界存档。请单独管理 ServerConfig、管理员列表和地图轮换。",
+      "en": "This game has no persistent world save to import. Manage ServerConfig, administrators and map rotations separately."
     },
     "singlePlayer": {
       "status": "not_applicable",
@@ -930,6 +1058,35 @@
       {
         "label": "Creepy Jar · Dedicated servers",
         "url": "https://creepyjar.theymes.com/hc/en/starrupture/articles/dedicated-servers-steam-34"
+      }
+    ]
+  },
+  {
+    "moduleId": "tabletopsimulator",
+    "server": {
+      "status": "unsupported",
+      "zh": "专服和客户端共用 Windows 用户的文档目录。为保护原桌面存档，管理器不自动导入。请用独立 Windows 账户并按专服指南加载桌面。",
+      "en": "The server and client share the Windows user's Documents folder. Automatic import is disabled to protect existing tables. Use a separate Windows account and follow the server guide to load a table."
+    },
+    "singlePlayer": {
+      "status": "conditional",
+      "zh": "请先备份本地桌面，再按随服的 DEDICATED-SERVER-QUICK-START.txt 在独立 Windows 账户下准备桌面。",
+      "en": "Back up the local table first. Prepare it under a separate Windows account using the bundled DEDICATED-SERVER-QUICK-START.txt."
+    },
+    "source": {
+      "zh": "在专服账户的 Documents/My Games/Tabletop Simulator/Saves 中放入可信的桌面 JSON，按 DEDICATED-SERVER-COMMANDS.txt 使用 load 命令，或选择创意工坊桌面。",
+      "en": "Place the trusted table JSON in Documents/My Games/Tabletop Simulator/Saves for the server account. Follow DEDICATED-SERVER-COMMANDS.txt to use the load command or select a Steam Workshop table."
+    },
+    "cautions": [
+      {
+        "zh": "同一账户的客户端和专服共用 Saves 与 autoexec.cfg。先关闭相关程序，避免覆盖本地桌面或启动命令。",
+        "en": "The client and server share Saves and autoexec.cfg under the same account. Close both before making changes to avoid overwriting local tables or startup commands."
+      }
+    ],
+    "references": [
+      {
+        "label": "Berserk Games · Tabletop Simulator 2.0",
+        "url": "https://www.tabletopsimulator.com/news/patch-notes/v20-0-7-tabletop-simulator-2-0-releases-2-8"
       }
     ]
   },
@@ -992,6 +1149,43 @@
       {
         "label": "Dedicated server tutorial (publisher-linked community guide)",
         "url": "https://steamcommunity.com/sharedfiles/filedetails/?id=907906289"
+      }
+    ]
+  },
+  {
+    "moduleId": "theisle",
+    "server": {
+      "status": "conditional",
+      "zh": "仅迁入相同版本 Evrima 专服的整套玩家数据。导入会替换目标服的全部玩家记录，无法合并单个角色。",
+      "en": "Transfer the complete player database between matching Evrima dedicated-server builds. Import replaces all player records on the destination. Individual characters cannot be merged."
+    },
+    "singlePlayer": {
+      "status": "unsupported",
+      "zh": "只接受 Evrima 专服玩家数据，不转换单机角色或 Legacy 存档。",
+      "en": "Only Evrima dedicated-server data is accepted. Single-player characters and Legacy saves cannot be converted."
+    },
+    "source": {
+      "zh": "正常关闭两端专服，选择原服的 Saved/PlayerData。将同一次停服的 TheIslePersistence.db 和 TheIslePersistence.counter 成对迁入。",
+      "en": "Shut down both servers cleanly and select the source server’s Saved/PlayerData directory. Keep TheIslePersistence.db and TheIslePersistence.counter together from the same shutdown."
+    },
+    "cautions": [
+      {
+        "zh": "此操作会替换全部玩家记录，保留目标服的 PlayerBans.json。请勿选择整个 Saved 或混入配置、日志和旧版 .sav。",
+        "en": "Import replaces all player records and keeps the destination’s PlayerBans.json. Exclude the parent Saved directory, configuration, logs and old .sav files."
+      },
+      {
+        "zh": "若仍有 -wal 等数据库日志，请重新正常停服并取完整副本，切勿自行删除日志。启动后请玩家核对角色。",
+        "en": "If database journals such as -wal remain, shut down cleanly and take a fresh copy. Never discard the journals. Verify characters in game after startup."
+      }
+    ],
+    "references": [
+      {
+        "label": "HostForge · Move a server’s players",
+        "url": "https://www.hostforge.pro/wiki/the-isle/dedicated-server-setup"
+      },
+      {
+        "label": "Evrima 0.22.198 · Player saves",
+        "url": "https://ecstasyevrima.com/news/6"
       }
     ]
   },

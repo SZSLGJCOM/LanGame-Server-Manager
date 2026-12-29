@@ -160,7 +160,12 @@ async fn admit(
             (hash.clone(), hash)
         };
         let external_program = if library_reference && (is_archive || exclusive) {
-            let mode = if is_archive { external::CaptureMode::Archive { source_idle } } else { external::CaptureMode::Delete };
+            let mode = if is_archive {
+                external::CaptureMode::Archive {
+                    source_idle,
+                    retained_paths: descriptor.as_ref().map(|d| d.storage.retained_paths.as_slice()).unwrap_or_default(),
+                }
+            } else { external::CaptureMode::Delete };
             Some(external::plan(&source, &program_root, &saves_copy, &module, &instance, exclusive, mode)?)
         } else { None };
         let (plan, mut reason) = if is_archive && independent && !library_reference { program::plan(&source, &saves_copy, descriptor.as_ref(), library)? }

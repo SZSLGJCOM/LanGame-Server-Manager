@@ -16,6 +16,7 @@ require.extensions[".css"] = function compileEmptyCss(module) {
 };
 
 const desktopRoot = path.resolve(__dirname, "..");
+const { CANONICAL_GAME_CONFIG_ACCEPTANCE_MODULE_IDS: expectedModuleIds } = require("./helpers/configuration-module-acceptance.ts");
 const {
   buildConfigurationWorkspaceModel,
   configurationNavigationRoots,
@@ -111,9 +112,9 @@ test("keeps the network editor and hides a runtime section with no native settin
   assert.deepEqual(model.actionableSectionIds, ["network"]);
 });
 
-test("all 36 modules leave autostart out of Configuration while preserving native runtime settings", () => {
+test("all modules leave autostart out of Configuration while preserving native runtime settings", () => {
   const moduleIds = listSettingsModuleIds();
-  assert.equal(moduleIds.length, 36);
+  assert.deepEqual(moduleIds, expectedModuleIds);
   for (const moduleId of moduleIds) {
     const parsed = parseGuidedSettingsSchema({
       summary: { id: moduleId, name: moduleId },

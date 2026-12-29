@@ -116,6 +116,14 @@ test("mock module TOML manifests cover every real game module", () => {
   assert.deepEqual(readRecordKeys("mockModuleTomlById"), readModuleIds());
 });
 
+test("mock install details expose the native Evrima source without changing ordinary Steam or Java installs", () => {
+  require("./helpers/register-mock-imports.cjs");
+  const { parseMockInstallFromModuleToml } = require("../src/api-mock/module-manifest.ts");
+  assert.equal(parseMockInstallFromModuleToml("theisle").source, "steam_evrima");
+  assert.equal(parseMockInstallFromModuleToml("garrysmod").source, null);
+  assert.equal(parseMockInstallFromModuleToml("minecraft").source, "minecraft_java");
+});
+
 test("mock module details project the manifest bind-address policy into runtime capabilities", () => {
   assert.match(
     moduleManifestSource,

@@ -239,10 +239,18 @@ fn fingerprint(
     ))?))
 }
 
+fn source_inventory(context: &Context, source: &Path) -> Result<io::Inventory, StorageError> {
+    if context.record.summary.module_id == "theisle" {
+        // A mistaken Saved selection must never descend into the EOS configuration or logs.
+        return io::inventory_with_filter(source, None, &[], false, server_unreal::the_isle_entry);
+    }
+    io::inventory(source, None)
+}
+
 fn preview(context: &Context, source: &Path) -> Result<InstanceSaveImportPreview, StorageError> {
     stopped(context)?;
     let source = io::validate_source_path(source, &context.target, &context.protected)?;
-    let tree = io::inventory(&source, None)?;
+    let tree = source_inventory(context, &source)?;
     if let Some(plan) = plan_server_import(context, &source, &tree)? {
         return server_transaction::preview(context, &source, &tree, plan);
     }
@@ -338,7 +346,7 @@ fn import_transaction(
 ) -> Result<InstanceSaveImportResult, StorageError> {
     stopped(context)?;
     let source = io::validate_source_path(source, &context.target, &context.protected)?;
-    let original_source = io::inventory(&source, None)?;
+    let original_source = source_inventory(context, &source)?;
     if let Some(plan) = plan_server_import(context, &source, &original_source)? {
         let mut first_publish = Some(publish);
         return server_transaction::import(

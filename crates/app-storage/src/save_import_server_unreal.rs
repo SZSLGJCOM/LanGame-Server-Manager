@@ -15,6 +15,7 @@ pub(super) fn hint(context: &Context) -> Option<String> {
         "projectzomboid" => "Select the complete multiplayer world directory containing map_ver.bin and players.db, or a root containing exactly one such world.".into(),
         "scum" => "Select SaveFiles or Saved containing the original dedicated-server SCUM.db and its associated save files.".into(),
         "soulmask" => "Select the existing dedicated Level01_Main world directory, or Saved/Worlds containing Level01_Main/world.db and its associated world data.".into(),
+        "theisle" => "Stop the source Evrima server cleanly. Select Saved/PlayerData with TheIslePersistence.db and TheIslePersistence.counter from the same shutdown.".into(),
         _ => return None,
     })
 }
@@ -62,6 +63,11 @@ pub(super) fn plan(
         "soulmask" => (
             soulmask(context, source, tree)?,
             "The existing Level01_Main dedicated world is imported unchanged. Target gameplay/server settings remain managed; other maps, DLC transfers and single-player identity conversion are separate.",
+            None,
+        ),
+        "theisle" => (
+            the_isle(context, source, tree)?,
+            "This replaces all Evrima player records together. Use a matching server build and verify characters in game. The destination ban list and server settings are preserved.",
             None,
         ),
         _ => return Ok(None),
@@ -648,6 +654,58 @@ fn soulmask(
         context,
         vec![mapping(root, "Worlds/Dedicated/Level01_Main", true)],
     ))
+}
+
+const THE_ISLE_FILES: [&str; 2] = ["TheIslePersistence.db", "TheIslePersistence.counter"];
+const THE_ISLE_JOURNALS: [&str; 3] = [
+    "TheIslePersistence.db-wal",
+    "TheIslePersistence.db-shm",
+    "TheIslePersistence.db-journal",
+];
+
+/// Filter at enumeration time, before a file is opened or a directory entered.
+pub(super) fn the_isle_entry(path: &Path, directory: bool) -> Result<bool, StorageError> {
+    let name = Path::new(path.file_name().unwrap_or_default());
+    if !directory {
+        if THE_ISLE_FILES
+            .iter()
+            .any(|file| io::same_relative_path(name, Path::new(file)))
+        {
+            return Ok(true);
+        }
+        if io::same_relative_path(name, Path::new("PlayerBans.json")) {
+            return Ok(false);
+        }
+        if THE_ISLE_JOURNALS
+            .iter()
+            .any(|file| io::same_relative_path(name, Path::new(file)))
+        {
+            return Err(invalid(
+                path,
+                "Evrima database journal files are present. Stop the original server cleanly and take a fresh PlayerData copy. Do not delete journal files.",
+            ));
+        }
+    }
+    Err(invalid(
+        path,
+        "Select the stopped Evrima server's PlayerData directory with only TheIslePersistence.db and TheIslePersistence.counter. Exclude legacy saves, configuration and logs.",
+    ))
+}
+
+fn the_isle(
+    context: &Context,
+    source: &Path,
+    tree: &io::Inventory,
+) -> Result<ServerScope, StorageError> {
+    // The native database is opaque. Keep the counter and database together
+    // and never replay the old destination's journals against a new database.
+    let mut mappings = Vec::new();
+    for name in THE_ISLE_FILES {
+        mappings.push(mapping(required(tree, source, name)?, name, true));
+    }
+    let mut result = scope(context, mappings);
+    result.clear.extend(THE_ISLE_JOURNALS.map(PathBuf::from));
+    Ok(result)
 }
 
 #[cfg(test)]

@@ -14,6 +14,9 @@ pub(super) async fn exclusive_fixture(baseline: bool) -> (Fixture, PathBuf) {
     let library = fixture.paths.games_root.join("archive-fixture");
     fs::create_dir_all(&library).unwrap();
     fs::write(library.join("server.exe"), b"official bytes").unwrap();
+    fs::create_dir_all(library.join("Mods")).unwrap();
+    fs::write(library.join("Mods/default.cfg"), b"shipped settings").unwrap();
+    fs::write(library.join("ModsHelper.dll"), b"official helper").unwrap();
     if baseline {
         crate::record_library_program_baseline(&library, &descriptor, true, None).unwrap();
     }
@@ -70,6 +73,13 @@ async fn external_archive_saves_custom_bytes_removes_only_owned_data_and_restore
     let plan = snapshot.external_program.unwrap();
     assert!(plan.requires_source());
     assert!(!plan.files["server.exe"].stored);
+    assert!(!plan.files["ModsHelper.dll"].stored);
+    assert!(plan.files["Mods/default.cfg"].stored);
+    assert!(!plan.files["Mods/default.cfg"].owned);
+    assert_eq!(
+        fs::read(library.join("Mods/default.cfg")).unwrap(),
+        b"shipped settings"
+    );
     assert!(plan.files["custom.dll"].stored);
     assert!(!plan.files["custom.dll"].owned);
     assert!(

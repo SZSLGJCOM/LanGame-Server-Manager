@@ -1,0 +1,21 @@
+schema_version = 1
+module_id = "theisle"
+primary_process_key = "main"
+readiness_timeout_ms = 600000
+poll_interval_ms = 1000
+stability_window_ms = 5000
+probe_mode = "all"
+
+# TitleMap already has a network driver. Wait for Gateway and its owned socket.
+[[probes]]
+id = "gateway-loaded"
+kind = "log_marker"
+sources = [{ kind = "instance", path = "data/Saved/Logs/TheIsle.log" }]
+any_of = ["LogGlobalStatus: UEngine::LoadMap Load map complete /Game/TheIsle/Maps/Game/Gateway/Gateway"]
+
+[[probes]]
+id = "game-port"
+kind = "process_endpoint"
+process_key = "main"
+port_name = "game"
+protocol = "udp"

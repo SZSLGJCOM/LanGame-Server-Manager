@@ -27,7 +27,7 @@ fn every_token_split_is_hidden_and_readiness_and_save_bytes_are_unchanged() {
     for split in 1..TOKEN.len() {
         let capture = Capture::default();
         {
-            let mut writer = ModioTokenWriter::new(capture.clone(), vec![TOKEN.into()]);
+            let mut writer = CredentialWriter::new(capture.clone(), vec![TOKEN.into()]);
             writer.write_all(b"Session creation completed\n").unwrap();
             assert_eq!(captured(&capture), "Session creation completed\n");
             writer.write_all(&TOKEN.as_bytes()[..split]).unwrap();
@@ -47,7 +47,7 @@ fn every_token_split_is_hidden_and_readiness_and_save_bytes_are_unchanged() {
 fn byte_sized_writes_and_multiple_credentials_remain_hidden() {
     let capture = Capture::default();
     {
-        let mut writer = ModioTokenWriter::new(
+        let mut writer = CredentialWriter::new(
             capture.clone(),
             vec![TOKEN.into(), format!("{TOKEN}-longer")],
         );
@@ -66,7 +66,7 @@ fn byte_sized_writes_and_multiple_credentials_remain_hidden() {
 fn flush_keeps_a_possible_prefix_private_and_drop_masks_it_at_eof() {
     let capture = Capture::default();
     {
-        let mut writer = ModioTokenWriter::new(capture.clone(), vec![TOKEN.into()]);
+        let mut writer = CredentialWriter::new(capture.clone(), vec![TOKEN.into()]);
         writer.write_all(b"ordinary output\nsynthetic-mod").unwrap();
         writer.flush().unwrap();
         assert_eq!(captured(&capture), "ordinary output\n");
@@ -93,7 +93,7 @@ impl Write for BrokenSink {
 
 #[test]
 fn write_and_flush_failures_are_returned_and_raw_retries_are_rejected() {
-    let mut writer = ModioTokenWriter::new(
+    let mut writer = CredentialWriter::new(
         BrokenSink {
             fail_on_flush: false,
         },
@@ -102,7 +102,7 @@ fn write_and_flush_failures_are_returned_and_raw_retries_are_rejected() {
     assert!(writer.write_all(TOKEN.as_bytes()).is_err());
     assert!(writer.write_all(TOKEN.as_bytes()).is_err());
     assert!(writer.flush().is_err());
-    let mut writer = ModioTokenWriter::new(
+    let mut writer = CredentialWriter::new(
         BrokenSink {
             fail_on_flush: true,
         },
@@ -111,4 +111,26 @@ fn write_and_flush_failures_are_returned_and_raw_retries_are_rejected() {
     writer.write_all(b"ordinary output").unwrap();
     assert!(writer.flush().is_err());
     assert!(writer.write_all(TOKEN.as_bytes()).is_err());
+}
+
+#[test]
+fn tabletop_credentials_and_server_generated_passcodes_stay_private_across_chunks() {
+    let input = b"login-test\nServer Passcode: 123456 (private)\r\nHosting on server\nauth-test\nServer Passcode: 654321";
+    for split in 1..input.len() {
+        let capture = Capture::default();
+        {
+            let mut writer = CredentialWriter::new(
+                capture.clone(),
+                vec!["login-test".into(), "auth-test".into()],
+            );
+            writer.redact_line_after(b"Server Passcode:");
+            writer.write_all(&input[..split]).unwrap();
+            writer.flush().unwrap();
+            writer.write_all(&input[split..]).unwrap();
+        }
+        assert_eq!(
+            captured(&capture),
+            "[REDACTED]\nServer Passcode: [REDACTED]\r\nHosting on server\n[REDACTED]\nServer Passcode: [REDACTED]"
+        );
+    }
 }

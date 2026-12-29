@@ -468,6 +468,7 @@ fn resolve_template_token(token: &str, context: &TemplateRenderContext<'_>) -> O
         "module_id" | "instance.module_id" | "module.id" => Some(String::from(context.module_id)),
         "bind_ip" | "instance.bind_ip" => Some(String::from(context.bind_ip)),
         "autostart" | "instance.autostart" => Some(context.autostart.to_string()),
+        "theisle.is_password_protected" => Some(server_password_enabled(context.settings)),
         "rimworld.server_image_url_json" => {
             Some(rimworld::render_server_image_url_json(context.settings))
         }
@@ -508,6 +509,12 @@ fn resolve_template_token(token: &str, context: &TemplateRenderContext<'_>) -> O
             if let Some(path) = token.strip_prefix("settings.") {
                 lookup_template_setting(context.settings, path)
                     .or_else(|| lookup_template_setting(context.schema_defaults, path))
+            } else if let Some(path) = token.strip_prefix("bit.settings.") {
+                // Source console variables expect numeric switches, including in cfg files.
+                let enabled = lookup_template_setting_value(context.settings, path)
+                    .or_else(|| lookup_template_setting_value(context.schema_defaults, path))?
+                    .as_bool()?;
+                Some(u8::from(enabled).to_string())
             } else if let Some(path) = token.strip_prefix("xml.settings.") {
                 lookup_template_setting(context.settings, path)
                     .or_else(|| lookup_template_setting(context.schema_defaults, path))
@@ -1940,17 +1947,19 @@ fn render_scum_admin_steam_ids_lines(settings: &Map<String, Value>) -> String {
     parse_steam64_lines(settings, "admin_steam_ids").join("\n")
 }
 
+fn server_password_enabled(settings: &Map<String, Value>) -> String {
+    lookup_materialized_setting_text(settings, "server_password")
+        .is_some_and(|password| !password.trim().is_empty())
+        .to_string()
+}
+
 fn lookup_windrose_template_token(
     settings: &Map<String, Value>,
     bind_ip: &str,
     path: &str,
 ) -> Option<String> {
     match path {
-        "is_password_protected" => {
-            let password =
-                lookup_materialized_setting_text(settings, "server_password").unwrap_or_default();
-            Some((!password.trim().is_empty()).to_string())
-        }
+        "is_password_protected" => Some(server_password_enabled(settings)),
         "p2p_proxy_address_json" => Some(render_windrose_proxy_address_json(
             settings,
             "p2p_proxy_address",

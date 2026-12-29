@@ -900,9 +900,10 @@ pub fn probe_module_install_state_with_override(
 
     let executable_exists = !executable_path.as_os_str().is_empty() && executable_path.exists();
     let verification_exists = verification_path.as_ref().map(|path| path.exists());
+    let branch = install.and_then(InstallSpec::steam_branch);
     let steam_manifest = steam_app_id
         .filter(|app_id| *app_id > 0)
-        .and_then(|app_id| probe_steam_app_manifest(&install_root, app_id));
+        .and_then(|app_id| probe_steam_app_manifest(&install_root, app_id, branch));
     let current_version = install
         .filter(|spec| is_minecraft_java_install(spec))
         .and_then(|_| read_minecraft_install_metadata(&install_root).ok())
@@ -910,10 +911,11 @@ pub fn probe_module_install_state_with_override(
         .or_else(|| {
             steam_manifest
                 .as_ref()
+                .filter(|manifest| branch.is_none() || manifest.complete)
                 .and_then(|manifest| manifest.build_id.clone())
                 .filter(|version| version != "0")
         });
-    let diagnostics = install_probe_diagnostics(
+    let mut diagnostics = install_probe_diagnostics(
         &install_root,
         &executable_path,
         executable_exists,
@@ -922,12 +924,27 @@ pub fn probe_module_install_state_with_override(
         steam_app_id,
         steam_manifest.as_ref(),
     );
-    let install_state = derive_install_state(
+    let mut install_state = derive_install_state(
         &install_root,
         executable_exists,
         verification_exists,
         steam_manifest.as_ref(),
     );
+    if let Some(branch) = branch
+        && steam_manifest
+            .as_ref()
+            .is_none_or(|manifest| !manifest.complete)
+        && install_root.exists()
+    {
+        diagnostics.push(format!(
+            "A complete Steam installation on branch '{}' could not be verified.",
+            branch.as_str()
+        ));
+        // Executable-only imports cannot identify a pinned Steam branch.
+        if install_state == InstallState::Installed {
+            install_state = InstallState::Incomplete;
+        }
+    }
 
     ModuleInstallProbe {
         module_id: String::from(module_id),
@@ -1100,7 +1117,11 @@ fn read_minecraft_install_metadata(
     })
 }
 
-fn probe_steam_app_manifest(install_root: &Path, app_id: u32) -> Option<SteamAppManifestProbe> {
+fn probe_steam_app_manifest(
+    install_root: &Path,
+    app_id: u32,
+    branch: Option<app_core::SteamBranch>,
+) -> Option<SteamAppManifestProbe> {
     let path = install_root
         .join("steamapps")
         .join(format!("appmanifest_{app_id}.acf"));
@@ -1140,9 +1161,14 @@ fn probe_steam_app_manifest(install_root: &Path, app_id: u32) -> Option<SteamApp
         ]
         .into_iter()
         .all(|key| !app.contains_key(key) || number(key).is_some());
-        let installed = valid_progress
-            && (progress_complete
-                || (!downloading_path_exists && steam_install_probe::has_prefetched_update(app)));
+        let installed = if branch.is_some() {
+            progress_complete && steam_install_probe::completed_build(app, app_id, branch).is_some()
+        } else {
+            valid_progress
+                && (progress_complete
+                    || (!downloading_path_exists
+                        && steam_install_probe::has_prefetched_update(app)))
+        };
         installed
             && module_install::shared_dependencies::unfinished_shared_depots(
                 install_root,

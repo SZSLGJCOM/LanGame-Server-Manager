@@ -4,14 +4,16 @@ use app_core::abiotic_output::REDACTED_MODIO_TOKEN;
 
 /// Only suffixes that could complete a configured token are retained. Ordinary
 /// readiness and save output is written immediately, without waiting for a line.
-pub(super) struct ModioTokenWriter<W: Write> {
+pub(super) struct CredentialWriter<W: Write> {
     inner: W,
     tokens: Vec<Vec<u8>>,
     pending: Vec<u8>,
+    private_line: Option<&'static [u8]>,
+    discarding: bool,
     failed: bool,
 }
 
-impl<W: Write> ModioTokenWriter<W> {
+impl<W: Write> CredentialWriter<W> {
     pub(super) fn new(inner: W, tokens: Vec<String>) -> Self {
         let mut tokens = tokens
             .into_iter()
@@ -24,8 +26,14 @@ impl<W: Write> ModioTokenWriter<W> {
             inner,
             tokens,
             pending: Vec::new(),
+            private_line: None,
+            discarding: false,
             failed: false,
         }
+    }
+
+    pub(super) fn redact_line_after(&mut self, marker: &'static [u8]) {
+        self.private_line = (!marker.is_empty()).then_some(marker);
     }
 
     fn previous_failure() -> io::Error {
@@ -33,7 +41,7 @@ impl<W: Write> ModioTokenWriter<W> {
     }
 }
 
-impl<W: Write> Write for ModioTokenWriter<W> {
+impl<W: Write> Write for CredentialWriter<W> {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         if self.failed {
             return Err(Self::previous_failure());
@@ -44,6 +52,28 @@ impl<W: Write> Write for ModioTokenWriter<W> {
         let mut position = 0;
         while position < data.len() {
             let remaining = &data[position..];
+            if self.discarding {
+                if !matches!(remaining[0], b'\r' | b'\n') {
+                    position += 1;
+                    continue;
+                }
+                self.discarding = false;
+            }
+            if let Some(marker) = self.private_line {
+                // The server generates a new passcode. Its value is never known
+                // to the host and must not be retained while waiting for a newline.
+                if remaining.starts_with(marker) {
+                    output.extend_from_slice(marker);
+                    output.extend_from_slice(b" [REDACTED]");
+                    self.discarding = true;
+                    position += marker.len();
+                    continue;
+                }
+                if marker.starts_with(remaining) {
+                    self.pending.extend_from_slice(remaining);
+                    break;
+                }
+            }
             let mut matched = false;
             let mut incomplete = false;
             for token in &self.tokens {
@@ -85,7 +115,7 @@ impl<W: Write> Write for ModioTokenWriter<W> {
     }
 }
 
-impl<W: Write> Drop for ModioTokenWriter<W> {
+impl<W: Write> Drop for CredentialWriter<W> {
     fn drop(&mut self) {
         if self.failed {
             return;
@@ -99,7 +129,7 @@ impl<W: Write> Drop for ModioTokenWriter<W> {
         if let Err(error) = result {
             // The managed sink also retains its own persistence failure. Never
             // retry raw bytes or expose a credential while reporting cleanup.
-            eprintln!("Managed Abiotic output redaction could not finish: {error}");
+            eprintln!("Managed output redaction could not finish: {error}");
         }
     }
 }

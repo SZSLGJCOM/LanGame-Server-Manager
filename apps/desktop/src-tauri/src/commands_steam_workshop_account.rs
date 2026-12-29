@@ -20,10 +20,12 @@ async fn login_target_module(
 }
 
 fn uses_steam_install(descriptor: &ModuleDescriptor) -> bool {
-    descriptor.summary.steam_app_id.is_some_and(|id| id > 0)
-        && descriptor.install.as_ref().is_some_and(|install| {
-            install.download_url_windows.is_none() && install.source.is_none()
-        })
+    descriptor.summary.steam_app_id.is_some_and(|id| {
+        descriptor
+            .install
+            .as_ref()
+            .is_some_and(|install| install.is_steam_install_for(id))
+    })
 }
 
 fn target_supports_login(target: &SteamAccountLoginTarget, descriptor: &ModuleDescriptor) -> bool {
@@ -274,6 +276,11 @@ mod tests {
         assert!(target_supports_login(
             &SteamAccountLoginTarget::Instance("valheim-a".into()),
             valheim
+        ));
+        let theisle = find_descriptor(&modules, "theisle").unwrap();
+        assert!(target_supports_login(
+            &SteamAccountLoginTarget::Module("theisle".into()),
+            theisle
         ));
         let terraria = find_descriptor(&modules, "terraria").unwrap();
         assert!(!target_supports_login(

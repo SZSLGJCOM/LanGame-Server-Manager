@@ -1,0 +1,285 @@
+status = "best_effort_verified"
+last_verified = "2026-12-29"
+notes = "Verified Windows Steam public build 26815074 with all six listed scenarios, native XML readback, world switching, a loopback Steam query and shutdown saves. Real client joins, a populated roster, remote administration, plugins and public discovery remain unverified."
+
+[[sources]]
+id = "hosting"
+kind = "documentation"
+path = "https://www.spaceengineersgame.com/dedicated-servers/"
+authority = "keen_software_house"
+description = "Keen requires a valid Steam license to obtain the server files and publishes the anonymous SteamCMD command for app 298740. Windows console mode uses .NET Framework 4.8 or later and the Visual C++ 2013 and 2017 redistributables. The default listen port is UDP 27016. Service installation is outside this module."
+
+[[sources]]
+id = "steam_public_26815074"
+kind = "install_probe"
+path = "steamcmd +force_install_dir <install-root> +login anonymous +app_info_print 298740 +app_update 298740 validate +quit"
+url = "https://store.steampowered.com/eula/298740_eula_0"
+authority = "steamcmd_public_branch"
+description = "Anonymous SteamCMD installed and validated Windows x64 app 298740, parent game 244850, public build 26815074 and depot 298741 manifest 5036187832897832030. Steam lists the VC 2013, VC 2019 and .NET 4.8 redistributable depots. The packaged executable runs from DedicatedServer64. LanGame distributes no Keen binaries and does not accept license terms."
+
+[[sources]]
+id = "startup"
+kind = "launch_arg"
+path = "DedicatedServer64/SpaceEngineersDedicated.exe"
+url = "https://www.spaceengineersgame.com/dedicated-servers/"
+authority = "keen_software_house"
+description = "The documented console switches set the instance profile, ignore the last session and override IPv4, game port and maximum players. A profile may contain several saves. Select the target explicitly at every launch."
+
+[[sources]]
+id = "dedicated_config"
+kind = "config_file"
+path = "<data>/SpaceEngineers-Dedicated.cfg"
+authority = "keen_windows_dedicated_server"
+description = "Inspected the MyConfigDedicated XML rewritten by build 26815074. Native fields at the root control the server. The nested SessionSettings initialize new worlds. A restored world retains its own gameplay settings even when those fields change in the dedicated config."
+
+[[sources]]
+id = "scenario_files"
+kind = "config_file"
+path = "Content/CustomWorlds/<scenario>/Sandbox_config.sbc"
+authority = "keen_windows_dedicated_server"
+description = "The six menu choices correspond to installed world directories. Star System supplies the new-world defaults for oxygen, respawn, research, scripts, block limits, PCU and asteroid density. The generator uses a conservative subset of native numeric choices. The MaxPlayers override also applies when reloading."
+
+[[sources]]
+id = "session_schema"
+kind = "documentation"
+path = "https://github.com/KeenSoftwareHouse/SpaceEngineers/blob/54f2f0f3169cda687a25a438097902a43bdfa603/Sources/VRage.Game/ObjectBuilders/MyObjectBuilder_SessionSettings.cs"
+authority = "keen_software_house"
+description = "The published historical session settings describe XML field names, numeric ranges and simulation controls. Current package XML and actual save readback take precedence."
+
+[[sources]]
+id = "windows_26815074"
+kind = "runtime_probe"
+path = "SpaceEngineersDedicated.exe -console -path <data> -ignorelastsession -ip <loopback> -port <game> -maxPlayers <players>"
+authority = "isolated_windows_dedicated_server"
+description = "Build 01_211_019 launched Star System, Empty World, Crashed Red Ship, Asteroid Armory, Lone Survivor and Green Station on nondefault loopback UDP ports. A2S_INFO returned the configured name and 0 of 8, 10, 11 or 12 players. A2S_PLAYER returned a complete empty list. Server successfully started preceded world loading. A2S_INFO could initially report zero slots and no map. In a detached process and under a hidden console the new SpaceEngineersDedicated_<date>_<time>.log in the profile recorded Game ready... on thread 1 after Session loaded. On restart with no attached console, stdout lacked this transition. Reading from an open file showed live content even when the directory entry showed zero bytes. A one-minute autosave setting produced a new backup. Ctrl+C emitted Autosave in unload and exited with code 0, including a run with timed autosaves off. One transient Steam connection failure recovered before session load."
+
+[[sources]]
+id = "save_layout"
+kind = "runtime_probe"
+path = "<data>/Saves/<world_name>"
+authority = "isolated_windows_dedicated_server"
+description = "The checkpoint Sandbox.sbc and XML sector SANDBOX_0_0_0_.sbs were required. A missing .sbsB5 cache was regenerated. A missing Sandbox_config.sbc was recreated from the checkpoint on shutdown. With only the binary cache and no XML sector, the server exited with code 0 after Sector could not be loaded. Preserve all world data including voxel files, backups and the optional world configuration. Switching to a new world and back in one profile retained both worlds. The new save matched all 16 configured session fields in both XML files. The old save kept its original settings, while A2S reported the new launch player limit."
+
+[[sources]]
+id = "profile_merge"
+kind = "materializer"
+path = "crates/app-storage/src/spaceengineers.rs"
+authority = "langame"
+description = "Merge managed XML fields into the instance profile while stopped. Preserve unrelated nested elements and private values. Recompute the absolute LoadWorld and PremadeCheckpointPath paths for the current instance before launch. Refuse an existing incomplete world."
+
+[[sources]]
+id = "administration"
+kind = "documentation"
+path = "https://www.spaceengineersgame.com/assign-admin-steam-xbox/"
+authority = "keen_software_house"
+description = "Account assignment and the VRage Remote API need separate identity and permission checks. No authenticated player actions were tested."
+
+[[items]]
+source = "dedicated_config"
+key = "ServerName"
+schema_key = "server_name"
+surface = "config_file"
+
+[[items]]
+source = "dedicated_config"
+key = "SessionSettings.MaxPlayers"
+schema_key = "max_players"
+surface = "config_file"
+
+[[items]]
+source = "dedicated_config"
+key = "WorldName"
+schema_key = "world_name"
+surface = "config_file"
+
+[[items]]
+source = "dedicated_config"
+key = "PremadeCheckpointPath"
+schema_key = "scenario"
+surface = "config_file"
+
+[[items]]
+source = "dedicated_config"
+key = "PauseGameWhenEmpty"
+schema_key = "pause_when_empty"
+surface = "config_file"
+
+[[items]]
+source = "dedicated_config"
+key = "SessionSettings.GameMode"
+schema_key = "game_mode"
+surface = "config_file"
+
+[[items]]
+source = "dedicated_config"
+key = "SessionSettings.AutoSaveInMinutes"
+schema_key = "autosave_minutes"
+surface = "config_file"
+
+[[items]]
+source = "dedicated_config"
+key = "SessionSettings.MaxBackupSaves"
+schema_key = "max_backup_saves"
+surface = "config_file"
+
+[[items]]
+source = "dedicated_config"
+key = "SessionSettings.InventorySizeMultiplier"
+schema_key = "inventory_size"
+surface = "config_file"
+
+[[items]]
+source = "dedicated_config"
+key = "SessionSettings.AssemblerSpeedMultiplier"
+schema_key = "assembler_speed"
+surface = "config_file"
+
+[[items]]
+source = "dedicated_config"
+key = "SessionSettings.AssemblerEfficiencyMultiplier"
+schema_key = "assembler_efficiency"
+surface = "config_file"
+
+[[items]]
+source = "dedicated_config"
+key = "SessionSettings.RefinerySpeedMultiplier"
+schema_key = "refinery_speed"
+surface = "config_file"
+
+[[items]]
+source = "dedicated_config"
+key = "SessionSettings.WelderSpeedMultiplier"
+schema_key = "welder_speed"
+surface = "config_file"
+
+[[items]]
+source = "dedicated_config"
+key = "SessionSettings.GrinderSpeedMultiplier"
+schema_key = "grinder_speed"
+surface = "config_file"
+
+[[items]]
+source = "dedicated_config"
+key = "SessionSettings.AutoHealing"
+schema_key = "auto_healing"
+surface = "config_file"
+
+[[items]]
+source = "dedicated_config"
+key = "SessionSettings.WeaponsEnabled"
+schema_key = "weapons_enabled"
+surface = "config_file"
+
+[[items]]
+source = "dedicated_config"
+key = "SessionSettings.ThrusterDamage"
+schema_key = "thruster_damage"
+surface = "config_file"
+
+[[items]]
+source = "dedicated_config"
+key = "SessionSettings.DestructibleBlocks"
+schema_key = "destructible_blocks"
+surface = "config_file"
+
+[[items]]
+source = "dedicated_config"
+key = "SessionSettings.EnableJetpack"
+schema_key = "enable_jetpack"
+surface = "config_file"
+
+[[items]]
+source = "dedicated_config"
+key = "SessionSettings.ShowPlayerNamesOnHud"
+schema_key = "show_player_names"
+surface = "config_file"
+
+[[exclusions]]
+source = "startup"
+key = "-console / -path / -ignorelastsession"
+reason = "LanGame controls the console, profile directory and session selection. Operator overrides would bypass managed saves or startup monitoring."
+
+[[exclusions]]
+source = "startup"
+key = "-ip / -port / -maxPlayers"
+reason = "Mirror the instance IPv4 address, UDP port and single player-limit setting. A second set of controls could disagree with the effective launch parameters."
+
+[[exclusions]]
+source = "dedicated_config"
+key = "IP / ServerPort"
+reason = "The instance bind address and allocated player port own both values."
+
+[[exclusions]]
+source = "dedicated_config"
+key = "SteamPort"
+reason = "The server serialized a legacy SteamPort value but exposed both A2S responses on ServerPort. No listener appeared on the configured legacy port."
+
+[[exclusions]]
+source = "dedicated_config"
+key = "LoadWorld / IgnoreLastSession"
+reason = "Select the validated world folder under Saves at launch. A name with no existing save uses the selected scenario. The process explicitly ignores stale LastSession.sbl paths."
+
+[[exclusions]]
+source = "dedicated_config"
+key = "SessionSettings.OnlineMode"
+reason = "New worlds use PRIVATE. The process still connects to Steam. Public listing, access restrictions and real player joins were not verified."
+
+[[exclusions]]
+source = "dedicated_config"
+key = "SessionSettings.EnableIngameScripts / EnableCopyPaste / BlockLimitsEnabled / TotalPCU"
+reason = "Use the bundled Star System values for new worlds to avoid enabling experimental scripts or unbounded construction by default."
+
+[[exclusions]]
+source = "dedicated_config"
+key = "SessionSettings.EnableOxygen / EnableOxygenPressurization / EnableRespawnShips / EnableResearch / ProceduralDensity"
+reason = "An abbreviated XML document otherwise inherits different engine defaults. Seed these settings from the bundled Star System configuration."
+
+[[exclusions]]
+source = "dedicated_config"
+key = "SessionSettings remaining simulation, physics, encounters, economy, factions, planets and cleanup settings"
+reason = "The current build serializes many interdependent or scenario-specific options. Keep unknown settings unchanged. No independent range and persistence tests cover those controls."
+
+[[exclusions]]
+source = "dedicated_config"
+key = "ServerPasswordHash / ServerPasswordSalt / ServerPassword"
+reason = "Keep existing private authentication data in the native profile. No password enrollment or join test was performed."
+
+[[exclusions]]
+source = "dedicated_config"
+key = "Administrators / Banned / Reserved / GroupID / DedicatedId"
+reason = "Preserve native account lists and identity values without exposing them as ordinary text fields."
+
+[[exclusions]]
+source = "dedicated_config"
+key = "RemoteApiEnabled / RemoteApiPort / RemoteSecurityKey"
+reason = "Keep the remote API disabled. Authentication and permissions have no verified host adapter."
+
+[[exclusions]]
+source = "dedicated_config"
+key = "AutoRestartEnabled / AutoUpdateEnabled / AutoRestatTimeInMin / AutoRestartSave / AutoUpdateCheckIntervalInMin / AutoUpdateRestartDelayInMin"
+reason = "Disable native automatic restarts and updates so the host owns the running process and package lifecycle."
+
+[[exclusions]]
+source = "dedicated_config"
+key = "NetworkType / CrossPlatform / ConsoleCompatibility / NetworkParameters / VerboseNetworkLogging"
+reason = "Only the default Steam IPv4 backend was exercised. Cross-platform sessions and diagnostic logging require independent tests."
+
+[[exclusions]]
+source = "dedicated_config"
+key = "Plugins / AutodetectDependencies / Mods"
+reason = "No loader, workshop dependency resolution or plugin lifecycle is included in this integration."
+
+[[exclusions]]
+source = "dedicated_config"
+key = "MessageOfTheDay / MessageOfTheDayUrl / SaveChatToLog / ChatAntiSpamEnabled / SameMessageTimeout / SpamMessagesTime / SpamMessagesTimeout"
+reason = "Leave native messaging and chat policies unchanged until verified with real clients."
+
+[[exclusions]]
+source = "dedicated_config"
+key = "AsteroidAmount / WatcherInterval / WatcherSimulationSpeedMinimum / ManualActionDelay / ManualActionChatMessage"
+reason = "Legacy world generation and service watchdog settings are outside the verified console process and bundled scenario workflow."
+
+[[exclusions]]
+source = "administration"
+key = "VRage remote player actions"
+reason = "Only an empty Steam query roster was observed. Stable Steam identity, kick, ban, reservation and administrator changes still need live-client tests."

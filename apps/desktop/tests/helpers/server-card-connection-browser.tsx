@@ -176,21 +176,22 @@ async function checkConnectionRefresh(selected: InstanceDetails, other: Instance
   }
 }
 
-async function checkCrossplayConnection(source: InstanceDetails) {
+async function checkRelayConnections(source: InstanceDetails) {
   const host = document.createElement("section");
   host.style.cssText = "padding:24px;max-width:760px;margin:0 auto;min-height:560px";
   document.body.appendChild(host);
   const probeRoot = createRoot(host);
-  let details: InstanceDetails = { ...source,
+  const valheim: InstanceDetails = { ...source,
     summary: { ...source.summary, module_id: "valheim", name: "Valheim" },
     settings_json: '{"crossplay_enabled":true}' };
+  let details = valheim;
   const candidates = [{ address: "192.0.2.42", kind: "overlay", family_name: "Radmin VPN" }];
   for (const locale of ["zh-CN", "en-US"] as const) {
     localStorage.setItem("langame.locale", locale);
     const render = async () => { await act(async () => {
       probeRoot.render(<I18nProvider key={locale}><InstanceSettingsSaveProvider>
         <div style={{ maxWidth: 400, marginBottom: 24 }}>
-          <ServerCardFrame id={details.summary.id} name="Valheim" moduleId="valheim" active={false}
+          <ServerCardFrame id={details.summary.id} name={details.summary.name} moduleId={details.summary.module_id} active={false}
             status="Stopped" statusLabel={locale === "zh-CN" ? "已停止" : "Stopped"} onSelect={noOperation}
             primary={<button type="button" className="primary-button">{locale === "zh-CN" ? "启动" : "Start"}</button>}
             metadata={<ServerCardConnection instance={details.summary} connection={{ instance_id: details.summary.id,
@@ -202,7 +203,38 @@ async function checkCrossplayConnection(source: InstanceDetails) {
           onPortsChange={noOperation} onBindIpChange={noOperation} />
       </InstanceSettingsSaveProvider></I18nProvider>);
     }); };
-    details = { ...details, settings_json: '{"crossplay_enabled":true}' };
+    details = { ...source, summary: { ...source.summary, module_id: "tabletopsimulator", name: "Tabletop Simulator" },
+      ports: [], settings_json: '{"private_server":true}' };
+    await render();
+    const relay = locale === "zh-CN" ? "Steam 中继" : "Steam relay";
+    const card = host.querySelector<HTMLElement>(".server-list-card-meta");
+    const info = host.querySelector<HTMLElement>(".player-join-address__instructions");
+    const copy = host.querySelector<HTMLButtonElement>(".server-list-card-copy-action");
+    check(card?.textContent === relay && card.scrollWidth <= card.clientWidth + 1, "Steam relay card label must fit");
+    check(copy?.disabled && copy.title.includes("Steam ID"), "Steam relay cards need join guidance and disabled copy");
+    check(info?.textContent?.includes(locale === "zh-CN" ? "六位加入码" : "six-digit passcode") && info.scrollWidth <= info.clientWidth + 1,
+      "Steam relay guidance must be visible in the selected language");
+    check(!host.querySelector(".instance-connection-settings__listener-row, .player-join-address__select, .player-join-address__copy")
+      && !host.textContent?.includes("192.0.2.42"), "A relay-only table must not offer a pending port or local IP");
+    checks++;
+
+    details = { ...source, summary: { ...source.summary, module_id: "theisle", name: "The Isle (Evrima)" },
+      settings_json: '{"server_name":"Fern Valley","server_password":"fixture-server-password"}' };
+    await render();
+    const browser = host.querySelector<HTMLElement>(".server-list-card-meta");
+    const instructions = host.querySelector<HTMLElement>(".player-join-address__instructions");
+    const isleCopy = host.querySelector<HTMLButtonElement>(".server-list-card-copy-action");
+    check(browser?.textContent === (locale === "zh-CN" ? "游戏内服务器列表" : "Server browser")
+      && browser.scrollWidth <= browser.clientWidth + 1, "Evrima card must fit the localized server browser label");
+    check(isleCopy?.disabled && isleCopy.title.includes("Evrima"), "Evrima cards cannot share a direct endpoint");
+    check(instructions?.textContent?.includes("Legacy") && instructions.scrollWidth <= instructions.clientWidth + 1,
+      "Evrima guidance must explain branch compatibility");
+    check(host.querySelector(".instance-connection-settings__listener-row") &&
+      !host.querySelector(".player-join-address__select, .player-join-address__copy") &&
+      !host.textContent?.includes("fixture-server-password"), "Keep listening ports separate from the Evrima join instructions");
+    checks++;
+
+    details = valheim;
     await render();
     const expected = locale === "zh-CN" ? "跨平台：加入码或服务器列表" : "Crossplay: join code or server list";
     await settleUntil(() => host.querySelector(".server-list-card-meta")?.textContent === expected,
@@ -393,7 +425,7 @@ async function run() {
   check(nativeDialogs === 0 && errors.length === 0, `Unexpected browser errors: ${errors.join("; ")}`);
   checks++;
   await checkConnectionRefresh(selected, other);
-  await checkCrossplayConnection(selected);
+  await checkRelayConnections(selected);
   check(errors.length === 0, `Connection loader produced browser errors: ${errors.join("; ")}`);
   card.scrollIntoView({ block: "center", behavior: "instant" });
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));

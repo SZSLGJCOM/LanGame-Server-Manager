@@ -12,9 +12,9 @@ const { invokeMock } = require(path.join(desktopRoot, "src", "api-mock.ts"));
 
 const { listSettingsModuleIds } = require(path.join(desktopRoot, 'src/views/settings/module-registry.ts'));
 
-test('all 36 modules default autostart off and save it independently from native settings and backup policy', async () => {
+test('all 42 modules default autostart off and save it independently from native settings and backup policy', async () => {
   const ids = listSettingsModuleIds();
-  assert.equal(ids.length, 36);
+  assert.equal(ids.length, 42);
   for (const moduleId of ids) {
     const created = await invokeMock('create_instance_record', { input: { name: 'Autostart fixture', module_id: moduleId } });
     const instanceId = created.summary.id;
@@ -25,9 +25,19 @@ test('all 36 modules default autostart off and save it independently from native
     const input = { id: instanceId, bind_ip: original.summary.bind_ip,
       auto_backup_on_stop: true, backup_retention_count: 12,
       settings_json: original.settings_json, ports: original.ports };
+    if (moduleId === 'tabletopsimulator') {
+      assert.equal(original.auto_backup_on_stop, false);
+      await assert.rejects(
+        invokeMock('update_instance_record_if_current', { input, expectedSettingsJson: original.settings_json }),
+        /Tabletop Simulator.*Documents/,
+      );
+      assert.deepEqual(await invokeMock('read_instance_details_from_storage', { instanceId }), enabled);
+      input.auto_backup_on_stop = false;
+    }
     const policy = await invokeMock('update_instance_record_if_current', { input, expectedSettingsJson: original.settings_json });
     assert.equal(policy.summary.autostart, true, moduleId);
-    assert.equal(policy.auto_backup_on_stop, true, moduleId);
+    assert.equal(policy.auto_backup_on_stop, moduleId !== 'tabletopsimulator', moduleId);
+    assert.equal(policy.backup_retention_count, 12, moduleId);
     const disabled = await invokeMock('update_instance_autostart', { instanceId, autostart: false });
     assert.deepEqual(disabled, { ...policy, summary: { ...policy.summary, autostart: false } }, moduleId);
   }

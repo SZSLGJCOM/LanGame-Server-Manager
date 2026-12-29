@@ -19,12 +19,12 @@ CATEGORIES = ("editable", "specialized", "derived", "generated", "excluded")
 CANONICAL_MODULE_IDS = (
     "abioticfactor", "arksurvivalascended", "arksurvivalevolved", "armareforger",
     "astroneer", "barotrauma", "bellwright", "conanexiles", "corekeeper",
-    "dontstarve", "enshrouded", "humanitz", "icarus", "minecraft", "necesse",
-    "nightingale", "palworld",
+    "dontstarve", "enshrouded", "garrysmod", "humanitz", "icarus", "left4dead2",
+    "minecraft", "minecraftbedrock", "necesse", "nightingale", "palworld",
     "projectzomboid", "returntomoria", "rimworld", "romestead",
     "runescapedragonwilds", "rust", "satisfactory", "scum", "sevendaystodie",
-    "sonsoftheforest", "soulmask", "squad", "starrupture", "terraria", "theforest",
-    "unturned", "valheim", "vrising", "windrose",
+    "sonsoftheforest", "soulmask", "spaceengineers", "squad", "starrupture",
+    "tabletopsimulator", "terraria", "theforest", "theisle", "unturned", "valheim", "vrising", "windrose",
 )
 VALID_EVIDENCE_STATUSES = {
     "exhaustive_verified",
@@ -401,7 +401,7 @@ def verify_repository(root: Path, selected: list[str], require_all: bool, mode: 
             or len(selected) != len(CANONICAL_MODULE_IDS)
             or set(selected) != canonical
         ):
-            return ["--require-all requires exactly the canonical 36 modules"]
+            return [f"--require-all requires exactly the canonical {len(CANONICAL_MODULE_IDS)} modules"]
 
     seen: set[str] = set()
     duplicate_failures: list[str] = []

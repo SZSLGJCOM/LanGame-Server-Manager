@@ -7,6 +7,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
 import type { AiSettings } from "../ai-settings";
 import { ServerCardFrame } from "./servers/ServerCardFrame";
 import { ServerCardWorldSave } from "./servers/ServerCardWorldSave";
+import { supportsInstanceSaveBackups } from "./settings/save-policy";
 import { SaveImportOperationsProvider } from "./servers/SaveImportOperations";
 import { ShellIcon } from "../components/ShellIcon";
 import { ActivityNotice } from "../components/ActivityNotice";
@@ -264,7 +265,8 @@ function ServerListCard(props: ServerListCardProps) {
               <InlineConfirmAction wrapperClassName="server-list-card-confirm server-list-card-archive server-list-card-confirm--primary"
                 type="button" className="secondary-button server-list-card-icon-action"
                 disabled={deleteBlocked || !archiveAvailable} scopeKey={`${props.instance.id}:${props.active}`}
-                confirmation={props.t("servers.details.archiveInstanceConfirm")}
+                confirmation={props.t(supportsInstanceSaveBackups(props.instance.module_id)
+                  ? "servers.details.archiveInstanceConfirm" : "servers.tabletopsimulator.archiveConfirm")}
                 confirmLabel={props.t("servers.details.archiveInstance")}
                 confirmClassName="server-list-card-primary-action danger"
                 cancelIcon={<ShellIcon name="x" className="server-list-card-action-icon" />}
@@ -863,6 +865,7 @@ export function ServersView(props: ServersViewProps) {
             </div>
           ) : props.selectedInstanceId ? (
             <InstanceUnavailablePanel key={props.selectedInstanceId} instanceId={props.selectedInstanceId}
+              moduleId={selectedInstance?.module_id}
               error={selectedDetailsError} loading={selectedDetailsLoading}
               deleteDisabled={storageBusy || selectedRemovalBlocked}
               onRetry={props.onResumeAutoRefresh} onDelete={(id) => retireInstance(id, props.onDeleteInstance)}

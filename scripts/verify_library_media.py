@@ -55,6 +55,10 @@ def validate_entry(module_id: str, entry: dict) -> list[str]:
     else:
         issues.append(f"unsupported storeSource {store_source!r}")
 
+    catalog_cover_url = entry.get("catalogCoverUrl")
+    if catalog_cover_url is not None and not is_allowed_media_url(catalog_cover_url):
+        issues.append("untrusted catalogCoverUrl")
+
     if str(entry.get("shortDescription") or "").strip():
         issues.append("copied store shortDescription must not be vendored")
     if entry.get("aboutParagraphs") not in ([], None):

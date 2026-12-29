@@ -98,6 +98,13 @@ impl RuntimeStart<'_> {
         images: &mut asa::StartupSession,
     ) -> Result<(), String> {
         let plans = &launch.plans;
+        let mut tabletop =
+            if launch.instance.summary.module_id == app_runtime::TabletopLaunch::MODULE_ID {
+                self.ensure_allowed()?;
+                Some(tabletop_server_credentials::prepare(self, launch).await?)
+            } else {
+                None
+            };
         let serialize = asa_mod_startup::requires_barrier(
             &launch.module.summary.id,
             plans.len(),
@@ -123,7 +130,13 @@ impl RuntimeStart<'_> {
                 wait_for_runtime_start_delay(self.reservation, Duration::from_millis(delay)).await;
             }
             self.ensure_allowed()?;
-            let spawned = spawn_process(plan, &admission.group)?;
+            let credentials = tabletop.take();
+            let spawn = || spawn_process(plan, &admission.group, credentials);
+            let spawned = if launch.instance.summary.module_id == "left4dead2" {
+                left4dead2_startup::launch(&launch.instance, plans, spawn)
+            } else {
+                spawn()
+            }?;
             processes.push((plan.clone(), spawned));
         }
         Ok(())
@@ -258,6 +271,7 @@ impl RuntimeStart<'_> {
 fn spawn_process(
     plan: &ProcessLaunchPlan,
     group: &app_runtime::RuntimeResourceGroup,
+    tabletop: Option<app_runtime::TabletopLaunch>,
 ) -> Result<app_runtime::SpawnedProcess, String> {
     let writer = if plan.launch_plan.requires_admin || !cfg!(windows) {
         None
@@ -271,11 +285,14 @@ fn spawn_process(
             })?;
         Some(Box::new(log) as _)
     };
-    app_runtime::spawn_launch_plan_in_resource_group(
-        &plan.launch_plan,
-        &plan.log_path,
-        writer,
-        group,
-    )
+    match tabletop {
+        Some(launch) => launch.spawn(&plan.log_path, writer, group),
+        None => app_runtime::spawn_launch_plan_in_resource_group(
+            &plan.launch_plan,
+            &plan.log_path,
+            writer,
+            group,
+        ),
+    }
     .map_err(|error| error.to_string())
 }

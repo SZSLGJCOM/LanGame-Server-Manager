@@ -18,13 +18,13 @@ Use the sidebar search to find a setting by its name, native key, or category. R
 | Runtime & Advanced | Performance, process behavior, launch arguments, and advanced native overrides |
 | Game-specific categories | World generation, game rules, progression, difficulty, and other native game settings |
 
-Room Settings is the first category for all 36 games, including both ARK editions. Categories follow the setting's purpose, independently of the native file that stores it. World or map selection belongs to Room Settings; world generation, seeds, difficulty, PvP, and progression belong to game-specific world or gameplay categories. Only supported settings appear, so games need not have identical forms.
+Room Settings is the first category for all 42 games, including both ARK editions. Categories follow the setting's purpose, independently of the native file that stores it. World or map selection belongs to Room Settings; world generation, seeds, difficulty, PvP, and progression belong to game-specific world or gameplay categories. Only supported settings appear, so games need not have identical forms.
 
 Detailed native groups remain where they help: ARK keeps its gameplay domains, Don't Starve Together keeps its cluster and shard rules, SCUM keeps its larger native setting groups, and Enshrouded keeps its role-specific permissions under Administration & Permissions. Host, performance, and raw override groups appear under Runtime & Advanced. Empty categories are hidden. Each setting has one editing location, without duplicate controls or relocation notices.
 
 Command permissions, including 7 Days to Die's console-command permission levels, are configuration. The Tools tab performs immediate actions. Mod installation, enablement, load order, and supported Mod options belong to Mods. Individual player administrator assignments, access lists, and bans belong to Player Access where the game supports that workspace; role policies and operator credentials remain configuration.
 
-**Maintenance → Saves & backups → Save now** and the server-card shortcut use the module's declared `save_world` action. Arma Reforger, Bellwright, ICARUS, Squad and StarRupture have no verified immediate save action in LanGame. For other modules, check the declared save or persistence action; the command and transport come from the manifest. LanGame uses the game's existing dedicated-server command or API when available, and adds a control extension only where a suitable external entry is unavailable. A backup separately copies data already written by the game.
+**Maintenance → Saves & backups → Save now** and the server-card shortcut use the module's declared `save_world` action. Arma Reforger, Bellwright, Garry’s Mod, ICARUS, Left 4 Dead 2, Minecraft Bedrock, Space Engineers, Squad, StarRupture, Tabletop Simulator and The Isle (Evrima) have no verified immediate save action in LanGame. For other modules, check the declared save or persistence action; the command and transport come from the manifest. LanGame uses the game's existing dedicated-server command or API when available, and adds a control extension only where a suitable external entry is unavailable. A backup separately copies data already written by the game.
 
 Minecraft, Project Zomboid, Terraria, Unturned, Necesse and Romestead send their native command through managed stdin. Don't Starve Together checks that all enabled shards are running, then sends native `c_save()` once to Master; the game broadcasts the save to the other shards. Both ARK editions use RCON `saveworld`; HumanitZ uses native RCON `save`; 7 Days to Die uses Telnet `saveworld`; Palworld uses authenticated REST `POST /v1/api/save`. Remote interfaces require their declared enable switch, password and TCP port. ASTRONEER uses its password-protected TCP console and `DSSaveGame`, keeping the connection open through a following read-only query. These routes no longer install save-only observers, JVM agents or loaders.
 
@@ -111,6 +111,32 @@ Abiotic Factor's existing no-client guard validation returned no formal save rec
 
 Save-game backups and configuration saves are separate operations. Before a change that affects an existing world or save, create a backup and check the game's documented restrictions.
 
+### First launch requirements
+
+**The Isle (Evrima)**
+
+1. Install the dedicated server through LanGameCMD. Installation, updates and repairs use Steam tool `412680` on `evrima`. Select the same branch for the game client (`376210`). The default Legacy branch is incompatible.
+2. Open the instance data folder from **Maintenance → Runtime → Directories → Data location**. Create `Engine.ini` in that folder as a UTF-8 file. Follow the [developer's hosting instructions](https://steamcommunity.com/app/376210/discussions/17/5315953514596839550/) and put both dedicated server values under `[EpicOnlineServices]`. Keep the file private. The game may remove the working copy at shutdown. LanGame copies only the two hosting values from `data/Engine.ini` before each start.
+3. Set the name, capacity and optional join password in **Room settings**. Start the server and search by name in the Evrima server browser. The game uses UDP `7777` by default. Gateway loading and a local socket do not verify a public listing. RCON and the queue stay off.
+4. Use **Stop** before migrating the player database. LanGame sends `quit` through the private Unreal console. Keep the two player data files together. Share only save data with trusted recipients. A full instance archive includes private configuration.
+
+- **Minecraft Bedrock** uses the official Windows server, separate from Java. Review the [Minecraft EULA](https://www.minecraft.net/en-us/eula) and [Microsoft Services Agreement](https://www.microsoft.com/servicesagreement) before downloading. The allowlist starts enabled and empty. In **Players → Manual lookup**, add the exact Xbox gamertag, including spaces. Use the same number for TCP signaling and UDP traffic, initially `19132`. LAN discovery can also use UDP `7551`.
+- **Garry’s Mod** and **Left 4 Dead 2** run as LAN servers. Connect from the game console with `connect <host>:<port>`. Each instance uses a separate program directory and the manager writes `cfg/langame.cfg` under its game folder. In Garry’s Mod, select the Sandbox persistence page before loading the map. In Left 4 Dead 2, use an ASCII server name and a starting map compatible with the mode. The generated RCON password controls the server. Never send it to players.
+- **Left 4 Dead 2 restarts** on Windows build `26770943` can end with `0xC0000409` on quit if the previous run’s `steam_appid.txt` is present at launch. LanGame removes only the exact five bytes generated by that server from the independent instance directory. If the file differs or is locked, inspect it and move it aside before retrying.
+- **Space Engineers** requires a [valid game license](https://www.spaceengineersgame.com/dedicated-servers/) even when SteamCMD allows anonymous installation. A new world name creates a separate save. To resume a saved world, select its folder under `data/Saves`. New-world rules do not replace an existing save’s rules. Wait for `Game ready...` after the session loads.
+- **Tabletop Simulator** uses Windows dedicated server tool `5868310`. If anonymous installation is denied, sign in through LanGameCMD with an entitled Steam account. The host uses Steam relays and starts unlisted. The game client and all servers running under one Windows account share the startup scripts and saves in `Documents/My Games/Tabletop Simulator`. Use a dedicated account and back up that folder separately. Instance archives cover the managed files only.
+
+#### Tabletop Simulator host credentials
+
+Follow the package’s `DEDICATED-SERVER-QUICK-START.txt` to obtain a [Steam game server login token](https://steamcommunity.com/dev/managegameservers) for game `286160` and the owner token from the regular game’s `tts.exe server token`. Use a separate Steam game server token for each concurrent host. In the Windows account running LanGame, go to **Credential Manager → Windows Credentials → Add a generic credential**. Start the instance to see its exact missing addresses. Add the following entries, using the respective token as the password.
+
+| Address (replace `<instance-id>`) | Username |
+| --- | --- |
+| `TTS_SERVER_LOGIN_TOKEN.LanGame.ServerManager.TabletopSimulator.<instance-id>` | `TTS_SERVER_LOGIN_TOKEN` |
+| `TTS_SERVER_AUTH_TOKEN.LanGame.ServerManager.TabletopSimulator.<instance-id>` | `TTS_SERVER_AUTH_TOKEN` |
+
+Restart the instance after adding both entries. Only the verified host receives the tokens in its environment. It does not inherit `TTS_SERVER_ANALYTICS`. Do not paste tokens into launch arguments, chat or configuration. Keep `data/tts-api.json` and the native log private. After `Hosting on server` appears in `logs/TabletopSimulator.log`, send the Steam server ID and current six-digit passcode privately to invited players. For a table without a password, players with the matching version can enter `connect SERVER_ID "" PASSCODE` in the system console on the main menu. The administrator list is applied at startup. LanGame does not manage the shared profile saves or confirm in-game privileges.
+
 ### Windows dedicated server settings
 
 The Windows tools for Bellwright, StarRupture, Arma Reforger and ICARUS support anonymous SteamCMD installation.
@@ -122,7 +148,7 @@ The Windows tools for Bellwright, StarRupture, Arma Reforger and ICARUS support 
 
 ### Automatic instance startup
 
-Open an instance's **Maintenance** tab to enable **Start this server automatically when the app launches**. All 36 game modules share this control; each instance saves its own choice, disabled by default. Changes save immediately, with progress, confirmation, and retry on failure. This independent setting does not rewrite game configuration or backup policy.
+Open an instance's **Maintenance** tab to enable **Start this server automatically when the app launches**. All 42 game modules share this control; each instance saves its own choice, disabled by default. Changes save immediately, with progress, confirmation, and retry on failure. This independent setting does not rewrite game configuration or backup policy.
 
 The choice takes effect the next time LGSM's runtime service starts, including when changed while the instance is running. Reopening the interface while that service is still running does not repeat autostart. Enabled instances use the normal server-start workflow, with failures reported in background tasks. This option does not register LGSM to start when you sign in to Windows.
 
@@ -268,7 +294,7 @@ The native layout and launch parameters follow Klei's [dedicated-server setup](h
 
 Shared world settings, including seasonal event switches, inherit from Master into Caves following Klei's world creation rules. Explicit advanced Caves overrides take precedence.
 
-### Mod coverage across all 36 games
+### Mod coverage across all 42 games
 
 The table groups games by installation method. See [Mod sources and runtime requirements](mod-management.md#additional-ecosystems-and-runtime-boundaries) for compatible files, required loaders and update support.
 
@@ -281,7 +307,7 @@ The table groups games by installation method. See [Mod sources and runtime requ
 | Local file import with source links | 5 | Minecraft, Necesse, Rust, Sons of the Forest, Windrose |
 | Inventory and external Mod manager | 2 | Astroneer (AML re-integration), Satisfactory (SMM/ficsit-cli package and loader layout) |
 | Client dependency explanation only | 1 | RimWorld Together |
-| No LanGame server Mod workspace | 10 | Arma Reforger, Bellwright, ICARUS, Nightingale, Return to Moria, Romestead, RuneScape: Dragonwilds, SCUM, StarRupture, The Forest |
+| No LanGame server Mod workspace | 16 | Arma Reforger, Bellwright, Garry’s Mod, ICARUS, Left 4 Dead 2, Minecraft Bedrock, Nightingale, Return to Moria, Romestead, RuneScape: Dragonwilds, SCUM, Space Engineers, StarRupture, Tabletop Simulator, The Forest, The Isle (Evrima) |
 
 The file-based Thunderstore and local-import workflows expose instance inventory and **Open Mod folder**. Managed packages also support enable, disable and deletion with ownership checks; existing recognizable packages can be explicitly adopted. Disabling moves the package outside the loader's scan tree. Deletion retains configuration, modified and unowned files, and refuses known dependency conflicts. See [Mod management](mod-management.md#english) for scope and recovery. Local file import does not install its required loader or prove that the game loaded it. Core Keeper, Valheim and V Rising share the Thunderstore installation workflow described below, with game-specific runtime and dependency verification. Minecraft accepts matching local JAR files, while automatic Modrinth installation is blocked without an instance loader/version contract. ASA manages its CurseForge ID list separately and retains native download caches when removing an instance entry. Non-Steam sources do not use **My collections**. A missing LanGame workflow does not imply that the game has no external mod ecosystem.
 
@@ -314,7 +340,7 @@ The manifest's `supports_collections` flag does not control the current UI. LanG
 
 ASA's **My Mods** includes both active and passive loading IDs. Disabling an entry removes it from both loading lists while retaining its original loading modes for re-enablement, even before files have been downloaded. Removing it clears instance membership and hides retained cache files; explicitly adding its ID or importing that package again restores it. Local import restores only the roots written by that import and does not automatically enable them. If custom launch flags contain `-mods` or `-passivemods`, management controls are blocked until those flags are removed, so a raw option cannot silently keep a disabled Mod loaded. Both loading lists normalize multiple IDs into one comma-separated argument.
 
-For a read-only declaration check covering every shipped module, run `python -B scripts/audit_mod_workflows.py --check`. Its result describes code coverage, not a successful launch of all 36 game servers.
+For a read-only declaration check covering every shipped module, run `python -B scripts/audit_mod_workflows.py --check`. Its result describes code coverage, not a successful launch of all 42 game servers.
 
 ### Workshop and Don't Starve Together Mods
 
@@ -372,13 +398,13 @@ The [configuration source ledger](game-config-source-ledger.md) and [acceptance 
 | 运行与高级 | 性能、进程行为、启动参数与高级原生覆盖 |
 | 游戏专属分类 | 世界生成、游戏规则、成长、难度及其他原生游戏设置 |
 
-全部 36 个游戏均以房间配置为第一项，包括两款 ARK。分类按设置用途划分，不由原生文件结构决定。地图或世界选择放在房间配置；世界生成、种子、难度、PvP 和成长倍率放在游戏专属的世界或玩法分类。仅显示游戏支持的设置，各游戏不必拥有相同字段。
+全部 42 个游戏均以房间配置为第一项，包括两款 ARK。分类按设置用途划分，不由原生文件结构决定。地图或世界选择放在房间配置；世界生成、种子、难度、PvP 和成长倍率放在游戏专属的世界或玩法分类。仅显示游戏支持的设置，各游戏不必拥有相同字段。
 
 有意义的原生分组继续保留：ARK 的玩法领域、饥荒的集群与分片规则、SCUM 较大的原生设置分组，以及雾锁王国位于管理权限下的角色权限。主机、性能和原生覆盖分组位于运行与高级下。空分类不显示；同一设置只保留一个编辑入口，不重复显示控件或迁出说明。
 
 命令权限属于配置，包括七日杀的控制台命令权限等级。工具选项卡承载即时操作。模组的安装、启用、加载顺序及受支持的模组选项位于模组。游戏支持玩家访问工作区时，具体玩家的管理员身份、访问名单和封禁在那里管理；角色策略与管理凭据仍属于配置。
 
-「维护 → 存档与备份 → 立即保存」与实例卡片快捷按钮共用模块声明的 `save_world` 动作。Arma Reforger、Bellwright、ICARUS、战术小队和 StarRupture 暂未接入可验证的立即保存操作。其余游戏的命令与控制通道以模块清单为准。游戏已有可从宿主调用的原生命令或 API 时直接使用；没有合适外部入口时才提供控制扩展。创建备份是另一个操作，只复制游戏已经写入的数据。
+「维护 → 存档与备份 → 立即保存」与实例卡片快捷按钮共用模块声明的 `save_world` 动作。Arma Reforger、Bellwright、Garry’s Mod、ICARUS、求生之路 2、我的世界基岩版、太空工程师、战术小队、StarRupture、Tabletop Simulator 和恐龙岛（Evrima）暂未接入可验证的立即保存操作。其余游戏的命令与控制通道以模块清单为准。游戏已有可从宿主调用的原生命令或 API 时直接使用；没有合适外部入口时才提供控制扩展。创建备份是另一个操作，只复制游戏已经写入的数据。
 
 Minecraft、僵尸毁灭工程、泰拉瑞亚、未转变者、Necesse 和 Romestead 直接通过受管 stdin 发送原生保存命令。饥荒联机版先检查全部启用分片正在运行，再向 Master 发送一次原生 `c_save()`，由游戏广播协调其他分片保存。两代方舟使用 RCON `saveworld`，HumanitZ 使用原生 RCON `save`，七日杀使用 Telnet `saveworld`，幻兽帕鲁使用认证后的 REST `POST /v1/api/save`。远程接口需要对应开关、管理密码和 TCP 端口。异星探险家使用带密码的原生 TCP 控制台 `DSSaveGame`，保持连接直到后续只读查询返回。这些路径不再为验盘安装保存观察器、JVM agent 或额外加载器。
 
@@ -465,6 +491,32 @@ ARK 发放物品使用游戏角色的数字 Player ID，不是 Steam ID。饥荒
 
 存档备份与配置保存是不同操作。修改可能影响现有世界或存档的设置前，应先创建备份，并查阅游戏文档中的限制。
 
+### 新增游戏的开服准备
+
+**恐龙岛（Evrima）**
+
+1. 用 LanGameCMD 安装专服。安装、更新和修复都使用 Steam 工具 `412680` 的 `evrima` 分支。客户端 `376210` 也要选择同一分支，默认的 Legacy 版不能加入。
+2. 在「维护 → 运行 → 目录 → 数据位置」打开实例的 `data` 目录，创建 UTF-8 编码的 `Engine.ini`。按[开发者开服说明](https://steamcommunity.com/app/376210/discussions/17/5315953514596839550/)把两项专服配置写到 `[EpicOnlineServices]` 小节下。游戏停服时可能移除运行副本，LanGame 每次启动前都会从 `data/Engine.ini` 补入这两项。请保留原文件并妥善保管。
+3. 在「房间配置」设置服名、人数和可选的入服密码。开服后，在 Evrima 游戏内服务器列表按服名搜索。游戏默认使用 UDP `7777`。本机加载 Gateway 并监听端口只能确认本机运行，无法证明外网可见。当前版本的接入始终关闭排队和 RCON。
+4. 迁移玩家库前先点「停止」。LanGame 通过专用 Unreal 控制台发送 `quit`。请成对迁移玩家库和计数文件。完整实例归档含私密配置，请勿当作存档包分享。
+
+- **我的世界基岩版**使用官方 Windows 服务端，与 Java 版分开安装。首次下载前请阅读 [Minecraft 许可协议](https://www.minecraft.net/en-us/eula)和[微软服务协议](https://www.microsoft.com/servicesagreement)。允许名单默认开启且为空。在「玩家 → 手动查询」输入完整 Xbox 玩家代号，保留空格，再添加到允许名单。TCP 信令与 UDP 游戏流量共用端口号，默认 `19132`。局域网发现还可能占用 UDP `7551`。
+- **Garry’s Mod 和求生之路 2** 按局域网模式启动。在客户端控制台输入 `connect 主机地址:端口` 加入。每个实例独立安装，管理器在游戏子目录写入 `cfg/langame.cfg`。Garry’s Mod 的沙盒持久化页在加载地图前选择。求生之路 2 需使用英文、数字等 ASCII 字符命名，并选择与模式相符的起始地图。管理器为 RCON 单独生成管理密码，请勿作为加入密码分享。
+- **求生之路 2 重启**时，Windows 构建 `26770943` 若读到上次自动生成的 `steam_appid.txt`，关服时可能报 `0xC0000409`。LanGame 只在独立实例目录内移除内容与专服生成结果完全一致的五字节文件。若文件不同或被占用，启动会中止，请检查并移走该文件后重试。
+- **太空工程师**可匿名下载专服，但 [Keen 要求至少一个 Steam 账号持有游戏许可](https://www.spaceengineersgame.com/dedicated-servers/)。新世界名会创建单独存档，重开旧世界请选择 `data/Saves` 下的对应目录。旧世界保留已有玩法设置。等到会话完成加载并输出 `Game ready...` 后再尝试连接。
+- **Tabletop Simulator** 使用 Windows 专服工具 `5868310`。匿名下载受限时，在 LanGameCMD 中登录有权安装该工具的 Steam 账号。专服通过 Steam 中继连接，默认不公开。同一 Windows 账号下的专服实例和游戏客户端共用 `文档/My Games/Tabletop Simulator` 下的启动脚本和存档。建议为专服单独使用 Windows 账号，并另外备份这个目录。实例归档只保留管理器接管的文件。
+
+#### Tabletop Simulator 主机凭据
+
+按专服根目录的 `DEDICATED-SERVER-QUICK-START.txt` 获取两枚令牌。在 [Steam 游戏服务器账号管理](https://steamcommunity.com/dev/managegameservers)中为游戏 `286160` 生成 GSLT，每台同时运行的主机各用一枚。另一枚是从游戏本体执行 `tts.exe server token` 得到的所有权令牌。使用运行 LanGame 的 Windows 账号打开「凭据管理器 → Windows 凭据 → 添加普通凭据」。首次启动提示会列出当前实例缺少的实际地址。分别添加下列两项，密码栏填对应令牌。
+
+| 地址（把 `<实例 ID>` 替换为实际值） | 用户名 |
+| --- | --- |
+| `TTS_SERVER_LOGIN_TOKEN.LanGame.ServerManager.TabletopSimulator.<实例 ID>` | `TTS_SERVER_LOGIN_TOKEN` |
+| `TTS_SERVER_AUTH_TOKEN.LanGame.ServerManager.TabletopSimulator.<实例 ID>` | `TTS_SERVER_AUTH_TOKEN` |
+
+添加后重新启动实例。管理器只把令牌传给核验过的专服进程，启动时不继承 `TTS_SERVER_ANALYTICS`。不要把令牌写入参数、配置或聊天。请保管好 `data/tts-api.json` 与原生日志。在 `logs/TabletopSimulator.log` 看到 `Hosting on server` 后，只向受邀玩家私下提供服务器 Steam ID 和本次六位加入码。没有另设密码时，玩家用匹配版本的客户端，在主菜单的系统控制台输入 `connect SERVER_ID "" PASSCODE`。管理员名单在重启时生效。LanGame 不接管共用存档，也不会自动确认游戏内权限。
+
 ### Windows 专服配置
 
 Bellwright、StarRupture、Arma Reforger 和 ICARUS 均可通过 SteamCMD 匿名安装 Windows 专服。
@@ -476,7 +528,7 @@ Bellwright、StarRupture、Arma Reforger 和 ICARUS 均可通过 SteamCMD 匿名
 
 ### 实例自动启动
 
-在实例的「维护」页启用「应用启动时自动启动该服务器」。36 款游戏共用这一入口，每个实例独立保存，默认关闭。切换后立即保存，显示保存进度和结果，失败时可重试。此设置独立保存，不会重写游戏配置或备份策略。
+在实例的「维护」页启用「应用启动时自动启动该服务器」。42 款游戏共用这一入口，每个实例独立保存，默认关闭。切换后立即保存，显示保存进度和结果，失败时可重试。此设置独立保存，不会重写游戏配置或备份策略。
 
 设置在下次启动 LGSM 运行服务时生效，实例运行中也可修改。运行服务仍在后台时，重新打开界面不会再次执行自启动。已启用的实例通过正常服务器启动流程开服，并在后台任务中记录失败。这个开关不会将 LGSM 添加到 Windows 登录启动项。
 
@@ -590,7 +642,7 @@ LGSM 在服务端后台记录原生 MiniMap 成功应用的图层与图集，包
 
 活动开关等共享世界规则按 Klei 的建档规则从地表继承到洞穴；洞穴高级配置中的显式覆盖仍优先。
 
-### 全部 36 款游戏的 Mod 覆盖范围
+### 全部 42 款游戏的 Mod 覆盖范围
 
 下表按安装方式列出各款游戏。支持的文件格式、所需加载器和更新方式见 [Mod 来源与运行环境](mod-management.md#其他来源与运行环境边界)。
 
@@ -603,7 +655,7 @@ LGSM 在服务端后台记录原生 MiniMap 成功应用的图层与图集，包
 | 本地文件导入与来源链接 | 5 | Minecraft、Necesse、Rust、森林之子、Windrose |
 | 库存与外部 Mod 管理器 | 2 | Astroneer（AML 重新整合）、Satisfactory（SMM/ficsit-cli 包与加载器布局） |
 | 仅说明客户端依赖 | 1 | RimWorld Together |
-| 暂无 LanGame 服务端 Mod 工作区 | 10 | Arma Reforger、Bellwright、ICARUS、Nightingale、Return to Moria、Romestead、RuneScape: Dragonwilds、SCUM、StarRupture、The Forest |
+| 暂无 LanGame 服务端 Mod 工作区 | 16 | Arma Reforger、Bellwright、Garry’s Mod、ICARUS、求生之路 2、我的世界基岩版、Nightingale、Return to Moria、Romestead、RuneScape: Dragonwilds、SCUM、太空工程师、StarRupture、Tabletop Simulator、The Forest、恐龙岛（Evrima） |
 
 Thunderstore 与本地导入工作流支持查看实例库存、打开 Mod 目录。受管包还支持启用、停用和按文件归属删除；此前已存在的可识别包可以显式纳入管理。停用会把包移出加载器扫描范围，删除会保留配置、已修改和未归属文件，并阻止已知依赖冲突。范围与恢复方式见 [Mod 管理](mod-management.md#简体中文)。本地文件导入不会安装所需加载器，也不代表游戏已成功加载。Core Keeper、Valheim 和 V Rising 共用下述 Thunderstore 安装流程，并分别验证游戏运行环境和依赖。Minecraft 支持导入匹配的本地 JAR，实例加载器及版本尚未形成可靠绑定，因此阻止自动 Modrinth 安装。ASA 单独管理 CurseForge ID 清单，从实例移除时保留原生下载缓存。非 Steam 来源不使用「我的合集」。LanGame 尚未接入不代表游戏不存在外部 Mod 生态。
 
@@ -636,7 +688,7 @@ Manifest 的 `supports_collections` 字段目前不是界面能力开关。上�
 
 ASA 的「我的 Mod」同时列出普通启用和被动加载的 ID。停用会从两份加载清单移出，并保留原来的加载方式供重新启用；尚未下载的 ID 也不会因停用而消失。移除会清除实例归属并隐藏保留的缓存文件，显式重新添加 ID 或再次导入对应文件可恢复。文件导入只恢复本次实际写入的项目，不会自动启用。自定义启动参数中含 `-mods` 或 `-passivemods` 时，需先移除这些参数再使用管理操作，避免界面停用后仍被原始参数加载。两种加载清单都会把多个 ID 规范为单个逗号分隔参数。
 
-在仓库根目录运行 `python -B scripts/audit_mod_workflows.py --check` 可只读检查全部模块声明。它核对代码覆盖范围，不表示已成功启动验证全部 36 款服务器。
+在仓库根目录运行 `python -B scripts/audit_mod_workflows.py --check` 可只读检查全部模块声明。它核对代码覆盖范围，不表示已成功启动验证全部 42 款服务器。
 
 ### 创意工坊与饥荒模组
 

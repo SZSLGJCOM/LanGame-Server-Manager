@@ -5,12 +5,14 @@ import { ShellIcon } from "../../components/ShellIcon";
 import { ActivityNotice } from "../../components/ActivityNotice";
 import { useI18n } from "../../i18n";
 import type { InstanceIsolationReport } from "../../types";
+import { supportsInstanceSaveBackups } from "../settings/save-policy";
 import { MaintenanceAction, MaintenanceGroup, MaintenanceHelp, MaintenanceToolbar } from "./MaintenanceToolbar";
 import { StorageRecordList, StorageRecordRow } from "./StorageRecordList";
 import "./instance-isolation.css";
 
 interface InstanceIsolationPanelProps {
   instanceId: string;
+  moduleId?: string;
   onOpenLocalPath: (path: string) => void;
   /** Card title; the standalone diagnostics view keeps its own. */
   title?: string;
@@ -27,7 +29,7 @@ const conflictLabels = {
   runtime: "servers.isolation.conflict.runtime"
 } as const;
 
-export function InstanceIsolationPanel({ instanceId, onOpenLocalPath, title, status, policies, renderProgramMaintenance }: InstanceIsolationPanelProps) {
+export function InstanceIsolationPanel({ instanceId, moduleId, onOpenLocalPath, title, status, policies, renderProgramMaintenance }: InstanceIsolationPanelProps) {
   const { t } = useI18n();
   const titleId = useId();
   const [report, setReport] = useState<InstanceIsolationReport | null>(null);
@@ -67,11 +69,12 @@ export function InstanceIsolationPanel({ instanceId, onOpenLocalPath, title, sta
     };
   }, [instanceId]);
 
+  const supportsBackups = supportsInstanceSaveBackups(moduleId ?? "");
   const paths = report ? [
     { label: t("servers.isolation.runtimePath"), path: report.runtime_path },
     { label: t("servers.isolation.dataPath"), path: report.data_path },
     { label: t("servers.isolation.configPath"), path: report.config_path },
-    { label: t("servers.isolation.savesPath"), path: report.saves_path },
+    ...(supportsBackups ? [{ label: t("servers.isolation.savesPath"), path: report.saves_path }] : []),
     { label: t("servers.files.backupFolder"), path: report.backups_path }
   ] : [];
   const diagnosticState = report?.mode === "damaged" ? "damaged"
@@ -109,6 +112,8 @@ export function InstanceIsolationPanel({ instanceId, onOpenLocalPath, title, sta
     {policies}
     {report && !loadError ? <MaintenanceGroup className="instance-isolation-content" label={t("servers.maintenance.directoriesGroup")}
       help={t("servers.maintenance.directoriesHelp")}>
+      {!supportsBackups ? <p className="form-note instance-isolation-issue" role="note">
+        <ShellIcon name="alert-triangle" className="maintenance-help-icon" />{t("servers.tabletopsimulator.sharedSaves")}</p> : null}
       {report.mode === "damaged" ? <p className="form-note instance-isolation-error" role="note">
         <ShellIcon name="alert-triangle" className="maintenance-help-icon" />{t("servers.isolation.damagedDescription")}</p> : null}
       {report.issues.map((issue, index) => <p key={index} className="form-note instance-isolation-issue" role="note">

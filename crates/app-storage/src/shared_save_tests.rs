@@ -209,7 +209,7 @@ fn configuration_fixture_snapshot(
 #[tokio::test]
 async fn shared_save_repository_modules_keep_configuration_on_commit_failure() {
     let descriptors = app_modules::discover_modules(repo_root().join("modules")).unwrap();
-    assert_eq!(descriptors.len(), 36);
+    assert_eq!(descriptors.len(), 42);
     for descriptor in descriptors {
         let root = unique_test_root();
         let mut paths = test_paths(&root);
@@ -271,7 +271,8 @@ async fn shared_save_repository_modules_keep_configuration_on_commit_failure() {
             UpdateInstanceInput {
                 id: original.summary.id.clone(),
                 bind_ip: "192.0.2.10".to_owned(),
-                auto_backup_on_stop: !original.auto_backup_on_stop,
+                auto_backup_on_stop: !original.auto_backup_on_stop
+                    && supports_instance_save_backups(&descriptor.summary.id),
                 backup_retention_count: original.backup_retention_count + 1,
                 settings_json: serde_json::to_string(&proposed_settings).unwrap(),
                 ports: original.ports.clone(),

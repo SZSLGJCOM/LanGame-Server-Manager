@@ -102,6 +102,10 @@ impl RuntimeStart<'_> {
             ));
         }
         let descriptor = launch_descriptor(storage, &instance.summary.module_id)?;
+        if instance.summary.module_id == app_runtime::TabletopLaunch::MODULE_ID {
+            tabletop_server_credentials::check_presence(&instance.summary.id, reservation).await?;
+            self.ensure_allowed()?;
+        }
         // Query before locking program roots so separate instances can share upstream reads.
         let versions = Box::pin(startup_versions::query(
             state,

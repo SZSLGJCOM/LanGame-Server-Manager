@@ -241,6 +241,8 @@ mod commands_theforest_control;
 pub(crate) mod commands_valheim_control;
 #[path = "commands_world_save.rs"]
 pub(crate) mod commands_world_save;
+#[path = "commands_space_engineers_log.rs"]
+mod space_engineers_log;
 #[cfg(test)]
 pub(crate) use commands_dragonwilds_player_query::{
     prepare_dragonwilds_player_query_probe, verify_dragonwilds_player_query_probe,

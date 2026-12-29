@@ -23,6 +23,8 @@ const {
   shouldFetchSteamReviewSummary
 } = require(path.join(desktopRoot, "src", "views", "library", "library-detail-intelligence.ts"));
 const { getLocalizedModuleStoreData, getModuleStoreData } = require(path.join(desktopRoot, "src", "store-media.ts"));
+const { buildMockModuleSummaries } = require(path.join(desktopRoot, "src", "api-mock", "module-assets.ts"));
+const { filterLibraryCatalogModules } = require(path.join(desktopRoot, "src", "views", "library", "library-catalog-model.ts"));
 const { ZH_CN_MODULE_STORE_COPY } = require(path.join(desktopRoot, "src", "store-copy.ts"));
 const api = require(path.join(desktopRoot, "src", "api.ts"));
 
@@ -61,6 +63,76 @@ test("official-source detail profiles use curated links instead of Steam calls",
   assert.equal(profile.trailerCount, 1);
   assert.equal(profile.mediaCount, 5);
   assert.ok(storeEntry.aboutParagraphs.length >= 4);
+});
+
+test("search finds localized titles and aliases in either language and distinguishes Minecraft editions", () => {
+  const games = buildMockModuleSummaries();
+  for (const locale of ["en-US", "zh-CN"]) {
+    const resolve = (id) => getLocalizedModuleStoreData(id, locale);
+    const matches = (search) => filterLibraryCatalogModules(games, search, resolve).map((game) => game.id);
+    assert.deepEqual(matches("我的世界"), ["minecraft", "minecraftbedrock"]);
+    assert.deepEqual(matches("Minecraft Java"), ["minecraft"]);
+    for (const [id, queries] of Object.entries({
+      garrysmod: [" garry mod ", "Garry’s Mod", "GMod", "盖瑞模组", "盖瑞的模组"],
+      left4dead2: ["求生之路2", "Left 4 Dead 2", "L4D2", "恶灵势力2"],
+      minecraftbedrock: ["我的世界基岩版", "MCBE", "Minecraft Bedrock", "Minecraft for Windows"],
+      spaceengineers: ["太空工程师", "Space Engineers"],
+      tabletopsimulator: ["桌游模拟器", "桌面模拟器", "TTS", "Tabletop Simulator"],
+      theisle: ["恐龙岛", "恐龙岛 Evrima", "恐龙岛（Evrima）", "The Isle", "The Isle Evrima", "Evrima"]
+    })) {
+      for (const query of queries) assert.deepEqual(matches(query), [id], `${locale} ${query}`);
+    }
+  }
+});
+
+test("The Isle preserves the official store name and identifies the Evrima server in both languages", () => {
+  const server = buildMockModuleSummaries().find(({ id }) => id === "theisle");
+  assert.equal(server?.steam_app_id, 412680);
+  assert.equal(server?.name, "The Isle Dedicated Server (Evrima)");
+  assert.equal(getModuleStoreData("theisle")?.storeName, "The Isle");
+  assert.equal(getLocalizedModuleStoreData("theisle", "en-US")?.storeName, "The Isle (Evrima)");
+  assert.equal(getLocalizedModuleStoreData("theisle", "zh-CN")?.storeName, "恐龙岛（Evrima）");
+});
+
+test("Bedrock has its own Xbox gallery, server links and edition-specific overview in both locales", () => {
+  const java = getModuleStoreData("minecraft");
+  for (const locale of ["en-US", "zh-CN"]) {
+    const bedrock = getLocalizedModuleStoreData("minecraftbedrock", locale);
+    const profile = buildLibraryDetailProfile("minecraftbedrock", bedrock);
+    assert.equal(profile.storeSource, "official");
+    assert.equal(profile.steamAppId, null);
+    assert.equal(profile.updateSource, "official-links");
+    assert.equal(profile.canFetchSteamNews, false);
+    assert.equal(shouldFetchSteamReviewSummary(profile), false);
+    assert.match(bedrock.storeUrl, /\/download\/server\/bedrock$/);
+    const language = locale === "zh-CN" ? "zh-hans" : "en-us";
+    assert.ok(bedrock.officialLinks.some(({ url }) => url === `https://www.minecraft.net/${language}/download/server/bedrock`));
+    assert.ok(bedrock.officialLinks.some(({ url }) => url === `https://www.minecraft.net/${language}/eula`));
+    assert.ok(bedrock.officialLinks.some(({ url }) => url.includes("/bedrockserver/getting-started")));
+    assert.ok(bedrock.aboutParagraphs.length >= 4);
+    assert.match(bedrock.coverUrl, /^https:\/\/store-images\.s-microsoft\.com\/image\//);
+    assert.notEqual(bedrock.coverUrl, java.coverUrl);
+    assert.ok(profile.screenshotCount > 0);
+    assert.ok(profile.trailerCount > 0);
+    assert.notEqual(bedrock.trailers[0].streamUrl, java.trailers[0].streamUrl);
+  }
+});
+
+test("Steam library details and news use the games' store IDs, separate from tool IDs", () => {
+  for (const [moduleId, appId] of Object.entries({
+    garrysmod: 4000,
+    left4dead2: 550,
+    spaceengineers: 244850,
+    tabletopsimulator: 286160,
+    theisle: 376210
+  })) {
+    const profile = buildLibraryDetailProfile(moduleId, getLocalizedModuleStoreData(moduleId, "en-US"));
+    assert.equal(profile.steamAppId, appId, moduleId);
+    assert.equal(profile.storeUrl, `https://store.steampowered.com/app/${appId}/`);
+    assert.equal(profile.updateSource, "steam-news");
+    assert.equal(shouldFetchSteamReviewSummary(profile), true);
+    assert.equal(profile.hasMedia, true);
+  }
 });
 
 test("review summaries are formatted without exposing individual review text", () => {

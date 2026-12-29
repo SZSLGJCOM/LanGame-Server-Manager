@@ -1,0 +1,67 @@
+# Source directory only. Synchronized articles stay in the user's local library.
+schema_version = 1
+module_id = "minecraftbedrock"
+scope = "Minecraft Bedrock Dedicated Server setup, server.properties, allowlist, server identity, NetherNet networking, updates and backups for the Windows release."
+gaps = [
+    "Use Bedrock Edition instructions for the installed release. Java Edition, Preview and Realms have different requirements.",
+    "For build 1.26.71.1, use the bundled server.properties and bedrock_server_how_to.html together with the 26.70 networking changes. Earlier Microsoft Learn examples still show separate IPv6 port settings and an older allowlist default.",
+    "The 26.70 release notes clarify how the default UDP port is selected. The setup article also describes older versions and custom port ranges.",
+]
+
+[[sources]]
+id = "mojang-bedrock-help"
+title = "How to set up a Minecraft Bedrock Edition server"
+authority = "Mojang Studios / Microsoft"
+kind = "official"
+seeds = ["https://minecrafthelp.zendesk.com/api/v2/help_center/en-us/articles/49914677714957.json"]
+allowed_prefixes = []
+discover_links = false
+max_pages = 1
+authority_evidence = "https://help.minecraft.net/hc/en-us/articles/49914677714957"
+license_note = "Publisher copyright and site terms apply. Cite the Minecraft Help article and verify permission before redistributing its text."
+reviewed_on = "2026-12-29"
+
+[[sources]]
+id = "mojang-bedrock-networking"
+title = "Bedrock Dedicated Server networking changes in 26.60 and 26.70"
+authority = "Mojang Studios / Microsoft"
+kind = "official"
+seeds = [
+    "https://www.minecraft.net/en-us/article/minecraft--bedrock-edition-26-70-changelog",
+    "https://www.minecraft.net/en-us/article/minecraft--bedrock-edition-26-60-changelog",
+]
+allowed_prefixes = []
+discover_links = false
+max_pages = 2
+content_selector = '.article-text h3:has-text("Dedicated Server") + ul'
+authority_evidence = "https://www.minecraft.net/en-us/article/minecraft--bedrock-edition-26-70-changelog"
+license_note = "Publisher copyright and site terms apply. Preserve attribution and verify permission before redistributing release notes."
+reviewed_on = "2026-12-29"
+
+[[sources]]
+id = "mojang-bedrock-download"
+title = "Bedrock Dedicated Server system requirements and download FAQ"
+authority = "Mojang Studios / Microsoft"
+kind = "official"
+seeds = ["https://www.minecraft.net/en-us/download/server/bedrock"]
+allowed_prefixes = []
+discover_links = false
+max_pages = 1
+content_selector = "[data-mc-ref='mc_grids_definitionListA'], .MC_Accordion_toggle_text_label, .MC_Accordion_content"
+authority_evidence = "https://www.minecraft.net/en-us/download/server/bedrock"
+license_note = "Publisher copyright and site terms apply. A documentation link does not grant rights to redistribute the server."
+reviewed_on = "2026-12-29"
+
+[[sources]]
+id = "mojang-eula"
+title = "Minecraft End User License Agreement"
+authority = "Mojang Studios / Microsoft"
+kind = "official"
+seeds = ["https://www.minecraft.net/en-us/eula"]
+allowed_prefixes = []
+discover_links = false
+max_pages = 1
+content_selector = ".legal-page"
+authority_evidence = "https://www.minecraft.net/en-us/eula"
+license_note = "Consult the publisher's current agreement. Reading or indexing the document does not accept it on behalf of the operator."
+reviewed_on = "2026-12-29"

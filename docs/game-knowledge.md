@@ -5,7 +5,7 @@
 ## 简体中文
 
 LAN 的 `search_game_docs` 与 `read_game_doc` 使用同步到本机的上游正文。来源范围维护在
-`modules/<game>/knowledge-sources.toml`，覆盖全部 36 个受支持模块。来源目录、正文同步状态、
+`modules/<game>/knowledge-sources.toml`，覆盖全部 42 个受支持模块。来源目录、正文同步状态、
 文档版本适用性分别记录；目录覆盖不等于每个发行商都公开了完整手册，也不等于所有页面都能抓取。
 具体出处与已知缺口见 [来源矩阵](game-knowledge-sources.md)。
 
@@ -18,8 +18,8 @@ LAN 的 `search_game_docs` 与 `read_game_doc` 使用同步到本机的上游正
 
 抓取支持 HTML、Markdown、纯文本与 PDF。正文保留在独立的本地 SQLite 文档库中，不写入 LGSM 实例数据库、
 仓库或聊天模型配置。新用户的知识库位于已选数据盘上的 `LanGame/app-data/ServerManager/<本机用户的目录ID>/knowledge`；已有用户保留原位置，不自动迁移。选盘与位置记录规则见[数据位置说明](desktop-release.md#数据位置与卸载)。
-Enshrouded、DST 启动参数和 7 Days to Die V3.0 说明使用 Zendesk 正式支持匿名读取的文章 API。
-Minecraft Java 帮助使用官网前端实际调用的同源公开文章 API。仅接受审核过的发行商、游戏、来源与精确文章 ID；
+Enshrouded、DST 启动参数、7 Days to Die V3.0 说明和 Minecraft 基岩版开服指南使用 Zendesk 支持匿名读取的文章 API。
+Minecraft Java 帮助的来源是官网原有的同源文章接口。每项来源严格限定发行商、游戏、来源标识与文章 ID。
 解析会核对已发布、公开可见、语言与允许的官网文章身份，再提取 HTML 正文；缓存保留 API 的 ETag，
 LAN 和设置页引用官网文章链接。API 返回未授权、拒绝访问、文章不存在或明确变为非公开时，
 保留本地快照但停止向 LAN 提供该来源，直到再次成功验证公开访问。普通网络故障仍保留可用旧快照。
@@ -32,7 +32,11 @@ API 的 `updated_at` 可能只反映元数据更新，不能将它当作正文�
 论坛标题变化可跟随同一已审阅主题 ID 的规范链接，不能借此跳到其他主题、操作参数或域名。
 
 来源分为发行商/开发者的 `official`、官方托管或明确推荐社区的 `official_community`、独立社区的 `community`。
-Minecraft 模块适用 Vanilla Java；社区属性页中的 Bedrock 章节和 Paper 特有行为不能当作该模块的配置依据。
+`minecraft` 适用原版 Java 专服，排除基岩版和 Paper 的专有设置。
+`minecraftbedrock` 使用基岩版开服指南及 26.60、26.70 的专服更新说明。
+排查网络或允许名单时，先核对安装版本及随包的 `server.properties` 和 `bedrock_server_how_to.html`。
+`theisle` 仅覆盖 Evrima 公开分支。0.17.54 的 `Game.ini` 示例和 0.22.157 的服务端修复记录各有适用版本，
+核对端口和默认值时以实际安装版本为准。Legacy 配置和含服务凭据的页面不在来源范围内。
 RimWorld Together 是社区 Mod。来源类别不会因抓取成功而升级。
 
 ### 检索与引用
@@ -94,7 +98,7 @@ python -B -m unittest scripts.tests.test_verify_game_knowledge
 Rust 常规测试覆盖解析、网络边界、事务回滚、重开读回、引用和分页。真实模型及公开站点验收为显式 ignored tests，
 要求 `LANGAME_EMBEDDING_MODEL_DIR` 或 `LANGAME_KNOWLEDGE_LIVE_ROOT` 指向仓库外的隔离缓存。
 公开同步验收可用 `LANGAME_KNOWLEDGE_LIVE_GAME` 指定单个游戏或以逗号分隔的游戏 ID；省略时检查全目录。
-真实站点失败会写入验收报告；mock、离线检查和测试通过不能当作 36 份官方完整手册全部可用的证明。
+真实站点失败会写入验收报告。请按游戏检查正文获取、索引与检索结果，离线检查只能证明来源目录完整。
 
 Windows x64 构建需要稳定版 MSVC Build Tools 的 x64 零售 CRT。构建脚本校验微软官方 ONNX Runtime NuGet 包的
 大小和 SHA-256，并将原生库、CRT 与许可清单内嵌进可执行文件，不依赖开发机的 Python 环境或用户的 DLL 搜索路径。
@@ -103,8 +107,8 @@ Windows x64 构建需要稳定版 MSVC Build Tools 的 x64 零售 CRT。构建�
 ## English
 
 LAN retrieves complete upstream document bodies cached locally from the reviewed
-`modules/<game>/knowledge-sources.toml` catalogs. All 36 modules have source policies;
-actual body availability, authority, scope gaps and update failures are reported separately.
+`modules/<game>/knowledge-sources.toml` catalogs. All 42 modules have source policies.
+The library reports body availability, authority, scope gaps and update failures separately.
 Open Game knowledge from the LAN header independently of AI settings. The page shows cached
 document counts and retrieval status; expand Sources and coverage or Update details for provenance,
 scope gaps, indexed chunks, timestamps and diagnostics.
@@ -127,8 +131,14 @@ An index-version change rebuilds vectors on the next sync and prevents old/new m
 existing model caches are preserved. Windows x64 builds require stable MSVC Build Tools.
 Publisher `use=reference` permits local indexing with brief excerpts and links, but disables full-document reads.
 Ephemeral-only or explicitly disallowed search/AI-input content is excluded from this persistent RAG library.
-Enshrouded, DST's command-line guide and 7 Days to Die V3.0 notes use Zendesk's documented anonymous article API.
-Minecraft Java help uses the same-origin public article API called by the official site's frontend.
+Enshrouded, DST's command-line guide, 7 Days to Die V3.0 notes and the Minecraft Bedrock
+server guide use Zendesk's documented anonymous article API. Minecraft Java help has a
+separate source using the original same-origin website endpoint. Keep `minecraft` (vanilla Java)
+and `minecraftbedrock` (Bedrock) documentation separate. For Bedrock networking and allowlist
+settings, check the installed build, its bundled server files and the relevant release notes.
+The `theisle` catalog covers only the Evrima public branch. Verify ports and defaults
+against the installed build before using the 0.17.54 example or 0.22.157 server fixes.
+Legacy configuration and pages containing service credentials are outside the catalog.
 Publisher, game, source and exact article IDs are bound explicitly; published/public visibility,
 locale and reviewed canonical hosts are checked before HTML extraction.
 API URLs remain conditional-cache keys; readers receive official HTML article links.

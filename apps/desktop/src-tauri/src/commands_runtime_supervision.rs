@@ -1202,7 +1202,8 @@ pub(super) async fn ensure_firewall_rules_for_start(
     #[cfg(all(test, windows))]
     if super::tests::assistant_lifecycle_workflow_tests::fixture_firewall_applies(
         storage, instance,
-    )? {
+    )? || super::tests::native_firewall::loopback::applies(storage, instance)?
+    {
         return Ok(());
     }
     if instance.ports.iter().all(|binding| binding.port == 0) {

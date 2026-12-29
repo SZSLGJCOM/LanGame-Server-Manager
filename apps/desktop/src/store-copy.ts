@@ -1,5 +1,6 @@
 export interface ModuleStoreCopy {
   storeName: string;
+  searchAliases?: string[];
   shortDescription: string;
   storyParagraphs?: string[];
   genres: string[];
@@ -455,6 +456,101 @@ export const ZH_CN_MODULE_STORE_COPY: Record<string, ModuleStoreCopy> = {
 };
 
 const EN_US_RECENT_MODULE_STORE_COPY: Record<string, ModuleStoreCopy> = {
+  garrysmod: {
+    storeName: "Garry's Mod",
+    searchAliases: ["GMod", "Garry Mod"],
+    shortDescription:
+      "Build a car from props, fit it with thrusters and see how long it stays on the road. Friends can help with the experiment or join a community game of hide-and-seek.",
+    genres: ["Casual", "Indie", "Simulation", "Sandbox"],
+    categories: ["Single-player", "Multi-player", "Online PvP", "Online Co-op", "LAN Co-op", "Steam Workshop"],
+    releaseDate: "Nov 29, 2006"
+  },
+  left4dead2: {
+    storeName: "Left 4 Dead 2",
+    searchAliases: ["L4D2"],
+    shortDescription:
+      "Four survivors cross the American South in search of rescue. Share medical supplies, pull teammates out of ambushes and hold off the infected until everyone reaches the safe room.",
+    genres: ["Action", "Horror", "First-person shooter"],
+    categories: ["Single-player", "Multi-player", "Online PvP", "Co-op", "Online Co-op", "Steam Workshop"],
+    releaseDate: "Nov 16, 2009"
+  },
+  minecraftbedrock: {
+    storeName: "Minecraft Bedrock Edition",
+    searchAliases: ["MCBE", "Minecraft for Windows"],
+    shortDescription:
+      "Explore a cave with friends, build a railway back to camp and turn your first shelter into a village. Players on compatible Bedrock devices can share the same world.",
+    storyParagraphs: [
+      "In Survival, daylight gives you time to gather food and light the paths around your home. At night, a well-placed torch can guide the next expedition back from the mines.",
+      "Creative mode gives every builder a full palette of blocks and the freedom to fly. Start with a street plan, divide up the plots and see how different the houses look by the end of the session.",
+      "Minecraft for Windows is the Bedrock edition. Check that everyone uses a compatible Bedrock version before inviting them. Java Edition uses a different world format."
+    ],
+    genres: ["Adventure", "Sandbox", "Survival"],
+    categories: ["Single-player", "Multi-player", "Online Co-op", "LAN Co-op", "Cross-platform multiplayer"],
+    releaseDate: "Jul 14, 2015",
+    officialLinks: [
+      {
+        id: "bedrock-server-download",
+        label: "Bedrock server download",
+        description: "Check the system requirements and get the Windows package.",
+        url: "https://www.minecraft.net/en-us/download/server/bedrock",
+        kind: "Download"
+      },
+      {
+        id: "bedrock-eula",
+        label: "Minecraft EULA",
+        description: "Read the Minecraft license terms before downloading or running the server.",
+        url: "https://www.minecraft.net/en-us/eula",
+        kind: "Terms"
+      },
+      {
+        id: "bedrock-server-setup",
+        label: "Getting started with Bedrock Dedicated Server",
+        description: "Prepare a world, connect a client and troubleshoot version mismatches.",
+        url: "https://learn.microsoft.com/en-us/minecraft/creator/documents/bedrockserver/getting-started?view=minecraft-bedrock-stable",
+        kind: "Guide"
+      },
+      {
+        id: "bedrock-server-properties",
+        label: "Bedrock server properties",
+        description: "Look up the accepted values and defaults in server.properties.",
+        url: "https://learn.microsoft.com/en-us/minecraft/creator/documents/bedrockserver/server-properties?view=minecraft-bedrock-stable",
+        kind: "Reference"
+      },
+      {
+        id: "bedrock-release-notes",
+        label: "Minecraft release changelogs",
+        description: "Check the Bedrock release notes before upgrading an existing world.",
+        url: "https://feedback.minecraft.net/hc/en-us/sections/360001186971-Release-Changelogs",
+        kind: "Changelog"
+      }
+    ]
+  },
+  spaceengineers: {
+    storeName: "Space Engineers",
+    shortDescription:
+      "Mine ore, refine it into parts and assemble a ship block by block. Test the thrusters under load before hauling cargo from a planetary base to an orbital station.",
+    genres: ["Action", "Indie", "Simulation", "Strategy"],
+    categories: ["Single-player", "Multi-player", "Online PvP", "Co-op", "Cross-platform multiplayer", "Steam Workshop"],
+    releaseDate: "Feb 28, 2019"
+  },
+  tabletopsimulator: {
+    storeName: "Tabletop Simulator",
+    searchAliases: ["TTS"],
+    shortDescription:
+      "Deal cards, roll dice and move pieces around a shared virtual table. Play a familiar board game with friends or bring your own rules and test a new design together.",
+    genres: ["Casual", "Indie", "RPG", "Simulation", "Strategy"],
+    categories: ["Single-player", "Multi-player", "Online PvP", "Online Co-op", "Cross-platform multiplayer", "Steam Workshop"],
+    releaseDate: "Jun 5, 2015"
+  },
+  theisle: {
+    storeName: "The Isle (Evrima)",
+    searchAliases: ["The Isle Evrima", "The Isle（Evrima）", "The Isle 恐龙岛"],
+    shortDescription:
+      "Grow from a young dinosaur into an adult on Gateway. Follow scents to food and water, migrate with your herd and watch the riverbank for predators before you drink.",
+    genres: ["Action", "Adventure", "Indie", "Massively Multiplayer", "Simulation", "Early Access"],
+    categories: ["Multi-player", "MMO", "PvP", "Online PvP"],
+    releaseDate: "Dec 1, 2015"
+  },
   armareforger: {
     storeName: "Arma Reforger",
     shortDescription:
@@ -586,6 +682,100 @@ const EN_US_RECENT_MODULE_STORE_COPY: Record<string, ModuleStoreCopy> = {
 };
 
 const ZH_CN_RECENT_MODULE_STORE_COPY: Record<string, ModuleStoreCopy> = {
+  garrysmod: {
+    storeName: "盖瑞模组",
+    searchAliases: ["盖瑞的模组", "盖瑞 Mod"],
+    shortDescription:
+      "把木板、车轮和推进器拼成一辆车，叫上朋友试试它能跑多远。你们也可以换一张社区地图，藏进一堆道具里玩捉迷藏。",
+    genres: ["休闲", "独立", "模拟", "沙盒"],
+    categories: ["单人", "多人", "在线对战", "在线合作", "局域网合作", "Steam 创意工坊"],
+    releaseDate: "2006 年 11 月 29 日"
+  },
+  left4dead2: {
+    storeName: "求生之路 2",
+    searchAliases: ["恶灵势力 2"],
+    shortDescription:
+      "四名幸存者穿越美国南部的街区和沼泽，寻找撤离的机会。一路上要分配药品、救出被特殊感染者抓住的队友，还得在尸潮中守住通往安全屋的路。",
+    genres: ["动作", "恐怖", "第一人称射击"],
+    categories: ["单人", "多人", "在线对战", "合作", "在线合作", "Steam 创意工坊"],
+    releaseDate: "2009 年 11 月 16 日"
+  },
+  minecraftbedrock: {
+    storeName: "我的世界 基岩版",
+    shortDescription:
+      "和朋友一起下矿探险，铺一条通往营地的铁路，再把最初的小木屋扩建成村庄。使用兼容基岩版的玩家可以在不同设备上共同建设同一个世界。",
+    storyParagraphs: [
+      "生存模式里，趁天亮备好食物，沿路插上火把。等到夜幕降临，矿洞口的几盏灯就能为满载而归的队友指路。",
+      "创造模式里，大家可以飞到空中俯瞰地形，用各式方块搭建建筑。先画好街道，再分头动工，同一条街上也能出现风格迥异的房子。",
+      "在电脑上选择《Minecraft for Windows》即可进入基岩版。邀请朋友前，请确认大家使用的基岩版版本兼容。Java 版使用另一种世界存档格式。"
+    ],
+    genres: ["冒险", "沙盒", "生存"],
+    categories: ["单人", "多人", "在线合作", "局域网合作", "跨平台多人"],
+    releaseDate: "2015 年 7 月 14 日",
+    officialLinks: [
+      {
+        id: "bedrock-server-download",
+        label: "基岩版服务端下载",
+        description: "查看系统要求，下载适用于 Windows 的服务端。",
+        url: "https://www.minecraft.net/zh-hans/download/server/bedrock",
+        kind: "下载"
+      },
+      {
+        id: "bedrock-eula",
+        label: "Minecraft 最终用户许可协议",
+        description: "下载或运行服务端前，请先阅读 Minecraft 许可条款。",
+        url: "https://www.minecraft.net/zh-hans/eula",
+        kind: "条款"
+      },
+      {
+        id: "bedrock-server-setup",
+        label: "基岩版专用服务器入门",
+        description: "了解如何准备世界、连接客户端和排查版本不匹配。",
+        url: "https://learn.microsoft.com/zh-cn/minecraft/creator/documents/bedrockserver/getting-started?view=minecraft-bedrock-stable",
+        kind: "指南"
+      },
+      {
+        id: "bedrock-server-properties",
+        label: "基岩版服务器配置参考",
+        description: "查阅 server.properties 中各个选项的取值范围和默认值。",
+        url: "https://learn.microsoft.com/zh-cn/minecraft/creator/documents/bedrockserver/server-properties?view=minecraft-bedrock-stable",
+        kind: "参考"
+      },
+      {
+        id: "bedrock-release-notes",
+        label: "Minecraft 正式版更新日志",
+        description: "升级现有世界前，查看对应基岩版的更新内容。",
+        url: "https://feedback.minecraft.net/hc/en-us/sections/360001186971-Release-Changelogs",
+        kind: "更新日志"
+      }
+    ]
+  },
+  spaceengineers: {
+    storeName: "太空工程师",
+    shortDescription:
+      "开采矿石、冶炼材料，再把零件逐块装成一艘飞船。从行星基地向轨道空间站运送物资前，别忘了先测试满载时的推力够不够。",
+    genres: ["动作", "独立", "模拟", "策略"],
+    categories: ["单人", "多人", "在线对战", "合作", "跨平台多人", "Steam 创意工坊"],
+    releaseDate: "2019 年 2 月 28 日"
+  },
+  tabletopsimulator: {
+    storeName: "桌游模拟器",
+    searchAliases: ["桌面模拟器"],
+    shortDescription:
+      "围坐在同一张虚拟桌边，洗牌、掷骰、移动棋子。既能和异地的朋友开一局熟悉的桌游，也能摆上自己设计的棋盘，一边试玩一边修改规则。",
+    genres: ["休闲", "独立", "角色扮演", "模拟", "策略"],
+    categories: ["单人", "多人", "在线对战", "在线合作", "跨平台多人", "Steam 创意工坊"],
+    releaseDate: "2015 年 6 月 5 日"
+  },
+  theisle: {
+    storeName: "恐龙岛（Evrima）",
+    searchAliases: ["恐龙岛 Evrima", "恐龙岛 (Evrima)", "恐龙岛 The Isle"],
+    shortDescription:
+      "在 Gateway 岛上扮演一只幼年恐龙，循着气味寻找食物和水源，跟随同伴迁徙。河岸边的脚印可能通往一顿饱餐，也可能是捕食者刚刚经过的痕迹。",
+    genres: ["动作", "冒险", "独立", "大型多人在线", "模拟", "抢先体验"],
+    categories: ["多人", "大型多人在线", "玩家对战", "在线对战"],
+    releaseDate: "2015 年 12 月 1 日"
+  },
   armareforger: {
     storeName: "武装突袭 重铸者 Arma Reforger",
     shortDescription:

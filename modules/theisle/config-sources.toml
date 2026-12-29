@@ -1,0 +1,213 @@
+status = "best_effort_verified"
+last_verified = "2026-12-29"
+notes = "Windows Evrima dedicated server, Steam build 27525464. Readiness covers the local Gateway world and game socket. Public discovery, client connections, gameplay balance, occupied saves and administration have not been verified."
+
+[[sources]]
+id = "distribution"
+kind = "install_probe"
+path = "SteamCMD +login anonymous +app_info_update 1 +app_update 412680 -beta evrima validate +quit"
+url = "https://steamdb.info/app/412680/depots/"
+authority = "Valve SteamCMD and Afterthought"
+description = "The Windows package had build 27525464, depot 412681 and manifest 1895199362328253515. UserConfig and MountedConfig both selected evrima. Default public content is Legacy. The game client is app 376210. Download the dedicated package from Steam. Do not redistribute it."
+
+[[sources]]
+id = "session"
+kind = "config_file"
+path = "data/Saved/Config/WindowsServer/Game.ini"
+url = "https://store.steampowered.com/news/posts/?appids=376210&enddate=1735718400&feed=steam_community_announcements#post_6146943657173885087"
+authority = "Afterthought, Evrima 0.17.54 server owner notes"
+description = "The developer lists the /Script/TheIsle.TIGameSession keys for Gateway, admission, cycles, wildlife, migration and growth. The module uses a 20-slot initial room and follows the recommended 100-player ceiling. The fixture verifies native serialization. Gameplay defaults follow the published example where applicable. Positive duration and multiplier minima are manager safeguards."
+
+[[sources]]
+id = "hosting"
+kind = "documentation"
+path = "https://steamcommunity.com/app/376210/discussions/17/5315953514596839550/"
+authority = "Afterthought, server hosting instructions"
+description = "The server owner supplies a private UTF-8 data/Engine.ini with the two dedicated server values under [EpicOnlineServices]. On each start the manager merges only these values into data/Saved/Config/WindowsServer/Engine.ini. The server can remove the runtime copy on clean shutdown. Keep full instance archives private."
+
+[[sources]]
+id = "windows"
+kind = "runtime_probe"
+path = "TheIsle/Binaries/Win64/TheIsleServer-Win64-Shipping.exe"
+authority = "Isolated Windows server, Evrima build 27525464"
+description = "A blank profile ended with EOS_NotConfigured and exit code 0. TitleMap opened the UDP port before Gateway completed. Ctrl+C left database journal sidecars and exited with 0xC000013A. With the developer's hosting configuration and an isolated UserDir, nine managed loopback launches reached Gateway and exited with code 0 via Unreal console quit. Four used a pinned installation. Five followed official acquisition into an empty library with automatic pre-start updates and included a SteamCMD validation. Both runs covered restart, save restore and interrupted archive recovery. The build stayed at 27525464. No version upgrade was observed. The stopped server's TheIslePersistence.db and TheIslePersistence.counter were verified as an opaque pair by byte comparison. No player joined."
+
+[[items]]
+source = "session"
+key = "ServerName"
+schema_key = "server_name"
+surface = "config_file"
+
+[[items]]
+source = "session"
+key = "MaxPlayerCount"
+schema_key = "max_players"
+surface = "config_file"
+
+[[items]]
+source = "session"
+key = "ServerPassword"
+schema_key = "server_password"
+surface = "config_file"
+
+[[items]]
+source = "session"
+key = "ServerDayLengthMinutes"
+schema_key = "day_length_minutes"
+surface = "config_file"
+
+[[items]]
+source = "session"
+key = "ServerNightLengthMinutes"
+schema_key = "night_length_minutes"
+surface = "config_file"
+
+[[items]]
+source = "session"
+key = "bSpawnPlants"
+schema_key = "spawn_plants"
+surface = "config_file"
+
+[[items]]
+source = "session"
+key = "PlantSpawnMultiplier"
+schema_key = "plant_spawn_multiplier"
+surface = "config_file"
+
+[[items]]
+source = "session"
+key = "bSpawnAI"
+schema_key = "spawn_ai"
+surface = "config_file"
+
+[[items]]
+source = "session"
+key = "AISpawnInterval"
+schema_key = "ai_spawn_interval"
+surface = "config_file"
+
+[[items]]
+source = "session"
+key = "AIDensity"
+schema_key = "ai_density"
+surface = "config_file"
+
+[[items]]
+source = "session"
+key = "bEnableMigration"
+schema_key = "enable_migration"
+surface = "config_file"
+
+[[items]]
+source = "session"
+key = "bEnableMassMigration"
+schema_key = "enable_mass_migration"
+surface = "config_file"
+
+[[items]]
+source = "session"
+key = "bEnablePatrolZones"
+schema_key = "enable_patrol_zones"
+surface = "config_file"
+
+[[items]]
+source = "session"
+key = "bEnableGlobalChat"
+schema_key = "enable_global_chat"
+surface = "config_file"
+
+[[items]]
+source = "session"
+key = "bAllowRecordingReplay"
+schema_key = "allow_recording_replay"
+surface = "config_file"
+
+[[items]]
+source = "session"
+key = "bEnableDiets"
+schema_key = "enable_diets"
+surface = "config_file"
+
+[[items]]
+source = "session"
+key = "GrowthMultiplier"
+schema_key = "growth_multiplier"
+surface = "config_file"
+
+[[items]]
+source = "session"
+key = "bEnableMutations"
+schema_key = "enable_mutations"
+surface = "config_file"
+
+[[items]]
+source = "session"
+key = "CorpseDecayMultiplier"
+schema_key = "corpse_decay_multiplier"
+surface = "config_file"
+
+[[items]]
+source = "session"
+key = "bServerPassword"
+schema_key = "server_password"
+surface = "materializer"
+
+[[exclusions]]
+source = "distribution"
+key = "Steam branch"
+reason = "The dedicated package must use evrima for installation, repair and update. Switching to public installs Legacy."
+
+[[exclusions]]
+source = "windows"
+key = "Port and MULTIHOME"
+reason = "The instance network settings own the UDP port and bind address."
+
+[[exclusions]]
+source = "windows"
+key = "UserDir and log options"
+reason = "The launch plan isolates configuration, logs and player data per instance."
+
+[[exclusions]]
+source = "hosting"
+key = "EpicOnlineServices"
+reason = "Provide the developer-approved configuration directly in the private Engine.ini file. No account or server credentials are bundled."
+
+[[exclusions]]
+source = "session"
+key = "MapName"
+reason = "Gateway is the only verified world. The startup marker is specific to that world."
+
+[[exclusions]]
+source = "session"
+key = "bRconEnabled, RconPort and RconPassword"
+reason = "RCON is disabled until authenticated binary requests and target identities have been tested."
+
+[[exclusions]]
+source = "session"
+key = "bQueueEnabled and QueuePort"
+reason = "Keep the auxiliary queue listener off. Its separate endpoint and full-server behavior were not verified."
+
+[[exclusions]]
+source = "session"
+key = "bServerWhitelist, AdminsSteamIDs, WhitelistIDs and VIPs"
+reason = "Do not rewrite operator-managed lists or infer working player operations without live clients."
+
+[[exclusions]]
+source = "session"
+key = "AllowedClasses and EnabledMutations"
+reason = "Preserve repeated class and per-mutation records. Valid names and effect ranges vary by release."
+
+[[exclusions]]
+source = "session"
+key = "bEnableHumans, bUseRegionSpawning, bUseRegionSpawnCooldown and RegionSpawnCooldownTimeSeconds"
+reason = "The current client selection and spawn interfaces have not been exercised."
+
+[[exclusions]]
+source = "session"
+key = "Weather variation and migration intervals"
+reason = "The native timer constraints and interactions between the intervals have not been validated on this build."
+
+[[exclusions]]
+source = "windows"
+key = "Workshop, query and direct join"
+reason = "No verified workshop loading, server query, client launch URI or automatic player join is available."

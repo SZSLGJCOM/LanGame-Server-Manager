@@ -109,6 +109,15 @@ test("library catalog keeps an ordinary empty result after storage is ready", ()
   assert.deepEqual(filterLibraryCatalogModules(modules, "missing-game", resolveStoreEntry), []);
 });
 
+test("catalog search ignores spacing and apostrophe style in titles without widening ordinary metadata", () => {
+  const games = [moduleSummary("garrysmod"), moduleSummary("other", { description: "Garry's Mod" })];
+  const resolve = (id) => id === "garrysmod" ? { searchTitles: ["Garry's Mod", "GMod"] } : null;
+  for (const query of ["Garry’s Mod", "Garrys mod", "g mod"]) {
+    assert.deepEqual(filterLibraryCatalogModules(games, query, resolve), [games[0]], query);
+  }
+  assert.deepEqual(filterLibraryCatalogModules(games, "’", resolve), []);
+});
+
 test("horizontal rail alignment leaves safe cards still and moves only enough to reveal clipped cards", () => {
   assert.equal(
     resolveLibraryCatalogAlignmentScrollLeft({

@@ -18,6 +18,7 @@ const { parseGuidedSettingsSchema, readGuidedFieldValue, writeGuidedFieldValue,
   isOptionalBooleanOverride, validateGuidedSettingsObject } = require("../src/views/settings/guided-settings.ts");
 const { ConfigurationField } = require("../src/views/settings/ConfigurationField.tsx");
 const { resolveSettingsModuleDefinition } = require("../src/views/settings/module-registry.ts");
+const { CANONICAL_GAME_CONFIG_ACCEPTANCE_MODULE_IDS: expectedModuleIds } = require("./helpers/configuration-module-acceptance.ts");
 
 function numberField(type = "number") {
   return { key: "rate", title: "Rate", type, control: "number", required: false,
@@ -34,6 +35,9 @@ test("native server names and Windows save components reject unusable values bef
     ["icarus", "server_name", [" \u3000 ", "x\u009fy", 'x"y'], ["探险 1", "Fatal Frontier"]],
     ["bellwright", "world_save_name", ["NUL", "Lpt².sav", "x."], ["Village 1", "COM10"]],
     ["icarus", "load_prospect", ["COM1", "ConIn$", "area "], ["", "Olympus", "COM10"]],
+    ["minecraftbedrock", "level_name", ["..", "CON.txt", "other/world"], ["Bedrock level", "World 2"]],
+    ["spaceengineers", "world_name", ["..", "LPT1", "folder\\world", "LASTSESSION.sbl", "ViewedContent.SBL"],
+      ["Star System", "World 2", "LastSession 2.sbl"]],
     ["starrupture", "session_name", ["CON", "lpt³", "area "], ["Base", "Community"]],
     ["starrupture", "save_game_name", ["NUL.sav", "COM1 .sav", "AUX.sav"], ["", "AutoSave0.sav", "A.sav"]]
   ]) {
@@ -55,6 +59,26 @@ test("native server names and Windows save components reject unusable values bef
       assert.equal(validate(value), undefined, id + "." + key);
       assert.deepEqual(issues(field, { [key]: value }), [], id + "." + key);
     }
+  }
+});
+
+test("The Isle validates native room values while keeping EOS configuration outside the settings form", () => {
+  const schema = parseGuidedSettingsSchema({
+    summary: { id: "theisle", name: "The Isle (Evrima)" },
+    schema_json: fs.readFileSync(path.resolve(__dirname, "../../../modules/theisle/schema.json"), "utf8")
+  }, "en-US");
+  assert.ok(!schema.fields.some(field => /eos|client_secret|private_key/i.test(field.key)));
+  for (const [key, invalid, valid] of [
+    ["server_name", [" ", 'hi"there', "x\\y", "a\nb"], ["雨林岛", "Fern Valley"]],
+    ["server_password", [" trailing ", 'x"y', "x\\y", "x\ry"], ["", "private room"]],
+    ["max_players", [0, 101, 4.5], [1, 20, 100]],
+    ["ai_spawn_interval", [0, 0.5], [1, 40]],
+    ["plant_spawn_multiplier", [0, -1], [0.01, 1.25]]
+  ]) {
+    const field = schema.fields.find(candidate => candidate.key === key);
+    assert.ok(field, key);
+    for (const value of invalid) assert.ok(issues(field, { [key]: value }).length, key);
+    for (const value of valid) assert.deepEqual(issues(field, { [key]: value }), [], key);
   }
 });
 
@@ -251,7 +275,7 @@ test("optional ASA boolean controls preserve an explicit false and can return to
 test("bundled controls preserve omitted boolean overrides and accept numeric and text defaults", () => {
   const modulesRoot = path.resolve(__dirname, "../../../modules");
   const modules = fs.readdirSync(modulesRoot).filter((id) => fs.existsSync(path.join(modulesRoot, id, "schema.json")));
-  assert.equal(modules.length, 36);
+  assert.deepEqual(modules.sort(), expectedModuleIds);
   const copy = { concealSecret: "Hide", revealSecret: "Show", restartScopes: {} };
   const specializedBooleanFields = [];
   for (const id of modules) {

@@ -1,0 +1,50 @@
+id = "tabletopsimulator"
+name = "Tabletop Simulator Dedicated Server"
+version = "0.1.0"
+description = "Windows dedicated server for Tabletop Simulator 2.0. Hosting requires Steam and Tabletop Simulator server tokens."
+steam_app_id = 5868310
+supported_platforms = ["windows"]
+
+[install]
+shared_game_dir = "tabletopsimulator"
+verification_path = "Tabletop Simulator.exe"
+
+[process]
+executable = "Tabletop Simulator.exe"
+args_template = [
+  "-batchmode",
+  "-nographics",
+  "{{tabletopsimulator.launch_args}}",
+  "-ttsApiConfig",
+  "{{paths.data_dir}}/tts-api.json",
+  "-logFile",
+  "{{paths.logs_dir}}/TabletopSimulator.log",
+]
+working_directory_template = "{{paths.install_root}}"
+window_policy = "background"
+host_surface = "managed_terminal"
+host_notes = "Steam relays handle connections. Launch privately by default. Keep the log, passcode and local CLI configuration private. Use a dedicated Windows account because the game reads the same Documents folder, startup scripts and saves as the regular client."
+
+[runtime.player_query]
+protocol = "none"
+
+[runtime.startup_readiness]
+timeout_ms = 180000
+
+[runtime.startup_readiness.probe]
+kind = "runtime_log"
+source = { kind = "instance", relative_path = "logs/TabletopSimulator.log" }
+
+[runtime.shutdown]
+grace_period_ms = 12000
+
+[[runtime.shutdown.commands]]
+transport = "window_close"
+command = "WM_CLOSE"
+wait_after_ms = 10000
+
+[player_management]
+status = "pending_adapter"
+planned_surface = "The -ttsServerAdmins launch argument and the bundled tts.exe players CLI"
+reason = "LanGame renders the configured SteamID64 list as -ttsServerAdmins at launch. The local CLI's live roster, target identities and moderation effects are unverified."
+verification = "Verify players list and action results with connected clients and confirm access after restart before exposing runtime commands."

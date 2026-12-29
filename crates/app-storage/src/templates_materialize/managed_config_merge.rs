@@ -13,10 +13,10 @@ pub(super) use managed_ini_merge::{merge_ini_documents, parse_ini_document};
 mod managed_config_merge_plan;
 pub(crate) use managed_config_merge_plan::ManagedConfigMergePlan;
 pub(crate) use managed_config_merge_plan::ManagedConfigMutation;
+pub(super) use managed_config_merge_plan::write_managed_config_plan;
 #[cfg(test)]
 pub(super) use managed_config_merge_plan::{
     apply_managed_config_plans_with_writer, apply_pending_managed_config_plans,
-    write_managed_config_plan,
 };
 
 pub(super) struct ManagedIniFile<'a> {

@@ -77,7 +77,7 @@ fn complete_owner_with_missing_or_invalid_cache_needs_acquisition_repair_only() 
         }
         assert_eq!(fixture.inspect().unwrap(), [8], "{case}");
         assert!(
-            crate::probe_steam_app_manifest(&fixture.root, 7)
+            crate::probe_steam_app_manifest(&fixture.root, 7, None)
                 .unwrap()
                 .complete,
             "ordinary state probing must not depend on cached manifests: {case}",
@@ -98,7 +98,7 @@ fn shared_dependency_completion_requires_every_declared_depot_and_finished_progr
     let fixture = Fixture::new();
     assert_eq!(fixture.inspect().unwrap(), [8]);
     assert!(
-        !crate::probe_steam_app_manifest(&fixture.root, 7)
+        !crate::probe_steam_app_manifest(&fixture.root, 7, None)
             .unwrap()
             .complete
     );
@@ -127,7 +127,7 @@ fn shared_dependency_completion_requires_every_declared_depot_and_finished_progr
     );
     assert!(fixture.inspect().unwrap().is_empty());
     assert!(
-        crate::probe_steam_app_manifest(&fixture.root, 7)
+        crate::probe_steam_app_manifest(&fixture.root, 7, None)
             .unwrap()
             .complete
     );

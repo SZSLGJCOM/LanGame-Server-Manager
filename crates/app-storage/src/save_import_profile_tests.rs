@@ -298,11 +298,14 @@ fn save_import_starrupture_preserves_checkpoint_order_and_rejects_a_changed_choi
     );
 }
 
-#[tokio::test]
-async fn save_import_starrupture_accepts_a_pending_pin_but_requires_the_pair_at_startup() {
-    let fixture = prepared_native_save("starrupture", json!({}));
-    let (paths, descriptor) = module_database(&fixture.root, "starrupture").await;
-    let install = paths.games_root.join("starrupture");
+async fn import_destination(
+    root: &Path,
+    module: &str,
+) -> (StoragePaths, crate::CreateInstanceResult) {
+    let (paths, descriptor) = module_database(root, module).await;
+    let install = paths
+        .games_root
+        .join(&descriptor.install.as_ref().unwrap().shared_game_dir);
     fs::create_dir_all(&install).unwrap();
     fs::write(install.join("package.fixture"), b"program").unwrap();
     crate::sync_game_installs(
@@ -328,6 +331,274 @@ async fn save_import_starrupture_accepts_a_pending_pin_but_requires_the_pair_at_
     )
     .await
     .unwrap();
+    (paths, created)
+}
+
+async fn set_import_selector(
+    paths: &StoragePaths,
+    instance: &app_core::InstanceDetails,
+    key: &str,
+    value: &str,
+) {
+    let mut settings: Value = serde_json::from_str(&instance.settings_json).unwrap();
+    settings[key] = json!(value);
+    crate::update_instance(
+        paths,
+        app_core::UpdateInstanceInput {
+            id: instance.summary.id.clone(),
+            bind_ip: instance.summary.bind_ip.clone(),
+            auto_backup_on_stop: instance.auto_backup_on_stop,
+            backup_retention_count: instance.backup_retention_count,
+            settings_json: settings.to_string(),
+            ports: instance.ports.clone(),
+        },
+    )
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn save_import_guide_only_servers_leave_shared_user_data_outside_the_instance() {
+    for module in ["left4dead2", "tabletopsimulator", "squad"] {
+        let fixture = Fixture::new();
+        let (paths, created) = import_destination(&fixture.root, module).await;
+        let id = &created.provisioning.summary.id;
+        let support = read_instance_save_import_support(&paths, id).await.unwrap();
+        assert!(!support.supported, "{module}");
+        assert_eq!(support.mode, "guide");
+        let listing = crate::list_instance_save_files(&paths, id, None)
+            .await
+            .unwrap();
+        assert!(Path::new(&listing.root_path).starts_with(&paths.instances_root));
+        assert_eq!(listing.slot_model, "fallback");
+        let error = preview_instance_save_import(&paths, id, &fixture.source)
+            .await
+            .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("Native directory import is not available")
+        );
+    }
+}
+
+#[tokio::test]
+async fn save_import_theisle_keeps_player_backups_separate_from_configuration_and_logs() {
+    let fixture = prepared_native_save("theisle", json!({}));
+    fs::write(
+        fixture.source.join("TheIslePersistence.db"),
+        b"opaque player data",
+    )
+    .unwrap();
+    fs::write(
+        fixture.source.join("TheIslePersistence.counter"),
+        b"counter",
+    )
+    .unwrap();
+    fs::write(fixture.source.join("PlayerBans.json"), b"foreign bans").unwrap();
+    let original = io::inventory(&fixture.source, None).unwrap();
+    theisle_roundtrip(&fixture, &fixture.source).await;
+    assert_eq!(io::inventory(&fixture.source, None).unwrap(), original);
+}
+
+#[tokio::test]
+#[ignore = "requires a stopped, disposable Evrima server's isolated PlayerData directory"]
+async fn native_theisle_player_import_roundtrip() {
+    let source = PathBuf::from(std::env::var_os("LANGAME_THEISLE_PLAYER_DATA").unwrap());
+    assert!(source.is_absolute() && source.is_dir());
+    let fixture = prepared_native_save("theisle", json!({}));
+    theisle_roundtrip(&fixture, &source).await;
+}
+
+async fn assert_theisle_backup_stops_at_active_run(paths: &StoragePaths, id: &str) {
+    // A stale stopped summary cannot authorize copying an active database.
+    let pool = connect_pool(paths).await.unwrap();
+    let run =
+        sqlx::query("INSERT INTO instance_runs(instance_id,status,pid) VALUES(?1,'running',123)")
+            .bind(id)
+            .execute(&pool)
+            .await
+            .unwrap();
+    pool.close().await;
+    for result in [
+        crate::create_instance_backup(paths, id).await,
+        crate::create_instance_auto_stop_backup(paths, id).await,
+    ] {
+        assert!(result.unwrap_err().to_string().contains("Stop the server"));
+    }
+    assert!(
+        crate::list_instance_backups(paths, id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    crate::mark_instance_process_stopped(paths, id, run.last_insert_rowid(), Some(0), false)
+        .await
+        .unwrap();
+}
+
+async fn theisle_roundtrip(fixture: &Fixture, source: &Path) {
+    let (paths, created) = import_destination(&fixture.root, "theisle").await;
+    let id = &created.provisioning.summary.id;
+    let instance = crate::read_instance_details(&paths, id).await.unwrap();
+    let root = Path::new(&instance.saves_path);
+    assert!(root.starts_with(&paths.instances_root) && root.ends_with("data/Saved/PlayerData"));
+    let saved = root.parent().unwrap();
+    for name in ["Config/WindowsServer/HostOnly.ini", "Logs/host.log"] {
+        let path = saved.join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, b"not player data").unwrap();
+    }
+    fs::create_dir_all(root).unwrap();
+    fs::write(root.join("TheIslePersistence.db"), b"previous").unwrap();
+    fs::write(root.join("TheIslePersistence.counter"), b"previous counter").unwrap();
+    fs::write(root.join("TheIslePersistence.db-wal"), b"previous journal").unwrap();
+    fs::write(root.join("TheIslePersistence.db-shm"), b"previous index").unwrap();
+    fs::write(root.join("PlayerBans.json"), b"local bans").unwrap();
+    let previous = io::inventory(root, None).unwrap();
+    assert_theisle_backup_stops_at_active_run(&paths, id).await;
+    assert_eq!(io::inventory(root, None).unwrap(), previous);
+    let original = source_inventory(&fixture.context, source).unwrap();
+    let support = read_instance_save_import_support(&paths, id).await.unwrap();
+    assert!(support.supported && support.source_hint.contains("PlayerData"));
+    let checked = preview_instance_save_import(&paths, id, source)
+        .await
+        .unwrap();
+    assert_eq!(checked.file_count, 2);
+    assert_eq!(Path::new(&checked.target_path), root);
+    let imported = import_instance_save(&paths, id, source, &checked.fingerprint)
+        .await
+        .unwrap();
+    assert_eq!(imported.copied_file_count, 2);
+    assert_eq!(source_inventory(&fixture.context, root).unwrap(), original);
+    assert_eq!(
+        fs::read(root.join("PlayerBans.json")).unwrap(),
+        b"local bans"
+    );
+    assert!(!root.join("TheIslePersistence.db-wal").exists());
+    assert!(!root.join("TheIslePersistence.db-shm").exists());
+    let listing = crate::list_instance_save_files(&paths, id, None)
+        .await
+        .unwrap();
+    assert_eq!(listing.slot_model, "fallback");
+    assert_eq!(listing.entries.len(), 3);
+    let backups = crate::list_instance_backups(&paths, id).await.unwrap();
+    assert_eq!(backups[0].backup_path, imported.safeguard_backup_path);
+    assert_eq!(
+        io::inventory(&Path::new(&backups[0].backup_path).join("saves"), None).unwrap(),
+        previous
+    );
+    fs::write(root.join("PlayerBans.json"), b"changed after import").unwrap();
+    let restore = crate::prepare_instance_backup_restore(&paths, id, &backups[0].backup_id)
+        .await
+        .unwrap();
+    crate::restore_prepared_instance_backup(&paths, id, restore)
+        .await
+        .unwrap();
+    assert_eq!(io::inventory(root, None).unwrap(), previous);
+    let verify = |backup: InstanceBackupResult| {
+        assert_eq!(
+            io::inventory(&Path::new(&backup.backup_path).join("saves"), None).unwrap(),
+            previous
+        );
+    };
+    verify(crate::create_instance_backup(&paths, id).await.unwrap());
+    verify(
+        crate::create_instance_auto_stop_backup(&paths, id)
+            .await
+            .unwrap(),
+    );
+    assert_eq!(
+        source_inventory(&fixture.context, source).unwrap(),
+        original
+    );
+    for name in ["Config/WindowsServer/HostOnly.ini", "Logs/host.log"] {
+        assert_eq!(fs::read(saved.join(name)).unwrap(), b"not player data");
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires one complete world or a single Sandbox page from a stopped, disposable server"]
+async fn native_world_import_roundtrip() {
+    let module = std::env::var("LANGAME_NATIVE_MODULE_ID").unwrap();
+    let source = PathBuf::from(std::env::var_os("LANGAME_NATIVE_IMPORT_WORLD").unwrap());
+    assert!(matches!(
+        module.as_str(),
+        "minecraftbedrock" | "spaceengineers" | "garrysmod"
+    ));
+    assert!(source.is_absolute() && source.is_dir());
+    let fixture = Fixture::new();
+    let (paths, created) = import_destination(&fixture.root, &module).await;
+    let id = &created.provisioning.summary.id;
+    let instance = crate::read_instance_details(&paths, id).await.unwrap();
+    let settings: Value = serde_json::from_str(&instance.settings_json).unwrap();
+    let original = io::inventory(&source, None).unwrap();
+    let (selected, folder) = if module == "garrysmod" {
+        // Supply a directory containing only the page for the default map.
+        assert_eq!(original.entries.len(), 1);
+        let file = original.entries.keys().next().unwrap();
+        let name = file.file_stem().unwrap().to_str().unwrap();
+        let prefix = format!("{}_", settings["map"].as_str().unwrap());
+        let page = name.strip_prefix(&prefix).unwrap();
+        set_import_selector(&paths, &instance, "sbox_persist", page).await;
+        (name, "persist")
+    } else {
+        let key = if module == "spaceengineers" {
+            "world_name"
+        } else {
+            "level_name"
+        };
+        let name = settings[key].as_str().unwrap();
+        assert!(app_core::is_windows_save_name(name));
+        (name, name)
+    };
+    let root = Path::new(&instance.saves_path);
+    assert!(root.starts_with(&fixture.root));
+    let sibling = root.join("Unselected");
+    fs::create_dir_all(&sibling).unwrap();
+    fs::write(sibling.join("keep"), b"other world").unwrap();
+    let previous = io::inventory(root, None).unwrap();
+    assert!(
+        read_instance_save_import_support(&paths, id)
+            .await
+            .unwrap()
+            .supported
+    );
+    let checked = preview_instance_save_import(&paths, id, &source)
+        .await
+        .unwrap();
+    let imported = import_instance_save(&paths, id, &source, &checked.fingerprint)
+        .await
+        .unwrap();
+    assert_eq!(imported.copied_file_count, original.files);
+    assert_eq!(io::inventory(&root.join(folder), None).unwrap(), original);
+    assert_eq!(fs::read(sibling.join("keep")).unwrap(), b"other world");
+    let listing = crate::list_instance_save_files(&paths, id, None)
+        .await
+        .unwrap();
+    assert!(
+        listing
+            .slots
+            .iter()
+            .any(|s| s.current && s.name == selected)
+    );
+    let backups = crate::list_instance_backups(&paths, id).await.unwrap();
+    assert_eq!(backups[0].backup_path, imported.safeguard_backup_path);
+    crate::restore_instance_backup(&paths, id, &backups[0].backup_id)
+        .await
+        .unwrap();
+    assert_eq!(io::inventory(root, None).unwrap(), previous);
+    assert_eq!(io::inventory(&source, None).unwrap(), original);
+    println!(
+        "Verified {module} world import and restore ({} files, {} bytes)",
+        original.files, original.bytes
+    );
+}
+
+#[tokio::test]
+async fn save_import_starrupture_accepts_a_pending_pin_but_requires_the_pair_at_startup() {
+    let fixture = prepared_native_save("starrupture", json!({}));
+    let (paths, created) = import_destination(&fixture.root, "starrupture").await;
     let id = &created.provisioning.summary.id;
     let instance = crate::read_instance_details(&paths, id).await.unwrap();
     let source = &fixture.source;
@@ -349,21 +620,7 @@ async fn save_import_starrupture_accepts_a_pending_pin_but_requires_the_pair_at_
             if field == "save_game_name" && message.contains("identical")
     ));
 
-    let mut settings: Value = serde_json::from_str(&instance.settings_json).unwrap();
-    settings["save_game_name"] = json!("A.sav");
-    crate::update_instance(
-        &paths,
-        app_core::UpdateInstanceInput {
-            id: id.clone(),
-            bind_ip: instance.summary.bind_ip,
-            auto_backup_on_stop: instance.auto_backup_on_stop,
-            backup_retention_count: instance.backup_retention_count,
-            settings_json: settings.to_string(),
-            ports: instance.ports,
-        },
-    )
-    .await
-    .unwrap();
+    set_import_selector(&paths, &instance, "save_game_name", "A.sav").await;
     let target = Path::new(&instance.saves_path).join("LanGame");
     let start = || crate::materialize_instance_configuration_for_start(&paths, id);
     let missing_pair = |error: StorageError| {

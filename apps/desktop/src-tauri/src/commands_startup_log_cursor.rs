@@ -13,6 +13,7 @@ const MAX_SEGMENTS: usize = 4;
 #[derive(Clone)]
 pub(super) struct StartupLogCursor {
     path: PathBuf,
+    pending: Option<crate::commands::space_engineers_log::Baseline>,
     managed: bool,
     offset: u64,
     checkpoint: Option<Checkpoint>,
@@ -96,6 +97,7 @@ impl StartupLogCursor {
     pub(super) fn capture(path: PathBuf, managed: bool) -> Result<Self, String> {
         let mut cursor = Self {
             path,
+            pending: None,
             managed,
             offset: 0,
             checkpoint: None,
@@ -125,9 +127,30 @@ impl StartupLogCursor {
         Ok(cursor)
     }
 
+    /// Snapshot the directory before spawn. No bytes of the new file can
+    /// be skipped even if its first write races the first readiness poll.
+    pub(super) fn capture_new_log(directory: PathBuf) -> Result<Self, String> {
+        let pending = crate::commands::space_engineers_log::Baseline::capture(&directory)?;
+        Ok(Self {
+            path: directory,
+            pending: Some(pending),
+            managed: false,
+            offset: 0,
+            checkpoint: None,
+            line: LineState::default(),
+        })
+    }
+
     /// Reads at most 256 KiB of output. Cancellation or an I/O failure leaves
     /// the committed cursor untouched, so a caller may retry without losing lines.
     pub(super) fn poll(&mut self, cancelled: impl Fn() -> bool) -> Result<LogProgress, String> {
+        if let Some(baseline) = &self.pending {
+            let Some(path) = baseline.created_log()? else {
+                return Ok(LogProgress::default());
+            };
+            self.path = path;
+            self.pending = None;
+        }
         self.poll_inner(&cancelled, || {})
             .map_err(|error| self.error(error))
     }

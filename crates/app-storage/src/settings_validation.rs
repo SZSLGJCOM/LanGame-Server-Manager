@@ -88,22 +88,44 @@ pub(crate) fn validate_settings_against_schema(
     if descriptor.summary.id == "enshrouded" {
         validate_enshrouded_settings(settings)?;
     }
+    if descriptor.summary.id == "tabletopsimulator"
+        && let Some(ids) = settings.get("admin_steam_ids")
+        && ids
+            .as_str()
+            .and_then(app_core::tabletop_simulator::admin_argument)
+            .is_none()
+    {
+        return Err(StorageError::InvalidModuleSetting {
+            module_id: descriptor.summary.id.clone(),
+            field: "admin_steam_ids".into(),
+            message:
+                "Enter up to 24 individual SteamID64 values, one per line or separated by commas."
+                    .into(),
+        });
+    }
     let save_names: &[&str] = match descriptor.summary.id.as_str() {
         "bellwright" => &["world_save_name"],
         "icarus" => &["load_prospect"],
+        "minecraftbedrock" => &["level_name"],
+        "spaceengineers" => &["world_name"],
         "starrupture" => &["session_name", "save_game_name"],
         _ => &[],
     };
     for &key in save_names {
-        if let Some(name) = settings.get(key).and_then(Value::as_str)
-            && !(matches!(key, "load_prospect" | "save_game_name") && name.is_empty())
-            && !app_core::is_windows_save_name(name)
-        {
+        let Some(name) = settings.get(key).and_then(Value::as_str) else {
+            continue;
+        };
+        let valid = match key {
+            "load_prospect" | "save_game_name" if name.is_empty() => true,
+            "world_name" => app_core::is_space_engineers_world_name(name),
+            _ => app_core::is_windows_save_name(name),
+        };
+        if !valid {
             return Err(StorageError::InvalidModuleSetting {
                 module_id: descriptor.summary.id.clone(),
                 field: key.into(),
                 message:
-                    "Use a single Windows save name without a directory or reserved device name."
+                    "Choose a Windows save name without a directory, reserved device or game metadata filename."
                         .into(),
             });
         }

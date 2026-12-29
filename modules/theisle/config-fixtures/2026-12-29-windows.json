@@ -1,0 +1,145 @@
+{
+  "fixture_version": 1,
+  "module_id": "theisle",
+  "evidence": {
+    "status": "best_effort_verified",
+    "verified_at": "2026-12-29",
+    "build": "Windows Steam evrima 27525464",
+    "source_ids": [
+      "distribution",
+      "session",
+      "hosting",
+      "windows"
+    ]
+  },
+  "initial": {
+    "files": [
+      {
+        "root": "instance",
+        "path": "data/Saved/Config/WindowsServer/Game.ini",
+        "content": "[/Script/TheIsle.TIGameSession]\nMaxPlayerCount=2\nbServerPassword=false\nUnknownFuture=keep\n\n[/Script/TheIsle.TIGameStateBase]\nUnmanagedSetting=untouched\n"
+      }
+    ]
+  },
+  "coverage": {
+    "editable": 19,
+    "specialized": 0,
+    "derived": 1,
+    "generated": 0,
+    "excluded": 12
+  },
+  "classifications": {
+    "editable": [
+      "session.ServerName",
+      "session.MaxPlayerCount",
+      "session.ServerPassword",
+      "session.ServerDayLengthMinutes",
+      "session.ServerNightLengthMinutes",
+      "session.bSpawnPlants",
+      "session.PlantSpawnMultiplier",
+      "session.bSpawnAI",
+      "session.AISpawnInterval",
+      "session.AIDensity",
+      "session.bEnableMigration",
+      "session.bEnableMassMigration",
+      "session.bEnablePatrolZones",
+      "session.bEnableGlobalChat",
+      "session.bAllowRecordingReplay",
+      "session.bEnableDiets",
+      "session.GrowthMultiplier",
+      "session.bEnableMutations",
+      "session.CorpseDecayMultiplier"
+    ],
+    "specialized": [],
+    "derived": [
+      "session.bServerPassword"
+    ],
+    "generated": [],
+    "excluded": [
+      "distribution.Steam branch",
+      "windows.Port and MULTIHOME",
+      "windows.UserDir and log options",
+      "hosting.EpicOnlineServices",
+      "session.MapName",
+      "session.bRconEnabled, RconPort and RconPassword",
+      "session.bQueueEnabled and QueuePort",
+      "session.bServerWhitelist, AdminsSteamIDs, WhitelistIDs and VIPs",
+      "session.AllowedClasses and EnabledMutations",
+      "session.bEnableHumans, bUseRegionSpawning, bUseRegionSpawnCooldown and RegionSpawnCooldownTimeSeconds",
+      "session.Weather variation and migration intervals",
+      "windows.Workshop, query and direct join"
+    ]
+  },
+  "settings": {
+    "server_name": "Gateway Test Room",
+    "max_players": 12,
+    "server_password": "fixture-server-password",
+    "day_length_minutes": 53,
+    "night_length_minutes": 24,
+    "spawn_plants": false,
+    "plant_spawn_multiplier": 1.5,
+    "spawn_ai": false,
+    "ai_spawn_interval": 55,
+    "ai_density": 0.75,
+    "enable_migration": false,
+    "enable_mass_migration": false,
+    "enable_patrol_zones": false,
+    "enable_global_chat": true,
+    "allow_recording_replay": false,
+    "enable_diets": false,
+    "growth_multiplier": 1.25,
+    "enable_mutations": false,
+    "corpse_decay_multiplier": 1.75
+  },
+  "expected": {
+    "files": [
+      {
+        "root": "instance",
+        "path": "data/Saved/Config/WindowsServer/Game.ini",
+        "format": "ini",
+        "keys": {
+          "/Script/TheIsle.TIGameSession.ServerName": "\"Gateway Test Room\"",
+          "/Script/TheIsle.TIGameSession.MaxPlayerCount": "12",
+          "/Script/TheIsle.TIGameSession.ServerPassword": "\"fixture-server-password\"",
+          "/Script/TheIsle.TIGameSession.ServerDayLengthMinutes": "53",
+          "/Script/TheIsle.TIGameSession.ServerNightLengthMinutes": "24",
+          "/Script/TheIsle.TIGameSession.bSpawnPlants": "false",
+          "/Script/TheIsle.TIGameSession.PlantSpawnMultiplier": "1.5",
+          "/Script/TheIsle.TIGameSession.bSpawnAI": "false",
+          "/Script/TheIsle.TIGameSession.AISpawnInterval": "55",
+          "/Script/TheIsle.TIGameSession.AIDensity": "0.75",
+          "/Script/TheIsle.TIGameSession.bEnableMigration": "false",
+          "/Script/TheIsle.TIGameSession.bEnableMassMigration": "false",
+          "/Script/TheIsle.TIGameSession.bEnablePatrolZones": "false",
+          "/Script/TheIsle.TIGameSession.bEnableGlobalChat": "true",
+          "/Script/TheIsle.TIGameSession.bAllowRecordingReplay": "false",
+          "/Script/TheIsle.TIGameSession.bEnableDiets": "false",
+          "/Script/TheIsle.TIGameSession.GrowthMultiplier": "1.25",
+          "/Script/TheIsle.TIGameSession.bEnableMutations": "false",
+          "/Script/TheIsle.TIGameSession.CorpseDecayMultiplier": "1.75",
+          "/Script/TheIsle.TIGameSession.MapName": "Gateway",
+          "/Script/TheIsle.TIGameSession.bServerPassword": "true",
+          "/Script/TheIsle.TIGameSession.bQueueEnabled": "false",
+          "/Script/TheIsle.TIGameSession.bRconEnabled": "false",
+          "/Script/TheIsle.TIGameSession.UnknownFuture": "keep",
+          "/Script/TheIsle.TIGameStateBase.UnmanagedSetting": "untouched"
+        }
+      }
+    ],
+    "launch": {
+      "executable_suffix": "TheIsle/Binaries/Win64/TheIsleServer-Win64-Shipping.exe",
+      "arguments": [
+        "-log",
+        "-unattended",
+        "-NoCrashDialog",
+        "-FORCELOGFLUSH",
+        "-NewConsole",
+        "-stdout",
+        "-FullStdOutLogOutput",
+        "-Port=7777",
+        "-MULTIHOME=0.0.0.0",
+        "-UserDir={{paths.data_dir}}"
+      ]
+    }
+  }
+}

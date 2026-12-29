@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../../i18n";
+import { usesTabletopSteamRelay } from "../../view-models";
 import { fetchBindAddressCandidates } from "../../api";
 import { formatBindAddressCandidateLabel, isWildcardBindAddress } from "../../bind-addresses";
 import { astroneerJoinAddressCandidates, astroneerRadminCandidates, buildAstroneerJoinAddressPatch,
@@ -131,6 +132,10 @@ export function InstanceConnectionSettingsPanel(props: InstanceConnectionSetting
 
   function handlePortChange(port: number, binding: PortBinding) {
     props.onPortsChange(materializeInstancePortEdit(props.ports, props.defaultPorts, binding, port));
+  }
+
+  if (usesTabletopSteamRelay(props.details) && visiblePorts.length === 0 && !supportsStrictBindAddress) {
+    return <PlayerJoinAddressSelect details={props.details} candidates={props.bindAddressCandidates} />;
   }
 
   return (

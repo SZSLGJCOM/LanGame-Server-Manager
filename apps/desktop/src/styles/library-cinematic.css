@@ -857,6 +857,11 @@
   transition: box-shadow 160ms ease;
 }
 
+/* The official portrait places the title along the bottom edge. */
+.library-catalog-tile[data-module-id="theisle"] .module-cover-image {
+  object-position: center bottom;
+}
+
 .library-home-page--cinematic .library-catalog-tile.is-active .module-cover {
   filter: none;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16);

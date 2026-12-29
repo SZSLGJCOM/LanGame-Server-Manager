@@ -1,8 +1,9 @@
 use super::*;
 use crate::startup_queries::StartupQueries;
 use crate::steam_depot::manifest::{
-    Object, collect_depots, decimal, depot_gid, object, parse_acf, parse_keyvalues, text,
+    Object, collect_depots, decimal, depot_gid, object, parse_acf_app_state, parse_keyvalues, text,
 };
+use app_core::SteamBranch;
 use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
@@ -24,10 +25,10 @@ fn number(value: &Object, name: &str) -> Option<u64> {
     decimal(text(value.get(name)?).ok()?).ok()
 }
 
-fn installed_acf(root: &Path, id: u32) -> Option<(Object, u64)> {
+fn installed_acf(root: &Path, id: u32, branch: Option<SteamBranch>) -> Option<(Object, u64)> {
     let path = root.join(format!("steamapps/appmanifest_{id}.acf"));
     let bytes = steam_depot::bounded(&path, steam_depot::MAX_ACF).ok()?;
-    let (app, build) = completed_public_acf(&bytes, id)?;
+    let (app, build) = completed_acf(&bytes, id, branch)?;
     if (number(&app, "bytestodownload").unwrap_or(0) > 0
         || number(&app, "bytestostage").unwrap_or(0) > 0)
         && downloading_path_has_pending_payload(
@@ -39,33 +40,18 @@ fn installed_acf(root: &Path, id: u32) -> Option<(Object, u64)> {
     Some((app, build))
 }
 
-fn completed_public_acf(bytes: &[u8], id: u32) -> Option<(Object, u64)> {
-    let app = parse_acf(bytes, id).ok()?;
-    let build = number(&app, "buildid").filter(|id| *id != 0)?;
-    if app.contains_key("targetbuildid")
-        && !matches!(number(&app, "targetbuildid"), Some(v) if v == 0 || v == build)
-        || app.contains_key("updateresult") && number(&app, "updateresult") != Some(0)
-        || app.contains_key("stageddepots") && !section(&app, "stageddepots")?.is_empty()
-    {
-        return None;
-    }
-    // The managed installer uses the public branch. A local beta selection
-    // must go through SteamCMD's normal update and branch resolution.
-    for key in ["userconfig", "mountedconfig"] {
-        if let Some(config) = app.get(key)
-            && let Some(branch) = object(config).ok()?.get("betakey")
-        {
-            let branch = text(branch).ok()?;
-            if !branch.is_empty() && !branch.eq_ignore_ascii_case("public") {
-                return None;
-            }
-        }
-    }
+fn completed_acf(bytes: &[u8], id: u32, branch: Option<SteamBranch>) -> Option<(Object, u64)> {
+    let app = parse_acf_app_state(bytes, id).ok()?;
+    let build = steam_install_probe::completed_build(&app, id, branch)?;
     Some((app, build))
 }
 
-fn installed_apps(root: &Path, main: u32) -> Option<BTreeMap<u32, InstalledApp>> {
-    let (app, build) = installed_acf(root, main)?;
+fn installed_apps(
+    root: &Path,
+    main: u32,
+    branch: Option<SteamBranch>,
+) -> Option<BTreeMap<u32, InstalledApp>> {
+    let (app, build) = installed_acf(root, main, branch)?;
     let mut depots = BTreeMap::new();
     collect_depots(&app, &mut depots).ok()?;
     if depots.len() > 128 {
@@ -89,7 +75,7 @@ fn installed_apps(root: &Path, main: u32) -> Option<BTreeMap<u32, InstalledApp>>
                 .push((id, decimal(id).ok()?));
         }
         for (owner, mounted) in owners {
-            let (dependency, build) = installed_acf(root, owner)?;
+            let (dependency, build) = installed_acf(root, owner, None)?;
             let records = section(&dependency, "installeddepots")?;
             let mut depots = BTreeMap::new();
             for (key, id) in mounted {
@@ -107,15 +93,20 @@ fn installed_apps(root: &Path, main: u32) -> Option<BTreeMap<u32, InstalledApp>>
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SteamStartupVersion {
     app: u32,
+    // Existing receipts without a selection describe the public branch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    branch: Option<SteamBranch>,
     apps: BTreeMap<u32, InstalledApp>,
 }
 
 impl SteamStartupVersion {
     pub fn installed(module: &ModuleDetails, root: &Path) -> Option<Self> {
         let app = super::program_update_provider(module)?.steam_app()?;
+        let branch = module.install.as_ref()?.steam_branch();
         Some(Self {
             app,
-            apps: installed_apps(root, app)?,
+            branch,
+            apps: installed_apps(root, app, branch)?,
         })
     }
 
@@ -128,21 +119,26 @@ impl SteamStartupVersion {
     }
 
     pub fn is_installed_at(&self, root: &Path) -> bool {
-        installed_apps(root, self.app).as_ref() == Some(&self.apps)
+        installed_apps(root, self.app, self.branch).as_ref() == Some(&self.apps)
     }
 
     fn matches_public(&self, public: &SteamPublicVersions) -> bool {
-        matches_public_depots(public, &self.apps, self.app)
+        matches_public_depots(public, &self.apps, self.app, self.branch)
     }
 
     fn prefetched_public(
         &self,
         query: Option<StartupProgramQuery>,
     ) -> Option<Result<SteamPublicVersions, SteamCmdError>> {
-        let StartupProgramQuery(ProviderQuery::Steam { requested, public }) = query? else {
+        let StartupProgramQuery(ProviderQuery::Steam {
+            requested,
+            branch,
+            public,
+        }) = query?
+        else {
             return None;
         };
-        self.apps.keys().eq(requested.iter()).then_some(public)
+        (branch == self.branch && self.apps.keys().eq(requested.iter())).then_some(public)
     }
 
     pub(super) async fn query_public(
@@ -242,21 +238,27 @@ fn matches_public_depots(
     public: &SteamPublicVersions,
     apps: &BTreeMap<u32, InstalledApp>,
     main: u32,
+    branch: Option<SteamBranch>,
 ) -> bool {
     apps.iter().all(|(app_id, installed)| {
         let Some(depots) = public.0.get(app_id).map(Arc::as_ref) else {
             return false;
         };
+        // app_info_print returns all visible branches. Only the main app
+        // selects a beta; shared depot owners keep their own public release.
+        let selected = branch
+            .filter(|_| *app_id == main)
+            .map_or("public", SteamBranch::as_str);
         let build = section(depots, "branches")
-            .and_then(|branches| section(branches, "public"))
-            .and_then(|public| number(public, "buildid"));
+            .and_then(|branches| section(branches, selected))
+            .and_then(|release| number(release, "buildid"));
         if build != Some(installed.build) {
             return false;
         }
         if !installed.depots.iter().all(|(depot, gid)| {
             let published = section(depots, &depot.to_string())
                 .and_then(|info| section(info, "manifests"))
-                .and_then(|m| section(m, "public"))
+                .and_then(|m| section(m, selected))
                 .and_then(|m| number(m, "gid"));
             published == Some(*gid)
         }) {
@@ -311,15 +313,14 @@ fn matches_public_depots(
 pub(super) async fn current(
     settings: &AppSettings,
     root: &Path,
-    app_id: u32,
+    module: &ModuleDetails,
     guard: &GameInstallLifecycleGuard,
     cancellation: &InstallCancellation,
     query: Option<StartupProgramQuery>,
 ) -> Result<Option<SteamStartupVersion>, SteamCmdError> {
-    let Some(apps) = installed_apps(root, app_id) else {
+    let Some(installed) = SteamStartupVersion::installed(module, root) else {
         return Ok(None);
     };
-    let installed = SteamStartupVersion { app: app_id, apps };
     for runtime in steamcmd_resource_roots(settings) {
         guard.0.ensure_disjoint(&runtime)?;
     }

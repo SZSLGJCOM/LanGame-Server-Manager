@@ -2,6 +2,7 @@ import { InlineConfirmAction } from "../../components/InlineConfirmAction";
 import { ShellIcon } from "../../components/ShellIcon";
 import { useI18n } from "../../i18n";
 import type { InstanceArchiveSummary, PendingInstanceDeletion } from "../../storage-management-types";
+import { supportsInstanceSaveBackups } from "../settings/save-policy";
 import { ServerCardFrame } from "./ServerCardFrame";
 
 interface ArchiveProps {
@@ -25,7 +26,7 @@ export function ArchivedServerCard({ archive, active, disabled, restoring, onSel
   const details = [
     name,
     t(`storage.archiveState.${archive.state}`),
-    t("storage.archiveNote"),
+    t(supportsInstanceSaveBackups(archive.module_id ?? "") ? "storage.archiveNote" : "servers.tabletopsimulator.sharedSaves"),
     `${t("servers.archives.date")}: ${date}`,
     `${t("storage.archivePath")}: ${archive.archived_instance_root}`,
     archive.previous_instance_root && `${t("storage.restorePath")}: ${archive.previous_instance_root}`,

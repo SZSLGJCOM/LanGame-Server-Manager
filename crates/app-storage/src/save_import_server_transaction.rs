@@ -69,9 +69,21 @@ pub(super) fn preview(
 ) -> Result<InstanceSaveImportPreview, StorageError> {
     let prepared = prepare(context, source, tree, &plan)?;
     let mut changes = Vec::new();
-    for scope in &prepared.scopes {
+    for (scope, spec) in prepared.scopes.iter().zip(&plan.scopes) {
+        // The safeguard covers the whole scope, but a single world replacement
+        // should show the exact child that will be overwritten before consent.
+        let affected = match spec.mappings.as_slice() {
+            [mapping]
+                if spec.clear.is_empty()
+                    && mapping.replace
+                    && !mapping.target.as_os_str().is_empty() =>
+            {
+                scope.target.join(&mapping.target)
+            }
+            _ => scope.target.clone(),
+        };
         changes.push(InstanceSaveImportChange {
-            path: scope.target.to_string_lossy().into_owned(),
+            path: affected.to_string_lossy().into_owned(),
             file_count: scope.projection.files,
             total_bytes: scope.projection.bytes,
         });
@@ -239,7 +251,8 @@ pub(super) fn import(
         .flat_map(|stage| [stage.target.clone(), stage.staging.clone()])
         .collect();
     let stamp = publication::Stamp::capture(&roots)?;
-    if io::inventory(source, None)? != *tree || server_plan::guards(&plan)? != prepared.guards {
+    if source_inventory(context, source)? != *tree || server_plan::guards(&plan)? != prepared.guards
+    {
         return Err(invalid(
             source,
             "The source or native world selector changed while preparing the import.",

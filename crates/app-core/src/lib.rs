@@ -6,7 +6,7 @@ pub mod abiotic_output;
 mod live_players;
 pub mod maintenance_schedule;
 mod save_name;
-pub use save_name::is_windows_save_name;
+pub use save_name::{is_space_engineers_world_name, is_windows_save_name};
 mod storage_migration;
 pub use live_players::*;
 pub use storage_migration::*;
@@ -36,6 +36,7 @@ pub mod dst_shards;
 pub mod satisfactory_world;
 pub mod scum_custom_zones;
 mod system_snapshot;
+pub mod tabletop_simulator;
 pub mod terraria;
 pub mod valheim_world;
 pub use system_snapshot::SystemSnapshot;
@@ -180,10 +181,46 @@ pub struct ModulePortGroupSpec {
     pub member_offsets: Option<BTreeMap<String, u16>>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum InstallSource {
     MinecraftJava,
+    SteamEvrima,
+}
+
+/// Only approved app/branch pairs may reach SteamCMD's runscript.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SteamBranch {
+    Evrima,
+}
+
+impl SteamBranch {
+    pub fn app_id(self) -> u32 {
+        match self {
+            Self::Evrima => 412680,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Evrima => "evrima",
+        }
+    }
+
+    pub fn windows_depot(self) -> &'static str {
+        match self {
+            Self::Evrima => "412681",
+        }
+    }
+}
+
+impl From<SteamBranch> for InstallSource {
+    fn from(branch: SteamBranch) -> Self {
+        match branch {
+            SteamBranch::Evrima => Self::SteamEvrima,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -217,6 +254,25 @@ pub struct InstallSpec {
     pub source: Option<InstallSource>,
     pub verification_path: Option<String>,
     pub minecraft: Option<MinecraftJavaInstallSpec>,
+}
+
+impl InstallSpec {
+    pub fn steam_branch(&self) -> Option<SteamBranch> {
+        match self.source {
+            Some(InstallSource::SteamEvrima) => Some(SteamBranch::Evrima),
+            Some(InstallSource::MinecraftJava) | None => None,
+        }
+    }
+
+    pub fn is_steam_install_for(&self, app_id: u32) -> bool {
+        app_id != 0
+            && self.download_url_windows.is_none()
+            && self.minecraft.is_none()
+            && self.source != Some(InstallSource::MinecraftJava)
+            && self
+                .steam_branch()
+                .is_none_or(|branch| branch.app_id() == app_id)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]

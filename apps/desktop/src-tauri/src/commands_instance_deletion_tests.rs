@@ -404,7 +404,7 @@ async fn instance_deletion_preserves_probed_library_install_state_for_all_repo_m
     let storage = bootstrap_storage()?;
     initialize_database(&storage.paths).await?;
     let descriptors = discover_modules(&storage.paths.modules_root)?;
-    assert_eq!(descriptors.len(), 36, "update the catalog fixture matrix");
+    assert_eq!(descriptors.len(), 42, "update the catalog fixture matrix");
     sync_modules(&storage.paths, &descriptors).await?;
     let app = tauri::test::mock_builder()
         .manage(DesktopState::default())
@@ -434,6 +434,7 @@ async fn instance_deletion_preserves_probed_library_install_state_for_all_repo_m
         // Acquisition contains the verified payload. Runtime launch wrappers
         // such as start-romestead.bat are generated instance configuration.
         fs::write(&verification, b"synthetic program fixture, never executed")?;
+        seed_steam_branch_manifest(&install_root, install)?;
         app_storage::record_library_program_baseline(&install_root, descriptor, true, None)?;
         sync_game_installs(
             &storage.paths,

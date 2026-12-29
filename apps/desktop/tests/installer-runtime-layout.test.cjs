@@ -22,9 +22,12 @@ const expectedModuleIds = [
   "corekeeper",
   "dontstarve",
   "enshrouded",
+  "garrysmod",
   "humanitz",
   "icarus",
+  "left4dead2",
   "minecraft",
+  "minecraftbedrock",
   "necesse",
   "nightingale",
   "palworld",
@@ -39,10 +42,13 @@ const expectedModuleIds = [
   "sevendaystodie",
   "sonsoftheforest",
   "soulmask",
+  "spaceengineers",
   "squad",
   "starrupture",
+  "tabletopsimulator",
   "terraria",
   "theforest",
+  "theisle",
   "unturned",
   "valheim",
   "vrising",
@@ -127,7 +133,7 @@ test("installer languages expose the same messages and accurately describe retai
   }
 });
 
-test("the bundled game catalog keeps all 36 module definitions and template sources", () => {
+test("the bundled game catalog keeps all 42 module definitions and template sources", () => {
   const actualModuleIds = fs
     .readdirSync(modulesRoot, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(modulesRoot, entry.name, "module.toml")))

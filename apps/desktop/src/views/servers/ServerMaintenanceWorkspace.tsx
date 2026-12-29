@@ -18,7 +18,7 @@ import { ArkClusterSnapshotSection } from "./ArkClusterSnapshotSection";
 import { BackupTable } from "./BackupTable";
 import { ImmediateWorldSave } from "./ImmediateWorldSave";
 import { DailyMaintenanceEditor } from "./DailyMaintenanceEditor";
-import { nativeSavePolicyKeys } from "../settings/save-policy";
+import { nativeSavePolicyKeys, supportsInstanceSaveBackups } from "../settings/save-policy";
 import { InstanceAutostartEditor } from "./InstanceAutostartEditor";
 import { InstanceIsolationPanel } from "./InstanceIsolationPanel";
 import { InstancePanelReadStatus } from "./InstancePanelReadStatus";
@@ -76,7 +76,12 @@ export function ServerMaintenanceWorkspace(props: ServerMaintenanceWorkspaceProp
   const panelLoadState = readOnly ? undefined : props.panelLoadState;
   const backupNeedsStop = ["starting", "running", "stopping"].includes(status)
     || Boolean(props.details.active_run) || instanceHasRunningProcess(props.details.summary, props.details.active_run);
-  const canRestoreBackup = !readOnly && !backupNeedsStop;
+  const supportsBackups = supportsInstanceSaveBackups(moduleId);
+  const canRestoreBackup = supportsBackups && !readOnly && !backupNeedsStop;
+  const backupScope = !supportsBackups ? t("servers.tabletopsimulator.sharedSaves")
+    : moduleId === "left4dead2" || moduleId === "garrysmod" ? t(`servers.savePolicy.mechanism.${moduleId}`) : null;
+  const backupScopeNote = backupScope ? <p className="form-note server-backup-warning" role="note">
+    <ShellIcon name="alert-triangle" className="maintenance-help-icon" />{backupScope}</p> : null;
   const counts = { manual: 0, auto_stop: 0, pre_restore: 0 };
   for (const backup of backups) counts[backup.backup_kind]++;
   const backupCountsUnknown = readOnly
@@ -115,7 +120,7 @@ export function ServerMaintenanceWorkspace(props: ServerMaintenanceWorkspaceProp
           </ImmediateWorldSave>,
           content: <>
           <section aria-label={t("servers.saveSlots.title")} className="server-workbench-surface server-maintenance-card server-save-files-card">
-            {readOnly ? unavailable : <SaveSlotTable instanceId={props.details.summary.id} locale={locale} t={t}
+            {!supportsBackups ? backupScopeNote : readOnly ? unavailable : <SaveSlotTable instanceId={props.details.summary.id} locale={locale} t={t}
               onOpenLocalPath={props.onOpenLocalPath} />}
           </section>
         </> },
@@ -131,7 +136,7 @@ export function ServerMaintenanceWorkspace(props: ServerMaintenanceWorkspaceProp
                 <span ref={help.anchorRef} {...help.interactionProps} tabIndex={help.descriptionId ? 0 : undefined}
                   aria-describedby={help.descriptionId}>{t("servers.maintenance.backupHistory")}
                   <span className="server-backup-count">{backupCountsUnknown ? "—" : backups.length}</span></span>}</ConfigurationHelp>
-              <MaintenanceToolbar label={t("servers.maintenance.backupHistory")}>
+              {supportsBackups ? <MaintenanceToolbar label={t("servers.maintenance.backupHistory")}>
                 <MaintenanceAction icon="plus" className="secondary-button" label={t("servers.details.backupNow")}
                   disabledReason={readOnly ? t("servers.archives.workspace.restoreForMaintenance") : backupNeedsStop
                     ? t("servers.backups.stopBeforeBackup") : null}
@@ -142,10 +147,11 @@ export function ServerMaintenanceWorkspace(props: ServerMaintenanceWorkspaceProp
                     locale={locale} t={t} readOnly={readOnly} onSaveSettings={props.onSaveSettings} />
                   <DailyMaintenanceEditor instanceId={props.details.summary.id} action="backup" readOnly={readOnly} t={t} />
                 </MaintenanceChip>
-              </MaintenanceToolbar>
+              </MaintenanceToolbar> : null}
             </div>
-            {readOnly ? unavailable : null}
-            {!props.details.backup_uses_declared_saves_path ? (
+            {backupScopeNote}
+            {supportsBackups && readOnly ? unavailable : null}
+            {supportsBackups && !props.details.backup_uses_declared_saves_path ? (
               <ConfigurationHelp description={t("servers.backups.scopeWarningBody")}>{(help) =>
                 <p className="form-note server-backup-warning" role="note" ref={help.anchorRef} {...help.interactionProps} tabIndex={0} aria-describedby={help.descriptionId}>
                   <ShellIcon name="alert-triangle" className="maintenance-help-icon" />{t("servers.backups.scopeWarningTitle")}</p>}</ConfigurationHelp>
@@ -156,7 +162,8 @@ export function ServerMaintenanceWorkspace(props: ServerMaintenanceWorkspaceProp
             <div className="server-backup-list-scroll" tabIndex={0} role="region" aria-label={t("servers.backups.eyebrow")}>
               {backups.length > 0 || !backupCountsUnknown ? <BackupTable
                 backups={backups} locale={locale} t={t} canRestoreBackup={canRestoreBackup} readOnly={readOnly}
-                instanceId={props.details.summary.id} onRestoreBackup={props.onRestoreBackup}
+                instanceId={props.details.summary.id} restoreSupported={supportsBackups}
+                onRestoreBackup={supportsBackups ? props.onRestoreBackup : undefined}
                 onRenameBackup={props.onRenameBackup} onDeleteBackup={props.onDeleteBackup}
                 onOpenLocalPath={props.onOpenLocalPath}
               /> : null}
@@ -183,6 +190,7 @@ export function ServerMaintenanceWorkspace(props: ServerMaintenanceWorkspaceProp
             {policies}
           </section> : <InstanceIsolationPanel key={`isolation-${props.details.summary.id}`}
             instanceId={props.details.summary.id} title={t("servers.maintenance.run")} status={statusTag} policies={policies}
+            moduleId={moduleId}
             renderProgramMaintenance={(report) => <InstanceProgramMaintenance
               details={props.details!} report={report} jobs={props.jobs ?? []}
               account={props.account} accountBusy={props.accountBusy}

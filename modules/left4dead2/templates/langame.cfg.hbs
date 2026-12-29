@@ -1,0 +1,11 @@
+hostname "{{settings.server_name}}"
+sv_password "{{settings.server_password}}"
+rcon_password "{{settings.rcon_password}}"
+sv_allow_lobby_connect_only {{bit.settings.lobby_only}}
+sv_consistency {{bit.settings.consistency}}
+sv_pausable {{bit.settings.pausable}}
+z_difficulty "{{settings.difficulty}}"
+sv_voiceenable {{bit.settings.voice_chat}}
+sv_alltalk {{bit.settings.all_talk}}
+echo LGSM_SERVER_CONFIGURED
+status

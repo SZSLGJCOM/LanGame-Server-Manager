@@ -24,12 +24,16 @@ pub(crate) use dontstarve::is_default_dst_support_file;
 pub use dontstarve::is_managed_dst_map_observer;
 #[path = "templates_materialize/managed_config_merge.rs"]
 mod managed_config_merge;
+#[path = "templates_materialize/minecraftbedrock.rs"]
+mod minecraftbedrock;
 #[path = "templates_materialize/package_staging.rs"]
 pub(super) mod package_staging;
 #[path = "templates_materialize/projectzomboid_seed.rs"]
 mod projectzomboid_seed;
 #[path = "templates_materialize/seven_days_admin.rs"]
 mod seven_days_admin;
+#[path = "templates_materialize/theisle.rs"]
+pub(super) mod theisle;
 pub(crate) use managed_config_merge::ManagedConfigMergePlan;
 pub(crate) use managed_config_merge::ManagedConfigMutation;
 use managed_config_merge::{
@@ -69,6 +73,8 @@ use satisfactory::materialize_satisfactory_support_files;
 #[path = "templates_materialize/scum.rs"]
 mod scum;
 use scum::materialize_scum_support_files;
+#[path = "spaceengineers.rs"]
+mod spaceengineers;
 #[path = "templates_materialize/unreal_large.rs"]
 mod unreal_large;
 #[cfg(test)]
@@ -104,21 +110,42 @@ fn materialize_module_support_files_pending(
         "corekeeper" => materialize_corekeeper_support_files(context, files)?,
         "dontstarve" => sync_dst_mod_setup(context, files)?,
         "enshrouded" => materialize_enshrouded_support_files(context, files, native_bans)?,
-        "icarus" => {
+        // Both SRCDS servers select our file via servercfgfile. Leave the host's
+        // original server.cfg and other scripts alone.
+        "garrysmod" | "left4dead2" if context.install_root.exists() => {
+            copy_required_module_support_file(
+                &context.config_dir.join("langame.cfg"),
+                &context
+                    .install_root
+                    .join(context.module_id)
+                    .join("cfg/langame.cfg"),
+                context.module_id,
+                files,
+            )?;
+        }
+        "icarus" | "theisle" => {
+            let filename = if context.module_id == "theisle" {
+                "Game.ini"
+            } else {
+                "ServerSettings.ini"
+            };
             let user_dir = context
                 .config_dir
                 .parent()
                 .unwrap_or(context.config_dir)
                 .join("data");
             merge_rendered_ini_file(
-                &context.config_dir.join("ServerSettings.ini"),
-                &user_dir.join("Saved/Config/WindowsServer/ServerSettings.ini"),
+                &context.config_dir.join(filename),
+                &user_dir.join("Saved/Config/WindowsServer").join(filename),
                 context.module_id,
                 &[],
                 files,
             )?;
         }
         "minecraft" => materialize_minecraft_support_files(context, files)?,
+        "minecraftbedrock" if context.install_root.exists() => {
+            minecraftbedrock::materialize(context.config_dir, context.install_root, files)?
+        }
         "necesse" => materialize_necesse_support_dirs(context, files)?,
         "nightingale" => materialize_nightingale_support_files(context, files)?,
         "palworld" => materialize_palworld_support_files(context, files)?,
@@ -135,6 +162,7 @@ fn materialize_module_support_files_pending(
         "valheim" => materialize_valheim_support_files(context, files)?,
         "vrising" => materialize_vrising_support_files(context, files)?,
         "windrose" => materialize_windrose_support_files(context, files)?,
+        "spaceengineers" => spaceengineers::materialize(context, files)?,
         "squad" => materialize_squad_support_files(context, files)?,
         "starrupture" if context.install_root.exists() => merge_rendered_json_object_file(
             &context.config_dir.join("DSSettings.txt"),
@@ -608,8 +636,8 @@ fn materialize_vrising_support_files(
     Ok(())
 }
 
-#[path = "templates_materialize/squad_cfg.rs"]
-mod squad_cfg;
+#[path = "templates_materialize/flat_config.rs"]
+mod flat_config;
 
 fn materialize_squad_support_files(
     context: &ModuleSupportMaterializationContext<'_>,
@@ -622,7 +650,8 @@ fn materialize_squad_support_files(
 
     let target_root = context.install_root.join("SquadGame").join("ServerConfig");
     for name in [SQUAD_SERVER_CFG_FILE, SQUAD_RCON_CFG_FILE] {
-        squad_cfg::merge(
+        flat_config::merge(
+            flat_config::Format::Squad,
             &context.config_dir.join(name),
             &target_root.join(name),
             files,
@@ -632,7 +661,8 @@ fn materialize_squad_support_files(
     // saved empty string clears the order through the same atomic merge.
     if context.settings.contains_key("mod_load_order") {
         let name = "ModsConfig.cfg";
-        squad_cfg::merge(
+        flat_config::merge(
+            flat_config::Format::Squad,
             &context.config_dir.join(name),
             &target_root.join(name),
             files,

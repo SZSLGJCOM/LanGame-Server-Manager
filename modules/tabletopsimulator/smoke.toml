@@ -1,0 +1,14 @@
+schema_version = 1
+module_id = "tabletopsimulator"
+primary_process_key = "main"
+readiness_timeout_ms = 180000
+poll_interval_ms = 1000
+stability_window_ms = 3000
+probe_mode = "all"
+
+# Requires an authorized host. A running process and a generated CLI file both precede Steam login.
+[[probes]]
+id = "steam-hosting"
+kind = "log_marker"
+sources = [{ kind = "instance", path = "logs/TabletopSimulator.log" }]
+any_of = ["Hosting on server "]

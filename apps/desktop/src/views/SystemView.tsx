@@ -10,7 +10,7 @@ import type {
   SteamCmdPrepareSnapshot,
   SystemSnapshot
 } from "../types";
-import { countRunningInstances, formatInstanceStatus, valheimCrossplayJoinGuidance } from "../view-models";
+import { countRunningInstances, formatInstanceStatus, relayJoinGuidance } from "../view-models";
 import { resolveSystemPlayerCounts } from "../system-player-counts";
 import {
   SystemCoreDial,
@@ -260,10 +260,10 @@ function SystemDashboard(props: SystemViewProps) {
                   ports: connection.ports,
                   settings_json: connection.settings_json
                 } : null;
-                const crossplay = valheimCrossplayJoinGuidance(connectionDetails, t);
+                const guidance = relayJoinGuidance(connectionDetails, t);
                 const endpoint = connectionDetails ? resolveInstanceConnection(connectionDetails,
                   props.bindAddressCandidates, readPreferredJoinAddress(instance.id), locale, t) : null;
-                const connectionLabel = crossplay?.summary ?? endpoint?.endpoint ?? (instanceConnections.failed
+                const connectionLabel = guidance?.summary ?? endpoint?.endpoint ?? (instanceConnections.failed
                   ? selectLocaleText(locale, "连接信息读取失败", "Connection unavailable")
                   : connection ? selectLocaleText(locale, "暂无可用连接地址", "No join address available")
                     : selectLocaleText(locale, "正在读取连接信息…", "Loading connection…"));
@@ -285,7 +285,7 @@ function SystemDashboard(props: SystemViewProps) {
                         {instance.autostart && <span className="instance-autostart-badge" title={copy.autostart}>{copy.autostartBadge}</span>}
                       </div>
                       <div className="system-instance-item-address"
-                        title={crossplay?.instructions ?? (endpoint ? `${endpoint.label} · ${endpoint.endpoint}` : connectionLabel)}>
+                        title={guidance?.instructions ?? (endpoint ? `${endpoint.label} · ${endpoint.endpoint}` : connectionLabel)}>
                         {connectionLabel}
                       </div>
                     </div>

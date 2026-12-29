@@ -29,6 +29,14 @@ pub fn is_windows_save_name(name: &str) -> bool {
         })
 }
 
+/// Space Engineers stores session metadata alongside the world directories.
+pub fn is_space_engineers_world_name(name: &str) -> bool {
+    is_windows_save_name(name)
+        && name.trim() == name
+        && !name.eq_ignore_ascii_case("LastSession.sbl")
+        && !name.eq_ignore_ascii_case("ViewedContent.sbl")
+}
+
 #[test]
 fn native_save_names_are_single_non_device_components() {
     for name in [

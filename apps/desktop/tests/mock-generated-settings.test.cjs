@@ -15,6 +15,32 @@ test("browser settings use the schema of every game in the module catalog", () =
   }
 });
 
+test("generic server names inherit the instance name only where the native schema requests it", () => {
+  const name = "朋友们的局域网";
+  for (const [moduleId, expected] of [
+    ["garrysmod", name],
+    ["left4dead2", "Left 4 Dead 2 Dedicated Server"],
+    ["theisle", name],
+    ["runescapedragonwilds", "Dragonwilds"]
+  ]) {
+    const settings = buildMockSettingsForModule(moduleId, name, `${moduleId}-default`);
+    assert.equal(settings.server_name, expected, moduleId);
+    const pattern = schemas[moduleId].properties.server_name.pattern;
+    if (pattern) assert.match(settings.server_name, new RegExp(pattern, "v"), moduleId);
+  }
+});
+
+test("Bedrock defaults use Xbox authentication and an allowlist independently of Minecraft Java", () => {
+  const settings = buildMockSettingsForModule("minecraftbedrock", "Bedrock room", "bedrock-test");
+  assert.equal(settings.server_name, "Bedrock room");
+  assert.equal(settings.level_name, "Bedrock level");
+  assert.equal(settings.online_mode, true);
+  assert.equal(settings.allow_list, true);
+  for (const key of ["motd", "enable_rcon", "rcon_password", "accept_eula"]) {
+    assert.equal(Object.hasOwn(settings, key), false, key);
+  }
+});
+
 test("new Minecraft and HumanitZ defaults preserve each native save transport and explicit RCON choice", () => {
   const { resolveWorldSaveAction } = require("../src/views/servers/world-save-action.ts");
   for (const [id, enabled] of [["minecraft", "enable_rcon"], ["humanitz", "rcon_enabled"]]) {

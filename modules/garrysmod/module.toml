@@ -1,0 +1,118 @@
+id = "garrysmod"
+name = "Garry's Mod Dedicated Server"
+version = "0.1.0"
+description = "Garry's Mod on a local network using the Windows x64 dedicated server from SteamCMD."
+steam_app_id = 4020
+supported_platforms = ["windows"]
+
+[install]
+shared_game_dir = "garrysmod"
+verification_path = "srcds_console_win64.exe"
+
+[process]
+executable = "srcds_console_win64.exe"
+args_template = [
+  "-console",
+  "-game", "garrysmod",
+  "-nohltv",
+  "-nomaster",
+  "-strictportbind",
+  "-ip", "{{instance.bind_ip}}",
+  "-port", "{{ports.game.port}}",
+  "+sv_lan", "1",
+  "-noconclr",
+  "+servercfgfile", "langame.cfg",
+  "+maxplayers", "{{settings.max_players}}",
+  "+gamemode", "{{settings.game_mode}}",
+  "+sbox_persist", "{{settings.sbox_persist}}",
+  "+map", "{{settings.map}}"
+]
+working_directory_template = "{{paths.install_root}}"
+window_policy = "background"
+host_surface = "managed_pseudo_console"
+host_notes = "The Windows x64 console server accepts quit through the managed pseudo console. LAN mode precedes map loading. Sandbox reads sbox_persist during map initialization, so select the page before +map. Only entities explicitly marked persistent survive a normal shutdown."
+
+[[default_ports]]
+name = "game"
+protocol = "udp"
+port = 27015
+
+[[default_ports]]
+name = "rcon"
+protocol = "tcp"
+port = 27015
+
+[[runtime.port_groups]]
+id = "source_transport"
+members = ["game", "rcon"]
+
+[[runtime.port_roles]]
+role = "player"
+port_names = ["game"]
+
+[[runtime.port_roles]]
+role = "service"
+port_names = ["rcon"]
+
+[runtime.bind_address]
+mode = "strict"
+port_names = ["game", "rcon"]
+startup_timeout_ms = 120000
+
+[runtime.player_query]
+protocol = "none"
+
+[runtime.startup_readiness]
+timeout_ms = 180000
+
+[runtime.startup_readiness.probe]
+kind = "runtime_log"
+source = { kind = "managed" }
+
+[runtime.shutdown]
+grace_period_ms = 30000
+
+[[runtime.shutdown.commands]]
+transport = "stdin"
+command = "quit"
+wait_after_ms = 20000
+
+[player_management]
+status = "pending_adapter"
+planned_surface = "managed_pseudo_console"
+reason = "The host console reported an empty map through status. The LAN probe did not return A2S player data. Addons can change permissions and player identifiers."
+verification = "Verify stable identifiers and each moderation action with test clients before enabling controls."
+
+[storage]
+runtime_copy_exclusions = [
+  "garrysmod/cfg/langame.cfg",
+  "garrysmod/cfg/server.cfg",
+  "garrysmod/cfg/autoexec.cfg",
+  "garrysmod/cfg/banned_user.cfg",
+  "garrysmod/cfg/banned_ip.cfg",
+  "garrysmod/cfg/server.vdf",
+  "garrysmod/cfg/mountdepots.txt",
+  "garrysmod/addons",
+  "garrysmod/data",
+  "garrysmod/sv.db",
+  "garrysmod/sv.db-journal",
+  "garrysmod/sv.db-wal",
+  "garrysmod/sv.db-shm",
+  "garrysmod/logs",
+  "garrysmod/console.log"
+]
+saves_path_template = "{{paths.install_root}}/garrysmod/data"
+retained_paths = [
+  "garrysmod/cfg/langame.cfg",
+  "garrysmod/cfg/server.cfg",
+  "garrysmod/cfg/autoexec.cfg",
+  "garrysmod/cfg/banned_user.cfg",
+  "garrysmod/cfg/banned_ip.cfg",
+  "garrysmod/cfg/server.vdf",
+  "garrysmod/cfg/mountdepots.txt",
+  "garrysmod/addons",
+  "garrysmod/sv.db",
+  "garrysmod/sv.db-journal",
+  "garrysmod/sv.db-wal",
+  "garrysmod/sv.db-shm"
+]

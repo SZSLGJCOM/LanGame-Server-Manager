@@ -1,0 +1,38 @@
+# Source directory only. Synchronized articles stay in the user's local library.
+schema_version = 1
+module_id = "left4dead2"
+scope = "Left 4 Dead 2 SteamCMD installation, Windows startup, network ports, server.cfg, Workshop content and server updates."
+gaps = [
+    "Valve's two 2013 posts cover the change to SteamPipe and a Workshop path correction. They are historical notes. No current comprehensive Valve guide for this game was verified.",
+    "The independent setup guide includes Linux and third-party plugin sections. Use its Windows instructions for this module. Its introductory Workshop link points to a different game. Left 4 Dead 2 uses Workshop app 550 and dedicated server app 222860.",
+]
+
+[[sources]]
+id = "valve-server-updates"
+title = "Left 4 Dead 2 SteamPipe and Workshop server changes (2013)"
+authority = "Valve, Left 4 Dead Team"
+kind = "official"
+seeds = [
+    "https://www.l4d.com/blog/post.php?id=10993",
+    "https://www.l4d.com/blog/post.php?id=9983",
+]
+allowed_prefixes = []
+discover_links = false
+max_pages = 2
+content_selector = ".blogpost"
+authority_evidence = "https://www.l4d.com/blog/post.php?id=9983"
+license_note = "Valve copyright and site terms apply. Preserve attribution and verify permission before redistributing the posts."
+reviewed_on = "2026-12-29"
+
+[[sources]]
+id = "community-dedicated-server"
+title = "Left 4 Dead 2 server setup and configuration guide"
+authority = "Gamemann and The Modding Community contributors"
+kind = "community"
+seeds = ["https://raw.githubusercontent.com/modcommunity/how-to-make-a-l4d2-server-with-mods/main/README.md"]
+allowed_prefixes = []
+discover_links = false
+max_pages = 1
+authority_evidence = "https://github.com/modcommunity/how-to-make-a-l4d2-server-with-mods"
+license_note = "Contributor copyright applies. Retain attribution and consult the upstream repository before redistributing text."
+reviewed_on = "2026-12-29"

@@ -1,5 +1,152 @@
 use super::*;
 
+pub(super) fn spaceengineers(
+    context: &Context,
+    source: &Path,
+    tree: &io::Inventory,
+) -> Result<ServerScope, StorageError> {
+    let world = setting(context, source, "world_name")?;
+    if !app_core::is_space_engineers_world_name(world) {
+        return Err(invalid(
+            source,
+            "Choose a valid Space Engineers world folder.",
+        ));
+    }
+    for (name, root) in [
+        ("Sandbox.sbc", "MyObjectBuilder_Checkpoint"),
+        ("SANDBOX_0_0_0_.sbs", "MyObjectBuilder_Sector"),
+    ] {
+        let path = require_native_path(tree, source, name)?;
+        io::require_xml_root(&source.join(path), root)?;
+    }
+    // A server can reload a world without a separate configuration. The
+    // binary .sbsB5 cache, however, cannot replace the original .sbs sector.
+    if let Some(config) = actual(tree, Path::new("Sandbox_config.sbc")) {
+        io::require_xml_root(&source.join(config), "MyObjectBuilder_WorldConfiguration")?;
+    }
+    if let Some(cache) = actual(tree, Path::new("SANDBOX_0_0_0_.sbsB5")) {
+        require_file(tree, source, cache)?;
+    }
+    Ok(ServerScope::new(
+        context.target.clone(),
+        vec![mapping("", world, true)],
+    ))
+}
+
+pub(super) fn garrysmod(
+    context: &Context,
+    source: &Path,
+    tree: &io::Inventory,
+) -> Result<ServerScope, StorageError> {
+    let page = slots::garrysmod_page(&context.settings).ok_or_else(|| {
+        invalid(
+            source,
+            "Select Sandbox, the original map and a nonempty sbox_persist ID before importing.",
+        )
+    })?;
+    let file_name = format!("{page}.txt");
+    let file = require_native_path(tree, source, &file_name)?;
+    let data = read_source_json(tree, source, file)?;
+    // Facepunch sandbox/gamemode/persistence.lua passes these two Lua tables
+    // to duplicator.Paste. Sparse numeric tables serialize as JSON objects.
+    for (key, field) in [("Entities", "Class"), ("Constraints", "Type")] {
+        let valid = |row: &Value| {
+            row[field]
+                .as_str()
+                .is_some_and(|name| !name.trim().is_empty())
+        };
+        let complete = match &data[key] {
+            Value::Array(rows) => rows.iter().all(valid),
+            Value::Object(rows) => rows.values().all(valid),
+            _ => false,
+        };
+        if !complete {
+            return Err(invalid(
+                file,
+                format!(
+                    "Expected a native Sandbox persistence page with {field} on every {key} entry."
+                ),
+            ));
+        }
+    }
+    Ok(ServerScope::new(
+        context.target.clone(),
+        vec![mapping(file, Path::new("persist").join(file_name), true)],
+    ))
+}
+
+pub(super) fn bedrock(
+    context: &Context,
+    source: &Path,
+    tree: &io::Inventory,
+) -> Result<ServerScope, StorageError> {
+    let world = setting(context, source, "level_name")?;
+    if !app_core::is_windows_save_name(world) {
+        return Err(invalid(
+            source,
+            "Choose a valid Bedrock world directory name.",
+        ));
+    }
+    for name in [
+        "region",
+        "allowlist.json",
+        "permissions.json",
+        "keys",
+        "packetlimitconfig.json",
+    ] {
+        if actual(tree, Path::new(name)).is_some() {
+            return Err(invalid(
+                source,
+                "Choose one Bedrock world without Java regions, server configuration or server identity files.",
+            ));
+        }
+    }
+    if !has_bedrock_level(source, tree)? {
+        return Err(invalid(
+            source,
+            "Expected a Bedrock level.dat with a complete NBT payload.",
+        ));
+    }
+    let db = require_directory(tree, source, "db")?;
+    let current = require_native_path(tree, source, db.join("CURRENT"))?;
+    let bytes = io::read_prefix(&source.join(current), 65)?;
+    let numbered = |value: &str| !value.is_empty() && value.bytes().all(|c| c.is_ascii_digit());
+    let manifest = std::str::from_utf8(&bytes)
+        .ok()
+        .and_then(|s| s.strip_suffix('\n'))
+        .filter(|s| s.len() < 64 && s.strip_prefix("MANIFEST-").is_some_and(numbered))
+        .ok_or_else(|| {
+            invalid(
+                source,
+                "Invalid Bedrock LevelDB manifest selector in db/CURRENT.",
+            )
+        })?;
+    require_file(tree, source, db.join(manifest))?;
+    // A freshly stopped world can contain only a write-ahead log. Requiring a
+    // sorted table would reject it before LevelDB's first compaction.
+    if !tree.entries.iter().any(|(path, value)| {
+        path.parent() == Some(db.as_path())
+            && value.as_ref().is_some_and(|(length, _)| *length > 0)
+            && path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .is_some_and(numbered)
+            && matches!(
+                path.extension().and_then(|s| s.to_str()),
+                Some("log" | "ldb")
+            )
+    }) {
+        return Err(invalid(
+            source,
+            "Include the complete Bedrock db/ with its native tables or logs.",
+        ));
+    }
+    Ok(ServerScope::new(
+        context.target.clone(),
+        vec![mapping("", world, true)],
+    ))
+}
+
 fn rust_payload(path: &Path) -> bool {
     let Some(name) = path.to_str().filter(|_| path.components().count() == 1) else {
         return false;

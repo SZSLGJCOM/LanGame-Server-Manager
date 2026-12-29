@@ -1,0 +1,82 @@
+id = "spaceengineers"
+name = "Space Engineers Dedicated Server"
+version = "0.1.0"
+description = "Windows dedicated server for Space Engineers via SteamCMD. Keen requires a valid Steam license to obtain the server files."
+steam_app_id = 298740
+supported_platforms = ["windows"]
+
+[install]
+shared_game_dir = "spaceengineers"
+verification_path = "DedicatedServer64/SpaceEngineersDedicated.exe"
+
+[process]
+executable = "DedicatedServer64/SpaceEngineersDedicated.exe"
+args_template = [
+  "-console",
+  "-path",
+  "{{paths.data_dir}}",
+  "-ignorelastsession",
+  "-ip",
+  "{{instance.bind_ip}}",
+  "-port",
+  "{{ports.game.port}}",
+  "-maxPlayers",
+  "{{settings.max_players}}"
+]
+working_directory_template = "{{paths.install_root}}/DedicatedServer64"
+window_policy = "background"
+host_surface = "managed_terminal"
+host_notes = "Use an IPv4 address. The dedicated configuration and Saves belong to this instance. The selected world takes precedence over the previous session. World rules apply to new saves. The server connects to Steam even on loopback. Wait for Game ready after the session loads. Ctrl+C requests a save on shutdown."
+
+[[default_ports]]
+name = "game"
+protocol = "udp"
+port = 27016
+
+[[runtime.port_roles]]
+role = "player"
+port_names = ["game"]
+
+[runtime.bind_address]
+mode = "strict"
+port_names = ["game"]
+startup_timeout_ms = 180000
+
+[runtime.player_query]
+protocol = "a2s_info"
+port_names = ["game"]
+
+[runtime.player_list]
+source = "server_query"
+response_codec = "a2s_players"
+identity_kind = "player_name"
+refresh_interval_ms = 30000
+
+[runtime.startup_readiness]
+timeout_ms = 600000
+
+[runtime.startup_readiness.probe]
+kind = "runtime_log"
+source = { kind = "space_engineers_native" }
+
+[runtime.shutdown]
+grace_period_ms = 60000
+
+[[runtime.shutdown.commands]]
+transport = "console_ctrl_c"
+command = "CTRL_C"
+wait_after_ms = 55000
+
+[player_management]
+status = "pending_adapter"
+planned_surface = "vrage_remote_api"
+reason = "The Steam query on the game socket returns player counts and an empty A2S_PLAYER list. It does not establish authenticated access to the VRage Remote API or a stable player ID."
+verification = "Verify permissions, player identity, moderation effects and persistence with connected clients before exposing host-side actions."
+
+[storage]
+runtime_copy_exclusions = [
+  "DedicatedServer64/config",
+  "DedicatedServer64/logs",
+  "DedicatedServer64/ProfileOptimization"
+]
+saves_path_template = "{{paths.data_dir}}/Saves"

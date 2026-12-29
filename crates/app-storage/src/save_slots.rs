@@ -75,6 +75,31 @@ pub(crate) fn sons_slot_dir(slot: u64) -> String {
     format!("DedicatedServer/Multiplayer/{slot:010}")
 }
 
+/// Sandbox writes one lower-case `persist/<map>_<sbox_persist>.txt` per page.
+/// Both names can contain underscores, so keep the combined key intact.
+pub(crate) fn garrysmod_page(settings: &Map<String, Value>) -> Option<String> {
+    let map = native_setting(settings, "map")?;
+    let page = native_setting(settings, "sbox_persist")?;
+    if !native_setting(settings, "game_mode")?.eq_ignore_ascii_case("sandbox")
+        || !valid_garrysmod_page(map, page)
+    {
+        return None;
+    }
+    Some(format!("{}_{page}", map.to_ascii_lowercase()))
+}
+
+fn valid_garrysmod_page(map: &str, page: &str) -> bool {
+    (1..=63).contains(&map.len())
+        && !map.starts_with('-')
+        && map
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+        && (1..=32).contains(&page.len())
+        && page
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+}
+
 /// Lower-case filename prefix of the Rust world the settings select: empty for a
 /// custom map URL. `Err(key)` names a missing numeric setting.
 pub(crate) fn rust_world_prefix(
@@ -180,10 +205,20 @@ fn layouts(module_id: &str) -> &'static [Layout] {
             },
             label: "world",
         }],
-        "romestead" => &[Directories {
+        "minecraftbedrock" | "romestead" | "spaceengineers" => &[Directories {
             parent: &[],
             depth: 1,
             label: "world",
+        }],
+        "garrysmod" => &[Files {
+            parent: &["persist"],
+            key: |name| {
+                let stem = name.strip_suffix(".txt")?;
+                stem.match_indices('_')
+                    .any(|(at, _)| valid_garrysmod_page(&stem[..at], &stem[at + 1..]))
+                    .then(|| stem.to_owned())
+            },
+            label: "map",
         }],
         "valheim" => &[
             Directories {
@@ -248,13 +283,15 @@ fn layouts(module_id: &str) -> &'static [Layout] {
     }
 }
 
-/// Native layouts that only count when the slot carries its game's marker file.
-fn slot_marker(module_id: &str) -> Option<&'static str> {
+/// Directory layouts that only count when the slot carries its game's markers.
+fn has_slot_markers(module_id: &str, has: impl Fn(&str) -> bool) -> bool {
     match module_id {
-        "sevendaystodie" => Some("main.ttw"),
-        "romestead" => Some("world_desc"),
-        "necesse" => Some("world.dat"),
-        _ => None,
+        "minecraftbedrock" => has("level.dat") && has("db/CURRENT"),
+        "spaceengineers" => has("Sandbox.sbc") && has("SANDBOX_0_0_0_.sbs"),
+        "sevendaystodie" => has("main.ttw"),
+        "romestead" => has("world_desc"),
+        "necesse" => has("world.dat"),
+        _ => true,
     }
 }
 
@@ -290,8 +327,10 @@ fn current_slot(module_id: &str, settings: &Map<String, Value>) -> Option<Curren
         "bellwright" => name("world_save_name"),
         "icarus" => name("load_prospect"),
         "starrupture" => name("session_name"),
+        "minecraftbedrock" => name("level_name"),
+        "garrysmod" => garrysmod_page(settings).map(Current::Name),
         "romestead" => name("auto_start_world_name"),
-        "valheim" | "necesse" => name("world_name"),
+        "valheim" | "necesse" | "spaceengineers" => name("world_name"),
         "astroneer" => Some(Current::Name(
             native_setting(settings, "active_save_file_name")
                 .unwrap_or("SAVE_1")
@@ -489,9 +528,10 @@ pub(crate) fn group_save_slots(
         .filter(|entry| !entry.is_directory)
         .map(|entry| entry.relative_path.as_str())
         .collect();
-    let marker = slot_marker(module_id);
     let has_marker = |root: &str| {
-        marker.is_none_or(|marker| files.contains(format!("{root}/{marker}").as_str()))
+        has_slot_markers(module_id, |marker| {
+            files.contains(format!("{root}/{marker}").as_str())
+        })
     };
     // First claim entries for native slots, so their container directories
     // (e.g. `Multiplayer`) are not shown as separate empty fallback rows.

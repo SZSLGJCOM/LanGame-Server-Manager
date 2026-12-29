@@ -1,0 +1,138 @@
+{
+  "fixture_version": 1,
+  "module_id": "left4dead2",
+  "evidence": {
+    "status": "best_effort_verified",
+    "verified_at": "2026-12-29",
+    "build": "Windows Steam public 26770943",
+    "source_ids": [
+      "setup",
+      "dedicated",
+      "launch",
+      "maps",
+      "server_cfg",
+      "guide",
+      "windows_26770943"
+    ]
+  },
+  "initial": {
+    "files": [
+      {
+        "root": "install",
+        "path": "left4dead2/cfg/server.cfg",
+        "content": "echo OPERATOR_CONFIG_INTACT\n"
+      }
+    ]
+  },
+  "lifecycle": {
+    "save_stage": "Render the managed langame.cfg template from validated instance settings.",
+    "pre_start": "Materialize the dedicated configuration under the instance game directory and preserve the existing server.cfg."
+  },
+  "coverage": {
+    "editable": 11,
+    "specialized": 0,
+    "derived": 0,
+    "generated": 0,
+    "excluded": 13
+  },
+  "classifications": {
+    "editable": [
+      "server_cfg.hostname",
+      "server_cfg.sv_password",
+      "launch.+map",
+      "launch.+mp_gamemode",
+      "server_cfg.z_difficulty",
+      "server_cfg.sv_allow_lobby_connect_only",
+      "server_cfg.sv_consistency",
+      "server_cfg.sv_pausable",
+      "server_cfg.sv_voiceenable",
+      "server_cfg.sv_alltalk",
+      "server_cfg.rcon_password"
+    ],
+    "specialized": [],
+    "derived": [],
+    "generated": [],
+    "excluded": [
+      "launch.-ip and -port",
+      "launch.+sv_lan and -nomaster",
+      "launch.+servercfgfile",
+      "launch.-console, -nohltv and -strictportbind",
+      "server_cfg.echo and status",
+      "server_cfg.Ban lists, kick and ban commands",
+      "launch.-condebug",
+      "launch.+maxplayers",
+      "dedicated.-netconport and -netconpassword",
+      "dedicated.sv_steamgroup and sv_steamgroup_exclusive",
+      "server_cfg.sv_allowdownload and sv_allowupload",
+      "server_cfg.Matchmaking, mutations and addon-specific settings",
+      "maps.Persistent campaign progress"
+    ]
+  },
+  "settings": {
+    "server_name": "LGSM Evening LAN",
+    "server_password": "acceptance-pass",
+    "map": "c2m1_highway",
+    "game_mode": "versus",
+    "difficulty": "Impossible",
+    "lobby_only": true,
+    "consistency": false,
+    "pausable": true,
+    "voice_chat": false,
+    "all_talk": true,
+    "rcon_password": "acceptance-rcon"
+  },
+  "expected": {
+    "files": [
+      {
+        "root": "install",
+        "path": "left4dead2/cfg/langame.cfg",
+        "format": "text",
+        "fragments": [
+          "hostname \"LGSM Evening LAN\"\n",
+          "sv_password \"acceptance-pass\"\n",
+          "rcon_password \"acceptance-rcon\"\n",
+          "sv_allow_lobby_connect_only 1\n",
+          "sv_consistency 0\n",
+          "sv_pausable 1\n",
+          "z_difficulty \"Impossible\"\n",
+          "sv_voiceenable 0\n",
+          "sv_alltalk 1\n",
+          "echo LGSM_SERVER_CONFIGURED\n",
+          "status\n"
+        ]
+      },
+      {
+        "root": "install",
+        "path": "left4dead2/cfg/server.cfg",
+        "format": "text",
+        "fragments": [
+          "echo OPERATOR_CONFIG_INTACT"
+        ]
+      }
+    ],
+    "launch": {
+      "executable_suffix": "srcds.exe",
+      "arguments": [
+        "-console",
+        "-game",
+        "left4dead2",
+        "-nohltv",
+        "-nomaster",
+        "-condebug",
+        "-strictportbind",
+        "-ip",
+        "0.0.0.0",
+        "-port",
+        "27015",
+        "+sv_lan",
+        "1",
+        "+servercfgfile",
+        "langame.cfg",
+        "+mp_gamemode",
+        "versus",
+        "+map",
+        "c2m1_highway"
+      ]
+    }
+  }
+}

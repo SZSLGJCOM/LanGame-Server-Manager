@@ -210,6 +210,18 @@ pub(super) fn project(
                 "A save file cannot replace a directory root.",
             ));
         }
+        // A whole source directory mapped to a selected world must not
+        // overwrite a sibling metadata file with the same name.
+        if root.is_none()
+            && nodes
+                .get(&key(&mapping.target))
+                .is_some_and(|node| node.value.is_some())
+        {
+            return Err(invalid(
+                &scope.target.join(&mapping.target),
+                "A world directory cannot replace an existing file. Choose a different world name.",
+            ));
+        }
         if mapping.replace {
             remove(&mut nodes, &mapping.target);
         }

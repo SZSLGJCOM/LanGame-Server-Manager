@@ -41,6 +41,7 @@ interface LibraryCatalogTileModel {
   module: ModuleSummary;
   title: string;
   subtitle: string;
+  catalogCoverUrl: string | null;
   previewVideoUrl: string | null;
   previewVideoPoster: string | null;
 }
@@ -98,9 +99,10 @@ const LibraryCatalogTile = memo(function LibraryCatalogTile(props: LibraryCatalo
         moduleName={props.title}
         subtitle={props.subtitle}
         showOverlay={false}
+        imageSrc={props.catalogCoverUrl}
         imageLoading={props.eager ? "eager" : "lazy"}
         previewVideoUrl={props.previewVideoUrl}
-        previewVideoPoster={props.previewVideoPoster}
+        previewVideoPoster={props.catalogCoverUrl ?? props.previewVideoPoster}
         previewVideoActive={props.active}
       />
     </article>
@@ -122,6 +124,7 @@ function buildTileModels(modules: ModuleSummary[], locale: ReturnType<typeof use
       module,
       title,
       subtitle,
+      catalogCoverUrl: catalogStore?.catalogCoverUrl ?? null,
       previewVideoUrl: previewMedia?.streamUrl ?? null,
       previewVideoPoster: previewMedia?.imageSrc ?? null
     };

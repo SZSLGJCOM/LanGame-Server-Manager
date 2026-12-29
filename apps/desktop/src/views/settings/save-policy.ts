@@ -23,6 +23,7 @@ export const NATIVE_SAVE_POLICIES: Readonly<Record<string, NativeSavePolicy>> = 
   satisfactory: { autosave: [], backups: ["rotating_autosaves"] },
   sonsoftheforest: { autosave: ["save_interval"], backups: [] },
   soulmask: { autosave: ["save_interval_seconds"], backups: ["backup_interval_seconds"] },
+  spaceengineers: { autosave: ["autosave_minutes"], backups: ["max_backup_saves"] },
   starrupture: { autosave: ["save_game_interval"], backups: [] },
   terraria: { autosave: [], backups: ["worldrollbackstokeep"] },
   theforest: { autosave: ["autosave_interval_minutes"], backups: [] },
@@ -34,6 +35,12 @@ export const NATIVE_SAVE_POLICIES: Readonly<Record<string, NativeSavePolicy>> = 
 export function nativeSavePolicyKeys(moduleId: string): string[] {
   const policy = NATIVE_SAVE_POLICIES[moduleId];
   return policy ? [...policy.autosave, ...policy.backups] : [];
+}
+
+// A missing declared save path alone still permits instance-local fallback backups.
+// Tabletop Simulator shares the Windows client's Documents folder outside the instance.
+export function supportsInstanceSaveBackups(moduleId: string): boolean {
+  return moduleId !== "tabletopsimulator";
 }
 
 export function withMaintenanceSavePolicy(definition: SettingsModuleDefinition): SettingsModuleDefinition {

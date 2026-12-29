@@ -35,6 +35,16 @@ pub(crate) async fn apply_module_prestart_support(
     if context.module_id == "starrupture" {
         super::templates_starrupture::validate_before_start(context, settings_lock).await?;
     }
+    if context.module_id == "theisle" {
+        let data = context.config_dir.with_file_name("data");
+        settings_lock
+            .spawn_blocking(move || super::templates_materialize::theisle::prepare(&data))
+            .await
+            .map_err(|_| StorageError::BlockingTaskFailed {
+                operation: "preparing The Isle's dedicated server configuration",
+                message: "Engine.ini preparation did not finish".into(),
+            })??;
+    }
     if context.module_id == "barotrauma" {
         let install = context.install_root.to_owned();
         let instance = context.config_dir.to_owned();

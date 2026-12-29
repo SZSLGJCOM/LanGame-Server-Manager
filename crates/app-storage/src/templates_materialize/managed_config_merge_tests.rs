@@ -25,6 +25,69 @@ impl Drop for TestRoot {
 }
 
 #[test]
+fn theisle_recreates_only_the_host_keys_without_changing_the_operator_file() {
+    let root = TestRoot::new();
+    let source = root.0.join("Engine.ini");
+    let target = root.0.join("Saved/Config/WindowsServer/Engine.ini");
+    let config = "\u{feff}[EpicOnlineServices]\r\nDedicatedServerClientId = fixture\r\nDedicatedServerClientSecret = sample\r\nExtra=ignore\r\n[Unrelated]\r\nOther=value\r\n";
+    fs::write(&source, config).unwrap();
+    fs::create_dir_all(target.parent().unwrap()).unwrap();
+    fs::write(
+        &target,
+        "[EpicOnlineServices]\nDedicatedServerClientId=old\nNative=keep\n[Other]\nValue=keep\n",
+    )
+    .unwrap();
+    theisle::prepare(&root.0).unwrap();
+    let merged = fs::read_to_string(&target).unwrap();
+    assert!(merged.contains("Native=keep") && merged.contains("Value=keep"));
+    assert!(merged.contains("DedicatedServerClientId=fixture"));
+    assert!(!merged.contains("old") && !merged.contains("ignore") && !merged.contains("Unrelated"));
+    theisle::prepare(&root.0).unwrap();
+    assert_eq!(fs::read_to_string(&target).unwrap(), merged);
+    // A normal quit in build 27525464 removed the working file.
+    fs::remove_file(&target).unwrap();
+    theisle::prepare(&root.0).unwrap();
+    assert_eq!(
+        fs::read_to_string(&target).unwrap(),
+        "[EpicOnlineServices]\nDedicatedServerClientId=fixture\nDedicatedServerClientSecret=sample\n"
+    );
+    assert_eq!(fs::read_to_string(&source).unwrap(), config);
+}
+
+#[test]
+fn theisle_blocks_missing_or_ambiguous_host_input_without_reusing_stale_values() {
+    let root = TestRoot::new();
+    let source = root.0.join("Engine.ini");
+    let target = root.0.join("Saved/Config/WindowsServer/Engine.ini");
+    fs::create_dir_all(target.parent().unwrap()).unwrap();
+    let old =
+        "[EpicOnlineServices]\nDedicatedServerClientId=stale\nDedicatedServerClientSecret=stale\n";
+    fs::write(&target, old).unwrap();
+    assert!(
+        theisle::prepare(&root.0)
+            .unwrap_err()
+            .to_string()
+            .contains("data/Engine.ini")
+    );
+    for contents in [
+        "[Wrong]\nDedicatedServerClientId=test\nDedicatedServerClientSecret=hidden\n",
+        "[EpicOnlineServices]\nDedicatedServerClientSecret=hidden\n",
+        "[EpicOnlineServices]\nDedicatedServerClientId=test\nDedicatedServerClientSecret=  \n",
+        "[EpicOnlineServices]\nDedicatedServerClientId=test\nDedicatedServerClientSecret=hidden\ndedicatedserverclientsecret=duplicate\n",
+    ] {
+        fs::write(&source, contents).unwrap();
+        let error = theisle::prepare(&root.0).unwrap_err().to_string();
+        assert!(error.contains("data/Engine.ini"));
+        assert!(!error.contains("hidden"));
+        assert_eq!(fs::read_to_string(&target).unwrap(), old);
+    }
+    fs::write(&source, old).unwrap();
+    fs::write(&target, b"\xff\xfe").unwrap();
+    assert!(theisle::prepare(&root.0).is_err());
+    assert_eq!(fs::read(&target).unwrap(), b"\xff\xfe");
+}
+
+#[test]
 fn pending_configuration_rollback_preserves_a_concurrent_writer_and_restores_other_files() {
     let root = TestRoot::new();
     let first = root.0.join("first.json");

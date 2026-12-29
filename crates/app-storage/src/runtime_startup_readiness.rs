@@ -29,6 +29,7 @@ pub struct StartupLogReadiness {
     ready: bool,
     failure: Option<StartupFailure>,
     corekeeper: CoreKeeperStartup,
+    source: SourceStartup,
     squad: squad_health::Readiness,
     soulmask: soulmask_health::Readiness,
     unturned: unturned_health::Readiness,
@@ -39,6 +40,8 @@ enum StartupFailure {
     Diagnostic,
     CoreKeeperMono,
     StarRuptureLoad,
+    TabletopHost,
+    TheIslePlatform,
     VrisingSteamTimeout,
 }
 
@@ -54,9 +57,12 @@ impl StartupLogReadiness {
             "conanexiles" => "conanexiles",
             "corekeeper" => "corekeeper",
             "enshrouded" => "enshrouded",
+            "garrysmod" => "garrysmod",
             "humanitz" => "humanitz",
             "icarus" => "icarus",
+            "left4dead2" => "left4dead2",
             "minecraft" => "minecraft",
+            "minecraftbedrock" => "minecraftbedrock",
             "necesse" => "necesse",
             "nightingale" => "nightingale",
             "palworld" => "palworld",
@@ -70,10 +76,13 @@ impl StartupLogReadiness {
             "sevendaystodie" => "sevendaystodie",
             "sonsoftheforest" => "sonsoftheforest",
             "soulmask" => "soulmask",
+            "spaceengineers" => "spaceengineers",
             "squad" => "squad",
             "starrupture" => "starrupture",
+            "tabletopsimulator" => "tabletopsimulator",
             "terraria" => "terraria",
             "theforest" => "theforest",
+            "theisle" => "theisle",
             "unturned" => "unturned",
             "valheim" => "valheim",
             "vrising" => "vrising",
@@ -89,6 +98,7 @@ impl StartupLogReadiness {
             ready: false,
             failure: None,
             corekeeper: Default::default(),
+            source: Default::default(),
             squad: Default::default(),
             soulmask: Default::default(),
             unturned: Default::default(),
@@ -131,7 +141,20 @@ impl StartupLogReadiness {
             self.failure = (!connected).then_some(StartupFailure::VrisingSteamTimeout);
             return;
         }
-        if self.module_id == "starrupture"
+        if self.module_id == "theisle"
+            && matches!(
+                unreal_message(line),
+                Some(
+                    "LogRedpointEOS: Error: [LogEOS] Invalid input platform options. EOS_EResult: EOS_NotConfigured"
+                        | "LogRedpointEOSCore: Error: Unable to initialize EOS platform."
+                        | "LogRedpointEOS: Error: Unable to initialize EOS platform."
+                )
+            )
+        {
+            // The dedicated process can exit with status zero on this failure.
+            // Unrelated overlay warnings also contain EOS_NotConfigured.
+            self.failure = Some(StartupFailure::TheIslePlatform);
+        } else if self.module_id == "starrupture"
             && unreal_message(line).is_some_and(|message| {
                 message.starts_with(
                     "LogTemp: Error: UCrDedicatedServerSettingsComp::LoadSavedGameLocal()",
@@ -153,6 +176,24 @@ impl StartupLogReadiness {
             return;
         }
         match self.module_id {
+            "garrysmod" | "left4dead2" => {
+                self.source.observe(line);
+                self.ready = self.source == SourceStartup::Ready;
+            }
+            "tabletopsimulator" => {
+                if line.starts_with("Dedicated server could not start: ")
+                    || line.starts_with("Dedicated startup failed: ")
+                    || line.starts_with("System.ArgumentException: Dedicated servers require a Steam game server login token")
+                    || line.starts_with("System.ArgumentException: The dedicated server login token is malformed")
+                    || line == "Dedicated server stopped (exit code 1)."
+                {
+                    self.failure = Some(StartupFailure::TabletopHost);
+                } else if line.strip_prefix("Hosting on server ").is_some_and(|id| {
+                    id.len() == 17 && !id.starts_with('0') && id.bytes().all(|b| b.is_ascii_digit())
+                }) {
+                    self.ready = true;
+                }
+            }
             "enshrouded" => {
                 if let Some(ready) = super::enshrouded_session_state(line) {
                     self.ready = ready;
@@ -232,6 +273,12 @@ impl StartupLogReadiness {
         }
     }
 
+    /// The Tabletop host writes its private join code after the hosting marker.
+    /// Do not hand that file to either startup or live console readers.
+    pub fn allows_native_preview(&self) -> bool {
+        self.module_id != "tabletopsimulator"
+    }
+
     pub fn is_ready(&self) -> bool {
         self.ready && !self.has_failed()
     }
@@ -248,6 +295,12 @@ impl StartupLogReadiness {
     /// diagnostics may still be superseded by a new log generation.
     pub fn terminal_error(&self) -> Option<&'static str> {
         match self.failure {
+            Some(StartupFailure::TabletopHost) => Some(
+                "Tabletop Simulator could not host the table. Check both dedicated server credentials and the launch settings.",
+            ),
+            Some(StartupFailure::TheIslePlatform) => Some(
+                "The Isle could not initialize Epic Online Services. Check [EpicOnlineServices] in this instance's data/Engine.ini.",
+            ),
             Some(StartupFailure::StarRuptureLoad) => Some(
                 "StarRupture could not load the selected save. Check the session name and the matching .sav and .met files.",
             ),
@@ -260,6 +313,7 @@ impl StartupLogReadiness {
         self.ready = false;
         self.failure = None;
         self.corekeeper = Default::default();
+        self.source = Default::default();
         self.squad = Default::default();
         self.soulmask = Default::default();
         self.unturned = Default::default();
@@ -298,6 +352,8 @@ pub(super) fn simple_ready_signal(module_id: &str, line: &str) -> bool {
         "terraria" => matches!(line, "Server started" | ": Server started"),
         "romestead" => matches!(line, "Server ready" | "Server ready..."),
         "bellwright" => unreal_message(line) == Some("LogGameState: Match State Changed from WaitingToStart to InProgress"),
+        // TitleMap also opens the game port and starts a network driver.
+        "theisle" => unreal_message(line) == Some("LogGlobalStatus: UEngine::LoadMap Load map complete /Game/TheIsle/Maps/Game/Gateway/Gateway"),
         "starrupture" => unreal_message(line) == Some("LogCrOnlineSessionSubsystem: Display: UCrSessionSubsystem::OnUpdateSessionComplete GameSession bWasSuccessful: 1"),
         "icarus" => unreal_message(line)
             == Some("LogIcarusGameInstance: HandlePostLoadMap - WorldMapName: DedicatedServerEntry"),
@@ -306,6 +362,10 @@ pub(super) fn simple_ready_signal(module_id: &str, line: &str) -> bool {
             .and_then(|message| message.strip_suffix("s)! For help, type \"help\""))
             .and_then(|elapsed| elapsed.parse::<f64>().ok())
             .is_some_and(|elapsed| elapsed.is_finite() && elapsed >= 0.0),
+        "minecraftbedrock" => line
+            .strip_prefix('[')
+            .and_then(|rest| rest.strip_suffix(" INFO] Server started."))
+            .is_some_and(|stamp| local_timestamp_millis(stamp, ':')),
         "necesse" => necesse_ready(line),
         "humanitz" => unreal_message(line)
             == Some("LogHZSuccess: Display: Success => Session created!"),
@@ -330,10 +390,77 @@ pub(super) fn simple_ready_signal(module_id: &str, line: &str) -> bool {
             .and_then(|message| message.strip_prefix("LogSCUM: Global Stats:"))
             .is_some_and(|stats| !stats.trim().is_empty()),
         "sevendaystodie" => seven_days_message(line) == Some("INF StartGame done"),
+        "spaceengineers" => line
+            .strip_suffix(" - Thread:   1 ->  Game ready...")
+            .is_some_and(|stamp| local_timestamp_millis(stamp, '.')),
         "valheim" => valheim_message(line) == Some("Opened Steam server"),
         "vrising" => line == "[Server] Startup Completed - Disabling Scene Loading Systems",
         _ => false,
     }
+}
+
+/// Both Source servers execute status at the end of the managed server cfg.
+/// A listening socket or the cfg echo alone precedes a usable map.
+#[derive(Default, PartialEq, Eq)]
+enum SourceStartup {
+    #[default]
+    Waiting,
+    Configured,
+    MapLoaded,
+    Ready,
+}
+
+impl SourceStartup {
+    fn observe(&mut self, line: &str) {
+        if line == "LGSM_SERVER_CONFIGURED" {
+            *self = Self::Configured;
+            return;
+        }
+        let Some((field, value)) = line.split_once(':') else {
+            return;
+        };
+        let value = value.trim();
+        match (&*self, field.trim_end()) {
+            (Self::Configured, "map")
+                if value.split_ascii_whitespace().next().is_some_and(|map| {
+                    map.bytes().any(|b| b.is_ascii_alphanumeric())
+                        && map
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b"_-./".contains(&b))
+                }) =>
+            {
+                *self = Self::MapLoaded
+            }
+            (Self::MapLoaded, "players") if source_player_status(value) => *self = Self::Ready,
+            _ => {}
+        }
+    }
+}
+
+fn source_player_status(value: &str) -> bool {
+    let Some((humans, rest)) = value.split_once(" humans, ") else {
+        return false;
+    };
+    let Some((bots, rest)) = rest.split_once(" bots (") else {
+        return false;
+    };
+    let Some((limit, state)) = rest.split_once(" max)") else {
+        return false;
+    };
+    let count = |text: &str| text.parse::<u16>().ok().filter(|_| !text.starts_with('+'));
+    count(humans).is_some()
+        && count(bots).is_some()
+        && count(limit).is_some_and(|n| n > 0)
+        && (state.is_empty() || (state.starts_with(" (") && state.ends_with(')')))
+}
+
+fn local_timestamp_millis(stamp: &str, separator: char) -> bool {
+    stamp.rsplit_once(separator).is_some_and(|(time, ms)| {
+        time.len() == 19
+            && crate::settings_value_formats::is_date_or_local_datetime(time)
+            && ms.len() == 3
+            && ms.bytes().all(|byte| byte.is_ascii_digit())
+    })
 }
 
 fn valid_port(port: &str) -> bool {

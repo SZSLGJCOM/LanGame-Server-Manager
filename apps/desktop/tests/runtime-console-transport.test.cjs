@@ -39,7 +39,7 @@ const remoteSettings = JSON.stringify({
 const rcon = { transport: "source_rcon", port_name: "rcon", password_setting_key: "rcon_password", enabled_setting_key: "rcon_enabled" };
 
 test("private Unreal shutdown consoles cannot accept interactive commands", () => {
-  for (const id of ["starrupture", "windrose", "runescapedragonwilds"]) {
+  for (const id of ["starrupture", "windrose", "runescapedragonwilds", "theisle"]) {
     const module = actualModule(id);
     for (const settings of ["{}", "not-json", remoteSettings]) {
       const result = resolve(module, settings);
@@ -62,6 +62,8 @@ test("a separate interactive channel remains usable alongside Unreal shutdown", 
 
 test("all current modules select their declared text channel without sending action-only protocols", () => {
   const expected = {
+    garrysmod: "stdin", left4dead2: "source_rcon", minecraftbedrock: "stdin",
+    spaceengineers: null, tabletopsimulator: null, theisle: null,
     abioticfactor: "stdin", arksurvivalascended: "source_rcon", arksurvivalevolved: "source_rcon",
     armareforger: "stdin", bellwright: "stdin", icarus: "stdin", starrupture: null,
     astroneer: "stdin", barotrauma: "stdin", conanexiles: "source_rcon", corekeeper: "stdin",
@@ -72,7 +74,7 @@ test("all current modules select their declared text channel without sending act
     sonsoftheforest: "stdin", soulmask: "source_rcon", squad: "source_rcon", terraria: "stdin",
     theforest: "stdin", unturned: "stdin", valheim: "stdin", vrising: "source_rcon", windrose: null
   };
-  assert.equal(Object.keys(expected).length, 36);
+  assert.equal(Object.keys(expected).length, 42);
   for (const [id, transport] of Object.entries(expected)) {
     const result = resolve(actualModule(id), remoteSettings);
     assert.equal(result.available, transport !== null, id);

@@ -230,6 +230,7 @@ pub use backups::{
     list_instance_backups, list_instance_save_files, prepare_instance_backup_restore,
     recover_instance_backup_restore, rename_instance_backup, restore_instance_backup,
     restore_prepared_instance_backup, revalidate_prepared_instance_backup_restore,
+    supports_instance_save_backups,
 };
 pub use broadcast::{
     complete_instance_broadcast_event, insert_instance_broadcast_event,
@@ -642,6 +643,10 @@ pub enum StorageError {
     CleanLibraryProgramRequired { path: PathBuf },
     #[error("Windrose bootstrap configuration failed at {path}: {message}")]
     WindroseBootstrap { path: PathBuf, message: String },
+    #[error(
+        "Configure [EpicOnlineServices] in the instance's data/Engine.ini before starting The Isle. Follow the developer's server hosting guide in Room settings."
+    )]
+    TheIsleHostConfigurationRequired,
     #[error("private runtime refresh failed at {path}: {message}")]
     PrivateRuntimeRefresh { path: PathBuf, message: String },
     #[error(
@@ -683,6 +688,10 @@ pub enum StorageError {
     },
     #[error("instance `{id}` was not found")]
     MissingInstance { id: String },
+    #[error(
+        "Tabletop Simulator saves are shared with the Windows client in Documents. Instance backup and restore cannot include these tables. Manage them under a dedicated Windows account."
+    )]
+    UnmanagedTabletopSaves,
     #[error("backup `{backup_id}` for `{instance_id}` was not found")]
     MissingBackup {
         instance_id: String,

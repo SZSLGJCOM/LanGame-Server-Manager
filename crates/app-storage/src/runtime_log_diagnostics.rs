@@ -9,7 +9,7 @@ pub fn runtime_fatal_log_lines(module_id: &str, lines: &[String]) -> Vec<String>
     } else {
         None
     };
-    let unreal = ["bellwright", "icarus", "starrupture"]
+    let unreal = ["bellwright", "icarus", "starrupture", "theisle"]
         .iter()
         .any(|id| module_id.eq_ignore_ascii_case(id));
     let mut generation_completed = false;

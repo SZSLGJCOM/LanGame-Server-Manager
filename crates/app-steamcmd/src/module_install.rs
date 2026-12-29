@@ -240,7 +240,9 @@ where
     } else {
         None
     };
-    if !minecraft_java && direct_download_url.is_none() && steam_app_id == 0 {
+    if (!minecraft_java && direct_download_url.is_none() && steam_app_id == 0)
+        || (install.steam_branch().is_some() && !install.is_steam_install_for(steam_app_id))
+    {
         return Err(SteamCmdError::MissingInstallSource {
             module_id: module.summary.id.clone(),
         });
@@ -765,6 +767,10 @@ pub(super) fn steamcmd_install_script_lines_with_login(
     script_lines.push(format!("app_info_print {steam_app_id}"));
 
     let mut app_update_line = format!("app_update {steam_app_id}");
+    if let Some(branch) = module.install.as_ref().and_then(InstallSpec::steam_branch) {
+        app_update_line.push_str(" -beta ");
+        app_update_line.push_str(branch.as_str());
+    }
     if validate {
         app_update_line.push_str(" validate");
     }

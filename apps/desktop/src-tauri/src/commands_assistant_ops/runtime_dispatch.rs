@@ -875,20 +875,27 @@ async fn send_instance_runtime_command_inner(
     } else {
         resolve_runtime_command(None, resolution_input)?
     };
-    // A raw shutdown bypasses the stop request, so the crash supervisor could
-    // restart Conan before its recovery copy is made.
-    if resolved.is_manual_shutdown()
-        && runtime_command_instance_details(&storage, &instance_id, &mut instance_details)
-            .await?
-            .summary
-            .module_id
-            == "conanexiles"
-    {
-        return Err(json!({
-            "code": "conan_shutdown_requires_stop",
-            "instance_id": instance_id,
-            "message": "Use Stop for Conan Exiles so LanGame can verify the exit and handle backups."
-        }).to_string());
+    if resolved.runtime_action_id.is_none() {
+        if resolved.transport.eq_ignore_ascii_case("unreal_console") {
+            return Err("unsupported runtime command transport `unreal_console`".into());
+        }
+        let details =
+            runtime_command_instance_details(&storage, &instance_id, &mut instance_details).await?;
+        if details.summary.module_id == "theisle" {
+            return Err(
+                "The Isle reserves its console for shutdown. Use Stop to shut down the server."
+                    .into(),
+            );
+        }
+        // A raw shutdown bypasses the stop request, so the crash supervisor
+        // could restart Conan before its recovery copy is made.
+        if details.summary.module_id == "conanexiles" && resolved.is_manual_shutdown() {
+            return Err(json!({
+                "code": "conan_shutdown_requires_stop",
+                "instance_id": instance_id,
+                "message": "Use Stop for Conan Exiles so LanGame can verify the exit and handle backups."
+            }).to_string());
+        }
     }
     let ResolvedRuntimeCommand {
         command: normalized_command,

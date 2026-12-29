@@ -1,0 +1,542 @@
+status = "best_effort_verified"
+last_verified = "2026-12-29"
+notes = "Official Bedrock Dedicated Server 1.26.71.1 for Windows x64. Direct isolated probes cover world creation and restart, signaling, stdin shutdown and allowlist persistence. The fixture verifies the configuration projection independently. No client join, live backup, authenticated player moderation or public NAT route was exercised."
+
+[[sources]]
+id = "windows_package"
+kind = "install_probe"
+path = "serverBedrockWindows in the official download links API"
+url = "https://net-secondary.web.minecraft-services.net/api/v1.0/download/links"
+authority = "minecraft_official_windows_release"
+description = "The stable Windows link resolved to bedrock-server-1.26.71.1.zip. The archive matched its HTTP length and Content-MD5. LanGame pins the observed SHA-256 and size. The root bedrock_server.exe carried a valid Microsoft Corporation Authenticode signature. Use a reviewed new pin for updates."
+
+[[sources]]
+id = "official_download"
+kind = "documentation"
+path = "Minecraft Bedrock Dedicated Server Download"
+url = "https://www.minecraft.net/en-us/download/server/bedrock"
+authority = "mojang_microsoft"
+description = "The official Windows release is a native x64 ZIP. Extract it into an empty folder and launch bedrock_server.exe from there. No Steam installation, Java VM or client profile is used."
+
+[[sources]]
+id = "minecraft_terms"
+kind = "documentation"
+path = "Minecraft EULA and Microsoft Services Agreement"
+url = "https://www.minecraft.net/en-us/eula"
+authority = "mojang_microsoft"
+description = "Installation and use are subject to both agreements. Obtain the release directly from the publisher after operator approval. No game executable or bundled assets are redistributed."
+
+[[sources]]
+id = "server_properties"
+kind = "config_file"
+path = "server.properties"
+authority = "official_windows_1_26_71_1"
+description = "The shipped file supplies the 47 active assignments and comments for optional settings. Use UTF-8, one property per line. The server name can default to the instance name. World selection requires one Windows folder name. The manager models bounded positive ticking-area limits. The alternate unlimited sentinel is excluded."
+
+[[sources]]
+id = "server_guide"
+kind = "documentation"
+path = "bedrock_server_how_to.html"
+authority = "official_windows_1_26_71_1"
+description = "The packaged Windows guide describes server.properties, worlds, player files, the optional keys directory, quoted gamertags and console shutdown. Online backup requires hold, repeated readiness checks, exact copy lengths and resume. A single save command cannot implement that protocol."
+
+[[sources]]
+id = "nethernet"
+kind = "release"
+path = "Bedrock Edition 26.70 changelog, Dedicated Server"
+url = "https://feedback.minecraft.net/hc/en-us/articles/50315932701837-Minecraft-Bedrock-Edition-26-70-Changelog"
+authority = "mojang_microsoft"
+description = "NetherNet client traffic defaults to a shared UDP port matching the signaling port. The release also documents validation of network settings and advertised addresses."
+
+[[sources]]
+id = "allowlist_default"
+kind = "release"
+path = "Bedrock Edition 26.30 changelog, General"
+url = "https://www.minecraft.net/en-us/article/minecraft-26-30-bedrock-changelog"
+authority = "mojang_microsoft"
+description = "The packaged allowlist is enabled by default. Empty lists produce a warning and require the operator to add players before they can join."
+
+[[sources]]
+id = "windows_runtime"
+kind = "runtime_probe"
+path = "native-evidence/2026-12-29-windows-1.26.71.1.json"
+authority = "isolated_windows_1_26_71_1"
+description = "Repeated direct Windows launches verified creation and reopening of worlds, Unicode names, TCP wildcard and loopback listeners, the final readiness line, redirected stdin commands and graceful exit. Adding and removing a synthetic quoted gamertag persisted across separate restarts. No client joined."
+
+[[sources]]
+id = "native_merge"
+kind = "materializer"
+path = "crates/app-storage/src/templates_materialize/minecraftbedrock.rs and flat_config.rs"
+authority = "repository_materialization_contract"
+description = "Merge managed lower-case properties into the exclusive installation. Preserve unknown lines and leave valid existing server-owned lists untouched. Seed missing allowlist.json and permissions.json atomically on independent copies."
+
+[[items]]
+source = "server_properties"
+key = "server-name"
+schema_key = "server_name"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "max-players"
+schema_key = "max_players"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "level-name"
+schema_key = "level_name"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "level-seed"
+schema_key = "level_seed"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "gamemode"
+schema_key = "gamemode"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "force-gamemode"
+schema_key = "force_gamemode"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "difficulty"
+schema_key = "difficulty"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "allow-cheats"
+schema_key = "allow_cheats"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "texturepack-required"
+schema_key = "texturepack_required"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "disable-player-interaction"
+schema_key = "disable_player_interaction"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "disable-custom-skins"
+schema_key = "disable_custom_skins"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "online-mode"
+schema_key = "online_mode"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "allow-list"
+schema_key = "allow_list"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "default-player-permission-level"
+schema_key = "default_player_permission_level"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "player-idle-timeout"
+schema_key = "player_idle_timeout"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "chat-restriction"
+schema_key = "chat_restriction"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "enable-lan-visibility"
+schema_key = "enable_lan_visibility"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "compression-threshold"
+schema_key = "compression_threshold"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "compression-algorithm"
+schema_key = "compression_algorithm"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "block-network-ids-are-hashes"
+schema_key = "block_network_ids_are_hashes"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "view-distance"
+schema_key = "view_distance"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "tick-distance"
+schema_key = "tick_distance"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "max-threads"
+schema_key = "max_threads"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "client-side-chunk-generation-enabled"
+schema_key = "client_side_chunk_generation_enabled"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "server-build-radius-ratio"
+schema_key = "server_build_radius_ratio"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "server-performance-warning-threshold-ms"
+schema_key = "server_performance_warning_threshold_ms"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "server-performance-warning-cooldown-minutes"
+schema_key = "server_performance_warning_cooldown_minutes"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "persistent-ticking-area-max-count"
+schema_key = "persistent_ticking_area_max_count"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "persistent-ticking-area-max-chunks"
+schema_key = "persistent_ticking_area_max_chunks"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "transient-ticking-area-max-chunks"
+schema_key = "transient_ticking_area_max_chunks"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "content-log-file-enabled"
+schema_key = "content_log_file_enabled"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "content-log-console-output-enabled"
+schema_key = "content_log_console_output_enabled"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "content-log-level"
+schema_key = "content_log_level"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "server-authoritative-movement-strict"
+schema_key = "server_authoritative_movement_strict"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "server-authoritative-dismount-strict"
+schema_key = "server_authoritative_dismount_strict"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "server-authoritative-entity-interactions-strict"
+schema_key = "server_authoritative_entity_interactions_strict"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "server-authoritative-entity-attack-request-validation"
+schema_key = "server_authoritative_entity_attack_request_validation"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "server-authoritative-entity-attack-range-validation"
+schema_key = "server_authoritative_entity_attack_range_validation"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "server-authoritative-entity-attack-range-tolerance"
+schema_key = "server_authoritative_entity_attack_range_tolerance"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "player-position-acceptance-threshold"
+schema_key = "player_position_acceptance_threshold"
+surface = "config_file"
+
+[[items]]
+source = "server_properties"
+key = "player-movement-action-direction-threshold"
+schema_key = "player_movement_action_direction_threshold"
+surface = "config_file"
+
+[[exclusions]]
+source = "server_properties"
+key = "server-ip"
+reason = "Bound to the instance address for TCP signaling only. The native server does not use this value to restrict UDP discovery."
+
+[[exclusions]]
+source = "server_properties"
+key = "server-port"
+reason = "The instance owns the TCP game binding."
+
+[[exclusions]]
+source = "server_properties"
+key = "server-udp-ports"
+reason = "The instance owns the matching UDP transport binding. Port ranges and public-to-local remapping are outside this single-port contract."
+
+[[exclusions]]
+source = "server_properties"
+key = "server-public-ip"
+reason = "This optional public NAT address is deployment-specific. Preserve any existing native value rather than advertising a local interface automatically."
+
+[[exclusions]]
+source = "server_properties"
+key = "enable-lan-visibility:7551"
+reason = "The native discovery socket has no configurable port in this release and can use an OS fallback. It remained bound on an empty host with discovery disabled."
+
+[[exclusions]]
+source = "server_properties"
+key = "server-portv6"
+reason = "The older separate IPv6 port is absent from 1.26.71.1. This module follows the current TCP signaling and shared UDP transport design."
+
+[[exclusions]]
+source = "server_properties"
+key = "disable-persona"
+reason = "The package marks this switch for internal use."
+
+[[exclusions]]
+source = "server_properties"
+key = "server-authoritative-block-breaking-pick-range-scalar"
+reason = "The shipped numeric default conflicts with its boolean description. Preserve the native value until its semantics are confirmed."
+
+[[exclusions]]
+source = "server_properties"
+key = "persistent-ticking-area-max-count:unlimited"
+reason = "This mixed-type keyword removes the native resource cap. The numeric control currently covers positive limits through 2147483647."
+
+[[exclusions]]
+source = "server_properties"
+key = "persistent-ticking-area-max-chunks:unlimited"
+reason = "This mixed-type keyword removes the native resource cap. The numeric control currently covers positive limits through 2147483647."
+
+[[exclusions]]
+source = "server_properties"
+key = "transient-ticking-area-max-chunks:unlimited"
+reason = "This mixed-type keyword removes the native resource cap. The numeric control currently covers positive limits through 2147483647."
+
+[[exclusions]]
+source = "server_properties"
+key = "allow-player-joining"
+reason = "The disabled mode depends on a scripting event handler. No joining script is installed by this module."
+
+[[exclusions]]
+source = "server_properties"
+key = "allow-inbound-script-debugging"
+reason = "Leave debugger transport and credentials under operator control. The module does not open debugger endpoints or collect their secrets."
+
+[[exclusions]]
+source = "server_properties"
+key = "allow-outbound-script-debugging"
+reason = "Leave debugger transport and credentials under operator control. The module does not open debugger endpoints or collect their secrets."
+
+[[exclusions]]
+source = "server_properties"
+key = "script-debugger-auto-attach"
+reason = "Leave debugger transport and credentials under operator control. The module does not open debugger endpoints or collect their secrets."
+
+[[exclusions]]
+source = "server_properties"
+key = "force-inbound-debug-port"
+reason = "Leave debugger transport and credentials under operator control. The module does not open debugger endpoints or collect their secrets."
+
+[[exclusions]]
+source = "server_properties"
+key = "script-debugger-listen-address"
+reason = "Leave debugger transport and credentials under operator control. The module does not open debugger endpoints or collect their secrets."
+
+[[exclusions]]
+source = "server_properties"
+key = "script-debugger-auto-attach-connect-address"
+reason = "Leave debugger transport and credentials under operator control. The module does not open debugger endpoints or collect their secrets."
+
+[[exclusions]]
+source = "server_properties"
+key = "script-debugger-auto-attach-timeout"
+reason = "Leave debugger transport and credentials under operator control. The module does not open debugger endpoints or collect their secrets."
+
+[[exclusions]]
+source = "server_properties"
+key = "script-debugger-passcode"
+reason = "Leave debugger transport and credentials under operator control. The module does not open debugger endpoints or collect their secrets."
+
+[[exclusions]]
+source = "server_properties"
+key = "script-watchdog-enable"
+reason = "Preserve the native script watchdog policy. No behavior-pack watchdog lifecycle has been verified."
+
+[[exclusions]]
+source = "server_properties"
+key = "script-watchdog-enable-exception-handling"
+reason = "Preserve the native script watchdog policy. No behavior-pack watchdog lifecycle has been verified."
+
+[[exclusions]]
+source = "server_properties"
+key = "script-watchdog-enable-shutdown"
+reason = "Preserve the native script watchdog policy. No behavior-pack watchdog lifecycle has been verified."
+
+[[exclusions]]
+source = "server_properties"
+key = "script-watchdog-hang-exception"
+reason = "Preserve the native script watchdog policy. No behavior-pack watchdog lifecycle has been verified."
+
+[[exclusions]]
+source = "server_properties"
+key = "script-watchdog-hang-threshold"
+reason = "Preserve the native script watchdog policy. No behavior-pack watchdog lifecycle has been verified."
+
+[[exclusions]]
+source = "server_properties"
+key = "script-watchdog-spike-threshold"
+reason = "Preserve the native script watchdog policy. No behavior-pack watchdog lifecycle has been verified."
+
+[[exclusions]]
+source = "server_properties"
+key = "script-watchdog-slow-threshold"
+reason = "Preserve the native script watchdog policy. No behavior-pack watchdog lifecycle has been verified."
+
+[[exclusions]]
+source = "server_properties"
+key = "script-watchdog-memory-warning"
+reason = "Preserve the native script watchdog policy. No behavior-pack watchdog lifecycle has been verified."
+
+[[exclusions]]
+source = "server_properties"
+key = "script-watchdog-memory-limit"
+reason = "Preserve the native script watchdog policy. No behavior-pack watchdog lifecycle has been verified."
+
+[[exclusions]]
+source = "server_properties"
+key = "diagnostics-capture-auto-start"
+reason = "Diagnostic captures and their storage limits remain native administration options."
+
+[[exclusions]]
+source = "server_properties"
+key = "diagnostics-capture-max-files"
+reason = "Diagnostic captures and their storage limits remain native administration options."
+
+[[exclusions]]
+source = "server_properties"
+key = "diagnostics-capture-max-file-size"
+reason = "Diagnostic captures and their storage limits remain native administration options."
+
+[[exclusions]]
+source = "server_properties"
+key = "sentry-rate-limit-window"
+reason = "Diagnostics and reporting remain under native operator control without automatic enrollment."
+
+[[exclusions]]
+source = "server_properties"
+key = "sentry-max-events-per-window"
+reason = "Diagnostics and reporting remain under native operator control without automatic enrollment."
+
+[[exclusions]]
+source = "server_properties"
+key = "enable-profiler"
+reason = "Diagnostics and reporting remain under native operator control without automatic enrollment."
+
+[[exclusions]]
+source = "server_properties"
+key = "enable-editor-network-metrics"
+reason = "Diagnostics and reporting remain under native operator control without automatic enrollment."
+
+[[exclusions]]
+source = "server_properties"
+key = "emit-server-telemetry"
+reason = "Diagnostics and reporting remain under native operator control without automatic enrollment."
+
+[[exclusions]]
+source = "server_properties"
+key = "disable-client-vibrant-visuals"
+reason = "This optional client graphics override needs a compatible client to verify."
+
+[[exclusions]]
+source = "server_properties"
+key = "convert-world-to-editor-project"
+reason = "World conversion is a separate editor operation. The dedicated server launches without editor mode."
+
+[[exclusions]]
+source = "server_guide"
+key = "enable-packet-rate-limiter and packetlimitconfig.json"
+reason = "Custom packet ID groups and rate limits require a dedicated validated configuration surface. Preserve existing files."
+
+[[exclusions]]
+source = "server_guide"
+key = "allowlist.json and permissions.json"
+reason = "Bedrock owns the entries and resolves Xbox identities. Only the proven console operations and absent-file initialization are managed."
+
+[[exclusions]]
+source = "server_guide"
+key = "keys and serveridentity"
+reason = "A saved identity belongs to its original instance. Retain its directory and exclude it from other installations. Never generate, export or duplicate the private key."
+
+[[exclusions]]
+source = "server_guide"
+key = "save hold, save query, save resume"
+reason = "No live backup protocol is implemented. Stop the server normally before taking a consistent filesystem backup."
+
+[[exclusions]]
+source = "server_guide"
+key = "kick, op and deop"
+reason = "Player identity, effects and persistence require real connected accounts. Only synthetic allowlist entries were exercised."
+
+[[exclusions]]
+source = "windows_runtime"
+key = "structured player list, count and direct join"
+reason = "An empty console list does not prove a complete roster parser or the ability to join as a client. No network query or join profile is declared."

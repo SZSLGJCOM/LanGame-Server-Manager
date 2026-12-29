@@ -1,0 +1,360 @@
+status = "best_effort_verified"
+last_verified = "2026-12-29"
+notes = "Windows LAN server tested with the bundled Sandbox mode and two maps. Only marked props were verified across restarts. No real clients, public listing, Workshop downloads or moderation were verified."
+
+[[sources]]
+id = "setup"
+kind = "documentation"
+path = "https://wiki.facepunch.com/gmod/Downloading_a_Dedicated_Server"
+authority = "Facepunch and Garry’s Mod Wiki contributors"
+description = "Install and update the Windows public branch with an anonymous SteamCMD login and app_update 4020 validate. Obtain the package directly from Steam and do not redistribute the binaries or assets."
+
+[[sources]]
+id = "console"
+kind = "release"
+path = "https://gmod.facepunch.com/news/september-2026-update"
+authority = "Facepunch Studios"
+description = "The Windows console executable reuses an existing console. This build includes srcds_console_win64.exe for the managed pseudo console."
+
+[[sources]]
+id = "launch"
+kind = "launch_arg"
+path = "https://wiki.facepunch.com/gmod/Command_Line_Parameters"
+authority = "Facepunch and Garry’s Mod Wiki contributors"
+description = "LAN mode must precede the initial map. Pass the installed game mode, map and player count as separate arguments. The Sandbox persistence page must be selected before the map initializes."
+
+[[sources]]
+id = "accounts"
+kind = "documentation"
+path = "https://wiki.facepunch.com/gmod/Steam_Game_Server_Accounts"
+authority = "Facepunch and Garry’s Mod Wiki contributors"
+description = "Game server accounts and the policy for public server visibility."
+
+[[sources]]
+id = "server_cfg"
+kind = "config_file"
+path = "garrysmod/cfg/langame.cfg"
+authority = "Windows dedicated server 4020"
+description = "The engine reads this file through +servercfgfile when loading the map. The native status report confirmed the hostname, map and slot count. Console queries confirmed the communication and transfer controls."
+
+[[sources]]
+id = "sandbox"
+kind = "config_file"
+path = "garrysmod/gamemodes/sandbox/sandbox.txt"
+authority = "Facepunch Studios"
+description = "The shipped Sandbox settings define the options, types and starting values. Launch selects the persistence page. The remaining Sandbox variables are applied in the dedicated configuration and were read back in two separate runs."
+
+[[sources]]
+id = "persist"
+kind = "documentation"
+path = "https://github.com/Facepunch/garrysmod/blob/master/garrysmod/gamemodes/sandbox/gamemode/persistence.lua"
+authority = "Facepunch Studios"
+description = "Sandbox loads marked entities during map initialization. The shutdown hook writes the selected page under garrysmod/data/persist."
+
+[[sources]]
+id = "player_data"
+kind = "documentation"
+path = "https://wiki.facepunch.com/gmod/Player%3ASetPData"
+authority = "Facepunch and Garry’s Mod Wiki contributors"
+description = "Server-side persistent player data may be stored in sv.db independently from Sandbox pages. Retain the database across a program update."
+
+[[sources]]
+id = "windows_27128718"
+kind = "runtime_probe"
+path = "srcds_console_win64.exe"
+authority = "isolated_windows_dedicated_server"
+description = "SteamCMD installed Windows public build 27128718. The x64 console server bound TCP and UDP on the same selected IPv4 port. Status returned gm_construct with 16 slots and gm_flatgrass with 128. Both runs read back all 36 requested console values including sv_lan and the selected persistence page. A separate run marked a test prop in Sandbox. After quit and restart on gm_construct with the same page, the original marked model and position were read back. Applying the page only from the map configuration could lose the object on an empty server. Console quit exited with code 0."
+
+[[items]]
+source = "server_cfg"
+key = "hostname"
+schema_key = "server_name"
+surface = "config_file"
+
+[[items]]
+source = "launch"
+key = "+maxplayers"
+schema_key = "max_players"
+surface = "launch_arg"
+
+[[items]]
+source = "server_cfg"
+key = "sv_password"
+schema_key = "server_password"
+surface = "config_file"
+
+[[items]]
+source = "launch"
+key = "+map"
+schema_key = "map"
+surface = "launch_arg"
+
+[[items]]
+source = "launch"
+key = "+gamemode"
+schema_key = "game_mode"
+surface = "launch_arg"
+
+[[items]]
+source = "launch"
+key = "+sbox_persist"
+schema_key = "sbox_persist"
+surface = "launch_arg"
+
+[[items]]
+source = "sandbox"
+key = "sbox_weapons"
+schema_key = "sbox_weapons"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_godmode"
+schema_key = "sbox_godmode"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_playershurtplayers"
+schema_key = "sbox_playershurtplayers"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "mp_falldamage"
+schema_key = "mp_falldamage"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "gmod_suit"
+schema_key = "gmod_suit"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "gmod_maxammo"
+schema_key = "gmod_maxammo"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_noclip"
+schema_key = "sbox_noclip"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "physgun_limited"
+schema_key = "physgun_limited"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_bonemanip_npc"
+schema_key = "sbox_bonemanip_npc"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_bonemanip_player"
+schema_key = "sbox_bonemanip_player"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_bonemanip_misc"
+schema_key = "sbox_bonemanip_misc"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_maxprops"
+schema_key = "sbox_maxprops"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_maxragdolls"
+schema_key = "sbox_maxragdolls"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_maxnpcs"
+schema_key = "sbox_maxnpcs"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_maxsents"
+schema_key = "sbox_maxsents"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_maxvehicles"
+schema_key = "sbox_maxvehicles"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_maxwheels"
+schema_key = "sbox_maxwheels"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_maxthrusters"
+schema_key = "sbox_maxthrusters"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_maxhoverballs"
+schema_key = "sbox_maxhoverballs"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_maxbuttons"
+schema_key = "sbox_maxbuttons"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_maxconstraints"
+schema_key = "sbox_maxconstraints"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_maxropeconstraints"
+schema_key = "sbox_maxropeconstraints"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_maxeffects"
+schema_key = "sbox_maxeffects"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_maxballoons"
+schema_key = "sbox_maxballoons"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_maxcameras"
+schema_key = "sbox_maxcameras"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_maxdynamite"
+schema_key = "sbox_maxdynamite"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_maxlamps"
+schema_key = "sbox_maxlamps"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_maxlights"
+schema_key = "sbox_maxlights"
+surface = "config_file"
+
+[[items]]
+source = "sandbox"
+key = "sbox_maxemitters"
+schema_key = "sbox_maxemitters"
+surface = "config_file"
+
+[[items]]
+source = "server_cfg"
+key = "sv_voiceenable"
+schema_key = "voice_chat"
+surface = "config_file"
+
+[[items]]
+source = "server_cfg"
+key = "sv_alltalk"
+schema_key = "all_talk"
+surface = "config_file"
+
+[[items]]
+source = "server_cfg"
+key = "sv_allowdownload"
+schema_key = "allow_download"
+surface = "config_file"
+
+[[items]]
+source = "server_cfg"
+key = "sv_allowupload"
+schema_key = "allow_upload"
+surface = "config_file"
+
+[[exclusions]]
+source = "launch"
+key = "-ip and -port"
+reason = "Instance network settings bind one number for the UDP game socket and the TCP administration socket."
+
+[[exclusions]]
+source = "launch"
+key = "+sv_lan and -nomaster"
+reason = "This integration is for private LAN sessions. Public server registration and matchmaking require separate validation."
+
+[[exclusions]]
+source = "launch"
+key = "+servercfgfile"
+reason = "A separate langame.cfg preserves the operator’s original server.cfg and keeps managed settings in the instance."
+
+[[exclusions]]
+source = "launch"
+key = "-console, -nohltv and -strictportbind"
+reason = "The host manages the console and fixes the selected endpoint. No spectator relay is provisioned."
+
+[[exclusions]]
+source = "server_cfg"
+key = "echo and status"
+reason = "The host uses fresh map and player status lines during startup. Arbitrary console commands are outside the settings surface."
+
+[[exclusions]]
+source = "server_cfg"
+key = "Ban lists, kick and ban commands"
+reason = "A zero-player status report cannot verify player targeting, moderation or persistence of bans."
+
+[[exclusions]]
+source = "launch"
+key = "-noconclr"
+reason = "The managed console uses plain output to recognize the native startup report."
+
+[[exclusions]]
+source = "accounts"
+key = "sv_setsteamaccount"
+reason = "The LAN profile does not require an operator’s public game server login token."
+
+[[exclusions]]
+source = "launch"
+key = "+host_workshop_collection and mounted games"
+reason = "Workshop permissions, addon compatibility, client dependencies and mounted game ownership require separate checks."
+
+[[exclusions]]
+source = "server_cfg"
+key = "rcon_password"
+reason = "The managed console can shut the server down locally. No remote administration password is provisioned."
+
+[[exclusions]]
+source = "sandbox"
+key = "Additional game mode and addon ConVars"
+reason = "These are defined by optional content. Only the shipped Sandbox settings and the verified common engine controls are modeled."
+
+[[exclusions]]
+source = "persist"
+key = "Unmarked entities and addon state"
+reason = "A Sandbox persistence page contains explicitly marked entities. Other addon data and sv.db remain separate from page imports."

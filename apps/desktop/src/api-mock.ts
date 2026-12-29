@@ -2,6 +2,7 @@ import { version as desktopVersion } from "../package.json";
 import { mockPlayerHistory } from "./api-mock/player-history";
 import type { PlayerHistoryQuery } from "./player-history";
 import { readMockDailyMaintenance, updateMockDailyMaintenance } from "./maintenance-schedule-mock";
+import { supportsInstanceSaveBackups } from "./views/settings/save-policy";
 import type { DailyMaintenanceAction, UpdateDailyMaintenanceScheduleInput } from "./maintenance-schedule";
 import { MockDragonwildsWorldSettings } from "./api-mock/dragonwilds-world-settings";
 import { MockScumCustomZones } from "./api-mock/scum-custom-zones";
@@ -245,7 +246,7 @@ function ensureMockInstanceDetails(instanceId: string): InstanceDetails {
     config_file_path: `D:/LanGame/instances/${summary.id}/config/instance.json`,
     saves_path: buildMockSavesPath(summary, settings),
     backup_uses_declared_saves_path: buildMockBackupUsesDeclaredSavesPath(summary),
-    auto_backup_on_stop: true,
+    auto_backup_on_stop: supportsInstanceSaveBackups(summary.module_id),
     backup_retention_count: 5,
     settings_json: JSON.stringify(settings, null, 2),
     ports: buildMockPorts(summary.module_id),
@@ -264,6 +265,12 @@ function ensureMockInstanceDetails(instanceId: string): InstanceDetails {
   return details;
 }
 
+function requireMockSaveBackupSupport(moduleId: string): void {
+  if (!supportsInstanceSaveBackups(moduleId)) {
+    throw new Error("Tabletop Simulator saves are shared with the Windows client in Documents. Instance backup and restore cannot include these tables. Manage them under a dedicated Windows account.");
+  }
+}
+
 function ensureMockInstanceBackups(instanceId: string): InstanceBackupResult[] {
   const cached = mockInstanceBackupsStore.get(instanceId);
   if (cached) {
@@ -271,6 +278,7 @@ function ensureMockInstanceBackups(instanceId: string): InstanceBackupResult[] {
   }
 
   const details = ensureMockInstanceDetails(instanceId);
+  if (!supportsInstanceSaveBackups(details.summary.module_id)) return [];
   const createdAt = Date.now() - 60 * 60 * 1000;
   const backups: InstanceBackupResult[] = [
     {
@@ -1560,9 +1568,10 @@ export async function invokeMock<T>(command: string, args?: Record<string, unkno
     }
     case "preview_instance_launch":
       return buildMockLaunchPlan(String(args?.instanceId ?? args?.instance_id ?? "srv-dst-1")) as T;
-        case "create_instance_backup": {
+    case "create_instance_backup": {
       const instanceId = String(args?.instanceId ?? args?.instance_id ?? "srv-dst-1");
       const details = ensureMockInstanceDetails(instanceId);
+      requireMockSaveBackupSupport(details.summary.module_id);
       const createdAt = Date.now();
       const backup: InstanceBackupResult = {
         backup_id: `saves-${createdAt}`,
@@ -1583,21 +1592,23 @@ export async function invokeMock<T>(command: string, args?: Record<string, unkno
       const backupId = typeof args?.backupId === "string" ? args.backupId : null;
       const backup = backupId ? ensureMockInstanceBackups(instanceId).find((entry) => entry.backup_id === backupId) : undefined;
       if (backupId && !backup) throw new Error(`Backup ${backupId} was not found for ${instanceId}.`);
+      const details = ensureMockInstanceDetails(instanceId);
+      const empty = !backup && !supportsInstanceSaveBackups(details.summary.module_id);
       const modified = Date.now() - 30 * 60 * 1000;
       const listing: SaveFileListing = {
         instance_id: instanceId,
         backup_id: backupId,
-        root_path: backup?.backup_path ?? ensureMockInstanceDetails(instanceId).saves_path,
+        root_path: backup?.backup_path ?? details.saves_path,
         exists: true,
-        entries: [
+        entries: empty ? [] : [
           ...(backup ? [{ relative_path: "manifest.json", is_directory: false, size_bytes: 412, modified_at_unix_ms: modified }] : []),
           { relative_path: backup ? "saves" : "Master", is_directory: true, size_bytes: 0, modified_at_unix_ms: modified },
           { relative_path: backup ? "saves/world.dat" : "Master/world.dat", is_directory: false, size_bytes: 1048576, modified_at_unix_ms: modified }
         ],
         truncated: false,
         skipped_links: [],
-        slot_model: backup ? "fallback" : "native",
-        slots: backup ? [
+        slot_model: backup || empty ? "fallback" : "native",
+        slots: empty ? [] : backup ? [
           { id: "t:", name: "", label: null, kind: "files", paths: ["manifest.json"], size_bytes: 412, file_count: 1, modified_at_unix_ms: modified, current: false },
           { id: "t:saves", name: "saves", label: null, kind: "directory", paths: ["saves"], size_bytes: 1048576, file_count: 1, modified_at_unix_ms: modified, current: false }
         ] : [
@@ -1625,6 +1636,7 @@ export async function invokeMock<T>(command: string, args?: Record<string, unkno
       const instanceId = String(args?.instanceId ?? args?.instance_id ?? "srv-dst-1");
       const backupId = String(args?.backupId ?? args?.backup_id ?? "");
       const details = ensureMockInstanceDetails(instanceId);
+      requireMockSaveBackupSupport(details.summary.module_id);
       if (String(details.summary.status).toLowerCase() === "running") {
         throw new Error("Stop the server before restoring a backup.");
       }
@@ -2288,6 +2300,7 @@ export async function invokeMock<T>(command: string, args?: Record<string, unkno
       if (!settingsMatch) {
         throw new Error("Instance settings changed while this edit was pending. Reload the server settings and retry.");
       }
+      if (input.auto_backup_on_stop) requireMockSaveBackupSupport(current.summary.module_id);
       const nextSettings = parseSettingsJson(input.settings_json);
       const nextPorts = isArkModule(current.summary.module_id)
         ? updateMockArkPorts(current, nextSettings ?? {}, buildMockPorts(current.summary.module_id), input.ports)
@@ -2420,7 +2433,7 @@ export async function invokeMock<T>(command: string, args?: Record<string, unkno
         active_run: null
       });
       mockLivePlayerStore.invalidate(instanceId);
-      if (current.auto_backup_on_stop && !startupCancelled) {
+      if (current.auto_backup_on_stop && !startupCancelled && supportsInstanceSaveBackups(current.summary.module_id)) {
         const createdAt = Date.now();
         const backup: InstanceBackupResult = {
           backup_id: `auto-stop-${createdAt}`,
@@ -2487,6 +2500,9 @@ export async function invokeMock<T>(command: string, args?: Record<string, unkno
         ?? (String(input.transport ?? "stdin").trim().toLowerCase() || "stdin");
       if (transport === "unreal_console") {
         throw new Error("unsupported runtime command transport `unreal_console`");
+      }
+      if (details.summary.module_id === "theisle" && !declaredAction) {
+        throw new Error("The Isle reserves its console for shutdown. Use Stop to shut down the server.");
       }
       if (transport === "palworld_rest" && !declaredAction) {
         throw new Error("Palworld REST requests must use a declared runtime action.");
@@ -2712,8 +2728,13 @@ export async function invokeMock<T>(command: string, args?: Record<string, unkno
       return undefined as T;
     case "read_instance_maintenance_schedule":
       return readMockDailyMaintenance(String(args?.instanceId), args?.action as DailyMaintenanceAction) as T;
-    case "update_instance_maintenance_schedule":
-      return updateMockDailyMaintenance(args?.input as UpdateDailyMaintenanceScheduleInput) as T;
+    case "update_instance_maintenance_schedule": {
+      const input = args?.input as UpdateDailyMaintenanceScheduleInput;
+      if (input.action === "backup" && input.enabled) {
+        requireMockSaveBackupSupport(ensureMockInstanceDetails(input.instanceId).summary.module_id);
+      }
+      return updateMockDailyMaintenance(input) as T;
+    }
     default:
       throw new Error(`Mock command ${command} is unsupported.`);
   }
