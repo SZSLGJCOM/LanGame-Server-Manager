@@ -28,23 +28,27 @@ pub async fn read_public_workshop_item_details(
     let id = ids.first().ok_or("A Workshop item ID is required.")?;
     let client = workshop_client()?;
     let preference = SourcePreference::from_locale(locale);
-    tokio::time::timeout(Duration::from_secs(45), async {
-        // The page also supplies type evidence, so the root does not need a second
-        // Community request during the existing best-effort type verification phase.
-        let (metadata, text) = tokio::join!(
-            tokio::time::timeout(
-                Duration::from_secs(30),
-                fetch_lookup_metadata(&client, &ids, preference)
-            ),
+    let deadline = tokio::time::Instant::now() + super::LOOKUP_BUDGET;
+    let (metadata, text) = tokio::join!(
+        fetch_lookup_metadata(&client, &ids, preference),
+        tokio::time::timeout_at(
+            deadline,
             fetch_localized_text(&client, id, locale, preference)
-        );
-        let (details, collections) = metadata.map_err(|_| {
-            String::from("Steam Workshop metadata lookup timed out. Please retry.")
-        })??;
-        finish_localized_details(&client, id, preference, details, collections, text).await
-    })
+        )
+    );
+    let (details, collections) = metadata?;
+    let text = text
+        .unwrap_or_else(|_| Err("Steam Workshop details lookup timed out. Please retry.".into()));
+    finish_localized_details(
+        &client,
+        id,
+        preference,
+        details,
+        collections,
+        deadline,
+        text,
+    )
     .await
-    .map_err(|_| String::from("Steam Workshop details lookup timed out. Please retry."))?
 }
 
 async fn finish_localized_details(
@@ -53,6 +57,7 @@ async fn finish_localized_details(
     preference: SourcePreference,
     mut details: HashMap<String, Value>,
     collections: HashMap<String, Vec<String>>,
+    deadline: tokio::time::Instant,
     text: Result<LocalizedText, String>,
 ) -> Result<SteamWorkshopLookupItem, String> {
     let localization_warning = if details
@@ -84,6 +89,7 @@ async fn finish_localized_details(
         preference,
         details,
         collections,
+        deadline,
         localization_warning.as_deref(),
     )
     .await?
@@ -192,7 +198,7 @@ fn parse_localized_text(html: &str, id: &str) -> Result<LocalizedText, String> {
         },
         description,
         child_titles,
-        file_type: file_types::parse_file_type(html, id).ok(),
+        file_type: file_types::parse_file_type(&document, id).ok(),
     })
 }
 

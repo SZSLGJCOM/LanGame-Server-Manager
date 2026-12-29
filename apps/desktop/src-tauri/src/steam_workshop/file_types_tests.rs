@@ -3,10 +3,14 @@
 use super::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+fn type_from_page(html: &str, id: &str) -> Result<u32, String> {
+    parse_file_type(&Document::from(html), id)
+}
+
 #[test]
 fn native_guide_and_mod_action_types_are_distinct() {
     assert_eq!(
-        parse_file_type(
+        type_from_page(
             "<button onClick=\"PublishedFileAward( '441378551', 9 )\">",
             "441378551"
         )
@@ -14,7 +18,7 @@ fn native_guide_and_mod_action_types_are_distinct() {
         9
     );
     assert_eq!(
-        parse_file_type(
+        type_from_page(
             "<button onClick=\"PublishedFileAward( '2964299587', 0, 29 )\">",
             "2964299587"
         )
@@ -31,14 +35,26 @@ fn native_guide_and_mod_action_types_are_distinct() {
 
 #[test]
 fn description_text_and_another_items_action_do_not_authorize_download() {
-    assert!(parse_file_type("<p>PublishedFileAward('441378551', 0)</p>", "441378551").is_err());
+    assert!(type_from_page("<p>PublishedFileAward('441378551', 0)</p>", "441378551").is_err());
     assert!(
-        parse_file_type(
+        type_from_page(
             "<button onClick=\"PublishedFileAward('999999', 0)\">",
             "441378551"
         )
         .is_err()
     );
+}
+
+#[test]
+fn only_unambiguous_actions_outside_user_content_count() {
+    let id = "441378551";
+    let quotes = r#"<script>const copy = 'onclick="PublishedFileAward(441378551, 0)"'</script>
+        <div id="highlightContent"><a onclick="PublishedFileAward(441378551, 0)">quote</a></div>"#;
+    let guide = r#"<a onclick="PublishedFileAward(441378551, 9)">Guide</a>"#;
+    let item = r#"<a onclick="PublishedFileAward(441378551, 0)">Mod</a>"#;
+    assert!(type_from_page(quotes, id).is_err());
+    assert_eq!(type_from_page(&format!("{quotes}{guide}"), id), Ok(9));
+    assert!(type_from_page(&format!("{guide}{item}"), id).is_err());
 }
 
 #[tokio::test]
@@ -71,9 +87,11 @@ async fn supplied_item_types_and_collection_children_do_not_require_community_ht
         .expect("client");
     let errors = populate_file_types(
         &client,
+        &[current_id.to_string(), collection_id.to_string()],
         &mut details,
         &collections,
         app_network::SourcePreference::ChinaFirst,
+        tokio::time::Instant::now(),
         None,
     )
     .await
@@ -94,6 +112,28 @@ async fn supplied_item_types_and_collection_children_do_not_require_community_ht
     );
     assert_eq!(details[child_id]["file_type"], 15);
     assert_eq!(details[collection_id]["file_type"], 2);
+}
+
+#[test]
+fn selected_items_precede_unique_collection_children_in_request_order() {
+    let ids = ["899901", "899902", "899903", "899904"].map(str::to_string);
+    let mut details = [
+        "899906", "899905", "899904", "899903", "899902", "899901", "899900",
+    ]
+    .map(|id| (id.to_string(), serde_json::json!({"result": 1})))
+    .into_iter()
+    .collect();
+    let collections = HashMap::from([
+        (
+            "899901".into(),
+            vec!["899906".into(), "899904".into(), "899999".into()],
+        ),
+        ("899903".into(), vec!["899905".into(), "899906".into()]),
+    ]);
+    assert_eq!(
+        unresolved_type_ids(&ids, &mut details, &collections).unwrap(),
+        ["899902", "899904", "899906", "899905"]
+    );
 }
 
 #[tokio::test]
@@ -253,8 +293,7 @@ async fn the_type_budget_keeps_completed_metadata_and_cancels_queued_work() {
             std::future::pending().await
         }
     })
-    .await
-    .expect("the budget returns partial metadata");
+    .await;
     assert_eq!(details[&ids[0]]["file_type"], 0);
     assert_eq!(errors.len(), ids.len() - 1);
     assert!(!errors.contains_key(&ids[0]));
@@ -266,8 +305,7 @@ async fn the_type_budget_keeps_completed_metadata_and_cancels_queued_work() {
         assert_eq!(error["stage"], "item_type");
         assert_eq!(error["reason"], "timeout");
     }
-    assert!(started.load(Ordering::SeqCst) > 0);
-    assert!(started.load(Ordering::SeqCst) < ids.len() - 1);
+    assert_eq!(started.load(Ordering::SeqCst), 1, "no queued work started");
     assert_eq!(
         cancelled.load(Ordering::SeqCst),
         started.load(Ordering::SeqCst),

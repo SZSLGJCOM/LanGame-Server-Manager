@@ -237,6 +237,7 @@ async fn localized_failure_preserves_metadata_without_retrying_community_or_auth
             SourcePreference::ChinaFirst,
             details.clone(),
             HashMap::from([(collection_id.to_string(), vec![unknown_id.to_string()])]),
+            tokio::time::Instant::now() + Duration::from_secs(1),
             Err(failure.clone()),
         )
         .await
@@ -255,6 +256,7 @@ async fn localized_failure_preserves_metadata_without_retrying_community_or_auth
                 SourcePreference::ChinaFirst,
                 details.clone(),
                 HashMap::new(),
+                tokio::time::Instant::now() + Duration::from_secs(1),
                 Err(failure.clone()),
             )
             .await
@@ -278,6 +280,7 @@ async fn localized_failure_preserves_metadata_without_retrying_community_or_auth
             SourcePreference::ChinaFirst,
             HashMap::from([(missing_id.to_string(), details[missing_id].clone())]),
             HashMap::new(),
+            tokio::time::Instant::now() + Duration::from_secs(1),
             Err(failure),
         )
         .await
@@ -309,6 +312,7 @@ async fn localized_retry_restores_text_without_changing_verified_identity() {
         SourcePreference::ChinaFirst,
         details.clone(),
         HashMap::new(),
+        tokio::time::Instant::now() + Duration::from_secs(1),
         Err("Temporary HTML outage".into()),
     )
     .await
@@ -324,6 +328,7 @@ async fn localized_retry_restores_text_without_changing_verified_identity() {
         SourcePreference::ChinaFirst,
         details,
         HashMap::new(),
+        tokio::time::Instant::now() + Duration::from_secs(1),
         parse_localized_text(&page(id, "中文标题", "中文说明"), id),
     )
     .await

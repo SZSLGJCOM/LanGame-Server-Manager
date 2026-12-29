@@ -3,6 +3,7 @@ use std::future::Future;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
+use dom_query::Document;
 use serde_json::Value;
 use tokio::sync::{OnceCell, Semaphore};
 
@@ -10,9 +11,7 @@ use super::{extract_u32_field, extract_u64_field, read_workshop_response};
 
 const TYPE_CACHE_LIMIT: usize = 1024;
 const TYPE_CACHE_TTL: Duration = Duration::from_secs(15 * 60);
-const TYPE_LOOKUP_CONCURRENCY: usize = 4;
 const TYPE_LOOKUP_QUEUE_LIMIT: usize = 1024;
-const TYPE_LOOKUP_BUDGET: Duration = Duration::from_secs(15);
 
 type SharedTypeLookup = OnceCell<Result<u32, String>>;
 
@@ -131,20 +130,24 @@ pub(super) fn item_kind(file_type: Option<u32>) -> &'static str {
     }
 }
 
-pub(super) async fn populate_file_types(
-    client: &reqwest::Client,
+fn unresolved_type_ids(
+    ids: &[String],
     details: &mut HashMap<String, Value>,
     collections: &HashMap<String, Vec<String>>,
-    preference: app_network::SourcePreference,
-    html_error: Option<&str>,
-) -> Result<HashMap<String, String>, String> {
-    let mut missing_ids = Vec::new();
-    for (id, detail) in details.iter_mut() {
-        if extract_u64_field(detail, "result") != Some(1) {
+) -> Result<Vec<String>, String> {
+    // Prioritize the user's selections before expanding collections. An
+    // overlapping child should consume at most one slot in the shared budget.
+    let children = ids.iter().filter_map(|id| collections.get(id)).flatten();
+    let mut seen = HashSet::new();
+    let mut missing = Vec::new();
+    for id in ids.iter().chain(children) {
+        let Some(detail) = details.get_mut(id) else {
+            continue;
+        };
+        if !seen.insert(id) || extract_u64_field(detail, "result") != Some(1) {
             continue;
         }
         let file_type = if let Some(file_type) = extract_u32_field(detail, "file_type") {
-            // Current response metadata takes precedence over cached evidence.
             remember_file_type(id, file_type)?;
             Some(file_type)
         } else if collections.contains_key(id) {
@@ -155,9 +158,22 @@ pub(super) async fn populate_file_types(
         if let Some(file_type) = file_type {
             detail["file_type"] = Value::from(file_type);
         } else {
-            missing_ids.push(id.clone());
+            missing.push(id.clone());
         }
     }
+    Ok(missing)
+}
+
+pub(super) async fn populate_file_types(
+    client: &reqwest::Client,
+    ids: &[String],
+    details: &mut HashMap<String, Value>,
+    collections: &HashMap<String, Vec<String>>,
+    preference: app_network::SourcePreference,
+    deadline: tokio::time::Instant,
+    html_error: Option<&str>,
+) -> Result<HashMap<String, String>, String> {
+    let missing_ids = unresolved_type_ids(ids, details, collections)?;
     // A failed details page already exhausted this request's Community attempt.
     // Reuse authoritative API/cache evidence, but never retry its HTML restriction
     // via root or child type lookups while returning the retained metadata.
@@ -167,20 +183,17 @@ pub(super) async fn populate_file_types(
             .map(|id| (id, error.to_string()))
             .collect());
     }
-    populate_missing_types(
+    Ok(populate_missing_types(
         details,
         missing_ids,
-        tokio::time::sleep(TYPE_LOOKUP_BUDGET),
-        |id| {
-            let client = client.clone();
-            async move {
-                lookup_coordinator()
-                    .resolve(&id, || fetch_file_type(&client, &id, preference))
-                    .await
-            }
+        tokio::time::sleep_until(deadline),
+        |id| async move {
+            lookup_coordinator()
+                .resolve(&id, || fetch_file_type(client, &id, preference))
+                .await
         },
     )
-    .await
+    .await)
 }
 
 async fn populate_missing_types<F, Fut, Deadline>(
@@ -188,67 +201,38 @@ async fn populate_missing_types<F, Fut, Deadline>(
     missing_ids: Vec<String>,
     deadline: Deadline,
     fetch: F,
-) -> Result<HashMap<String, String>, String>
+) -> HashMap<String, String>
 where
     F: Fn(String) -> Fut,
-    Fut: Future<Output = Result<u32, String>> + Send + 'static,
+    Fut: Future<Output = Result<u32, String>>,
     Deadline: Future<Output = ()>,
 {
-    // GetPublishedFileDetails can omit file_type. Bound the whole optional HTML
-    // phase, including time queued behind other calls, and retain useful metadata.
-    // Workers belong to this call; OnceCell lets waiters resume cancelled work.
-    let mut pending = missing_ids.iter().cloned().collect::<HashSet<_>>();
-    let mut ids = missing_ids.into_iter();
-    let mut workers = tokio::task::JoinSet::new();
+    // The Community gate serializes reads across windows. Awaiting one at a
+    // time preserves order and drops the current read on timeout or cancellation.
     let mut errors = HashMap::new();
-    for _ in 0..TYPE_LOOKUP_CONCURRENCY {
-        if let Some(id) = ids.next() {
-            spawn_type_lookup(&mut workers, id, &fetch);
-        }
-    }
+    let mut ids = missing_ids.into_iter();
     tokio::pin!(deadline);
-    let timed_out = loop {
+    while let Some(id) = ids.next() {
         let result = tokio::select! {
             biased;
-            () = &mut deadline => break true,
-            result = workers.join_next() => result,
-        };
-        let Some(result) = result else { break false };
-        let (id, result) =
-            result.map_err(|error| format!("Workshop type lookup worker failed: {error}"))?;
-        pending.remove(&id);
-        apply_type_result(details, &mut errors, id, result);
-        if let Some(id) = ids.next() {
-            spawn_type_lookup(&mut workers, id, &fetch);
-        }
-    };
-    if timed_out {
-        workers.abort_all();
-        while let Some(result) = workers.join_next().await {
-            match result {
-                // Preserve completed responses that had not yet been consumed.
-                Ok((id, result)) => {
-                    pending.remove(&id);
-                    apply_type_result(details, &mut errors, id, result);
+            () = &mut deadline => {
+                let error = super::network_error::workshop_network_error(
+                    "item_type",
+                    &app_network::NetworkError::Deadline {
+                        attempts: 0,
+                        origin: String::from("https://steamcommunity.com"),
+                    },
+                );
+                for pending in std::iter::once(id).chain(ids) {
+                    errors.insert(pending, error.clone());
                 }
-                Err(error) if error.is_cancelled() => {}
-                Err(error) => {
-                    return Err(format!("Workshop type lookup worker failed: {error}"));
-                }
+                break;
             }
-        }
-        let error = super::network_error::workshop_network_error(
-            "item_type",
-            &app_network::NetworkError::Deadline {
-                attempts: 0,
-                origin: String::from("https://steamcommunity.com"),
-            },
-        );
-        for id in pending {
-            errors.insert(id, error.clone());
-        }
+            result = fetch(id.clone()) => result,
+        };
+        apply_type_result(details, &mut errors, id, result);
     }
-    Ok(errors)
+    errors
 }
 
 fn apply_type_result(
@@ -269,21 +253,6 @@ fn apply_type_result(
     }
 }
 
-fn spawn_type_lookup<F, Fut>(
-    workers: &mut tokio::task::JoinSet<(String, Result<u32, String>)>,
-    id: String,
-    fetch: &F,
-) where
-    F: Fn(String) -> Fut,
-    Fut: Future<Output = Result<u32, String>> + Send + 'static,
-{
-    let request = fetch(id.clone());
-    workers.spawn(async move {
-        let result = request.await;
-        (id, result)
-    });
-}
-
 async fn fetch_file_type(
     client: &reqwest::Client,
     id: &str,
@@ -295,38 +264,50 @@ async fn fetch_file_type(
         .build()
         .map_err(|error| format!("failed to prepare Workshop type request: {error}"))?;
     let response = read_workshop_response(client, request, preference).await?;
-    let html = std::str::from_utf8(&response.bytes)
-        .map_err(|error| format!("Workshop item type response was not UTF-8: {error}"))?;
-    let file_type = parse_file_type(html, id)?;
+    let requested_id = id.to_owned();
+    let file_type = tokio::task::spawn_blocking(move || {
+        let html = std::str::from_utf8(&response.bytes)
+            .map_err(|error| format!("Workshop item type response was not UTF-8: {error}"))?;
+        parse_file_type(&Document::from(html), &requested_id)
+    })
+    .await
+    .map_err(|error| format!("Workshop type parser failed: {error}"))??;
     app_network::record_success(response.url.as_str());
     Ok(file_type)
 }
 
-pub(super) fn parse_file_type(html: &str, id: &str) -> Result<u32, String> {
-    // Only read a native action attribute for this exact item. Description text
-    // containing the function's name is not type evidence and is never evaluated.
-    for marker in [
-        "onClick=\"PublishedFileAward(",
-        "onclick=\"PublishedFileAward(",
-    ] {
-        for rest in html.split(marker).skip(1) {
-            let Some((action_id, arguments)) = rest.split_once(',') else {
-                continue;
-            };
-            if action_id.trim().trim_matches('\'') != id {
-                continue;
+pub(super) fn parse_file_type(document: &Document, id: &str) -> Result<u32, String> {
+    // Only Steam's action for this item is evidence. Page text, descriptions
+    // and scripts may quote the same action and are never evaluated.
+    let mut verified = None;
+    for element in document.select("[onclick]").iter() {
+        let Some(action) = element.attr("onclick") else {
+            continue;
+        };
+        let Some(arguments) = action
+            .trim_start()
+            .strip_prefix("PublishedFileAward(")
+            .and_then(|args| args.split_once(')'))
+            .map(|(args, _)| args)
+        else {
+            continue;
+        };
+        let mut args = arguments.split(',').map(str::trim);
+        if args.next().map(|value| value.trim_matches('\'')) != Some(id)
+            || element.is("#highlightContent, #highlightContent *")
+        {
+            continue;
+        }
+        if let Some(kind) = args.next().and_then(|value| value.parse::<u32>().ok()) {
+            if verified.is_some_and(|old| old != kind) {
+                return Err(format!(
+                    "Steam returned conflicting Workshop types for {id}."
+                ));
             }
-            let digits = arguments
-                .trim_start()
-                .chars()
-                .take_while(char::is_ascii_digit)
-                .collect::<String>();
-            if let Ok(file_type) = digits.parse::<u32>() {
-                return Ok(file_type);
-            }
+            verified = Some(kind);
         }
     }
-    Err(format!(
+    verified.ok_or_else(|| format!(
         "Steam did not provide a verifiable Workshop item type for {id}. Please retry or inspect the item in Steam."
     ))
 }

@@ -24,6 +24,8 @@ const PUBLISHED_FILE_DETAILS_URL: &str =
 const LOOKUP_CHUNK_SIZE: usize = 50;
 const MAX_LOOKUP_IDS: usize = 64;
 const MAX_CHILD_TITLE_LOOKUPS: usize = 256;
+const LOOKUP_BUDGET: Duration = Duration::from_secs(45);
+const METADATA_BUDGET: Duration = Duration::from_secs(30);
 const USER_AGENT: &str = concat!("LanGameServerManager/", env!("CARGO_PKG_VERSION"));
 const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 
@@ -73,7 +75,19 @@ pub async fn lookup_public_workshop_items(
         return Ok(Vec::new());
     }
 
-    lookup_workshop_items(&ids, preference).await
+    let client = workshop_client()?;
+    let deadline = tokio::time::Instant::now() + LOOKUP_BUDGET;
+    let (details, collections) = fetch_lookup_metadata(&client, &ids, preference).await?;
+    finish_lookup_items(
+        &client,
+        &ids,
+        preference,
+        details,
+        collections,
+        deadline,
+        None,
+    )
+    .await
 }
 
 /// SteamPipe exposes its immutable item manifest as hcontent_file. Legacy,
@@ -119,43 +133,22 @@ pub(crate) async fn startup_manifests(app: u32, ids: &[String]) -> HashMap<Strin
         .collect()
 }
 
-async fn lookup_workshop_items(
-    ids: &[String],
-    preference: SourcePreference,
-) -> Result<Vec<SteamWorkshopLookupItem>, String> {
-    let client = workshop_client()?;
-    // Reserve the final 15 seconds for best-effort type verification, so a cold
-    // library cannot lose its fetched metadata to an outer whole-request timeout.
-    let (published_file_map, collection_children_map) = tokio::time::timeout(
-        Duration::from_secs(30),
-        fetch_lookup_metadata(&client, ids, preference),
-    )
-    .await
-    .map_err(|_| String::from("Steam Workshop metadata lookup timed out. Please retry."))??;
-    finish_lookup_items(
-        &client,
-        ids,
-        preference,
-        published_file_map,
-        collection_children_map,
-        None,
-    )
-    .await
-}
-
 async fn finish_lookup_items(
     client: &reqwest::Client,
     ids: &[String],
     preference: SourcePreference,
     mut published_file_map: HashMap<String, Value>,
     collection_children_map: HashMap<String, Vec<String>>,
+    deadline: tokio::time::Instant,
     html_error: Option<&str>,
 ) -> Result<Vec<SteamWorkshopLookupItem>, String> {
     let type_errors = file_types::populate_file_types(
         client,
+        ids,
         &mut published_file_map,
         &collection_children_map,
         preference,
+        deadline,
         html_error,
     )
     .await?;
@@ -194,23 +187,29 @@ async fn fetch_lookup_metadata(
     ids: &[String],
     preference: SourcePreference,
 ) -> Result<(HashMap<String, Value>, HashMap<String, Vec<String>>), String> {
-    let (mut published_file_map, collection_children_map) = tokio::try_join!(
-        fetch_published_file_map(client, ids, preference),
-        fetch_collection_children_map(client, ids, preference)
-    )?;
+    tokio::time::timeout(METADATA_BUDGET, async {
+        let (mut published_file_map, collection_children_map) = tokio::try_join!(
+            fetch_published_file_map(client, ids, preference),
+            fetch_collection_children_map(client, ids, preference)
+        )?;
 
-    let mut seen_children = HashSet::new();
-    let child_lookup_ids = ids
-        .iter()
-        .filter_map(|id| collection_children_map.get(id))
-        .flatten()
-        .filter(|id| !published_file_map.contains_key(*id) && seen_children.insert((*id).clone()))
-        .take(MAX_CHILD_TITLE_LOOKUPS)
-        .cloned()
-        .collect::<Vec<_>>();
-    published_file_map
-        .extend(fetch_published_file_map(client, &child_lookup_ids, preference).await?);
-    Ok((published_file_map, collection_children_map))
+        let mut seen_children = HashSet::new();
+        let child_lookup_ids = ids
+            .iter()
+            .filter_map(|id| collection_children_map.get(id))
+            .flatten()
+            .filter(|id| {
+                !published_file_map.contains_key(*id) && seen_children.insert((*id).clone())
+            })
+            .take(MAX_CHILD_TITLE_LOOKUPS)
+            .cloned()
+            .collect::<Vec<_>>();
+        published_file_map
+            .extend(fetch_published_file_map(client, &child_lookup_ids, preference).await?);
+        Ok((published_file_map, collection_children_map))
+    })
+    .await
+    .map_err(|_| String::from("Steam Workshop metadata lookup timed out. Please retry."))?
 }
 
 fn workshop_client() -> Result<reqwest::Client, String> {
