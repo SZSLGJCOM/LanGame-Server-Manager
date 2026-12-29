@@ -317,6 +317,32 @@ pub(crate) fn paths_overlap(left: &Path, right: &Path) -> Result<bool, StorageEr
         || physical_overlap(&directory_aliases(&left)?, &directory_aliases(&right)?))
 }
 
+/// A selected library keeps its location file in the original user profile.
+/// Check both ends of each move, including directory aliases and whole-target takeovers.
+pub(crate) fn protect_location_directory(
+    user_root: &Path,
+    data_root: &Path,
+    roots: &[RootMove],
+) -> Result<(), StorageError> {
+    if user_root == data_root {
+        // The legacy in-profile layout is covered by validate_protected_roots.
+        return Ok(());
+    }
+    let user = normalize_path(user_root)?;
+    let protected = directory_aliases(&user)?;
+    for root in roots {
+        if physical_overlap(&protected, &directory_aliases(&root.source)?)
+            || physical_overlap(&protected, &takeover::target_aliases(&root.target, roots)?)
+        {
+            return Err(invalid(
+                &user,
+                "Storage migration must preserve the user storage location directory.",
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Normalize future destination trees without inspecting old contents below
 /// their outermost takeover boundary. Root nodes and external ancestors remain strict.
 pub(crate) fn normalize_destinations(paths: &[PathBuf]) -> Result<Vec<PathBuf>, StorageError> {

@@ -118,6 +118,7 @@ async fn external_archive_migration_preserves_metadata_and_accepts_next_startup(
         let progress: storage_migration::Progress = Arc::new(|_| {});
         let prepared = storage_migration::preview(
             &fixture.paths,
+            &fixture.paths.app_data_root,
             requested,
             uuid::Uuid::new_v4().to_string(),
             Vec::new(),
@@ -127,10 +128,15 @@ async fn external_archive_migration_preserves_metadata_and_accepts_next_startup(
         .await
         .unwrap();
         assert_eq!(prepared.status().phase, StorageMigrationPhase::Ready);
-        let completed =
-            storage_migration::execute(&fixture.paths, prepared, cancellation, progress)
-                .await
-                .unwrap();
+        let completed = storage_migration::execute(
+            &fixture.paths,
+            &fixture.paths.app_data_root,
+            prepared,
+            cancellation,
+            progress,
+        )
+        .await
+        .unwrap();
         assert_eq!(completed.phase, StorageMigrationPhase::Completed);
         assert!(completed.cleanup_warnings.is_empty());
         let persisted = crate::settings::load_persisted_app_settings(&fixture.paths)

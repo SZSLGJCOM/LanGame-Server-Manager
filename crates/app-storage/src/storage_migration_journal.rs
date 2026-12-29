@@ -232,7 +232,8 @@ async fn finish_inner(
         sql::apply(paths, &metadata.rows).await?;
         let current = crate::settings::load_persisted_app_settings(paths)?
             .unwrap_or_else(|| paths.settings());
-        if current != record.prepared.current && current != record.prepared.next {
+        let current = input(&current);
+        if current != input(&record.prepared.current) && current != input(&record.prepared.next) {
             return Err(invalid(
                 &paths.settings_path,
                 "Settings changed while a migration commit was pending.",
@@ -256,7 +257,7 @@ async fn finish_inner(
         sql::apply(paths, &metadata.rows).await?;
         let current = crate::settings::load_persisted_app_settings(paths)?
             .unwrap_or_else(|| paths.settings());
-        if current != record.prepared.next {
+        if input(&current) != input(&record.prepared.next) {
             return Err(invalid(
                 &paths.settings_path,
                 "Source cleanup requires the published destination settings.",
@@ -289,7 +290,7 @@ async fn finish_inner(
     Ok(())
 }
 
-pub(super) fn recover_pending(paths: &StoragePaths) -> Result<(), StorageError> {
+pub(super) fn recover_pending(paths: &StoragePaths, user_root: &Path) -> Result<(), StorageError> {
     if load(paths)?.is_none_or(|record| !record.prepared.status.is_active()) {
         return Ok(());
     }
@@ -306,6 +307,11 @@ pub(super) fn recover_pending(paths: &StoragePaths) -> Result<(), StorageError> 
         record.prepared.status.phase,
         Phase::Applying | Phase::Cleaning
     ) {
+        files::protect_location_directory(
+            user_root,
+            &paths.app_data_root,
+            &record.prepared.files.roots,
+        )?;
         let recovery_paths = paths.clone();
         std::thread::spawn(move || {
             let paths = recovery_paths;

@@ -27,6 +27,7 @@ async fn preview(
 ) -> Result<migration::PreparedMigration, StorageError> {
     migration::preview(
         &fixture.paths,
+        &fixture.paths.app_data_root,
         requested,
         uuid::Uuid::new_v4().to_string(),
         Vec::new(),
@@ -42,6 +43,7 @@ async fn execute(
 ) -> app_core::StorageMigrationStatus {
     let completed = migration::execute(
         &fixture.paths,
+        &fixture.paths.app_data_root,
         prepared,
         Arc::new(AtomicBool::new(false)),
         Arc::new(|_| {}),

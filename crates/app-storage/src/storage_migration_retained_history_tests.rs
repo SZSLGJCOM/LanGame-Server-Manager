@@ -111,6 +111,7 @@ async fn assert_retired_history_allows_migration(role: Role) {
     let progress: migration::Progress = Arc::new(|_| {});
     let prepared = migration::preview(
         &fixture.paths,
+        &fixture.paths.app_data_root,
         requested,
         uuid::Uuid::new_v4().to_string(),
         Vec::new(),
@@ -121,9 +122,15 @@ async fn assert_retired_history_allows_migration(role: Role) {
     .unwrap_or_else(|error| panic!("{role:?} migration rejected completed history: {error}"));
     assert_eq!(prepared.status().phase, StorageMigrationPhase::Ready);
     assert!(!target.exists(), "preflight must not publish any target");
-    let completed = migration::execute(&fixture.paths, prepared, cancellation, progress)
-        .await
-        .unwrap();
+    let completed = migration::execute(
+        &fixture.paths,
+        &fixture.paths.app_data_root,
+        prepared,
+        cancellation,
+        progress,
+    )
+    .await
+    .unwrap();
     assert_eq!(completed.phase, StorageMigrationPhase::Completed);
     assert!(
         completed.cleanup_warnings.is_empty(),
@@ -249,6 +256,7 @@ async fn active_steam_retention_blocks_every_storage_role_without_moving_files()
         let (requested, source, target) = selection(&fixture, role);
         let error = migration::preview(
             &fixture.paths,
+            &fixture.paths.app_data_root,
             requested,
             uuid::Uuid::new_v4().to_string(),
             Vec::new(),
@@ -300,6 +308,7 @@ async fn workshop_recovery_keeps_program_and_steamcmd_backup_paths_in_place() {
         let preview = || {
             migration::preview(
                 &fixture.paths,
+                &fixture.paths.app_data_root,
                 requested.clone(),
                 uuid::Uuid::new_v4().to_string(),
                 Vec::new(),

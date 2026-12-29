@@ -38,6 +38,7 @@ impl CopyFailure {
         next.archives_root = target.join(".trash").to_string_lossy().into_owned();
         let prepared = core::preview(
             &fixture.storage.paths,
+            &fixture.storage.paths.app_data_root,
             next,
             id.clone(),
             Vec::new(),
@@ -72,6 +73,7 @@ impl CopyFailure {
         });
         let error = core::execute(
             &fixture.storage.paths,
+            &fixture.storage.paths.app_data_root,
             prepared,
             run.cancellation.clone(),
             progress,

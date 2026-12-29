@@ -160,6 +160,7 @@ pub async fn program_roots(paths: &StoragePaths) -> Result<Vec<(String, PathBuf)
 
 pub async fn preview(
     paths: &StoragePaths,
+    user_root: &Path,
     next: AppSettings,
     id: String,
     additional_moves: Vec<(PathBuf, PathBuf)>,
@@ -220,6 +221,7 @@ pub async fn preview(
         .collect::<Result<_, StorageError>>()?;
     roots.sort_by(|a, b| a.source.cmp(&b.source));
     validate_protected_roots(&current_paths, &roots)?;
+    files::protect_location_directory(user_root, &paths.app_data_root, &roots)?;
     // Moving a directory moves every configured child with it. Leaving a child
     // behind would make a successful migration retain the old source directory.
     let metadata_roots = path_mappings(&current_paths, &next)?
@@ -321,6 +323,7 @@ pub async fn preview(
 
 pub async fn execute(
     paths: &StoragePaths,
+    user_root: &Path,
     prepared: PreparedMigration,
     cancellation: Arc<AtomicBool>,
     progress: Progress,
@@ -342,9 +345,10 @@ pub async fn execute(
     // before any copying or metadata work begins.
     drop(prepared);
     let prepared = &mut record.prepared;
+    files::protect_location_directory(user_root, &paths.app_data_root, &prepared.files.roots)?;
     let current =
         crate::settings::load_persisted_app_settings(paths)?.unwrap_or_else(|| paths.settings());
-    if current != prepared.current {
+    if input(&current) != input(&prepared.current) {
         return Err(invalid(
             &paths.settings_path,
             "Storage settings changed after the preview. Check the migration again.",
@@ -452,10 +456,12 @@ pub fn read_prepared(paths: &StoragePaths, id: &str) -> Result<PreparedMigration
     Ok(record.prepared)
 }
 
-pub(crate) fn recover_pending(paths: &StoragePaths) -> Result<(), StorageError> {
-    journal::recover_pending(paths)
+pub(crate) fn recover_pending(paths: &StoragePaths, user_root: &Path) -> Result<(), StorageError> {
+    journal::recover_pending(paths, user_root)
 }
 
+// The resource directory belongs to the installed application. Only the four
+// user-selected roots define a migration, including after reinstalling elsewhere.
 fn input(settings: &AppSettings) -> AppPathSettingsInput {
     AppPathSettingsInput {
         servers_root: settings.servers_root.clone(),

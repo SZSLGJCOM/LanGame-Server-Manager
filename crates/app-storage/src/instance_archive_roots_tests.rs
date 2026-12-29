@@ -100,6 +100,7 @@ async fn archive_root_migration_rejects_pending_deletion_journal_even_when_direc
         .into_owned();
     let error = crate::storage_migration::preview(
         &fixture.paths,
+        &fixture.paths.app_data_root,
         settings,
         uuid::Uuid::new_v4().to_string(),
         Vec::new(),

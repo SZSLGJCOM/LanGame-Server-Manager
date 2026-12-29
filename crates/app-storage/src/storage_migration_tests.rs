@@ -53,6 +53,7 @@ impl Fixture {
     async fn preview(&self) -> PreparedMigration {
         preview(
             &self.paths,
+            &self.paths.app_data_root,
             self.next(),
             uuid::Uuid::new_v4().to_string(),
             vec![],
@@ -97,6 +98,7 @@ async fn legacy_local_runtime_can_move_out_without_moving_the_user_database() {
     }
     let prepared = preview(
         &legacy,
+        &legacy.app_data_root,
         next.clone(),
         uuid::Uuid::new_v4().to_string(),
         vec![],
@@ -107,6 +109,7 @@ async fn legacy_local_runtime_can_move_out_without_moving_the_user_database() {
     .unwrap();
     let completed = execute(
         &legacy,
+        &legacy.app_data_root,
         prepared,
         Arc::new(AtomicBool::new(false)),
         Arc::new(|_| {}),
@@ -197,6 +200,7 @@ async fn migration_replaces_the_whole_target_and_removes_the_old_root() {
     );
     let status = execute(
         &fixture.paths,
+        &fixture.paths.app_data_root,
         prepared,
         Arc::new(AtomicBool::new(false)),
         Arc::new(|_| {}),
@@ -237,7 +241,7 @@ async fn migration_replaces_the_whole_target_and_removes_the_old_root() {
     assert!(!fixture.paths.instances_root.exists());
     let reboot = crate::bootstrap_storage_with_paths(fixture.paths.clone()).unwrap();
     assert_eq!(reboot.settings.servers_root, target.to_string_lossy());
-    recover_pending(&fixture.paths).unwrap();
+    recover_pending(&fixture.paths, &fixture.paths.app_data_root).unwrap();
     let receipt = journal::load(&fixture.paths).unwrap().unwrap();
     assert!(receipt.prepared.files.files.is_empty());
     assert!(receipt.prepared.files.directories.is_empty());
@@ -266,6 +270,7 @@ async fn a_stale_destination_is_rechecked_then_a_new_choice_replaces_its_content
     assert!(
         execute(
             &fixture.paths,
+            &fixture.paths.app_data_root,
             prepared,
             Arc::new(AtomicBool::new(false)),
             Arc::new(|_| {})
@@ -287,6 +292,7 @@ async fn a_stale_destination_is_rechecked_then_a_new_choice_replaces_its_content
     assert!(!fixture.paths.settings_path.exists());
     let completed = execute(
         &fixture.paths,
+        &fixture.paths.app_data_root,
         fresh,
         Arc::new(AtomicBool::new(false)),
         Arc::new(|_| {}),
@@ -316,7 +322,14 @@ async fn cancelled_copy_keeps_settings_and_sources_and_records_terminal_cancella
         }
     });
     assert!(matches!(
-        execute(&fixture.paths, prepared, cancellation, progress).await,
+        execute(
+            &fixture.paths,
+            &fixture.paths.app_data_root,
+            prepared,
+            cancellation,
+            progress
+        )
+        .await,
         Err(StorageError::StorageMigrationCancelled)
     ));
     assert!(fixture.paths.instances_root.join("world.bin").exists());
@@ -339,6 +352,7 @@ async fn failed_settings_publication_preserves_source_and_replays_on_explicit_re
     assert!(
         execute(
             &fixture.paths,
+            &fixture.paths.app_data_root,
             prepared,
             Arc::new(AtomicBool::new(false)),
             Arc::new(|_| {})
@@ -362,8 +376,12 @@ async fn failed_settings_publication_preserves_source_and_replays_on_explicit_re
         fs::read(preserved.join("world.bin")).unwrap(),
         b"old destination world"
     );
-    let reboot = crate::bootstrap_storage_with_paths(fixture.paths.clone()).unwrap();
+    let mut reinstalled = fixture.paths.clone();
+    reinstalled.modules_root = fixture.root.join("reinstalled/modules");
+    reinstalled.migrations_root = fixture.root.join("reinstalled/migrations");
+    let reboot = crate::bootstrap_storage_with_paths(reinstalled.clone()).unwrap();
     assert_eq!(reboot.settings.servers_root, fixture.next().servers_root);
+    assert_eq!(reboot.paths.modules_root, reinstalled.modules_root);
     assert_eq!(
         read_status(&fixture.paths).unwrap().unwrap().phase,
         Phase::Completed
@@ -378,6 +396,77 @@ async fn failed_settings_publication_preserves_source_and_replays_on_explicit_re
         fs::read(preserved.join("world.bin")).unwrap(),
         b"old destination world"
     );
+}
+
+#[tokio::test]
+async fn selected_storage_keeps_its_location_file_outside_every_takeover() {
+    let fixture = Fixture::new();
+    let user = fixture.root.join("profile/ServerManager");
+    fs::create_dir_all(&user).unwrap();
+    let pointer = user.join("storage-location.json");
+    fs::write(&pointer, b"original selector").unwrap();
+    for target in [
+        user.clone(),
+        fixture.root.join("profile"),
+        user.join("tools"),
+        pointer.clone(),
+    ] {
+        let mut next = fixture.paths.settings();
+        next.games_root = target.to_string_lossy().into_owned();
+        let error = preview(
+            &fixture.paths,
+            &user,
+            next,
+            uuid::Uuid::new_v4().to_string(),
+            vec![],
+            Arc::new(AtomicBool::new(false)),
+            Arc::new(|_| {}),
+        )
+        .await
+        .unwrap_err();
+        assert!(
+            error.to_string().contains("storage location directory"),
+            "{error}"
+        );
+    }
+    // A preview from an older build may already point into the profile.
+    let mut next = fixture.paths.settings();
+    next.games_root = user.to_string_lossy().into_owned();
+    let prepared = preview(
+        &fixture.paths,
+        &fixture.paths.app_data_root,
+        next,
+        uuid::Uuid::new_v4().to_string(),
+        vec![],
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(|_| {}),
+    )
+    .await
+    .unwrap();
+    assert_eq!(prepared.status.phase, Phase::Ready);
+    let error = execute(
+        &fixture.paths,
+        &user,
+        prepared,
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(|_| {}),
+    )
+    .await
+    .unwrap_err();
+    assert!(
+        error.to_string().contains("storage location directory"),
+        "{error}"
+    );
+    let mut interrupted = journal::load(&fixture.paths).unwrap().unwrap();
+    interrupted.prepared.status.phase = Phase::Cleaning;
+    journal::save(&fixture.paths, &interrupted).unwrap();
+    let error = recover_pending(&fixture.paths, &user).unwrap_err();
+    assert!(
+        error.to_string().contains("storage location directory"),
+        "{error}"
+    );
+    assert_eq!(fs::read(pointer).unwrap(), b"original selector");
+    assert!(!fixture.paths.settings_path.exists());
 }
 
 #[tokio::test]
@@ -398,6 +487,7 @@ async fn a_target_cannot_take_over_another_live_storage_role() {
         next.archives_root = target.join(".trash").to_string_lossy().into_owned();
         let error = preview(
             &fixture.paths,
+            &fixture.paths.app_data_root,
             next,
             uuid::Uuid::new_v4().to_string(),
             vec![],
@@ -432,7 +522,7 @@ async fn interrupted_copy_recovery_only_marks_failure_and_keeps_both_copies() {
         },
     )
     .unwrap();
-    recover_pending(&fixture.paths).unwrap();
+    recover_pending(&fixture.paths, &fixture.paths.app_data_root).unwrap();
     assert_eq!(
         read_status(&fixture.paths).unwrap().unwrap().phase,
         Phase::Failed
@@ -469,6 +559,7 @@ async fn a_nested_archive_must_move_with_its_workspace_before_any_target_is_chan
     );
     let error = preview(
         &fixture.paths,
+        &fixture.paths.app_data_root,
         next.clone(),
         uuid::Uuid::new_v4().to_string(),
         vec![],
@@ -524,7 +615,7 @@ async fn cleanup_recovery_rechecks_metadata_outside_the_copied_roots() {
     )
     .unwrap();
     fs::write(&binding, b"external edit").unwrap();
-    assert!(recover_pending(&fixture.paths).is_err());
+    assert!(recover_pending(&fixture.paths, &fixture.paths.app_data_root).is_err());
     assert_eq!(fs::read(&binding).unwrap(), b"external edit");
     assert!(fixture.paths.instances_root.join("world.bin").exists());
     assert_eq!(
@@ -536,14 +627,17 @@ async fn cleanup_recovery_rechecks_metadata_outside_the_copied_roots() {
     crate::atomic_file::fail_next_atomic_write_for_test(
         &fixture.paths.app_data_root.join("storage-migration.json"),
     );
-    assert!(recover_pending(&fixture.paths).is_err());
+    assert!(recover_pending(&fixture.paths, &fixture.paths.app_data_root).is_err());
     assert_eq!(fs::read(&binding).unwrap(), b"new reference");
     assert!(!fixture.paths.instances_root.join("world.bin").exists());
     assert_eq!(
         read_status(&fixture.paths).unwrap().unwrap().phase,
         Phase::Cleaning
     );
-    recover_pending(&fixture.paths).unwrap();
+    let mut reinstalled = fixture.paths.clone();
+    reinstalled.modules_root = fixture.root.join("updated/modules");
+    reinstalled.migrations_root = fixture.root.join("updated/migrations");
+    recover_pending(&reinstalled, &reinstalled.app_data_root).unwrap();
     assert_eq!(
         read_status(&fixture.paths).unwrap().unwrap().phase,
         Phase::Completed
@@ -565,6 +659,7 @@ async fn superseded_preview_cannot_execute_even_when_its_payload_is_unchanged() 
     assert!(
         execute(
             &fixture.paths,
+            &fixture.paths.app_data_root,
             previous,
             Arc::new(AtomicBool::new(false)),
             Arc::new(|_| {})
@@ -580,6 +675,7 @@ async fn superseded_preview_cannot_execute_even_when_its_payload_is_unchanged() 
     altered.files.files[0].digest.sha256 = "0".repeat(64);
     let error = execute(
         &fixture.paths,
+        &fixture.paths.app_data_root,
         altered,
         Arc::new(AtomicBool::new(false)),
         Arc::new(|_| {}),
@@ -634,6 +730,7 @@ async fn publication_is_reported_non_cancellable_before_settings_and_cleanup() {
     });
     execute(
         &fixture.paths,
+        &fixture.paths.app_data_root,
         prepared,
         Arc::new(AtomicBool::new(false)),
         progress,
@@ -718,6 +815,7 @@ async fn steamcmd_migration_preserves_verified_managed_readiness() {
     next.steamcmd_root = moved_steamcmd.to_string_lossy().into_owned();
     let prepared = preview(
         &fixture.paths,
+        &fixture.paths.app_data_root,
         next,
         uuid::Uuid::new_v4().to_string(),
         vec![],
@@ -728,6 +826,7 @@ async fn steamcmd_migration_preserves_verified_managed_readiness() {
     .unwrap();
     let status = execute(
         &fixture.paths,
+        &fixture.paths.app_data_root,
         prepared,
         Arc::new(AtomicBool::new(false)),
         Arc::new(|_| {}),

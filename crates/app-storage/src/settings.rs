@@ -85,20 +85,31 @@ pub fn save_app_settings_with_paths(
 }
 
 pub fn bootstrap_storage() -> Result<StorageBootstrap, StorageError> {
-    bootstrap_storage_with_paths(StoragePaths::resolve_default()?)
+    bootstrap_storage_at_user_root(&crate::default_app_data_root())
 }
 
 /// Resolve a captured user-data root, including its saved location and missing-data checks.
 pub fn bootstrap_storage_at_user_root(user_root: &Path) -> Result<StorageBootstrap, StorageError> {
-    bootstrap_storage_with_paths(crate::storage_location::resolve_user_paths(user_root)?)
+    bootstrap_at(
+        crate::storage_location::resolve_user_paths(user_root)?,
+        user_root,
+    )
 }
 
 pub fn bootstrap_storage_with_paths(
     default_paths: StoragePaths,
 ) -> Result<StorageBootstrap, StorageError> {
+    let user_root = default_paths.app_data_root.clone();
+    bootstrap_at(default_paths, &user_root)
+}
+
+fn bootstrap_at(
+    default_paths: StoragePaths,
+    user_root: &Path,
+) -> Result<StorageBootstrap, StorageError> {
     // A committed migration must replay before reconciliation can consume a
     // mixture of old and new references. Ready previews never execute here.
-    crate::storage_migration::recover_pending(&default_paths)?;
+    crate::storage_migration::recover_pending(&default_paths, user_root)?;
     let settings =
         load_persisted_app_settings(&default_paths)?.unwrap_or_else(|| default_paths.settings());
     let paths = default_paths.with_app_settings(&settings);

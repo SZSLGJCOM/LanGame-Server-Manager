@@ -230,6 +230,7 @@ async fn coordinator_migrates_archive_commits_settings_cleans_source_and_restore
     let progress: migration::Progress = Arc::new(|_| {});
     let prepared = migration::preview(
         &fixture.paths,
+        &fixture.paths.app_data_root,
         requested,
         uuid::Uuid::new_v4().to_string(),
         Vec::new(),
@@ -242,9 +243,15 @@ async fn coordinator_migrates_archive_commits_settings_cleans_source_and_restore
     assert_eq!(prepared.status().conflict_count, 0);
     assert!(archived.is_dir(), "preview retains the source archive");
     assert!(!target.exists(), "preview does not publish the destination");
-    let status = migration::execute(&fixture.paths, prepared, cancellation, progress)
-        .await
-        .unwrap();
+    let status = migration::execute(
+        &fixture.paths,
+        &fixture.paths.app_data_root,
+        prepared,
+        cancellation,
+        progress,
+    )
+    .await
+    .unwrap();
     assert_eq!(status.phase, StorageMigrationPhase::Completed);
     assert!(
         status.cleanup_warnings.is_empty(),

@@ -28,6 +28,7 @@ async fn migrate_and_restore(interrupt_publication: bool) {
         .into_owned();
     let prepared = migration::preview(
         &paths,
+        &paths.app_data_root,
         next.clone(),
         uuid::Uuid::new_v4().to_string(),
         Vec::new(),
@@ -51,6 +52,7 @@ async fn migrate_and_restore(interrupt_publication: bool) {
     }
     let result = migration::execute(
         &paths,
+        &paths.app_data_root,
         prepared,
         Arc::new(AtomicBool::new(false)),
         Arc::new(|_| {}),
@@ -184,6 +186,7 @@ async fn snapshot_custom_paths_block_migration_without_changing_the_backup() {
         .into_owned();
     let error = migration::preview(
         &paths,
+        &paths.app_data_root,
         next.clone(),
         uuid::Uuid::new_v4().to_string(),
         Vec::new(),

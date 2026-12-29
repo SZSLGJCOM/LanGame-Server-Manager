@@ -44,6 +44,11 @@ pub(super) async fn run<R: tauri::Runtime>(
     job: Job,
     progress: core::Progress,
 ) -> Result<StorageMigrationStatus, Failure> {
+    let user_root = match &source {
+        StorageSource::UserDataRoot(root) => root.clone(),
+        #[cfg(test)]
+        StorageSource::ExplicitPaths(paths) => paths.app_data_root.clone(),
+    };
     let source_for_read = source.clone();
     let saved = tokio::task::spawn_blocking(move || {
         let paths = source_for_read.resolve_paths()?;
@@ -92,6 +97,7 @@ pub(super) async fn run<R: tauri::Runtime>(
             check_cancelled(&run)?;
             core::preview(
                 &storage.paths,
+                &user_root,
                 next,
                 run.id,
                 additional,
@@ -110,9 +116,15 @@ pub(super) async fn run<R: tauri::Runtime>(
                 .map_err(|error| Failure::message(error.to_string()))?
                 .map_err(Failure::storage)?;
             check_cancelled(&run)?;
-            core::execute(&storage.paths, prepared, run.cancellation, progress)
-                .await
-                .map_err(Failure::storage)
+            core::execute(
+                &storage.paths,
+                &user_root,
+                prepared,
+                run.cancellation,
+                progress,
+            )
+            .await
+            .map_err(Failure::storage)
         }
     }
 }
